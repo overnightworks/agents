@@ -305,12 +305,24 @@ class McpPersonFront:
             name: _listed(tool.declaration) for name, tool in self._tools.items()
         }
         self._listing = ListToolsResult(tools=list(self._tool_listings.values()))
-        served_skills = serve_skills(skills, self._tools)
-        serves_resources = resources is not None or bool(served_skills)
         self._offered_tools = offered_tools
         self._changes = changes
         self._resolve_person = resolve_person
-        self._server: Server[Any] = Server(
+        self._server = self._sdk_server(
+            resources, serve_skills(skills, self._tools), announces_tools=announces_tools
+        )
+        self._manager: StreamableHTTPSessionManager | None = None
+
+    def _sdk_server(
+        self,
+        resources: MemberResources | None,
+        served_skills: ServedSkills,
+        *,
+        announces_tools: bool,
+    ) -> Server[Any]:
+        changes = self._changes
+        serves_resources = resources is not None or bool(served_skills)
+        server: Server[Any] = Server(
             _SERVER_NAME,
             version=_SERVER_VERSION,
             get_tool_input_schema=self._input_schema,
@@ -333,28 +345,18 @@ class McpPersonFront:
             ),
         )
         if served_skills:
-            self._server.extensions[SKILLS_EXTENSION] = {}
-            self._server.add_request_handler(
-                SKILLS_LIST_METHOD,
-                SkillsListRequestParams,
-                _raising_error_data(partial(_list_skills, served_skills)),
-            )
-            self._server.add_request_handler(
-                SKILLS_GET_METHOD,
-                SkillsGetRequestParams,
-                _raising_error_data(partial(_get_skill, served_skills)),
-            )
+            _add_skills(server, served_skills)
         if changes is not None:
-            self._server.add_request_handler(
+            server.add_request_handler(
                 DISCOVER_METHOD,
                 RequestParams,
                 partial(
                     _discover_with_listen,
                     announces_tools=announces_tools,
-                    extensions=self._server.extensions or None,
+                    extensions=server.extensions or None,
                 ),
             )
-        self._manager: StreamableHTTPSessionManager | None = None
+        return server
 
     @asynccontextmanager
     async def running(self) -> AsyncGenerator[None, None]:
@@ -621,6 +623,21 @@ def _raising_error_data[Context, Params, Result](
         return answer
 
     return serve
+
+
+def _add_skills(server: Server[Any], served_skills: ServedSkills) -> None:
+    """Declares the skills extension and serves its two methods."""
+    server.extensions[SKILLS_EXTENSION] = {}
+    server.add_request_handler(
+        SKILLS_LIST_METHOD,
+        SkillsListRequestParams,
+        _raising_error_data(partial(_list_skills, served_skills)),
+    )
+    server.add_request_handler(
+        SKILLS_GET_METHOD,
+        SkillsGetRequestParams,
+        _raising_error_data(partial(_get_skill, served_skills)),
+    )
 
 
 async def _list_resources(
