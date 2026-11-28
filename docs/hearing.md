@@ -341,7 +341,7 @@ app proves it.
     none. It is a window field, not a line: lines are what people and the agent said (HEARING-6,
     HEARING-16). A runner tells its next round once per window's generation and `id` (`told_went_on`) and never
     sends that `id`.
-  - A new window generation ends a hold as a stop without id does.
+  - A new window's generation ends a hold as a stop without id does.
   - `stop_speaking` with the standing id ends the hold with Silent and answers `StoppedSpeaking(cut)`
     when the held sentence's cut line entered, else `DroppedSpeaking`; without an id it does the same
     in Held. A `speak` with the standing id enters the held sentence's cut line under the same

@@ -1785,7 +1785,7 @@ await run_voice_loop(
   they started, empty when nobody speaks. A person is in it only once their voice has lasted the
   app's bound (about 0.4 s), so a shorter voice reaches the loop only as its line. The app gives each
   change whether or not the agent answers, and a person's finished line comes before the change that
-  drops that utterance's partial. An app that yields only lines is never held. A new window generation is a new loop.
+  drops that utterance's partial. An app that yields only lines is never held. A new window's generation is a new loop.
 - `voice` is the app's `VoiceOut[Audio]`: `render(sentence, *, language)` returns the sound and
   neither plays nor queues it. `language` is the answered line's language: that of the newest
   line the decision sends, after the window's drops, that a person said or wrote, so not the
