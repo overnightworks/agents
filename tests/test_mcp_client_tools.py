@@ -14,6 +14,7 @@ from pydantic import SecretStr
 
 from agents.mcp_client import MemberSession
 from agents.mcp_server import ResourceChanges
+from agents.mcp_wire import TOOL_FACTS_META_KEY
 from agents.member import MEMBER_TOOL_ARGUMENTS, SPEAK_TOOL
 from agents.member_outcomes import INVALID_ANSWER_CODE, StatusFailure, UnusableAnswer
 from agents.tools import FillKind, ToolEffect, ToolFacts, ToolKind, ToolOutcome
@@ -121,6 +122,28 @@ async def test_a_listing_that_names_a_tool_twice_is_an_unusable_answer(
         await reply.result(ListToolsResult(tools=[tool, tool]))
 
     gate.script(LIST_TOOLS, lists_one_tool_twice)
+
+    async with opened(gate, bearer) as session:
+        with pytest.raises(UnusableAnswer) as failure:
+            await session.declared_tools()
+
+    assert failure.value.code == INVALID_ANSWER_CODE
+
+
+async def test_a_listing_whose_facts_name_an_argument_the_schema_lacks_is_an_unusable_answer(
+    gate: ScriptedGate, bearer: SecretStr
+) -> None:
+    async def lists_facts_naming_a_missing_argument(reply: GateReply) -> None:
+        facts = ToolFacts(kind=ToolKind.AT_PLACE, place_argument="place").model_dump(mode="json")
+        tool = Tool(
+            name="peek",
+            description="peek",
+            input_schema={"type": "object"},
+            _meta={TOOL_FACTS_META_KEY: facts},
+        )
+        await reply.result(ListToolsResult(tools=[tool]))
+
+    gate.script(LIST_TOOLS, lists_facts_naming_a_missing_argument)
 
     async with opened(gate, bearer) as session:
         with pytest.raises(UnusableAnswer) as failure:

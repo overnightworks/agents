@@ -18,15 +18,7 @@ from agents.mcp_server import (
     route_tools,
 )
 from agents.mcp_wire import MCP_ENDPOINT_PATH
-from agents.tools import (
-    FillKind,
-    Principal,
-    ToolEffect,
-    ToolFacts,
-    ToolKind,
-    agent_tool,
-    not_an_agent_tool,
-)
+from agents.tools import Principal, ToolEffect, agent_tool, not_an_agent_tool
 from tests.support.mcp_server_support import routing_headers, rpc_body, served_app
 
 type Mark = tuple[str, str]
@@ -72,7 +64,6 @@ class Registration:
     tool: str | None = None
     excluded: str | None = None
     effect: ToolEffect = ToolEffect.READ_ONLY
-    facts: ToolFacts | None = None
     description: str | None = "Does the thing."
     extra: dict[str, Any] = field(default_factory=dict)
     document: dict[str, Any] = field(default_factory=dict)
@@ -82,7 +73,7 @@ def application(*registrations: Registration) -> FastAPI:
     app = FastAPI()
     for registration in registrations:
         mark = (
-            agent_tool(name=registration.tool, effect=registration.effect, facts=registration.facts)
+            agent_tool(name=registration.tool, effect=registration.effect)
             if registration.tool
             else None
         )
@@ -136,60 +127,6 @@ def test_a_marked_route_becomes_a_tool_with_its_name_description_and_input_schem
     assert properties["kind"]["anyOf"][0]["enum"] == ["a", "b"]
     assert declaration.parameters["required"] == ["genre"]
     assert result.marks == {("GET", "/notes")}
-
-
-async def move_card(table: str, command_id: str, card: Literal["a", "b"]) -> Any:
-    return {}
-
-
-MOVE_FACTS = ToolFacts(
-    kind=ToolKind.AT_PLACE,
-    place_argument="table",
-    place_kind="table",
-    filled={FillKind.RETRY_KEY: "command_id"},
-    keeps=True,
-)
-
-
-def test_a_route_mark_with_facts_gives_its_tool_those_facts() -> None:
-    app = application(
-        Registration(
-            "POST",
-            "/tables/{table}/moves",
-            move_card,
-            tool="move_card",
-            effect=ToolEffect.SIDE_EFFECTING,
-            facts=MOVE_FACTS,
-        )
-    )
-
-    (tool,) = generated(app).tools
-
-    assert tool.declaration.facts == MOVE_FACTS
-
-
-def test_a_route_mark_without_facts_gives_its_tool_none() -> None:
-    app = application(Registration("GET", "/notes", list_notes, tool="list_notes"))
-
-    (tool,) = generated(app).tools
-
-    assert tool.declaration.facts is None
-
-
-def test_a_route_mark_whose_facts_name_an_argument_the_route_lacks_is_refused() -> None:
-    lacking = MOVE_FACTS.model_copy(update={"place_argument": "room"})
-    app = application(
-        Registration(
-            "POST",
-            "/tables/{table}/moves",
-            move_card,
-            tool="move_card",
-            effect=ToolEffect.SIDE_EFFECTING,
-            facts=lacking,
-        )
-    )
-
-    refused(app)
 
 
 def test_a_body_is_inlined_and_flattened_beside_the_parameters() -> None:
