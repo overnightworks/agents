@@ -44,6 +44,7 @@ from tests.support.skill_support import (
 
 alice = listen_support.alice
 app = listen_support.app
+bob = listen_support.bob
 changes = listen_support.changes
 place_store = listen_support.place_store
 served = listen_support.served

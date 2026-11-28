@@ -1,4 +1,4 @@
-"""Builders of the skills wire: a listing entry, the SKILL.md text it describes and an app's skill."""
+"""Builders of the skills wire: a listing entry, its SKILL.md text and an app's loaded skill."""
 
 from __future__ import annotations
 
@@ -149,9 +149,11 @@ def a_skill_directory(parent: Path, name: str = "notes-help", content: bytes | N
 def a_skill_file(
     parent: Path, name: str = "notes-help", *, tools: str | None = None, body: str = "Read."
 ) -> SkillFile:
-    """The skill an app loads from a directory named ``name``; ``tools`` is its ``metadata.tools``."""
+    """The skill an app loads from a directory named ``name``; ``tools`` is its metadata.tools."""
     front_matter = f"name: {name}\ndescription: {SKILL_DESCRIPTION}"
     if tools is not None:
         front_matter += f'\nmetadata:\n  tools: "{tools}"'
-    directory = a_skill_directory(parent, name, skill_markdown(front_matter=front_matter, body=body))
+    directory = a_skill_directory(
+        parent, name, skill_markdown(front_matter=front_matter, body=body)
+    )
     return load_skill(directory)

@@ -7,7 +7,8 @@ an entry that breaks the Agent Skills rules for its name, description, compatibi
 fails the listing whole. ``read_skill`` verifies a ``SKILL.md`` against its entry and returns the
 ``Skill`` a runner offers its model, keyed on the host's label for the server and the entry's uri,
 never on the name alone. ``implicit_skill`` names the one skill of an app that declares no
-skills extension, from the host of the app's URL.
+skills extension, from the host of the app's URL. ``load_skill`` is the app's side: it reads one
+single-file skill directory into the ``SkillFile`` the app's front serves.
 
 The Agent Skills name rule is narrowed to ASCII ``a-z`` and ``0-9``, where the specification says
 "unicode lowercase alphanumeric". ``allowed-tools`` is never read: a skill widens no grant.
@@ -20,6 +21,7 @@ import re
 from collections.abc import Sequence
 from enum import StrEnum
 from functools import cached_property
+from importlib.resources.abc import Traversable
 from typing import Annotated, Final, Literal, Self, cast
 from urllib.parse import urlsplit
 
@@ -30,16 +32,19 @@ from pydantic import (
     StrictInt,
     StrictStr,
     StringConstraints,
+    TypeAdapter,
+    ValidationError,
     model_validator,
 )
 
-from agents.front_matter import parse_front_matter, split_front_matter
+from agents.front_matter import first_message, parse_front_matter, split_front_matter
 from agents.turn import JsonObject
 
 SKILLS_EXTENSION: Final = "io.modelcontextprotocol/skills"
 SKILLS_LIST_METHOD: Final = "skills/list"
 SKILLS_GET_METHOD: Final = "skills/get"
 SKILL_FILE_NAME: Final = "SKILL.md"
+SKILL_MEDIA_TYPE: Final = "text/markdown"
 TOOLS_METADATA_KEY: Final = "tools"
 """The ``metadata`` key a skill lists the tools it uses under, separated by single spaces."""
 
@@ -49,6 +54,7 @@ _MAX_NAME_LENGTH: Final = 64
 _NON_NAME_RUN: Final = re.compile(r"[^a-z0-9]+")
 _TOOL_NAME: Final = re.compile(r"\S+")
 _NO_HOST: Final = "the server URL has no host to name its implicit skill"
+_FRONT_MATTER_AS_JSON: Final[TypeAdapter[JsonObject]] = TypeAdapter(JsonObject)
 
 SkillName = Annotated[
     str,
@@ -315,3 +321,61 @@ def implicit_skill_name(url: str) -> SkillName:
     if not name:
         raise ValueError(_NO_HOST)
     return name
+
+
+class SkillFile(_Record):
+    """An app's skill as its front serves it: the entry it lists and the bytes it reads."""
+
+    entry: SkillEntry
+    content: bytes
+
+
+class SkillFileError(ValueError):
+    """An app's skill directory breaks a rule; the message names the file and the field."""
+
+
+def load_skill(directory: Traversable) -> SkillFile:
+    """The skill in an app's directory, which holds one ``SKILL.md`` named for its skill.
+
+    The front matter must hold the fields of ``SkillFrontmatter`` and nothing YAML 1.2 reads as
+    other than JSON: a date or an alias is refused, as ``read_skill`` refuses one. Other keys,
+    ``allowed-tools`` included, are kept and ignored. Raises ``SkillFileError`` naming the file
+    and the field of the first problem.
+    """
+    label = f"{directory.name}/{SKILL_FILE_NAME}"
+    skill_file = directory.joinpath(SKILL_FILE_NAME)
+    if not skill_file.is_file():
+        raise SkillFileError(f"{label}: the directory has no {SKILL_FILE_NAME}")
+    for child in directory.iterdir():
+        if child.name != SKILL_FILE_NAME:
+            raise SkillFileError(
+                f"{directory.name}/{child.name}: a skill is a single file, {SKILL_FILE_NAME}"
+            )
+    content = skill_file.read_bytes()
+    try:
+        return SkillFile(entry=_entry_of(directory.name, content), content=content)
+    except ValueError as error:
+        raise SkillFileError(f"{label}: {error}") from None
+
+
+def _entry_of(directory_name: str, content: bytes) -> SkillEntry:
+    try:
+        text = content.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ValueError("the file is not UTF-8") from None
+    front_matter, _body = split_front_matter(text)
+    parsed = parse_front_matter(front_matter)
+    try:
+        frontmatter = _FRONT_MATTER_AS_JSON.validate_python(parsed)
+        skill = SkillFrontmatter.model_validate(frontmatter)
+    except ValidationError as error:
+        raise ValueError(first_message(error)) from None
+    containers: set[int] = set()
+    for key, value in parsed.items():
+        if not _same_json(value, frontmatter[key], containers):
+            raise ValueError(f"{key}: shares its value with another field through a YAML alias")
+    if skill.name != directory_name:
+        raise ValueError(f"name: {skill.name!r} must equal the directory name {directory_name!r}")
+    uri = skill_uri(skill.name)
+    row = SkillResource(uri=uri, digest=skill_digest(content), size=len(content))
+    return SkillEntry(uri=uri, frontmatter=frontmatter, resources=(row,))

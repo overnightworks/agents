@@ -691,6 +691,31 @@ large`, as the gateway backend does. Proved by
 Resources and subscriptions, the standard's way for an agent to learn what changed, are one
 more port and one more object on the front: see [the standard path](#the-standard-path).
 
+**Skills.** `McpPersonFront(..., skills=[...])` serves the app's own skills, each a `SkillFile` from
+`load_skill(directory)` (`agents.skills`), so an agent can read the app's rules when it arrives. A
+skill is one directory named for the skill that holds one `SKILL.md`; a second file beside it, a
+name other than the directory's and front matter that is not JSON (a YAML date or alias) are
+refused with a `SkillFileError` naming the file and the field. `metadata.tools` names the tools the
+skill uses, and `allowed-tools` is kept in the front matter and ignored
+(`test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field`). The front declares
+`io.modelcontextprotocol/skills` and resources, whether or not it has a resources port, answers
+`skills/list` (every skill, one page, in the order given) and `skills/get` (`-32602` for a uri that
+is no skill's `SKILL.md`), and serves each `SKILL.md` as `text/markdown` on `resources/read`; every
+answer says `ttlMs` 0 and `cacheScope` private. The files are not in `resources/list`: a client
+learns them from `skills/list`. Construction raises `ValueError` for two skills of one name and for
+a skill whose `metadata.tools` names a tool the front does not serve; `offered_tools` never filters
+a skill. A front without skills answers exactly as before. Proved by
+`test_the_sdk_client_lists_the_skills_the_front_serves`,
+`test_discovery_declares_the_skills_extension_and_resources`,
+`test_the_skill_file_is_read_as_markdown_with_or_without_a_resources_port`,
+`test_a_uri_that_is_no_served_skill_file_is_invalid_params_without_echoing_it`,
+`test_two_skills_of_one_name_are_refused_at_construction`,
+`test_a_skill_naming_a_tool_the_front_does_not_serve_is_refused_at_construction` and
+`test_a_front_without_skills_declares_no_extension_and_serves_neither_method`;
+`test_the_reader_lists_then_reads_each_skill_the_real_front_serves` runs
+[`MemberSession`'s reader](#reading-an-apps-skills) against it. The front serves single-file
+skills; a `SKILL.md` over the turn's event bound (`MAX_EVENT_BYTES`) fails at the runner's loader.
+
 A thin ASGI shell stands before the SDK and keeps this order. A request with an `Origin` header is
 403 (its clients are agents, which send none), anything but `POST` is 405 with `Allow: POST`, a
 body over `MAX_EVENT_BYTES` is 413, and a body with a repeated member, `NaN`, `Infinity` or a
