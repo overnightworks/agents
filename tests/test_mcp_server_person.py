@@ -23,7 +23,7 @@ from mcp_types import (
 )
 from starlette.testclient import TestClient
 
-from agents.mcp_server import McpPersonFront, PersonRequest, PersonTool
+from agents.mcp_server import Caller, McpPersonFront, PersonRequest, PersonTool
 from agents.mcp_wire import MCP_ENDPOINT_PATH, PROTOCOL_VERSION
 from agents.tools import ToolEffect, ToolOutcome
 from agents.turn import MAX_EVENT_BYTES, MAX_TOOL_INPUT_DEPTH, JsonObject
@@ -38,6 +38,7 @@ from tests.support.mcp_person_support import (
     reply_of,
 )
 from tests.support.mcp_server_support import (
+    a_member,
     call_params,
     declaration,
     drive,
@@ -86,9 +87,15 @@ def test_a_resolver_failure_reaches_the_host_before_the_origin_check_and_the_bod
 
 
 @pytest.mark.parametrize(
-    "result", [lambda: None, lambda: asyncio.sleep(0)], ids=["none", "coroutine"]
+    "result",
+    [
+        lambda: None,
+        lambda: asyncio.sleep(0),
+        lambda: Caller(a_member("alice"), agent_account="false"),  # pyright: ignore[reportArgumentType]
+    ],
+    ids=["none", "coroutine", "a string for agent_account"],
 )
-def test_a_resolver_result_that_is_not_a_principal_reaches_the_host_before_the_body(
+def test_a_resolver_result_that_is_not_a_person_reaches_the_host_before_the_body(
     person: Person, result: Callable[[], Any]
 ) -> None:
     received: list[str] = []

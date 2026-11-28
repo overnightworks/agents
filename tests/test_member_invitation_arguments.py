@@ -79,7 +79,7 @@ DECLINE_WIRE = ACCEPT_WIRE | {"reason": "busy"}
         "fractional-epoch",
         "empty-invitation",
         "unknown-member",
-        "no-keep-days",
+        "zero-keep-days",
         "fractional-keep-days",
     ],
 )

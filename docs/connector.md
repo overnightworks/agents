@@ -1543,7 +1543,7 @@ A person who is already speaking does not hold the member again after a continue
 the id; a person whose new voice lasts the bound does, with a new `id`. A voice failure does not end
 the hold: the held sentence enters as above and a later continue, or the hold's going on by itself,
 plays the queue; a voice failure
-while Stopping ends Stopping. A new generation, the member's end, the place's end and the member's
+while Stopping ends Stopping. A new window's generation, the member's end, the place's end and the member's
 pause end the hold, and the new window carries no `interrupted`
 ([HEARING-30](hearing.md), [HEARING-9](hearing.md)).
 
@@ -1560,11 +1560,11 @@ app owns the hold's end and a runner starts no decision for it: once no `talked_
 and no person the member hears is speaking, the app ends the hold as `continue_speaking` does, in a
 change after the one that added `interrupted`, so `interrupted` leaves, `PlaceWindow.went_on` is
 `WentOn(id)` with the hold's `id`, and the held rest plays from its place, faded back in, then the
-queue. `went_on` names the latest hold of the generation that went on by itself and stays until a
-later one replaces it; a runner tells its next round once per generation and `id`, with the line
+queue. `went_on` names the latest hold of the window's generation that went on by itself and stays until a
+later one replaces it; a runner tells its next round once per window's generation and `id`, with the line
 `told_went_on()` of `agents.voice.conversation` (`{"went_on": true}`), and never sends that `id`. A
 tool call with the id that comes anyway acts as in Held. The member's pause, its or the place's end
-and a new generation end such a hold as any hold, with no `went_on`
+and a new window's generation end such a hold as any hold, with no `went_on`
 ([HEARING-30](hearing.md)).
 
 **Rollout order.** Answers and arguments are strict: a runner takes the release before its app

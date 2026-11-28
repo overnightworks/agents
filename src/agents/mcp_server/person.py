@@ -369,6 +369,10 @@ class McpPersonFront:
             raise TypeError(
                 f"resolve_person returned {type(caller.principal).__name__}, not a Principal"
             )
+        if not isinstance(caller.agent_account, bool):  # pyright: ignore[reportUnnecessaryIsInstance]
+            raise TypeError(
+                f"resolve_person returned agent_account {caller.agent_account!r}, not a bool"
+            )
         manager = self._manager
         if manager is None:
             raise RuntimeError("the person front is not running: enter running() in the lifespan")

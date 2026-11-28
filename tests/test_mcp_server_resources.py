@@ -441,8 +441,7 @@ def as_read(record: type[PlaceWindow] | type[PlaceView], wire: dict[str, Any]) -
     "answered_as",
     [
         pytest.param(ALICE, id="a bare principal"),
-        pytest.param(Caller(ALICE), id="a caller without agent_account"),
-        pytest.param(Caller(ALICE, agent_account=False), id="a caller that is no agent account"),
+        pytest.param(Caller(ALICE), id="a caller with agent_account at its default"),
     ],
 )
 def test_a_caller_that_is_no_agent_account_reads_a_record_without_a_party_field_or_origin(

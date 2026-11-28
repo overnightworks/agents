@@ -279,7 +279,7 @@ app proves it.
   - While Stopping, `interrupted` is absent and the tools answer as in Speaking. A `speak` without id
     queues and is held with the queue. `stop_speaking` without id cuts the sentence at once, drops the
     queue and leaves the member Silent, so no hold arises. Any id is refused `not_interrupted`. The
-    member's, the place's or the generation's end and the member's pause act as in Speaking.
+    member's, the place's or the window's generation's end and the member's pause act as in Speaking.
   - When Stopping ends, the member is Held, also when the sentence played to its end and nothing
     waits. The window gains `interrupted: Interrupted(id, place)` and `playing` turns false in one
     change. In that change a sentence that played to its end enters its line, and one that a voice
@@ -298,13 +298,13 @@ app proves it.
   - `interrupted` stands exactly while the member is Held. It leaves the window in the same change
     that ends the hold: a `continue_speaking` or a `speak` with the hold's id once it plays (HEARING-31), a
     `stop_speaking`, the member's or the place's end, the member's pause (HEARING-9), or the hold's going on by itself
-    (below). A new generation carries none. Nothing leaves Held by itself but a hold through whose
+    (below). A new window's generation carries none. Nothing leaves Held by itself but a hold through whose
     talk-over no word was heard (below), and no timer runs.
   - Without the agent's decision, nothing it held or sends is said, but the held rest and the queue
     of a hold that goes on by itself (below): a `speak` without the id is refused `held` at once. A `speak` refused for any reason (its own arguments, `not_active`) leaves
     the hold and its rest as they were.
   - The held rest is dropped for good only at a stop, at a `speak` with the id, at the member's pause
-    (HEARING-9), or at the member's, the place's or the generation's end. A held sentence with
+    (HEARING-9), or at the member's, the place's or the window's generation's end. A held sentence with
     `heard_to` above 0 enters with `cut` and `sentence[:heard_to]`, or whole when the place states no
     `heard_to`. One with `heard_to` 0, or one that had not started, enters no window.
   - A voice failure while held does not end the hold: the held sentence enters as above, and the hold
@@ -333,13 +333,13 @@ app proves it.
       `went_on: WentOn(id)` arises with the hold's `id`, and the held rest plays from its place, faded
       back in, then the queue. A hold whose record went while Stopping is Held with `wordless` for at
       least one change and goes on in the next.
-    - The member's pause, its or the place's end and a new generation end such a hold as any hold,
+    - The member's pause, its or the place's end and a new window's generation end such a hold as any hold,
       with no `went_on`. A voice that lasts the bound afterwards holds the member again, with a new
       `id` (HEARING-21).
   - `went_on` names the latest hold of the window's generation that went on by itself. It arises in
-    the change that ends that hold and stays until a later one replaces it; a new generation carries
+    the change that ends that hold and stays until a later one replaces it; a new window's generation carries
     none. It is a window field, not a line: lines are what people and the agent said (HEARING-6,
-    HEARING-16). A runner tells its next round once per generation and `id` (`told_went_on`) and never
+    HEARING-16). A runner tells its next round once per window's generation and `id` (`told_went_on`) and never
     sends that `id`.
   - A new window generation ends a hold as a stop without id does.
   - `stop_speaking` with the standing id ends the hold with Silent and answers `StoppedSpeaking(cut)`
@@ -381,7 +381,7 @@ app proves it.
     going on by itself included), and the call answers `not_interrupted`;
   - when a later choice for the same `id` replaces it, which answers it `not_interrupted`; a later
     choice told too few changes is refused `stale` and the waiting one stands;
-  - at a `stop_speaking` with the id or a new generation, which act as at any hold. A waiting
+  - at a `stop_speaking` with the id or a new window's generation, which act as at any hold. A waiting
     continue then answers `not_interrupted`, a waiting `speak` `stopped`;
   - at the member's pause or end, or the place's end, answering `not_active`.
 
@@ -392,7 +392,7 @@ app proves it.
   - a hold with a new `id` is decided as the first;
   - the same `id` still standing means a later choice of its own for that hold waits or plays, or an
     earlier choice of its own played, so it decides nothing;
-  - no hold means the hold ended (a stop or a new generation), so there is nothing to decide.
+  - no hold means the hold ended (a stop or a new window's generation), so there is nothing to decide.
 
   After `stale` it decides the same `id` again, told what was said since.
 

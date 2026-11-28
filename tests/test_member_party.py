@@ -65,7 +65,8 @@ UNSOUND = [
     refusing(within_entry(present=[ADA, THE_MEMBER, OTHER_ISSUER]), "an issuer apart in present"),
     refusing(within_partial(by=BOB), "by outside the audience, in a partial"),
     refusing(
-        within_partial(audience=[ADA, THE_MEMBER, BOB, party_wire("eve")]), "partial audience"
+        within_partial(audience=[ADA, THE_MEMBER, BOB, party_wire("eve")]),
+        "audience outside present, in a partial",
     ),
     refusing(within_partial(audience=[ADA, ADA]), "a party twice in a partial"),
     refusing(within_partial(by=OTHER_ISSUER), "two issuers in a partial"),
@@ -88,8 +89,6 @@ def test_a_partial_speech_carries_its_three_party_fields_all_or_none(missing: st
     wire = SPEECH | {key: value for key, value in party_stamp().items() if key != missing}
 
     assert is_refused(PartialSpeech, wire)
-    assert not is_refused(PartialSpeech, SPEECH)
-    assert not is_refused(PartialSpeech, SPEECH | party_stamp())
 
 
 SOUND = [
@@ -102,6 +101,7 @@ SOUND = [
         stamped_entry(audience=[ADA, ADA_AS_AGENT], present=[ADA, ADA_AS_AGENT]),
         id="a person and her own agent are two parties with one principal",
     ),
+    pytest.param(PartialSpeech, SPEECH, id="a partial without a party"),
     pytest.param(PartialSpeech, SPEECH | party_stamp(), id="a stamped partial"),
     pytest.param(PlaceWindow, stamped_window_wire(), id="a window stamped throughout"),
     pytest.param(PlaceView, stamped_view_wire(), id="a stamped view"),
