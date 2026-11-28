@@ -517,6 +517,37 @@ app proves it.
   reason code and the place, never the sentence, a token or the voice's name. It logs nothing more
   while the voice stays `unavailable`; the next turn to `unavailable` after `available` logs again.
 
+## Who was there
+
+An app that gives the member the party fields of its records
+([connector.md](connector.md#the-party-fields)) states them by these rules; a member that is no
+agent account of the realm is given none of them.
+
+- HEARING-34: (A) A line's `audience` lists the parties the app has positive evidence reached, as
+  the sound or the text arrived at their seat; it is never filled from who was merely at the place,
+  so it errs only narrow. A line's `by` is its speaker or doer and is within its `audience`. A
+  sentence and a person's partial in `talked_over` carry `by`, `audience` and `present` as a line
+  does, all three or none, and the app reads the `audience` of a sentence from the seats that
+  heard it (HEARING-16).
+
+- HEARING-35: (A) `present` lists the parties the member's next output at the place reaches, the
+  member included: the window's `present` is read now and a line's `present` is read as the line
+  enters. It errs only wide: a seat that lost its connection and waits to resume stays present, and
+  a party leaves it only when the app knows nobody of that party can hear or see the place.
+
+- HEARING-36: (A) A join changes the window: when a person or an agent is seated at the place, the
+  app adds the party to the window's `present` in the same change that seats it and signals it per
+  HEARING-11, so a member that waits for the place wakes and reads the new `present`. A leave
+  follows the same way, once HEARING-35 lets the party go.
+
+- HEARING-37: (A) The window's `generation` changes with every stay of the member at the place,
+  and a window `generation` never repeats across the member's stays at that place. A stay runs
+  from the member's seating at the place, by an accept or by a tool that enters a place, until it
+  leaves or is sent away; a reconnect is no new stay. The app mints the window's `generation` as a
+  random token or reads it from a durable count, never from a count kept in memory, since a restart
+  would repeat it. Inside a stay the window's `generation` may still change where it does today, at
+  a new run of `seq`. The lease's generation is another fact and is no part of this rule.
+
 ## What an app supplies
 
 - HEARING-18: (A) The library owns no sound, no camera, no speech client, no token, no switch and no mark. An
@@ -537,6 +568,8 @@ app proves it.
     (HEARING-30, HEARING-31 and HEARING-33);
   - for the voice loop, the partial at a lasting voice, and the stop and resume of its sound with where
     it stopped (HEARING-32);
+  - the party fields of its lines, partials, window and view, and the window's `generation` of each
+    stay (HEARING-34 to HEARING-37);
   - what seeing needs of it (HEARING-19); and
   - its privacy text, which states what is heard and seen and its legal basis.
 
