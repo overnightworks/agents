@@ -9,14 +9,19 @@ from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapp
 from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 import anyio
 import httpx2
 import uvicorn
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
-from mcp_types import CLIENT_CAPABILITIES_META_KEY, PROTOCOL_VERSION_META_KEY
+from mcp_types import (
+    CLIENT_CAPABILITIES_META_KEY,
+    PROTOCOL_VERSION_META_KEY,
+    Request,
+    RequestParams,
+)
 from starlette.applications import Starlette
 from starlette.routing import Route
 from starlette.types import ASGIApp
@@ -35,6 +40,7 @@ from agents.member import (
     place_view_uri,
     place_window_uri,
 )
+from agents.skills import SKILLS_LIST_METHOD, SkillsListParams
 from agents.tools import Principal, ToolDeclaration, ToolEffect, ToolOutcome
 from agents.turn import JsonObject
 
@@ -294,6 +300,17 @@ def served_app(front: McpPersonFront, gate: ASGIApp | None = None) -> Starlette:
         routes=[Route(MCP_ENDPOINT_PATH, front if gate is None else gate)],
         lifespan=lambda _: front.running(),
     )
+
+
+class _ListParams(RequestParams, SkillsListParams):
+    pass
+
+
+class SkillsListRequest(Request[_ListParams, Literal["skills/list"]]):
+    """``skills/list`` as the SDK's session sends a request it has no method for."""
+
+    method: Literal["skills/list"] = SKILLS_LIST_METHOD
+    params: _ListParams = _ListParams()
 
 
 @asynccontextmanager
