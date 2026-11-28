@@ -2,9 +2,9 @@
 
 The person front speaks revision ``2026-07-28`` of the Model Context Protocol through the
 official SDK, which lives behind the ``mcp-server`` extra. This base module holds only what the
-SDK does not own and imports no extra: the constants a host uses, the JSON reader stricter than
-the SDK's, and the check for a bearer reflected into an answer. It opens no socket and reads no
-clock or environment.
+SDK does not own and imports no extra: the constants a host uses (the ``_meta`` key a tool's
+facts travel under included), the JSON reader stricter than the SDK's, and the check for a bearer
+reflected into an answer. It opens no socket and reads no clock or environment.
 """
 
 from __future__ import annotations
@@ -22,6 +22,9 @@ JSON_MEDIA_TYPE: Final = "application/json"
 MCP_ENDPOINT_PATH: Final = "/mcp"
 PROTOCOL_VERSION_HEADER: Final = "MCP-Protocol-Version"
 PROTOCOL_VERSION: Final = "2026-07-28"
+TOOL_META_PREFIX: Final = "io.github.overnightworks.agents/"
+"""The reverse-DNS prefix of every ``_meta`` key the library writes on a listed tool."""
+TOOL_FACTS_META_KEY: Final = TOOL_META_PREFIX + "facts"
 
 
 def _object_without_duplicate_members(members: list[tuple[str, Any]]) -> dict[str, Any]:

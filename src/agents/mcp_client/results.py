@@ -19,6 +19,7 @@ from mcp_types import (
 )
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
+from agents.mcp_wire import TOOL_FACTS_META_KEY
 from agents.member import (
     AcceptInvitationRefusal,
     AcceptInvitationRefused,
@@ -32,7 +33,7 @@ from agents.member import (
     member_resource_from_json,
 )
 from agents.member_outcomes import INVALID_ANSWER_CODE, UnrecognisedRefusal, UnusableAnswer
-from agents.tools import JsonObject, ToolDeclaration, ToolEffect, ToolImage
+from agents.tools import JsonObject, ToolDeclaration, ToolEffect, ToolFacts, ToolImage
 from agents.turn import TOOL_IMAGE_MEDIA_TYPE
 
 _SPEAK_ANSWER: Final = TypeAdapter(SpeakAnswer)
@@ -52,11 +53,15 @@ def record_of[Record: MemberResourceRecord](
 
 def declaration_of(tool: Tool) -> ToolDeclaration:
     read_only = tool.annotations is not None and bool(tool.annotations.read_only_hint)
+    listed = tool.meta or {}
     return ToolDeclaration(
         name=tool.name,
         description=tool.description or "",
         parameters=tool.input_schema,
         effect=ToolEffect.READ_ONLY if read_only else ToolEffect.SIDE_EFFECTING,
+        facts=ToolFacts.model_validate(listed[TOOL_FACTS_META_KEY])
+        if TOOL_FACTS_META_KEY in listed
+        else None,
     )
 
 

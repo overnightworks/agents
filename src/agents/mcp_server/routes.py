@@ -249,11 +249,14 @@ def _tool(operation: _Operation, app: AsgiApp, components: JsonObject) -> Person
     description = _check_description(operation)
     target, parameters = _declared_inputs(operation, components)
     mark = _mark(operation)
-    name, effect = mark.name, mark.effect
-    if operation.method in _UNSAFE_METHODS and effect is ToolEffect.READ_ONLY:
+    if operation.method in _UNSAFE_METHODS and mark.effect is ToolEffect.READ_ONLY:
         raise _Breach("a PUT, PATCH or DELETE is not safe and cannot be marked read-only")
     declaration = ToolDeclaration(
-        name=name, description=description, parameters=parameters, effect=effect
+        name=mark.name,
+        description=description,
+        parameters=parameters,
+        effect=mark.effect,
+        facts=mark.facts,
     )
     return PersonTool(declaration, _handler(app, target))
 

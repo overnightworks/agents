@@ -18,6 +18,4 @@ def facts_of(kind: ToolKind = ToolKind.FROM_ARGUMENTS, **fields: Any) -> ToolFac
 
 
 def declared(parameters: dict[str, Any], facts: ToolFacts | None = None) -> ToolDeclaration:
-    return ToolDeclaration(
-        name="act", description="Acts.", parameters=parameters, facts=facts
-    )
+    return ToolDeclaration(name="act", description="Acts.", parameters=parameters, facts=facts)

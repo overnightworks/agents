@@ -117,8 +117,9 @@ class MemberTools:
 
     ``undeclared`` names the arguments the app's tools do not declare, as an app that predates
     them, by path: ``looks[].room`` is the ``room`` of each entry of ``looks``. ``withheld`` is the
-    tools the app does not serve. ``facts`` is the facts each named tool declares; ``outcomes`` is the answer to each next call of a tool, in order,
-    where the tool does not answer success; ``calls`` is each call as the wire carried it.
+    tools the app does not serve. ``facts`` is the facts each named tool declares; ``outcomes`` is
+    the answer to each next call of a tool, in order, where the tool does not answer success;
+    ``calls`` is each call as the wire carried it.
     """
 
     undeclared: frozenset[str] = frozenset()

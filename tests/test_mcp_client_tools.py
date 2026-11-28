@@ -34,8 +34,8 @@ changes = member_session_support.changes
 
 
 @pytest.fixture
-def tools() -> MemberTools:
-    return MemberTools()
+def tools(request: pytest.FixtureRequest) -> MemberTools:
+    return MemberTools(**getattr(request, "param", {}))
 
 
 @pytest.fixture
@@ -57,23 +57,24 @@ async def test_the_declared_tools_are_the_ones_the_app_lists(
     assert {each.name for each in declared} == set(MEMBER_TOOL_ARGUMENTS)
 
 
-async def test_the_facts_a_tool_lists_are_the_facts_it_is_declared_with(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools
-) -> None:
-    listed = ToolFacts(
-        kind=ToolKind.AT_PLACE,
-        place_argument="place",
-        place_kind="call",
-        filled={FillKind.RETRY_KEY: "told_changes"},
-        keeps=True,
-        publishes=True,
-    )
-    tools.facts[SPEAK_TOOL] = listed
+SPEAK_FACTS = ToolFacts(
+    kind=ToolKind.AT_PLACE,
+    place_argument="place",
+    place_kind="call",
+    filled={FillKind.RETRY_KEY: "told_changes"},
+    keeps=True,
+    publishes=True,
+)
 
+
+@pytest.mark.parametrize("tools", [{"facts": {SPEAK_TOOL: SPEAK_FACTS}}], indirect=True)
+async def test_the_facts_a_tool_lists_are_the_facts_it_is_declared_with(
+    gate: ScriptedGate, bearer: SecretStr
+) -> None:
     async with opened(gate, bearer) as session:
         declared = await session.declared_tools()
 
-    assert {each.name: each.facts for each in declared if each.facts} == {SPEAK_TOOL: listed}
+    assert {each.name: each.facts for each in declared if each.facts} == {SPEAK_TOOL: SPEAK_FACTS}
 
 
 async def test_a_tool_marked_read_only_is_declared_read_only(
