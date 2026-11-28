@@ -44,6 +44,53 @@ def talked_over_wire(**fields: Any) -> dict[str, Any]:
     } | fields
 
 
+PARTY_KEYS = frozenset({"by", "audience", "present", "origin"})
+
+
+def party_wire(sub: str, kind: str = "person", iss: str = "https://realm.test") -> dict[str, Any]:
+    return {"principal": {"iss": iss, "sub": sub}, "kind": kind}
+
+
+ADA = party_wire("ada")
+BOB = party_wire("bob")
+THE_MEMBER = party_wire("member-1", "agent")
+
+
+def party_stamp(**fields: Any) -> dict[str, Any]:
+    """The party fields of a line or a partial: ada said it to the member, bob only was there."""
+    return {"by": ADA, "audience": [ADA, THE_MEMBER], "present": [ADA, THE_MEMBER, BOB]} | fields
+
+
+def stamped_window_wire(**fields: Any) -> dict[str, Any]:
+    """A window that carries every party field and origin in every record that has one."""
+    speech = {"name": "ada", "text": "wait"} | party_stamp()
+    return {
+        "generation": "g",
+        "starts_at": 1,
+        "entries": [entry(1, origin=THE_MEMBER, **party_stamp())],
+        "present": [ADA, THE_MEMBER, BOB],
+        "talked_over": talked_over_wire(speech=[speech]),
+    } | fields
+
+
+def stamped_view_wire(**fields: Any) -> dict[str, Any]:
+    return {
+        "revision": 1,
+        "awaits_you": False,
+        "state": {},
+        "audience": [ADA, THE_MEMBER],
+    } | fields
+
+
+def without_keys(node: Any, keys: frozenset[str]) -> Any:
+    """A JSON value with every object key in ``keys`` removed at any depth."""
+    if isinstance(node, list):
+        return [without_keys(item, keys) for item in node]
+    if not isinstance(node, dict):
+        return node
+    return {key: without_keys(value, keys) for key, value in node.items() if key not in keys}
+
+
 def talked_window_wire(**fields: Any) -> dict[str, Any]:
     return {
         "generation": "g",
