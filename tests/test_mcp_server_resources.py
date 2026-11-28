@@ -24,13 +24,6 @@ from agents.member import (
 )
 from agents.tools import Principal
 from tests.support.log_lines import LogLines, log_lines
-from tests.support.member_wire import (
-    PARTY_KEYS,
-    keys_at_any_depth,
-    stamped_view_wire,
-    stamped_window_wire,
-    without_keys,
-)
 from tests.support.mcp_server_support import (
     MemberApp,
     a_member,
@@ -43,6 +36,13 @@ from tests.support.mcp_server_support import (
     rpc_body,
     sdk_client,
     view_uri,
+)
+from tests.support.member_wire import (
+    PARTY_KEYS,
+    keys_at_any_depth,
+    stamped_view_wire,
+    stamped_window_wire,
+    without_keys,
 )
 
 _UNKNOWN_RESOURCE = "Unknown resource"

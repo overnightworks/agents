@@ -29,7 +29,7 @@ SPEECH = {"name": "ada", "text": "wait"}
 
 
 def stamped_entry(**fields: Any) -> dict[str, Any]:
-    return entry(1, **party_stamp(), **fields)
+    return entry(1, **(party_stamp() | fields))
 
 
 def within_entry(**fields: Any) -> tuple[type[Any], dict[str, Any]]:

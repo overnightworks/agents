@@ -33,6 +33,13 @@ from pydantic import (
 )
 
 from agents.figure_vocabulary import FigureFraming, FigureGesture
+from agents.member_party import (
+    Parties,
+    Party,
+    PartyKind,
+    refuse_unsound_parties,
+    without_parties,
+)
 from agents.member_place import (
     STANDING_URI,
     PlaceRef,
@@ -141,6 +148,8 @@ __all__ = [
     "OptionalTraceparent",
     "ParentPlace",
     "PartialSpeech",
+    "Party",
+    "PartyKind",
     "PlaceEntry",
     "PlaceRef",
     "PlaceView",
@@ -183,6 +192,7 @@ __all__ = [
     "place_ref_from_window_uri",
     "place_view_uri",
     "place_window_uri",
+    "without_parties",
 ]
 
 LEASE_SECONDS: Final = 120
@@ -281,7 +291,8 @@ class AcceptInvitationArguments(StrictModel):
     names of the voices it would speak with, first choice first; an absent one means the app's own
     default. The app shows the first look it can; ``figure`` is read only while ``looks`` is
     absent. The app passes the ``voices`` unchanged and in order to its speech service, which
-    picks the voice."""
+    picks the voice. ``keep_days`` is how many days the agent's runner keeps what it remembers of
+    its stay; the app shows it at the place, and an absent one says the runner names none."""
 
     place: PlaceRef
     invitation: NonEmptyUnicodeText
@@ -289,6 +300,7 @@ class AcceptInvitationArguments(StrictModel):
     looks: Looks | None = Field(default=None, exclude_if=is_none)
     figure: FigureRef | None = Field(default=None, exclude_if=is_none)
     voices: Voices | None = Field(default=None, exclude_if=is_none)
+    keep_days: int | None = Field(default=None, ge=1, exclude_if=is_none)
 
 
 class AcceptInvitationRefusal(StrEnum):
@@ -506,7 +518,11 @@ class PlaceEntry(StrictModel):
     marks a spoken line whose speaker's next sentence at the place already waits to play as the
     line enters; the app copies that fact and decides nothing on it. ``language`` is the ISO 639-1
     code a spoken line was heard in; absent, the app names none. ``traceparent`` is the trace the
-    line entered in, which a runner continues in the turn the line wakes."""
+    line entered in, which a runner continues in the turn the line wakes. ``by`` is who said or did
+    it, ``audience`` whom it reached and ``present`` who was at the place as it entered; ``origin``
+    is the party whose relayed call produced the line. An app serves these four only to an agent
+    account, and each is optional: ``audience`` errs only narrow, on the app's own positive
+    evidence, and ``present`` errs only wide."""
 
     seq: int = Field(ge=1)
     kind: NonEmptyUnicodeText
@@ -519,6 +535,17 @@ class PlaceEntry(StrictModel):
     continues: bool = Field(default=False, exclude_if=is_false)
     language: SpokenLanguage | None = Field(default=None, exclude_if=is_none)
     traceparent: OptionalTraceparent
+    by: Party | None = Field(default=None, exclude_if=is_none)
+    audience: Parties | None = Field(default=None, exclude_if=is_none)
+    present: Parties | None = Field(default=None, exclude_if=is_none)
+    origin: Party | None = Field(default=None, exclude_if=is_none)
+
+    @model_validator(mode="after")
+    def _its_parties_keep_the_record_rules(self) -> Self:
+        refuse_unsound_parties(
+            by=self.by, audience=self.audience, present=self.present, origin=self.origin
+        )
+        return self
 
     @model_validator(mode="after")
     def _only_a_spoken_line_is_cut(self) -> Self:
@@ -554,14 +581,21 @@ class PlaceEntry(StrictModel):
 class PlaceWindow(StrictModel):
     """The lines of one place from ``starts_at`` on, in ascending ``seq``; ``seq`` may skip.
 
-    ``generation`` names the run of ``seq`` numbers the window belongs to. An empty window is
+    ``generation`` names the run of ``seq`` numbers the window belongs to, and every stay of the
+    member at the place starts a new window ``generation`` that never repeats across the member's
+    stays there, so a random token or a durable count, never a count kept in memory. A stay runs
+    from the member's seating at the place, by an accept or by a tool that enters a place, until
+    it leaves or is sent away; a reconnect is no new stay. Inside a stay the ``generation`` may
+    still change where it does today, at a new run of ``seq``. An empty window is
     valid, and its ``starts_at`` is the ``seq`` the next line will get. ``talked_over`` is set
     only while people talk over the member; a person's partial and finished line are never both
     in one read. ``interrupted`` is set exactly while the member is held, and leaves in the same
     change that ends the hold; a new ``generation`` carries none. ``went_on`` names the latest hold
     of this ``generation`` that ended by itself; it arises in the change that ends that hold and
     stays until a later one replaces it. ``voice_state`` states a failure of the member's voice at
-    the place, for that member there; absent, the app states nothing.
+    the place, for that member there; absent, the app states nothing. ``present`` is whom the
+    member's next output at the place reaches, the member included; it errs only wide, and an app
+    serves it only to an agent account.
     """
 
     generation: NonEmptyUnicodeText
@@ -573,6 +607,12 @@ class PlaceWindow(StrictModel):
     voice_state: Annotated[VoiceState, Field(strict=False)] | None = Field(
         default=None, exclude_if=is_none
     )
+    present: Parties | None = Field(default=None, exclude_if=is_none)
+
+    @model_validator(mode="after")
+    def _its_present_keeps_the_record_rules(self) -> Self:
+        refuse_unsound_parties(present=self.present)
+        return self
 
     @model_validator(mode="after")
     def _entries_ascend_from_the_start(self) -> Self:
@@ -592,13 +632,21 @@ class PlaceView(StrictModel):
     act on changes; parts of ``state`` that say only who is present may change without it.
     ``awaits_you`` says the place waits for this member to act; the app decides it from the state
     at that revision, so one revision has one ``awaits_you``. ``traceparent`` is the trace the
-    revision moved in, which a runner continues in the turn it wakes.
+    revision moved in, which a runner continues in the turn it wakes. ``audience`` is whom the app
+    shows the state to now or on their return, every seat included; the place's ``present`` is
+    read from its window alone, and an app serves ``audience`` only to an agent account.
     """
 
     revision: int = Field(ge=0)
     awaits_you: bool
     state: JsonObject
     traceparent: OptionalTraceparent
+    audience: Parties | None = Field(default=None, exclude_if=is_none)
+
+    @model_validator(mode="after")
+    def _its_audience_keeps_the_record_rules(self) -> Self:
+        refuse_unsound_parties(audience=self.audience)
+        return self
 
 
 type MemberResourceRecord = MemberStanding | PlaceWindow | PlaceView

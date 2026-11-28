@@ -19,6 +19,7 @@ from typing import Annotated, Self
 from pydantic import Field, StringConstraints, model_validator
 
 from agents.figure_vocabulary import FigureMood
+from agents.member_party import Parties, Party, refuse_unsound_parties
 from agents.member_place import PlaceRef
 from agents.turn import MarkerTrue, NonEmptyUnicodeText, StrictModel, UnicodeText, is_false, is_none
 
@@ -275,10 +276,22 @@ class ContinueSpeakingRefused(StrictModel):
 
 class PartialSpeech(StrictModel):
     """What one person has said so far in an utterance that is not finished; provisional, never a
-    line. ``text`` is empty while the person has started and said no words yet."""
+    line. ``text`` is empty while the person has started and said no words yet. ``by``, ``audience``
+    and ``present`` are the party fields of a line, given all three or none."""
 
     name: NonEmptyUnicodeText
     text: UnicodeText
+    by: Party | None = Field(default=None, exclude_if=is_none)
+    audience: Parties | None = Field(default=None, exclude_if=is_none)
+    present: Parties | None = Field(default=None, exclude_if=is_none)
+
+    @model_validator(mode="after")
+    def _its_parties_come_all_three_or_none(self) -> Self:
+        stamp = (self.by, self.audience, self.present)
+        if any(part is None for part in stamp) and any(part is not None for part in stamp):
+            raise ValueError("by, audience and present come all three or none")
+        refuse_unsound_parties(by=self.by, audience=self.audience, present=self.present)
+        return self
 
 
 class TalkedOver(StrictModel):
