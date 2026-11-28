@@ -16,7 +16,7 @@ from agents.mcp_client import MemberSession
 from agents.mcp_server import ResourceChanges
 from agents.member import MEMBER_TOOL_ARGUMENTS, SPEAK_TOOL
 from agents.member_outcomes import INVALID_ANSWER_CODE, StatusFailure, UnusableAnswer
-from agents.tools import ToolEffect, ToolOutcome
+from agents.tools import FillKind, ToolEffect, ToolFacts, ToolKind, ToolOutcome
 from agents.turn import TOOL_IMAGE_MEDIA_TYPE
 from tests.support import member_session_support
 from tests.support.mcp_server_support import MemberApp, ToolOffer
@@ -55,6 +55,25 @@ async def test_the_declared_tools_are_the_ones_the_app_lists(
         declared = await session.declared_tools()
 
     assert {each.name for each in declared} == set(MEMBER_TOOL_ARGUMENTS)
+
+
+async def test_the_facts_a_tool_lists_are_the_facts_it_is_declared_with(
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools
+) -> None:
+    listed = ToolFacts(
+        kind=ToolKind.AT_PLACE,
+        place_argument="place",
+        place_kind="call",
+        filled={FillKind.RETRY_KEY: "told_changes"},
+        keeps=True,
+        publishes=True,
+    )
+    tools.facts[SPEAK_TOOL] = listed
+
+    async with opened(gate, bearer) as session:
+        declared = await session.declared_tools()
+
+    assert {each.name: each.facts for each in declared if each.facts} == {SPEAK_TOOL: listed}
 
 
 async def test_a_tool_marked_read_only_is_declared_read_only(
