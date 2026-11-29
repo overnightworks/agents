@@ -84,6 +84,16 @@ def test_facts_that_are_impossible_for_the_tool_are_refused(
         declared(parameters, ToolFacts(**fields))
 
 
+@pytest.mark.parametrize(
+    "field",
+    ["keeps", "publishes"],
+)
+@pytest.mark.parametrize("wire_value", ["no", 1], ids=["a word", "a number"])
+def test_a_flag_on_the_wire_that_is_no_boolean_is_refused(field: str, wire_value: object) -> None:
+    with pytest.raises(ValidationError):
+        ToolFacts.model_validate({"kind": ToolKind.FROM_ARGUMENTS.value, field: wire_value})
+
+
 @pytest.mark.parametrize("keyword", ["anyOf", "oneOf", "allOf"])
 def test_facts_may_name_an_argument_declared_in_an_alternative(keyword: str) -> None:
     parameters = alternatives(keyword, {"properties": {"room": STRING_ARGUMENT}})

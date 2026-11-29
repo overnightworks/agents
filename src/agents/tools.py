@@ -111,8 +111,8 @@ class ToolFacts(BaseModel):
     place_argument: str | None = Field(default=None, min_length=1)
     place_kind: str | None = Field(default=None, min_length=1)
     filled: dict[FillKind, str] = Field(default_factory=dict[FillKind, str])
-    keeps: bool = False
-    publishes: bool = False
+    keeps: bool = Field(default=False, strict=True)
+    publishes: bool = Field(default=False, strict=True)
 
     @model_validator(mode="after")
     def _consistent(self) -> Self:
