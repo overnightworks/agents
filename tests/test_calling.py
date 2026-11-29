@@ -738,12 +738,19 @@ def test_the_row_key_differs_for_another_secret_or_principal_calling_22(
     assert row_key(other_secret, other_principal) != row_key(b"secret-1", "person-1")
 
 
-def test_the_row_key_differs_from_the_key_under_skats_label_calling_22() -> None:
+@pytest.mark.parametrize(
+    "other_label",
+    [b"agent-row-key\x00", b"other-app-agent-row-key\x00"],
+    ids=["unprefixed label", "another app's label"],
+)
+def test_the_row_key_differs_from_the_key_under_another_apps_label_calling_22(
+    other_label: bytes,
+) -> None:
     secret, principal = b"secret-1", "person-1"
-    digest = hmac.digest(secret, b"skat-agent-row-key\x00" + principal.encode(), hashlib.sha256)
-    skats_key = base64.urlsafe_b64encode(digest[:16]).rstrip(b"=").decode()
+    digest = hmac.digest(secret, other_label + principal.encode(), hashlib.sha256)
+    other_key = base64.urlsafe_b64encode(digest[:16]).rstrip(b"=").decode()
 
-    assert row_key(secret, principal) != skats_key
+    assert row_key(secret, principal) != other_key
 
 
 def test_the_row_key_is_22_url_safe_characters_with_no_padding_calling_22() -> None:
