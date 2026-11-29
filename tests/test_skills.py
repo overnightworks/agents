@@ -503,6 +503,16 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="a-value-that-is-not-plain-json",
         ),
         pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nx: {a: 2024-01-01}"),
+            "x",
+            id="a-date-inside-one-field",
+        ),
+        pytest.param(
+            skill_markdown(front_matter='name: notes-help\ndescription: d\n"\\ud800": 2024-01-01'),
+            "\\ud800",
+            id="a-key-that-is-a-lone-surrogate",
+        ),
+        pytest.param(
             skill_markdown(
                 front_matter="name: notes-help\ndescription: d\n? !!binary bGltaXQ=\n: 1"
             ),
@@ -560,14 +570,8 @@ def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(
     with pytest.raises(SkillFileError) as refused:
         load_skill(directory)
 
-    assert str(refused.value).startswith("notes-help/SKILL.md: ")
-    assert field in str(refused.value)
-
-
-def test_a_value_that_is_not_plain_json_is_not_blamed_on_another_field(tmp_path: Path) -> None:
-    content = skill_markdown(front_matter="name: notes-help\ndescription: d\nx: !!omap [a: 1]")
-
-    with pytest.raises(SkillFileError) as refused:
-        load_skill(a_skill_directory(tmp_path, content=content))
-
-    assert "another field" not in str(refused.value)
+    message = str(refused.value)
+    assert message.startswith("notes-help/SKILL.md: ")
+    assert field in message
+    assert f"{field}: {field}" not in message
+    message.encode("utf-8")

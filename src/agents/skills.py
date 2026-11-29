@@ -367,9 +367,10 @@ def _json_of(key: object, value: object) -> JsonValue:
         return _FRONT_MATTER_AS_JSON.validate_python({key: value})[key]
     except ValidationError as error:
         message = first_message(error)
-        raise ValueError(
-            message if message.startswith(f"{key}: ") else f"{key}: {message}"
-        ) from None
+        if not message.startswith((f"{key}: ", f"{key}.")):
+            message = f"{key}: {message}"
+        # A key holding a lone surrogate would make the message unprintable on a UTF-8 stream.
+        raise ValueError(message.encode("utf-8", "backslashreplace").decode("utf-8")) from None
 
 
 def _entry_of(directory_name: str, content: bytes) -> SkillEntry:
