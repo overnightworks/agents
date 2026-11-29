@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pydantic import JsonValue, ValidationError
 
 from agents.skills import (
     SkillAnswer,
     SkillEntry,
+    SkillFileError,
     SkillFrontmatter,
     SkillIdentity,
     SkillListing,
@@ -17,6 +20,7 @@ from agents.skills import (
     SkillsListParams,
     implicit_skill,
     implicit_skill_name,
+    load_skill,
     read_skill,
     skill_uri,
 )
@@ -25,6 +29,7 @@ from tests.support.skill_support import (
     SEP_GET_RESULT,
     SEP_LIST_RESULT,
     SKILL_DESCRIPTION,
+    a_skill_directory,
     a_skill_entry,
     skill_markdown,
 )
@@ -410,3 +415,163 @@ def test_request_params_breaking_a_rule_are_refused(
 ) -> None:
     with pytest.raises(ValidationError):
         params.model_validate(invalid)
+
+
+def test_an_apps_skill_directory_loads_as_the_entry_its_front_lists_and_the_bytes_it_serves(
+    tmp_path: Path,
+) -> None:
+    content = skill_markdown(
+        front_matter=(
+            f"name: notes-help\ndescription: {SKILL_DESCRIPTION}\nlicense: Apache-2.0\n"
+            'allowed-tools: Bash\nmetadata:\n  tools: "lookup save"'
+        ),
+        body="Read the notes.",
+    )
+
+    loaded = load_skill(a_skill_directory(tmp_path, content=content))
+
+    skill = read_skill(SERVER, loaded.entry, loaded.content)
+    assert (loaded.entry.uri, loaded.content) == (skill_uri("notes-help"), content)
+    assert (skill.name, skill.description, skill.body) == (
+        "notes-help",
+        SKILL_DESCRIPTION,
+        "Read the notes.",
+    )
+    assert skill.tools == ("lookup", "save")
+    assert loaded.entry.frontmatter["allowed-tools"] == "Bash"
+
+
+def test_a_directory_without_a_skill_file_is_refused_naming_the_file(tmp_path: Path) -> None:
+    (tmp_path / "notes-help").mkdir()
+
+    with pytest.raises(SkillFileError, match=r"notes-help/SKILL\.md: .*no SKILL\.md"):
+        load_skill(tmp_path / "notes-help")
+
+
+def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> None:
+    directory = a_skill_directory(tmp_path)
+    (directory / "FORMS.md").write_text("more")
+
+    with pytest.raises(SkillFileError, match=r"notes-help/FORMS\.md: .*single file"):
+        load_skill(directory)
+
+
+@pytest.mark.parametrize(
+    ("content", "field"),
+    [
+        pytest.param(b"\xff\xfe", "UTF-8", id="not-utf-8"),
+        pytest.param(b"no front matter\n", "front matter", id="no-front-matter"),
+        pytest.param(b"---\nname: [\n---\nBody", "front matter", id="invalid-yaml"),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\nname: again\ndescription: d"),
+            "name",
+            id="duplicate-key",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: other\ndescription: d"),
+            "name",
+            id="name-is-not-the-directory",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: Notes-Help\ndescription: d"), "name", id="bad-name"
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: ''"),
+            "description",
+            id="empty-description",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nreviewed: 2024-01-01"),
+            "reviewed",
+            id="yaml-date",
+        ),
+        pytest.param(
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nbase: &a\n  x: 1\ncopy: *a"
+            ),
+            "copy",
+            id="yaml-alias",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nx: {a: &a [1], b: *a}"),
+            "x",
+            id="yaml-alias-inside-one-field",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nx: !!omap [a: 1]"),
+            "x",
+            id="a-value-that-is-not-plain-json",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nx: {a: 2024-01-01}"),
+            "x",
+            id="a-date-inside-one-field",
+        ),
+        pytest.param(
+            skill_markdown(front_matter='name: notes-help\ndescription: d\n"\\ud800": 2024-01-01'),
+            "\\ud800",
+            id="a-key-that-is-a-lone-surrogate",
+        ),
+        pytest.param(
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\n? !!binary bGltaXQ=\n: 1"
+            ),
+            "limit",
+            id="a-key-that-is-bytes",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: .inf"),
+            "limit",
+            id="a-number-that-is-not-finite",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimits: {top: .nan}"),
+            "limits",
+            id="a-nested-number-that-is-not-finite",
+        ),
+        pytest.param(
+            skill_markdown(front_matter='name: notes-help\ndescription: d\nlimit: "\\ud800"'),
+            "limit",
+            id="a-lone-surrogate",
+        ),
+        pytest.param(
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nlimit: " + "[" * 200 + "]" * 200
+            ),
+            "limit",
+            id="nesting-too-deep",
+        ),
+        pytest.param(
+            skill_markdown(front_matter='name: notes-help\ndescription: d\nmetadata:\n  tools: ""'),
+            "metadata.tools",
+            id="empty-tools",
+        ),
+        pytest.param(
+            skill_markdown(
+                front_matter='name: notes-help\ndescription: d\nmetadata:\n  tools: "a  b"'
+            ),
+            "metadata.tools",
+            id="doubled-space-in-tools",
+        ),
+        pytest.param(
+            skill_markdown(
+                front_matter='name: notes-help\ndescription: d\nmetadata:\n  tools: "a a"'
+            ),
+            "metadata.tools",
+            id="repeated-tool",
+        ),
+    ],
+)
+def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(
+    tmp_path: Path, content: bytes, field: str
+) -> None:
+    directory = a_skill_directory(tmp_path, content=content)
+
+    with pytest.raises(SkillFileError) as refused:
+        load_skill(directory)
+
+    message = str(refused.value)
+    assert message.startswith("notes-help/SKILL.md: ")
+    assert field in message
+    assert f"{field}: {field}" not in message
+    message.encode("utf-8")

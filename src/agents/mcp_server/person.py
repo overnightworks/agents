@@ -12,7 +12,9 @@ still routes an absent or older version to its legacy path. No answer the front 
 included, carries the request's bearer. Rights are the route's, so ``tools/list`` offers every
 tool, or with an ``OfferedTools`` port the tools the app offers that principal now. With a
 ``MemberResources`` port it also serves ``resources/list`` and ``resources/read`` per verified
-principal, and with ``ResourceChanges`` beside it, ``subscriptions/listen``.
+principal, and with ``ResourceChanges`` beside it, ``subscriptions/listen``. With ``skills`` it
+declares the skills extension and serves ``skills/list``, ``skills/get`` and each skill's file on
+``resources/read``, port or none.
 """
 
 from __future__ import annotations
@@ -80,8 +82,25 @@ from agents.mcp_server.asgi import (
     write_stream,
 )
 from agents.mcp_server.listen import ResourceChanges, on_subscriptions_listen
-from agents.mcp_server.resources import MemberResources, list_answer, read_answer
+from agents.mcp_server.resources import (
+    MemberResources,
+    list_answer,
+    listed_resources,
+    read_answer,
+    unknown_resource_answer,
+)
 from agents.mcp_server.route_call import ARGUMENTS_REFUSED_TEXT
+from agents.mcp_server.skills import (
+    ServedSkills,
+    SkillsGetRequestParams,
+    SkillsGetResult,
+    SkillsListRequestParams,
+    SkillsListResult,
+    serve_skills,
+    skill_read,
+    skills_get_answer,
+    skills_list_answer,
+)
 from agents.mcp_wire import (
     JSON_MEDIA_TYPE,
     PROTOCOL_VERSION,
@@ -89,6 +108,7 @@ from agents.mcp_wire import (
     read_strict_json,
 )
 from agents.member import LISTEN_BOUND_SECONDS, MEMBER_TOOL_ARGUMENTS, member_arguments
+from agents.skills import SKILLS_EXTENSION, SKILLS_GET_METHOD, SKILLS_LIST_METHOD, SkillFile
 from agents.tools import ToolDeclaration, ToolEffect, ToolOutcome
 from agents.turn import (
     TOOL_IMAGE_MEDIA_TYPE,
@@ -271,6 +291,7 @@ class McpPersonFront:
         resources: MemberResources | None = None,
         changes: ResourceChanges | None = None,
         offered_tools: OfferedTools | None = None,
+        skills: Sequence[SkillFile] = (),
     ) -> None:
         if changes is not None and resources is None:
             raise ValueError("changes need the resources port they are read from")
@@ -287,21 +308,35 @@ class McpPersonFront:
         self._offered_tools = offered_tools
         self._changes = changes
         self._resolve_person = resolve_person
-        self._server: Server[Any] = Server(
+        self._server = self._sdk_server(
+            resources, serve_skills(skills, self._tools), announces_tools=announces_tools
+        )
+        self._manager: StreamableHTTPSessionManager | None = None
+
+    def _sdk_server(
+        self,
+        resources: MemberResources | None,
+        served_skills: ServedSkills,
+        *,
+        announces_tools: bool,
+    ) -> Server[Any]:
+        changes = self._changes
+        serves_resources = resources is not None or bool(served_skills)
+        server: Server[Any] = Server(
             _SERVER_NAME,
             version=_SERVER_VERSION,
             get_tool_input_schema=self._input_schema,
             on_list_tools=_raising_error_data(self._list_tools),
             on_call_tool=_raising_error_data(self._call_tool),
             on_list_resources=(
-                None
-                if resources is None
-                else _raising_error_data(partial(_list_resources, resources))
+                _raising_error_data(partial(_list_resources, resources))
+                if serves_resources
+                else None
             ),
             on_read_resource=(
-                None
-                if resources is None
-                else _raising_error_data(partial(_read_resource, resources))
+                _raising_error_data(partial(_read_resource, served_skills, resources))
+                if serves_resources
+                else None
             ),
             on_subscriptions_listen=(
                 None
@@ -309,13 +344,19 @@ class McpPersonFront:
                 else _raising_error_data(partial(_listen, resources, changes, announces_tools))
             ),
         )
+        if served_skills:
+            _add_skills(server, served_skills)
         if changes is not None:
-            self._server.add_request_handler(
+            server.add_request_handler(
                 DISCOVER_METHOD,
                 RequestParams,
-                partial(_discover_with_listen, announces_tools=announces_tools),
+                partial(
+                    _discover_with_listen,
+                    announces_tools=announces_tools,
+                    extensions=server.extensions or None,
+                ),
             )
-        self._manager: StreamableHTTPSessionManager | None = None
+        return server
 
     @asynccontextmanager
     async def running(self) -> AsyncGenerator[None, None]:
@@ -584,20 +625,62 @@ def _raising_error_data[Context, Params, Result](
     return serve
 
 
+def _add_skills(server: Server[Any], served_skills: ServedSkills) -> None:
+    """Declares the skills extension and serves its two methods."""
+    server.extensions[SKILLS_EXTENSION] = {}
+    server.add_request_handler(
+        SKILLS_LIST_METHOD,
+        SkillsListRequestParams,
+        _raising_error_data(partial(_list_skills, served_skills)),
+    )
+    server.add_request_handler(
+        SKILLS_GET_METHOD,
+        SkillsGetRequestParams,
+        _raising_error_data(partial(_get_skill, served_skills)),
+    )
+
+
 async def _list_resources(
-    resources: MemberResources,
+    resources: MemberResources | None,
     _context: ServerRequestContext[Any],
     _params: PaginatedRequestParams | None,
 ) -> ListResourcesResult | ErrorData:
+    if resources is None:
+        await anyio.lowlevel.checkpoint()
+        return listed_resources(())
     return await list_answer(resources, _CURRENT_REQUEST.get().principal)
 
 
 async def _read_resource(
-    resources: MemberResources,
+    served_skills: ServedSkills,
+    resources: MemberResources | None,
     _context: ServerRequestContext[Any],
     params: ReadResourceRequestParams,
 ) -> ReadResourceResult | ErrorData:
+    skill = skill_read(served_skills, params.uri)
+    if skill is not None:
+        return skill
+    if resources is None:
+        return unknown_resource_answer()
     return await read_answer(resources, _CURRENT_REQUEST.get().principal, params.uri)
+
+
+async def _list_skills(
+    served_skills: ServedSkills,
+    _context: ServerRequestContext[Any],
+    _params: SkillsListRequestParams,
+) -> SkillsListResult:
+    await anyio.lowlevel.checkpoint()
+    return skills_list_answer(served_skills)
+
+
+async def _get_skill(
+    served_skills: ServedSkills,
+    _context: ServerRequestContext[Any],
+    params: SkillsGetRequestParams,
+) -> SkillsGetResult | ErrorData:
+    await anyio.lowlevel.checkpoint()
+    return skills_get_answer(served_skills, params.uri)
 
 
 async def _listen(
@@ -614,7 +697,11 @@ async def _listen(
 
 
 async def _discover_with_listen(
-    _context: ServerRequestContext[Any], _params: RequestParams | None, *, announces_tools: bool
+    _context: ServerRequestContext[Any],
+    _params: RequestParams | None,
+    *,
+    announces_tools: bool,
+    extensions: dict[str, dict[str, Any]] | None,
 ) -> DiscoverResult:
     """The SDK says every ``listChanged`` is true once listen is served; this front says so of the
     tool list alone, and only when it announces its offer."""
@@ -624,5 +711,6 @@ async def _discover_with_listen(
         capabilities=ServerCapabilities(
             tools=ToolsCapability(list_changed=announces_tools),
             resources=ResourcesCapability(subscribe=True, list_changed=False),
+            extensions=extensions,
         ),
     )
