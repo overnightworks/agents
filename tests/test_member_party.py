@@ -69,7 +69,9 @@ UNSOUND = [
         "audience outside present, in a partial",
     ),
     refusing(within_partial(audience=[ADA, ADA]), "a party twice in a partial"),
-    refusing(within_partial(present=[ADA, THE_MEMBER, BOB, OTHER_ISSUER]), "an issuer apart in a partial"),
+    refusing(
+        within_partial(present=[ADA, THE_MEMBER, BOB, OTHER_ISSUER]), "an issuer apart in a partial"
+    ),
     refusing(within_window(present=[ADA, ADA]), "a party twice in the present of a window"),
     refusing(within_window(present=[ADA, OTHER_ISSUER]), "two issuers in the present of a window"),
     refusing(within_view(audience=[ADA, ADA]), "a party twice in the audience of a view"),
