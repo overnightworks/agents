@@ -376,13 +376,13 @@ def test_an_accept_clears_the_invitation_and_keeps_the_epoch_calling_7() -> None
         pytest.param(entry(invitation=open_invitation(expires_at=now())), decline(), id="expired"),
     ],
 )
-def test_a_stale_decline_is_refused_calling_31(
+def test_a_stale_decline_is_refused_calling_30(
     book: BookEntry | None, arguments: DeclineInvitationArguments
 ) -> None:
     assert check_decline(book, arguments, now=now()) == DeclineInvitationRefusal.STALE_INVITATION
 
 
-def test_a_decline_ends_the_call_busy_and_keeps_the_epoch_calling_30() -> None:
+def test_a_decline_ends_the_call_busy_and_keeps_the_epoch_calling_30_31() -> None:
     book = entry(epoch=3, invitation=open_invitation())
 
     result = check_decline(book, decline(), now=now())
@@ -529,11 +529,11 @@ def test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5(refusal: Invite
     assert offer(book, facts, now=now()) == Offer(answer=refusal)
 
 
-def test_an_offer_is_available_for_a_call_that_would_stand_calling_4() -> None:
+def test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14() -> None:
     assert offer(None, call_facts(), now=now()) == Offer(answer=OfferState.AVAILABLE)
 
 
-def test_an_offer_is_inviting_with_the_end_for_the_viewers_own_open_invitation_calling_5() -> None:
+def test_an_offer_is_inviting_with_the_end_of_the_viewers_own_invitation_calling_5_14() -> None:
     book = entry(invitation=open_invitation())
 
     assert offer(book, call_facts(), now=now()) == Offer(
@@ -694,7 +694,7 @@ def test_a_refusal_maps_onto_the_controls_reason_many_to_one_calling_24(
     ],
     ids=lambda case: str(case),
 )
-def test_an_outcome_maps_onto_the_controls_outcome_calling_24(
+def test_an_outcome_maps_onto_the_controls_outcome_calling_14_24(
     outcome: CallOutcome, token: ControlOutcome
 ) -> None:
     assert control_outcome(outcome) is token

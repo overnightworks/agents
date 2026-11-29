@@ -83,6 +83,7 @@ def test_arguments_read_each_token_of_figures_set_back_from_their_json(
     ids=["unknown", "other-case", "upper-case", "snake-case", "empty", "number", "null"],
 )
 def test_arguments_with_a_token_outside_figures_set_are_refused(act: FigureAct, token: Any) -> None:
+    """CALLING-37, CALLING-50."""
     assert is_refused(act.arguments, act.wire(**{act.field: token}))
 
 

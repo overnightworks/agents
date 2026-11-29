@@ -629,6 +629,7 @@ def test_a_standing_whose_parent_place_is_malformed_is_refused(parent: dict[str,
 
 
 def test_a_parent_app_equals_the_same_address_written_in_another_normal_form() -> None:
+    """CALLING-28."""
     plain = Standing.model_validate_json(standing_json("active", parent=PARENT_JSON))
     spelled = Standing.model_validate_json(
         standing_json("active", parent=PARENT_JSON | {"app": "https://CALLS.example:443/mcp"})
@@ -655,6 +656,7 @@ def test_turn_state_arguments_without_an_outcome_state_that_turns_answer() -> No
 
 
 def test_turn_state_arguments_with_thinking_state_that_a_turn_is_running() -> None:
+    """CALLING-48."""
     wire = turn_state_wire(thinking=True)
 
     arguments = SetTurnStateArguments.model_validate_json(json.dumps(wire))
@@ -671,6 +673,7 @@ def test_turn_state_arguments_without_thinking_leave_the_key_out_of_the_dump() -
 
 
 def test_turn_state_arguments_with_thinking_and_an_outcome_are_refused() -> None:
+    """CALLING-33."""
     wire_text = json.dumps(turn_state_wire(thinking=True, stopped=next(iter(StopOutcome)).value))
 
     with pytest.raises(ValidationError):

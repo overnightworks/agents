@@ -124,6 +124,7 @@ def test_speak_arguments_with_keeps_queue_that_names_no_hold_or_is_no_boolean_ar
     ids=["unknown", "empty", "other-case", "number", "list"],
 )
 def test_speak_arguments_with_a_mood_outside_figures_set_are_refused(mood: object) -> None:
+    """CALLING-38."""
     wire_text = json.dumps(speak_wire(mood=mood))
 
     with pytest.raises(ValidationError):

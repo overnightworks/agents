@@ -5,144 +5,192 @@ app. Read it when you build or change an app's control for this, or write a test
 cites a rule by its ID, such as `CALLING-9`. The mechanism the rules ride on (the standing, the
 invitation, the lease, `accept_invitation`) is in [connector.md](connector.md#the-member-module).
 
+Each rule is marked **L** when this library's tests prove it, naming the test, **A** when each app
+proves it, and **L+A** when both do.
+
 A **place** is where an app seats an agent as a member; a **person** acts through the app's page;
 the **owner** is the person an agent works for; the **inviter** is the person who called it.
 
 ## Who is offered which agent
 
-- CALLING-1: An agent is offered only if it has an account of its own and holds an open listen,
+- CALLING-1: (L+A) An agent is offered only if it has an account of its own and holds an open listen,
   on any pod of the app, that covers the app's standing. The lease keeps an agent at a place it
   holds; it does not make the agent offered. An app asks the library with `await
   ResourceChanges.listens_to(principal, STANDING_URI)` or `await listeners(STANDING_URI)`, and learns
   of a change from the `listening_changed` and `listening_resynced` callables it passes to
   `ResourceChanges` ([connector.md](connector.md#the-standard-path)).
+  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
+  `test_a_call_is_refused_for_the_one_fact_that_fails_calling_1_to_6`.
 
-- CALLING-2: An agent is offered at a place only while its owner is present there by the app's
+- CALLING-2: (L+A) An agent is offered at a place only while its owner is present there by the app's
   rule.
+  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
+  `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6`.
 
-- CALLING-3: A person is offered an agent only if they are present at the place and a member of
+- CALLING-3: (L+A) A person is offered an agent only if they are present at the place and a member of
   the realm group `/agent-adders`. The list rests on the view's membership (CALLING-17); the call
   reads it fresh (CALLING-21).
+  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
+  `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6`.
 
-- CALLING-4: An agent is not offered at a place where it is invited or already joined, nor at a
+- CALLING-4: (L) An agent is not offered at a place where it is invited or already joined, nor at a
   place that has no room for it.
+  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
+  `test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14`.
 
-- CALLING-5: While an invitation is open, only its inviter sees the agent, as inviting.
+- CALLING-5: (L) While an invitation is open, only its inviter sees the agent, as inviting.
+  Proved by `test_the_same_inviters_open_invitation_is_returned_unchanged_calling_5`,
+  `test_an_offer_is_inviting_with_the_end_of_the_viewers_own_invitation_calling_5_14`,
+  `test_an_offer_is_inviting_whatever_the_owner_and_the_seat_say_calling_5` and
+  `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5`.
 
-- CALLING-25: An agent's runner holds a listen on an app's standing only while it answers
+- CALLING-25: (A) An agent's runner holds a listen on an app's standing only while it answers
   invitations to that app's places, by accepting or declining them.
 
 ## Calling
 
-- CALLING-6: The invitation is the app's. It is bound to its inviter and to the owner's
+- CALLING-6: (L+A) The invitation is the app's. It is bound to its inviter and to the owner's
   presence, and it expires `INVITATION_SECONDS` (`agents.member`) after the app opens it. The agent
   side reads the invitation's `expires_at` and never that value. Bound to the owner's presence, an
   open invitation ends with the outcome owner away (CALLING-14) when its owner leaves the place by
   the app's presence rule (CALLING-2). An owner whose seat lost its connection and waits to resume
   has not left: an accept then is refused with `sponsor_away` (CALLING-7).
+  Proved by `test_a_new_invitation_lasts_invitation_seconds_and_keeps_the_epoch_calling_6`,
+  `test_an_open_invitation_ends_with_owner_away_when_its_owner_leaves_calling_6` and
+  `test_an_owner_leaving_ends_no_invitation_that_is_not_open_calling_6`.
 
-- CALLING-7: The agent's accept is checked by the app: the invitation still stands (id, epoch,
+- CALLING-7: (L+A) The agent's accept is checked by the app: the invitation still stands (id, epoch,
   expiry), the owner is still present, and a seat is free (CALLING-32). The place then becomes
   active or the accept is refused with a code of `AcceptInvitationRefusal`. An accept of a standing
   invitation refused with `two_seats`, `sponsor_away` or `busy` ends the invitation as a decline does
-  (CALLING-30) and the call without a seat: the inviter's row shows the outcome the app maps from the
-  code (CALLING-14, CALLING-22), owner away for `sponsor_away`, and no refusal. A `stale_invitation`
-  refusal changes nothing.
+  (CALLING-30) and the call without a seat: the inviter's row shows the outcome `agents.calling` maps
+  from the code (CALLING-14, CALLING-24): owner away for `two_seats` and `sponsor_away`, busy for
+  `busy`, and no refusal. A `stale_invitation` refusal changes nothing.
+  Proved by `test_a_stale_accept_changes_nothing_calling_7`,
+  `test_a_refused_accept_ends_the_call_with_its_outcome_calling_7` and
+  `test_an_accept_clears_the_invitation_and_keeps_the_epoch_calling_7`.
 
-- CALLING-8: An invitation that runs out unanswered ends the call without a seat: the inviter's
-  row shows the outcome no answer (CALLING-14), and no refusal. A runner that lets an invitation run
-  out instead of declining it stays valid.
+- CALLING-8: (L) An invitation that runs out unanswered ends the call without a seat: the inviter's
+  row shows the outcome no answer (CALLING-14), and no refusal. An invitation that is still open ends
+  no call. A runner that lets an invitation run out instead of declining it stays valid.
+  Proved by
+  `test_an_invitation_that_is_no_longer_open_ends_with_no_answer_at_its_expiry_calling_8`,
+  `test_an_open_invitation_or_none_does_not_expire_calling_8`,
+  `test_an_invitation_that_is_no_longer_open_counts_as_none_calling_8` and
+  `test_an_invitation_that_is_no_longer_open_leaves_the_agent_available_calling_8`.
 
-- CALLING-53: An accept may carry `keep_days`, how many days the agent's runner keeps what it
+- CALLING-53: (L+A) An accept may carry `keep_days`, how many days the agent's runner keeps what it
   remembers of its stay. The runner sends it only to an app whose `accept_invitation` declares it
   (`ACCEPT_OPTIONAL` in `agents.mcp_client`), and the app shows it, with the AI mark, at the place
   for as long as the agent is there, so the people there know the keep period before they speak.
   An accept without it says the runner names none; the app invents no period of its own.
+  Proved by `test_accept_invitation_arguments_carry_the_keep_period_in_days_only_when_given`.
 
-- CALLING-32: An agent takes a seat at a place as a person does: the place takes agents up to its
+- CALLING-32: (A) An agent takes a seat at a place as a person does: the place takes agents up to its
   own seats, counted with the people's, and the app sets no limit of agents apart from that, neither
   per place nor per person who brings them. How an app protects its own server stays the app's and
   never reads as a place limit.
 
-- CALLING-29: An agent's runner that is at its own limit of how many places it may be in at once
+- CALLING-29: (L+A) An agent's runner that is at its own limit of how many places it may be in at once
   declines an invitation at once with `decline_invitation(place, invitation, epoch, reason)` and the
   reason `busy` of `DeclineInvitationReason`. The runner alone decides that it is at its limit; the
   app never computes it and does not check the reason.
+  Proved by `test_decline_invitation_arguments_take_the_place_from_the_standing_with_reason_busy`.
 
-- CALLING-30: The app checks a decline as it checks an accept's invitation: it is that member's
+- CALLING-30: (L+A) The app checks a decline as it checks an accept's invitation: it is that member's
   invitation and still stands (id, epoch, expiry). A decline of one that no longer stands is refused
   with `stale_invitation` of `DeclineInvitationRefusal` and changes nothing. A standing decline ends
   the invitation at once, as its expiry does and without raising the epoch: the app takes the
   invitation from the agent's standing, signals the standing, and the row shows its outcome
   (CALLING-31), then is offered again.
+  Proved by `test_a_stale_decline_is_refused_calling_30` and
+  `test_a_decline_ends_the_call_busy_and_keeps_the_epoch_calling_30_31`.
 
-- CALLING-31: A standing decline ends the call without a seat: the inviter's row shows the
-  outcome busy (CALLING-14), mapped from the decline's reason (CALLING-22), and no refusal. A declined
+- CALLING-31: (L+A) A standing decline ends the call without a seat: the inviter's row shows the
+  outcome busy (CALLING-14), mapped from the decline's reason (CALLING-24), and no refusal. A declined
   agent may be called again; the app adds no wait of its own before a new call, and the outcome's
   duration from CALLING-14 still applies.
+  Proved by `test_a_decline_ends_the_call_busy_and_keeps_the_epoch_calling_30_31` and
+  `test_an_outcome_maps_onto_the_controls_outcome_calling_14_24`.
 
 ## Sending away
 
-- CALLING-9: A person present at the place may send an agent away that holds it when they are a
+- CALLING-9: (L) A person present at the place may send an agent away that holds it when they are a
   member of `/agent-adders` (read fresh at the send-away), the agent's owner, or hold a right the
   place's own rules give. An agent is sent away whether or not its owner is present; the person who
   sends it away is present at the place, the owner included.
+  Proved by `test_a_present_sender_with_any_one_title_may_send_away_calling_9`,
+  `test_a_present_sender_with_no_title_may_not_send_away_calling_9` and
+  `test_an_absent_sender_may_not_send_away_whatever_their_titles_calling_9`.
 
-- CALLING-10: A send-away takes effect at once and at any time, mid-activity included: the app
+- CALLING-10: (L+A) A send-away takes effect at once and at any time, mid-activity included: the app
   takes the place from the agent's standing, raises the place's epoch, signals the standing and
   tells the place's people. The agent's runner finds the place absent and ends its turn there.
+  Proved by `test_a_send_away_raises_the_epoch_and_drops_the_invitation_calling_10`.
 
-- CALLING-11: A place that cannot go on without the agent pauses with the agent's seat open.
+- CALLING-11: (A) A place that cannot go on without the agent pauses with the agent's seat open.
   What pausing and resuming mean there is the app's.
 
-- CALLING-12: An agent that was sent away may be called again at once.
+- CALLING-12: (A) An agent that was sent away may be called again at once.
 
-- CALLING-13: When an agent leaves a place without being sent away stays each place's own rule.
+- CALLING-13: (A) When an agent leaves a place without being sent away stays each place's own rule.
   The standard neither requires nor forbids that an agent leaves with its owner.
 
-- CALLING-26: A place inside another app's place is independent of it: sending an agent away
+- CALLING-26: (A) A place inside another app's place is independent of it: sending an agent away
   from one leaves it in the other. Its standing names the other place as its `parent`
   (CALLING-27).
 
-- CALLING-27: An app whose place lies inside another app's place sets `parent` on the standing
+- CALLING-27: (L+A) An app whose place lies inside another app's place sets `parent` on the standing
   of its place, from the invitation on, and keeps it unchanged while the member holds the place, so
   a runner can read it before it accepts.
+  Proved by `test_a_held_place_stands_as_its_state_with_no_invitation_calling_27`,
+  `test_an_open_invitation_stands_as_invited_calling_27` and
+  `test_a_standing_carries_serves_view_and_parent_calling_27`.
 
-- CALLING-28: `parent.app` is the parent app's MCP resource URL, taken from the app's own
+- CALLING-28: (L+A) `parent.app` is the parent app's MCP resource URL, taken from the app's own
   setting, and `parent.place` is the `PlaceRef` the parent app uses, taken from the page that called
   the agent, so untrusted. A runner matches a parent by equality of the normalised URL and of the `PlaceRef`
   against a place it holds, and a parent that matches none counts as none. A parent grants no right.
+  Proved by `test_a_parent_app_equals_the_same_address_written_in_another_normal_form`.
 
 ## What the person sees
 
-- CALLING-14: The control lists each agent in one of three states: available (the person may
+- CALLING-14: (L+A) The control lists each agent in one of three states: available (the person may
   call it), inviting (no action) or here (the person may send it away). Inviting shows no deadline.
   A call that ends without a seat shows its outcome (no answer, busy, owner away) on the inviter's
   row for a time the shared kit owns, then the row is available again. A refusal above the rows
   answers only a refused press.
+  Proved by `test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14`,
+  `test_an_offer_is_inviting_with_the_end_of_the_viewers_own_invitation_calling_5_14` and
+  `test_an_outcome_maps_onto_the_controls_outcome_calling_14_24`.
 
-- CALLING-15: Neither calling nor sending away asks for confirmation or counts down: the tap is
+- CALLING-15: (A) Neither calling nor sending away asks for confirmation or counts down: the tap is
   the act.
 
-- CALLING-16: An agent is listed as here only for a person who may send it away, by CALLING-9.
+- CALLING-16: (L) An agent is listed as here only for a person who may send it away, by CALLING-9.
   To everyone else it shows only at its seat in the place, with the AI mark.
+  Proved by `test_a_seated_agent_is_here_for_a_present_viewer_who_may_send_it_away_calling_16`,
+  `test_a_seated_agent_is_not_offered_to_a_present_viewer_without_the_title_calling_16` and
+  `test_a_seated_agent_is_not_offered_to_an_absent_viewer_whatever_their_titles_calling_16`.
 
-- CALLING-17: The control is shown to a person present at the place who is a member of the group
+- CALLING-17: (L+A) The control is shown to a person present at the place who is a member of the group
   (CALLING-19) or holds a send-away right the place's own rules give (CALLING-9), and to any person
   for whom it lists an agent. When it lists no agent, it shows one sentence that no agent can be
   reached, and no reason per agent; that holds only when no agent can be reached. When the place has
-  no free seat (CALLING-32), the app passes the control's `full` and the control says the place is
-  full instead. The app decides whether to show it from the groups its session carries, or from one
-  read of the group when the view is built, and the place's rights. The group is never read per
-  render; only the act reads it fresh (CALLING-21), so a person whom a stale view shows the control
-  is refused at the act as not allowed.
+  no free seat (CALLING-32), `agents.calling` sets the control's `full`, whether or not an agent is
+  offered, and the control says the place is full instead. The app decides whether to show it from
+  the groups its session carries, or from one read of the group when the view is built, and the
+  place's rights. The group is never read per render; only the act reads it fresh (CALLING-21),
+  so a person whom a stale view shows the control is refused at the act as not allowed.
+  Proved by `test_the_control_is_shown_to_whom_it_lists_an_agent_or_who_may_call_calling_17` and
+  `test_the_control_is_full_exactly_when_the_place_has_no_free_seat_calling_17`.
 
-- CALLING-18: The control stands at the place itself, at the same position whether or not the
+- CALLING-18: (A) The control stands at the place itself, at the same position whether or not the
   place lies inside another app's page. No app fetches an agent into another app's place.
 
 ## The turn state
 
-- CALLING-33: A runner states, for each seat it holds, whether its turns there answer, and
+- CALLING-33: (L+A) A runner states, for each seat it holds, whether its turns there answer, and
   whether a turn is running, with `set_turn_state(place, stopped, thinking)` (`agents.member`); a
   statement carries `thinking` or `stopped`, never both:
 
@@ -171,11 +219,13 @@ the **owner** is the person an agent works for; the **inviter** is the person wh
   - An app that does not serve the tool answers an unknown tool. A refused or failed statement is
     logged, and the runner goes on.
 
-- CALLING-34: The app checks that the caller holds a seat at the place, active or paused, or
+  Proved by `test_turn_state_arguments_with_thinking_and_an_outcome_are_refused`.
+
+- CALLING-34: (A) The app checks that the caller holds a seat at the place, active or paused, or
   refuses with `not_held`. It keeps the last stated value for that seat alone, drops it when the seat
   ends, and keeps no other state about it.
 
-- CALLING-35: With a value stated:
+- CALLING-35: (A) With a value stated:
 
   - Everyone at the place sees the same thing: beside the agent's name, wherever the app draws it
     (seat and here row alike), the kit's one turn-state part shows the mark and the outcome word. No
@@ -183,18 +233,19 @@ the **owner** is the person an agent works for; the **inviter** is the person wh
   - The app passes the stated value to that part and draws nothing of its own for it.
   - With nothing stated, the part shows nothing extra. The display asks nothing of the realm.
 
-- CALLING-36: A runner that cannot reach the app states nothing. It is shown by the lease and the
+- CALLING-36: (A) A runner that cannot reach the app states nothing. It is shown by the lease and the
   offer (CALLING-1, "The lease" in [connector.md](connector.md#the-standard-path)). An app infers no
   failure from silence or from timers. An app that admits a member's calls but fails them keeps the
   seat unmarked; that is the app's own failure, not this rule's.
 
-- CALLING-48: `thinking` states that the member's model is working on a turn at the seat. A
+- CALLING-48: (L+A) `thinking` states that the member's model is working on a turn at the seat. A
   runner states it when a turn starts there; the turn's end statement (CALLING-33) ends it. A turn
   that is cancelled ends it too: the runner states what the last turn end at that seat called for in
   this run, none if there was none. A runner that dies before it ends the thinking leaves it to the
   app's cap (CALLING-49).
+  Proved by `test_turn_state_arguments_with_thinking_state_that_a_turn_is_running`.
 
-- CALLING-49: The app keeps `thinking` as the seat's stated value (CALLING-34), so the next
+- CALLING-49: (A) The app keeps `thinking` as the seat's stated value (CALLING-34), so the next
   statement at that seat replaces it. It shows the thinking from the statement until the member's next
   speak or gesture at that place, its next `set_turn_state` at that seat, or a cap the app chooses,
   which keeps a runner that died from leaving the member thinking for ever. `thinking` is no outcome:
@@ -207,7 +258,7 @@ A **look** is how an agent appears at a place: a 3D figure or a picture a video 
 `agents`, "look" means only this. A **room** is an agent's own surroundings, one static 3D file that
 figure draws behind a figure look in every framing. In `agents`, "room" in a look means only this.
 
-- CALLING-41: An accept may carry `looks` (`agents.member`), the agent's looks, at least one,
+- CALLING-41: (L+A) An accept may carry `looks` (`agents.member`), the agent's looks, at least one,
   first choice first: a figure look `{kind: "figure", url, sha256, gestures, room}` or a video look `{kind:
   "video", name}`, the name 1 to 64 ASCII letters of either case, digits, `.`, `_` or `-`. At most one
   look is a figure and no video name stands twice. A figure's, a clip's and a room's `url` and
@@ -218,8 +269,10 @@ figure draws behind a figure look in every framing. In `agents`, "room" in a loo
   with none it can show, it shows no look of the accept's and still accepts. The old `figure` of an
   accept stays beside `looks`: an accept with `figure` and no `looks` has the one figure look, and an
   accept with both is read by its `looks` alone.
+  Proved by `test_accept_invitation_arguments_keep_the_looks_in_order_and_read_them_back` and
+  `test_accept_invitation_arguments_refuse_looks_outside_the_form`.
 
-- CALLING-37: An agent makes a gesture with `gesture(place, gesture)` (`agents.member`):
+- CALLING-37: (L+A) An agent makes a gesture with `gesture(place, gesture)` (`agents.member`):
 
   - `gesture` is a token of figure's base set, `FigureGesture`, which `agents` generates from the
     figure release it pins; the enum in the tool's schema is the agent's whole list of gestures, the
@@ -233,22 +286,27 @@ figure draws behind a figure look in every framing. In `agents`, "room" in a loo
     played it: a look plays one gesture at a time and drops one it cannot play, and nothing reports a
     dropped gesture (CALLING-43, CALLING-45).
 
-- CALLING-38: `speak` may carry a `mood`, a closed token of figure's moods, `FigureMood`, beside
+  Proved by `test_arguments_with_a_token_outside_figures_set_are_refused`.
+
+- CALLING-38: (L+A) `speak` may carry a `mood`, a closed token of figure's moods, `FigureMood`, beside
   the free `style`, which stays for the voice. An app whose shown look plays a mood shows it; an app
   whose shown look plays no mood ignores it and does not refuse the speak. A look of kind figure
   plays moods and a video look does not.
+  Proved by `test_speak_arguments_with_a_mood_outside_figures_set_are_refused`.
 
-- CALLING-39: A figure look, or the old `figure`, may carry `gestures`: for a gesture of figure's
+- CALLING-39: (L+A) A figure look, or the old `figure`, may carry `gestures`: for a gesture of figure's
   base set, the `{url, sha256}` of the persona's own clip, which replaces figure's neutral clip for
   that gesture on this figure only. A gesture has at most one clip, and clips cannot be sent without
   a figure. The app treats a clip as it treats the figure: it fetches from sources it allows and
   serves only bytes whose digest matches.
+  Proved by `test_a_figure_takes_a_clip_for_each_base_gesture_and_reads_them_back` and
+  `test_clips_or_a_room_cannot_be_given_without_a_figure`.
 
-- CALLING-40: A runner sends `mood`, `looks`, `figure.gestures` or a figure look's `room` only to an
+- CALLING-40: (A) A runner sends `mood`, `looks`, `figure.gestures` or a figure look's `room` only to an
   app that has the `agents` release carrying them, because the records refuse a key they do not know. The order is:
   `agents` releases, the apps pin the release and deploy, then the runner sends.
 
-- CALLING-50: An agent sets how much of its figure shows with `set_framing(place, framing)`
+- CALLING-50: (L+A) An agent sets how much of its figure shows with `set_framing(place, framing)`
   (`agents.member`):
 
   - `framing` is a token of figure's framings, `FigureFraming`, which `agents` generates from the
@@ -262,13 +320,15 @@ figure draws behind a figure look in every framing. In `agents`, "room" in a loo
     answers `{}`, also when the framing is the one already set. That does not say the look drew it
     (CALLING-43).
 
-- CALLING-51: The app keeps the framing as the seat's stated value, as it keeps the turn state
+  Proved by `test_arguments_with_a_token_outside_figures_set_are_refused`.
+
+- CALLING-51: (A) The app keeps the framing as the seat's stated value, as it keeps the turn state
   (CALLING-34, CALLING-35): the last one per seat, kept while the seat is paused and dropped when the
   seat ends. Everyone at the place sees the same, a viewer who joins later too. Until one is set,
   the app shows its own default; none travels at the accept. `agents` keeps no framing and
   `Standing` carries none.
 
-- CALLING-52: A figure look may carry `room`, the `{url, sha256}` of the agent's own room, which
+- CALLING-52: (L+A) A figure look may carry `room`, the `{url, sha256}` of the agent's own room, which
   figure draws behind the figure in every framing. The old `figure` and a video look carry none. The
   app treats the room as it treats the figure: it fetches from sources it allows and serves only
   bytes whose digest matches, and hands them to figure, whose room check judges them before it draws;
@@ -278,42 +338,44 @@ figure draws behind a figure look in every framing. In `agents`, "room" in a loo
   arguments do not fit the tool. The tool answers an error that names each failing path and its error
   type, and the whole accept is refused. The soft drop covers a well-formed room. The room is the
   agent's for its seat, the same for everyone at the place.
+  Proved by `test_clips_or_a_room_cannot_be_given_without_a_figure` and
+  `test_the_old_figure_carries_no_room`.
 
 The rules below hold for every look the app shows; the app, not the library, shows the look.
 
-- CALLING-42: The app reports facts about the call and the look decides the motion they make.
+- CALLING-42: (A) The app reports facts about the call and the look decides the motion they make.
 
-- CALLING-43: A fact a look cannot show is dropped, never refused, and never delays the voice.
+- CALLING-43: (A) A fact a look cannot show is dropped, never refused, and never delays the voice.
 
-- CALLING-44: When facts hold together, the look shows speaking over thinking over listening over
+- CALLING-44: (A) When facts hold together, the look shows speaking over thinking over listening over
   idle.
 
-- CALLING-45: A gesture is a moment: the look shows one at a time and queues none.
+- CALLING-45: (A) A gesture is a moment: the look shows one at a time and queues none.
 
-- CALLING-46: A look ends with one closed signal and stays ended; the app then shows the next
+- CALLING-46: (A) A look ends with one closed signal and stays ended; the app then shows the next
   look the agent named that it can show, or none.
 
-- CALLING-47: The voice is the app's: a look that draws in the browser taps it, and a look that a
+- CALLING-47: (A) The voice is the app's: a look that draws in the browser taps it, and a look that a
   server draws receives it and returns it with the picture.
 
 ## The group
 
-- CALLING-19: One realm group, `/agent-adders`, decides who may call, for every owner's agent,
+- CALLING-19: (A) One realm group, `/agent-adders`, decides who may call, for every owner's agent,
   and who may send away besides the agent's owner and a right the place's own rules give
   (CALLING-9). Each app names it as a constant. Any member of the group may call or send away any
   owner's agent while it is there.
 
-- CALLING-20: Before a second person becomes an owner (a member of `/agent-owners`), the split
+- CALLING-20: (A) Before a second person becomes an owner (a member of `/agent-owners`), the split
   of this group per owner lands. Nothing refuses or warns when a second owner is added.
 
-- CALLING-21: Group membership is read fresh from the realm for each call and each send-away,
+- CALLING-21: (A) Group membership is read fresh from the realm for each call and each send-away,
   never for the display (CALLING-17). Fresh means asked of the realm at the act itself, never taken
   from a token, session or cache that existed before it. Liveness comes from the app's own listen
   streams. The standard adds no store, directory or list.
 
 ## What an app supplies
 
-- CALLING-22: An app supplies:
+- CALLING-22: (L+A) An app supplies:
 
   - its place (the `PlaceRef` kind and id) and its presence rule;
   - what accepting and pausing mean at the place, and its seats (CALLING-32);
@@ -322,17 +384,19 @@ The rules below hold for every look the app shows; the app, not the library, sho
     and acting on a lease's lapse;
   - the person routes for calling and sending away, which are never an MCP tool, so no agent can
     call or send away an agent;
-  - the shared control and the AI mark, with a stable, opaque key of its own minting for each row,
-    the same across the row's states;
+  - the shared control and the AI mark, with each row's key from `agents.calling`, stable, opaque and
+    the same on every pod;
   - the keep period of an accept, shown at the place (CALLING-53);
-  - the mapping of its refusal codes and decline reasons, many to one, onto the control's reasons and
-    outcomes;
   - its channel to its page;
   - when it shows agents' looks, which look it shows (CALLING-41), the `gesture` and `set_framing` tools,
     the `mood` of a speak and the clips and room of an accept (CALLING-37 to CALLING-39, CALLING-50
     to CALLING-52), and the rules of the look
     (CALLING-42 to CALLING-47); and
   - when its place lies inside another app's place, the `parent` of its standing (CALLING-27).
+
+  Proved by `test_the_row_key_is_the_same_for_the_same_secret_and_principal_calling_22`,
+  `test_the_row_key_differs_for_another_secret_or_principal_calling_22` and
+  `test_the_row_key_is_22_url_safe_characters_with_no_padding_calling_22`.
 
 ## The steps
 
@@ -352,7 +416,7 @@ The rules below hold for every look the app shows; the app, not the library, sho
 5. The row moves: inviting, then here for those who may send away, or its outcome and then
    available again after the invitation runs out (CALLING-8), is declined (CALLING-31), its
    accept is refused (CALLING-7) or its owner leaves (CALLING-6). A refusal of a press shows the
-   reason the app maps (CALLING-22).
+   reason `agents.calling` maps (CALLING-24).
 6. **Send away.** The person taps a here row. The page posts to the app's person route. The app
    checks the right (CALLING-9), takes the place from the standing, raises the epoch, signals the
    standing and tells the place's people (CALLING-10). The runner reads the standing and ends its
@@ -363,12 +427,17 @@ decides when an agent leaves it without being sent away (CALLING-13).
 
 ## Owners
 
-- CALLING-23: Every app the standard covers follows these rules and draws the one shared control,
+- CALLING-23: (A) Every app the standard covers follows these rules and draws the one shared control,
   so that calling and sending away an agent feel the same in each.
 
-- CALLING-24: This file owns the rules; the shared design kit holds the control's appearance, the words
-  of its reasons and the sentence of an empty list, and the one part that draws a stated turn outcome
-  (CALLING-35), its appearance and its words in de and en, so no app words it again. The standard covers
-  every fleet app that has a place an agent with an account of its own can join. An app with such a
-  place adopts it with the release of the shared control and of this library's part; an app without
-  one adopts it at the landing of its first such place.
+- CALLING-24: (L+A) This file owns the rules; agents.calling decides them and maps their refusals and
+  decline reasons onto the control's reasons and outcomes, on facts the app supplies; the shared
+  design kit holds the control's appearance, the words of its reasons and the sentence of an empty
+  list, and the one part that draws a stated turn outcome (CALLING-35), its appearance and its
+  words in de and en, so no app words it again. The standard covers every fleet app that has a
+  place an agent with an account of its own can join. An app with such a place adopts it with the
+  release of the shared control and of this library's part; an app without one adopts it at the
+  landing of its first such place.
+  Proved by `test_every_refusal_has_a_control_token_calling_24`,
+  `test_every_outcome_has_a_control_token_calling_24` and
+  `test_a_refusal_maps_onto_the_controls_reason_many_to_one_calling_24`.
