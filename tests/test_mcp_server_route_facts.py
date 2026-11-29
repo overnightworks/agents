@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from agents.tools import FillKind, ToolEffect, ToolFacts, ToolKind
+import pytest
+from pydantic import ValidationError
+
+from agents.tools import FillKind, ToolEffect, ToolFacts, ToolKind, read_decision
 from tests.support.route_registration import Registration, application, generated, refused
 
 MOVE_FACTS = ToolFacts(
@@ -47,3 +50,8 @@ def test_a_route_mark_whose_facts_name_an_argument_the_route_lacks_is_refused() 
     lacking = MOVE_FACTS.model_copy(update={"place_argument": "room"})
 
     assert "POST /tables/{table}/moves" in str(refused(application(moves(lacking))))
+
+
+def test_a_hand_written_mark_whose_facts_are_null_is_refused() -> None:
+    with pytest.raises(ValidationError):
+        read_decision({"name": "move_card", "effect": "side_effecting", "facts": None})

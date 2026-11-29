@@ -17,7 +17,7 @@ from agents.mcp_server import (
     route_tools,
 )
 from agents.mcp_wire import MCP_ENDPOINT_PATH
-from agents.tools import Principal, ToolEffect, agent_tool, not_an_agent_tool
+from agents.tools import Principal, ToolEffect
 from tests.support.mcp_server_support import routing_headers, rpc_body, served_app
 from tests.support.route_registration import Registration, application, generated, nothing, refused
 
@@ -185,7 +185,6 @@ async def aliased_route(draft: Aliased) -> Any:
         {"name": "a", "effect": ["read_only"]},
         {"name": 3, "effect": "read_only"},
         {"name": "a", "effect": "read_only", "extra": 1},
-        {"name": "a", "effect": "read_only", "facts": None},
     ],
     ids=[
         "string",
@@ -196,7 +195,6 @@ async def aliased_route(draft: Aliased) -> Any:
         "unhashable effect",
         "name",
         "extra key",
-        "null facts",
     ],
 )
 def test_a_hand_written_mark_that_agent_tool_does_not_return_is_refused(mark: Any) -> None:
