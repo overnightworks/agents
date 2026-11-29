@@ -2,7 +2,6 @@
 
 import json
 from collections.abc import Callable
-from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
@@ -18,8 +17,9 @@ from agents.mcp_server import (
     route_tools,
 )
 from agents.mcp_wire import MCP_ENDPOINT_PATH
-from agents.tools import Principal, ToolEffect, agent_tool, not_an_agent_tool
+from agents.tools import Principal, ToolEffect
 from tests.support.mcp_server_support import routing_headers, rpc_body, served_app
+from tests.support.route_registration import Registration, application, generated, nothing, refused
 
 type Mark = tuple[str, str]
 
@@ -50,55 +50,6 @@ class Aliased(BaseModel):
 
 class Extra(BaseModel):
     q: str
-
-
-async def nothing() -> dict[str, str]:
-    return {}
-
-
-@dataclass(frozen=True)
-class Registration:
-    method: str
-    path: str
-    endpoint: Callable[..., Any] = nothing
-    tool: str | None = None
-    excluded: str | None = None
-    effect: ToolEffect = ToolEffect.READ_ONLY
-    description: str | None = "Does the thing."
-    extra: dict[str, Any] = field(default_factory=dict)
-    document: dict[str, Any] = field(default_factory=dict)
-
-
-def application(*registrations: Registration) -> FastAPI:
-    app = FastAPI()
-    for registration in registrations:
-        mark = (
-            agent_tool(name=registration.tool, effect=registration.effect)
-            if registration.tool
-            else None
-        )
-        exclusion = (
-            not_an_agent_tool(reason=registration.excluded) if registration.excluded else None
-        )
-        app.add_api_route(
-            registration.path,
-            registration.endpoint,
-            methods=[registration.method],
-            openapi_extra={**(mark or {}), **(exclusion or {}), **registration.document},
-            description=registration.description,
-            **registration.extra,
-        )
-    return app
-
-
-def generated(app: FastAPI) -> Any:
-    return route_tools(app.openapi(), app, mark_route=lambda method, template: (method, template))
-
-
-def refused(app: FastAPI) -> RouteProfileError:
-    with pytest.raises(RouteProfileError) as raised:
-        generated(app)
-    return raised.value
 
 
 async def named(name: str) -> dict[str, str]:

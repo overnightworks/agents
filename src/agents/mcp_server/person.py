@@ -104,6 +104,7 @@ from agents.mcp_server.skills import (
 from agents.mcp_wire import (
     JSON_MEDIA_TYPE,
     PROTOCOL_VERSION,
+    TOOL_FACTS_META_KEY,
     carries_signature_of,
     read_strict_json,
 )
@@ -165,13 +166,17 @@ _CURRENT_REQUEST: Final[ContextVar[PersonRequest]] = ContextVar("agents_person_r
 
 
 def _listed(declaration: ToolDeclaration) -> Tool:
-    """The listed tool; ``readOnlyHint`` is carried only on a read-only one, else absent."""
+    """The listed tool; ``readOnlyHint`` is carried only on a read-only one, and the facts only on a
+    tool that declares them, else absent."""
     read_only = declaration.effect is ToolEffect.READ_ONLY
     return Tool(
         name=declaration.name,
         description=declaration.description,
         input_schema=declaration.parameters,
         annotations=ToolAnnotations(read_only_hint=True) if read_only else None,
+        _meta=None
+        if declaration.facts is None
+        else {TOOL_FACTS_META_KEY: declaration.facts.model_dump(mode="json")},
     )
 
 

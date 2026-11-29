@@ -174,8 +174,11 @@ section; tools and MCP handlers are ports. Nothing defaults; a malformed value f
 
 - *An app holds its own gateway key.* The key has its own budget, sits in a file the configuration
   names, is read per turn and is written to no log record.
-- *The app owns its tools and their effects.* A tool's effect class defaults to side-effecting and
-  never reaches a model; the person front shows MCP clients only `readOnlyHint`.
+- *The app owns its tools and declares what each one is.* A tool's effect class defaults to
+  side-effecting and never reaches a model; the person front shows MCP clients `readOnlyHint` and
+  the tool's facts in its `_meta`: its kind, its place argument, the arguments a runner must fill
+  and whether it keeps or publishes. The facts name the arguments the app declares for a runner to
+  fill; the library provides the reading of a tool's closed arguments from its schema.
 - *A person is known to the gateway only as a fingerprint* of issuer and subject.
 - *The person front trusts the host's gate.* It carries no credential check of its own and
   withholds any answer that carries the request's own bearer.

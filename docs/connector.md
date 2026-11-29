@@ -249,6 +249,40 @@ to side-effecting, because a tool nobody classified must be assumed to change st
 `test_the_request_carries_only_model_messages_user_stream_options_and_tools_without_the_effect` in
 `tests/test_backend_gateway_tools.py`.
 
+**Tool facts.** A declaration may carry `facts: ToolFacts | None`, which says what the tool is; a
+tool without facts lists no facts key, and its calls are the same. `ToolFacts` holds:
+
+- `kind`, a `ToolKind`: `at_place` acts at and answers about the place its `place_argument` names;
+  `enters_place` takes the member to a place it does not hold and carries no free content;
+  `from_arguments` answers from this call's arguments alone; `reads_stored` shows stored items or
+  the member's stored state across places;
+- `place_argument` and `place_kind`: the argument that holds the place and that place's kind;
+- `filled`: the argument a runner must fill for each `FillKind` (`retry_key`, `view_revision`) and
+  hide from its model. This release only carries the fact: `GatewayBackend` still sends a tool's
+  complete parameters, the filled arguments included;
+- `keeps` and `publishes`: whether the tool keeps free content of the call, and whether it
+  publishes.
+
+A declaration is refused when its facts name a place or filled argument its schema lacks, when an
+`at_place` or `enters_place` tool has no place argument, and when an `enters_place` tool keeps or
+publishes. Proved by `tests/test_tools_facts.py`.
+
+`closed_arguments(parameters)` and `is_closed(declaration)` are the one reading of which arguments
+carry no free content. An argument is closed when its schema is an enumeration, a boolean or an
+integer bounded on both sides and it holds at most `CLOSED_VALUES_MAX` (256) values, so it carries
+at most 8 bits. The place argument and the filled arguments count as closed. A tool is closed when
+its facts say that it neither keeps nor publishes, its root schema forbids every argument it does
+not declare (`additionalProperties: false`, no `patternProperties`, no `$ref`) and every declared
+argument is closed. A tool without facts has stated neither, so it is not closed. A declared
+argument is one named by the root `properties` or by an `anyOf`, `oneOf` or `allOf` alternative,
+and one open schema of a name opens that argument. The member client reads the alternatives of a
+tool's schema the same way when it decides which arguments a tool declares.
+`route_tools` and a strict record already forbid further arguments. Proved by
+`test_a_tool_is_closed_by_what_its_facts_and_schema_say`.
+
+A new field of `ToolFacts`, a new `ToolKind` or a new `FillKind` waits for the runner's release
+(see "How the member wire grows").
+
 `HandTool` is a declaration with the async handler `(Principal, JsonObject) -> ToolOutcome` that
 serves it in the app's own process; `ToolOutcome` is `content`, `is_error`, `image`, which is
 `None` unless the tool lets the agent see, and `loads`, the deferred tools the answer loads (none
@@ -737,7 +771,11 @@ tool, or with `offered_tools` only the tools of the moment ([the tools of the
 moment](#the-standard-path)), in declaration order, because rights are the route's, each with
 `annotations.readOnlyHint` true for a `READ_ONLY` tool and absent otherwise
 (`test_tools_list_shows_every_tool_with_the_read_only_hint_only_on_a_read_only_one` and
-`test_tools_list_answers_only_the_offered_tools_in_declaration_order_per_member`).
+`test_tools_list_answers_only_the_offered_tools_in_declaration_order_per_member`). A tool that
+declares facts lists them in its `_meta` under `agents.mcp_wire.TOOL_FACTS_META_KEY`, the
+library's own key prefix `io.github.overnightworks.agents/` followed by `facts`; a tool without
+facts has no such key, and a client that does not know it ignores it
+(`test_the_facts_a_tool_lists_are_the_facts_it_is_declared_with`).
 The SDK answers the rest of the protocol (`Mcp-Method` mismatch `-32020`, missing `_meta` `-32602`,
 unknown method 404): `test_the_sdk_ladder_answers_a_malformed_request_with_its_standard_error`.
 
@@ -765,7 +803,9 @@ the app's protocol revision and yields a `MemberSession`:
 - reads: `read_standing`, `read_place`, `read_view` (`None` for a place the app shows the member no
   more) and `read_discovery` (the app's instructions and whether it declares skills; no request);
 - tools: `declared_tools`, which refuses a listing with a declaration that fails validation or a
-  name given twice as `UnusableAnswer(invalid_answer)` and keeps nothing from it, `kept_tools`,
+  name given twice as `UnusableAnswer(invalid_answer)` and keeps nothing from it, and returns each
+  tool's facts as listed, or `None` for a tool that lists none (facts that fail validation are such
+  a declaration, so the whole listing fails; see "How the member wire grows"), `kept_tools`,
   `tools_notices` and `invoke(name, arguments)`, whose
   `ToolOutcome` holds the one picture an app answers with, its representation free of any byte. A
   name the app never declared is no outcome: `invoke` raises `StatusFailure` with status 400. A
@@ -963,7 +1003,10 @@ runner knows (as `act` does for a line's text) is a change. A union of two or mo
 resource record is told apart by a required tag, never by which keys are present, and a new
 variant is a change. A runner on a release before the function, or one that parses with the
 default, refuses every key it does not know, so until the deployed runner reads through the
-function a change and an added field alike wait for the runner's release.
+function a change and an added field alike wait for the runner's release. The facts in a tool's
+`_meta` are read strictly, so a fact, kind or fill kind the runner's release does not know makes
+`declared_tools` refuse the whole listing and waits for that release too; a runner that does not
+know the facts key at all ignores it.
 Proved by `tests/test_member_wire_evolution.py`, `tests/test_mcp_server_resources.py` and
 `tests/scripts/test_member_tool_wire_diff.py`.
 
@@ -1640,7 +1683,9 @@ Proved by `tests/test_member.py` (among them
 A host turns the routes of its FastAPI app into person-front tools. `tools.agent_tool(name=…,
 effect=…)` is the mark and `tools.not_an_agent_tool(reason=…)` the exclusion, each passed as a
 route's `openapi_extra` and each stored under the one extension key `x-agent-tool`, so a route
-holds only one. The client imports no FastAPI.
+holds only one. A mark may carry `facts=`, which become its tool's facts; facts that fail
+validation against the route's arguments are refused with the others of the profile
+(`test_a_route_mark_with_facts_gives_its_tool_those_facts`). The client imports no FastAPI.
 
 **The rule.** Every operation of the document is decided: marked, or excluded with its reason. A
 route becomes a tool only through its own mark; an exclusion yields no tool and no mark.

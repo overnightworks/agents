@@ -34,7 +34,14 @@ from agents.member import (
     Spoken,
     StandingState,
 )
-from agents.tools import JsonObject, ToolDeclaration, ToolEffect, ToolOutcome, tool_parameters
+from agents.tools import (
+    JsonObject,
+    ToolDeclaration,
+    ToolEffect,
+    ToolFacts,
+    ToolOutcome,
+    tool_parameters,
+)
 from tests.support.mcp_server_support import MemberApp, a_member, a_standing
 from tests.support.scripted_gate import GateReply, ScriptedGate
 
@@ -110,14 +117,16 @@ class MemberTools:
 
     ``undeclared`` names the arguments the app's tools do not declare, as an app that predates
     them, by path: ``looks[].room`` is the ``room`` of each entry of ``looks``. ``withheld`` is the
-    tools the app does not serve. ``outcomes`` is the answer to each next call of a tool, in order,
-    where the tool does not answer success; ``calls`` is each call as the wire carried it.
+    tools the app does not serve. ``facts`` is the facts each named tool declares; ``outcomes`` is
+    the answer to each next call of a tool, in order, where the tool does not answer success;
+    ``calls`` is each call as the wire carried it.
     """
 
     undeclared: frozenset[str] = frozenset()
     withheld: frozenset[str] = frozenset()
     outcomes: dict[str, list[ToolOutcome]] = field(default_factory=dict[str, list[ToolOutcome]])
     calls: list[tuple[str, JsonObject]] = field(default_factory=list[tuple[str, JsonObject]])
+    facts: dict[str, ToolFacts] = field(default_factory=dict[str, ToolFacts])
 
     def served(self) -> list[PersonTool]:
         return [
@@ -144,6 +153,7 @@ class MemberTools:
             description=f"The member tool {name}.",
             parameters=parameters,
             effect=ToolEffect.SIDE_EFFECTING,
+            facts=self.facts.get(name),
         )
 
     def _handler(self, name: str) -> Any:

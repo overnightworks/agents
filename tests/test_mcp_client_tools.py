@@ -14,9 +14,10 @@ from pydantic import SecretStr
 
 from agents.mcp_client import MemberSession
 from agents.mcp_server import ResourceChanges
+from agents.mcp_wire import TOOL_FACTS_META_KEY
 from agents.member import MEMBER_TOOL_ARGUMENTS, SPEAK_TOOL
 from agents.member_outcomes import INVALID_ANSWER_CODE, StatusFailure, UnusableAnswer
-from agents.tools import ToolEffect, ToolOutcome
+from agents.tools import FillKind, ToolEffect, ToolFacts, ToolKind, ToolOutcome
 from agents.turn import TOOL_IMAGE_MEDIA_TYPE
 from tests.support import member_session_support
 from tests.support.mcp_server_support import MemberApp, ToolOffer
@@ -34,8 +35,8 @@ changes = member_session_support.changes
 
 
 @pytest.fixture
-def tools() -> MemberTools:
-    return MemberTools()
+def tools(request: pytest.FixtureRequest) -> MemberTools:
+    return MemberTools(**getattr(request, "param", {}))
 
 
 @pytest.fixture
@@ -55,6 +56,26 @@ async def test_the_declared_tools_are_the_ones_the_app_lists(
         declared = await session.declared_tools()
 
     assert {each.name for each in declared} == set(MEMBER_TOOL_ARGUMENTS)
+
+
+SPEAK_FACTS = ToolFacts(
+    kind=ToolKind.AT_PLACE,
+    place_argument="place",
+    place_kind="call",
+    filled={FillKind.RETRY_KEY: "told_changes"},
+    keeps=True,
+    publishes=True,
+)
+
+
+@pytest.mark.parametrize("tools", [{"facts": {SPEAK_TOOL: SPEAK_FACTS}}], indirect=True)
+async def test_the_facts_a_tool_lists_are_the_facts_it_is_declared_with(
+    gate: ScriptedGate, bearer: SecretStr
+) -> None:
+    async with opened(gate, bearer) as session:
+        declared = await session.declared_tools()
+
+    assert {each.name: each.facts for each in declared if each.facts} == {SPEAK_TOOL: SPEAK_FACTS}
 
 
 async def test_a_tool_marked_read_only_is_declared_read_only(
@@ -101,6 +122,28 @@ async def test_a_listing_that_names_a_tool_twice_is_an_unusable_answer(
         await reply.result(ListToolsResult(tools=[tool, tool]))
 
     gate.script(LIST_TOOLS, lists_one_tool_twice)
+
+    async with opened(gate, bearer) as session:
+        with pytest.raises(UnusableAnswer) as failure:
+            await session.declared_tools()
+
+    assert failure.value.code == INVALID_ANSWER_CODE
+
+
+async def test_a_listing_whose_facts_name_an_argument_the_schema_lacks_is_an_unusable_answer(
+    gate: ScriptedGate, bearer: SecretStr
+) -> None:
+    async def lists_facts_naming_a_missing_argument(reply: GateReply) -> None:
+        facts = ToolFacts(kind=ToolKind.AT_PLACE, place_argument="place").model_dump(mode="json")
+        tool = Tool(
+            name="peek",
+            description="peek",
+            input_schema={"type": "object"},
+            _meta={TOOL_FACTS_META_KEY: facts},
+        )
+        await reply.result(ListToolsResult(tools=[tool]))
+
+    gate.script(LIST_TOOLS, lists_facts_naming_a_missing_argument)
 
     async with opened(gate, bearer) as session:
         with pytest.raises(UnusableAnswer) as failure:
