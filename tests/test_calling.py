@@ -724,7 +724,10 @@ def test_an_outcome_maps_onto_the_controls_outcome_calling_14_24(
 def test_the_row_key_is_the_same_for_the_same_secret_and_principal_calling_22(
     principal: str,
 ) -> None:
-    assert row_key(b"secret-1", principal) == row_key(b"secret-1", principal)
+    first_key = row_key(b"secret-1", principal)
+    second_key = row_key(b"secret-1", principal)
+
+    assert first_key == second_key
 
 
 @pytest.mark.parametrize(
