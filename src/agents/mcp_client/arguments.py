@@ -6,7 +6,7 @@ from typing import Final
 
 from pydantic import JsonValue
 
-from agents.tools import JsonObject, schema_alternatives
+from agents.tools import JsonObject, declared_arguments, schema_alternatives
 
 ACCEPT_OPTIONAL: Final = frozenset({"figure", "voices", "looks", "looks[].room"})
 """An argument is named by its path: ``looks[].room`` is the ``room`` of each entry of ``looks``."""
@@ -34,7 +34,7 @@ def _property_schemas(schema: JsonValue) -> tuple[JsonObject, ...]:
 
 def declares(schema: JsonValue, argument: str) -> bool:
     """Whether the tool's declared ``schema`` names ``argument`` at its top level."""
-    return any(argument in properties for properties in _property_schemas(schema))
+    return isinstance(schema, dict) and argument in declared_arguments(schema)
 
 
 def split_undeclared(
