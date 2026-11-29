@@ -674,7 +674,7 @@ every request, before it reads the body. Its failure propagates to the host: no 
 front writes no answer, because a front reached without the gate's admission is a host defect. A
 result that is neither a `Principal` nor a `Caller` of one raises `TypeError` the same way. Proved by
 `test_a_resolver_failure_reaches_the_host_before_the_origin_check_and_the_body` and
-`test_a_resolver_result_that_is_not_a_principal_reaches_the_host_before_the_body`.
+`test_a_resolver_result_that_is_not_a_person_reaches_the_host_before_the_body`.
 
 A tool is `PersonTool(declaration, handler)`; the handler is
 `PersonToolHandler = Callable[[PersonRequest, JsonObject], Awaitable[ToolOutcome]]`, and
