@@ -1,8 +1,0 @@
-claim_id = "1ed19b6d20db40f5956aff8905e6bb42"
-agent = "Claude 6555900f-92b4-453c-a98b-4b0e78db2ee6"
-role = "builder"
-base = "5ddca4ea06f0a9e8eda99a98a09e0b2e83b69f06"
-branch = "claude/issue-1213-front-skills"
-scope = [".aco/ahead-of-caller.toml", "docs/ARCHITECTURE.md", "docs/connector.md", "src/agents/agent_file.py", "src/agents/front_matter.py", "src/agents/mcp_server/asgi.py", "src/agents/mcp_server/person.py", "src/agents/mcp_server/resources.py", "src/agents/mcp_server/skills.py", "src/agents/skills.py", "tests/support/mcp_server_support.py", "tests/support/skill_support.py", "tests/test_mcp_server_resources.py", "tests/test_mcp_server_skills.py", "tests/test_skills.py"]
-opened_commit = "4ea2ebbe765711a3a88638cff9aa95fda88f5ef7"
-whole_reason = "The front's skills and the app-side reader are one wire's two ends, and the round trip that proves them needs both; split, the front would ship without the reader that loads what it serves."
