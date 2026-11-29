@@ -493,9 +493,7 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="yaml-alias",
         ),
         pytest.param(
-            skill_markdown(
-                front_matter="name: notes-help\ndescription: d\nx: {a: &a [1], b: *a}"
-            ),
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nx: {a: &a [1], b: *a}"),
             "x",
             id="yaml-alias-inside-one-field",
         ),
@@ -505,7 +503,9 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="a-value-that-is-not-plain-json",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\n? !!binary bGltaXQ=\n: 1"),
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\n? !!binary bGltaXQ=\n: 1"
+            ),
             "limit",
             id="a-key-that-is-bytes",
         ),

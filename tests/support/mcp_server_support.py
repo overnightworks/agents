@@ -20,13 +20,13 @@ from mcp_types import (
     CLIENT_CAPABILITIES_META_KEY,
     PROTOCOL_VERSION_META_KEY,
     Request,
-    RequestParams,
 )
 from starlette.applications import Starlette
 from starlette.routing import Route
 from starlette.types import ASGIApp
 
 from agents.mcp_server import McpPersonFront, PersonRequest, PersonTool
+from agents.mcp_server.skills import SkillsListRequestParams
 from agents.mcp_wire import MCP_ENDPOINT_PATH, PROTOCOL_VERSION
 from agents.member import (
     Invitation,
@@ -40,11 +40,12 @@ from agents.member import (
     place_view_uri,
     place_window_uri,
 )
-from agents.skills import SKILLS_LIST_METHOD, SkillsListParams
+from agents.skills import SKILLS_LIST_METHOD
 from agents.tools import Principal, ToolDeclaration, ToolEffect, ToolOutcome
 from agents.turn import JsonObject
 
 ISSUER = "https://issuer.test"
+UNKNOWN_RESOURCE = "Unknown resource"
 
 type Headers = list[tuple[bytes, bytes]]
 
@@ -286,6 +287,11 @@ async def post(
     return await drive(front, member_scope(member, body), body, sent)
 
 
+def answered(front: McpPersonFront, member: Principal, method: str, **params: Any) -> Any:
+    """The reply the front gives ``member``'s request, driven to its end."""
+    return asyncio.run(exchange(front, member, method, **params))
+
+
 async def exchange(front: McpPersonFront, member: Principal, method: str, **params: Any) -> Any:
     """The whole JSON-RPC message the front answered, through real scopes."""
     async with front.running():
@@ -302,15 +308,11 @@ def served_app(front: McpPersonFront, gate: ASGIApp | None = None) -> Starlette:
     )
 
 
-class _ListParams(RequestParams, SkillsListParams):
-    pass
-
-
-class SkillsListRequest(Request[_ListParams, Literal["skills/list"]]):
+class SkillsListRequest(Request[SkillsListRequestParams, Literal["skills/list"]]):
     """``skills/list`` as the SDK's session sends a request it has no method for."""
 
     method: Literal["skills/list"] = SKILLS_LIST_METHOD
-    params: _ListParams = _ListParams()
+    params: SkillsListRequestParams = SkillsListRequestParams()
 
 
 @asynccontextmanager

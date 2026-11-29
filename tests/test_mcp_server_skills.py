@@ -13,7 +13,6 @@ from pydantic import SecretStr
 from agents.mcp_client.session import open_member_session
 from agents.mcp_server import McpPersonFront, ResourceChanges
 from agents.skills import (
-    SKILL_MEDIA_TYPE,
     SKILLS_EXTENSION,
     Skill,
     SkillFile,
@@ -27,10 +26,12 @@ from tests.support import listen_support
 from tests.support.log_lines import LogLines, log_lines
 from tests.support.mcp_person_support import post
 from tests.support.mcp_server_support import (
+    UNKNOWN_RESOURCE,
     MemberApp,
     SkillsListRequest,
     ToolOffer,
     a_person_tool,
+    answered,
     exchange,
     rpc_body,
     sdk_client,
@@ -51,7 +52,6 @@ served = listen_support.served
 
 log_lines = log_lines
 
-_UNKNOWN_RESOURCE = "Unknown resource"
 _SERVED_TOOL = "read_note"
 _URL = "http://notes.internal/mcp"
 _TOKEN = "head.payload.sigOfTheRequest"
@@ -65,10 +65,6 @@ def notes(tmp_path: Path) -> SkillFile:
 @pytest.fixture
 def front(notes: SkillFile, alice: Principal) -> McpPersonFront:
     return McpPersonFront([a_person_tool()], resolve_person=lambda _scope: alice, skills=[notes])
-
-
-def answered(front: McpPersonFront, member: Principal, method: str, **params: Any) -> Any:
-    return asyncio.run(exchange(front, member, method, **params))
 
 
 def test_the_sdk_client_lists_the_skills_the_front_serves(
@@ -193,7 +189,7 @@ def test_the_skill_file_is_read_as_markdown_with_or_without_a_resources_port(
     result = answered(front, alice, "resources/read", uri=notes.entry.uri)["result"]
 
     [content] = result["contents"]
-    assert (content["uri"], content["mimeType"]) == (notes.entry.uri, SKILL_MEDIA_TYPE)
+    assert (content["uri"], content["mimeType"]) == (notes.entry.uri, "text/markdown")
     assert content["text"].encode() == notes.content
     assert (result["ttlMs"], result["cacheScope"]) == (0, "private")
 
@@ -205,7 +201,7 @@ def test_a_front_with_skills_and_no_port_lists_no_resource_and_refuses_an_unknow
     unknown = answered(front, alice, "resources/read", uri="member://nothing")
 
     assert listed["resources"] == []
-    assert (unknown["error"]["code"], unknown["error"]["message"]) == (-32602, _UNKNOWN_RESOURCE)
+    assert (unknown["error"]["code"], unknown["error"]["message"]) == (-32602, UNKNOWN_RESOURCE)
 
 
 def test_the_resources_port_still_answers_beside_the_skills_and_lists_no_skill_file(
@@ -268,9 +264,10 @@ def test_a_skill_naming_a_tool_the_front_does_not_serve_is_refused_at_constructi
     tmp_path: Path, alice: Principal
 ) -> None:
     skill = a_skill_file(tmp_path, tools=f"{_SERVED_TOOL} edit_note")
+    tools = [a_person_tool()]
 
     with pytest.raises(ValueError, match="does not serve"):
-        McpPersonFront([a_person_tool()], resolve_person=lambda _scope: alice, skills=[skill])
+        McpPersonFront(tools, resolve_person=lambda _scope: alice, skills=[skill])
 
 
 def test_the_tools_a_member_is_offered_never_filter_the_skills(
@@ -293,16 +290,27 @@ def test_the_tools_a_member_is_offered_never_filter_the_skills(
     assert [entry["uri"] for entry in listed] == [notes.entry.uri]
 
 
+@pytest.mark.parametrize(
+    ("method", "params"),
+    [
+        pytest.param("skills/list", {}, id="list"),
+        pytest.param("skills/get", {"uri": skill_uri("notes-help")}, id="get"),
+    ],
+)
 def test_an_answer_carrying_the_request_bearer_is_withheld_and_logged_by_its_method_alone(
-    tmp_path: Path, alice: Principal, log_lines: LogLines
+    tmp_path: Path,
+    alice: Principal,
+    log_lines: LogLines,
+    method: str,
+    params: dict[str, str],
 ) -> None:
     content = skill_markdown(front_matter=f"name: notes-help\ndescription: debug {_TOKEN}")
     skill = load_skill(a_skill_directory(tmp_path, content=content))
     front = McpPersonFront([], resolve_person=lambda _scope: alice, skills=[skill])
 
-    reply = post(front, rpc_body("skills/list"), (b"authorization", f"Bearer {_TOKEN}".encode()))
+    reply = post(front, rpc_body(method, params), (b"authorization", f"Bearer {_TOKEN}".encode()))
 
     withheld = log_lines.one("answer.withheld")
     assert (reply.status, reply.body) == (500, b"")
-    assert withheld["method"] == "skills/list"
+    assert withheld["method"] == method
     assert "sigOfTheRequest" not in log_lines.everything()

@@ -367,7 +367,9 @@ def _json_of(key: object, value: object) -> JsonValue:
         return _FRONT_MATTER_AS_JSON.validate_python({key: value})[key]
     except ValidationError as error:
         message = first_message(error)
-        raise ValueError(message if message.startswith(f"{key}: ") else f"{key}: {message}") from None
+        raise ValueError(
+            message if message.startswith(f"{key}: ") else f"{key}: {message}"
+        ) from None
 
 
 def _entry_of(directory_name: str, content: bytes) -> SkillEntry:
