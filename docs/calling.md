@@ -385,7 +385,7 @@ The rules below hold for every look the app shows; the app, not the library, sho
   - the person routes for calling and sending away, which are never an MCP tool, so no agent can
     call or send away an agent;
   - the shared control and the AI mark, with each row's key from `agents.calling`, stable, opaque and
-    the same on every pod;
+    the same on every pod, the same across the row's states;
   - the keep period of an accept, shown at the place (CALLING-53);
   - its channel to its page;
   - when it shows agents' looks, which look it shows (CALLING-41), the `gesture` and `set_framing` tools,
