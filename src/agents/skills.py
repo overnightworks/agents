@@ -29,6 +29,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    JsonValue,
     StrictInt,
     StrictStr,
     StringConstraints,
@@ -358,6 +359,17 @@ def load_skill(directory: Traversable) -> SkillFile:
         raise SkillFileError(f"{label}: {error}") from None
 
 
+def _json_of(key: object, value: object) -> JsonValue:
+    """One front matter value as JSON, or ``ValueError`` naming its key."""
+    if not isinstance(key, str):
+        raise ValueError(f"{key!r}: a front matter key must be text")
+    try:
+        return _FRONT_MATTER_AS_JSON.validate_python({key: value})[key]
+    except ValidationError as error:
+        message = first_message(error)
+        raise ValueError(message if message.startswith(f"{key}: ") else f"{key}: {message}") from None
+
+
 def _entry_of(directory_name: str, content: bytes) -> SkillEntry:
     try:
         text = content.decode("utf-8")
@@ -365,15 +377,15 @@ def _entry_of(directory_name: str, content: bytes) -> SkillEntry:
         raise ValueError("the file is not UTF-8") from None
     front_matter, _body = split_front_matter(text)
     parsed = parse_front_matter(front_matter)
+    frontmatter = {key: _json_of(key, value) for key, value in parsed.items()}
     try:
-        frontmatter = _FRONT_MATTER_AS_JSON.validate_python(parsed)
         skill = SkillFrontmatter.model_validate(frontmatter)
     except ValidationError as error:
         raise ValueError(first_message(error)) from None
     containers: set[int] = set()
     for key, value in parsed.items():
         if not _same_json(value, frontmatter[key], containers):
-            raise ValueError(f"{key}: shares its value with another field through a YAML alias")
+            raise ValueError(f"{key}: holds a YAML alias or a value that is not plain JSON")
     if skill.name != directory_name:
         raise ValueError(f"name: {skill.name!r} must equal the directory name {directory_name!r}")
     uri = skill_uri(skill.name)

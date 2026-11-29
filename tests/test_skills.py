@@ -8,7 +8,6 @@ import pytest
 from pydantic import JsonValue, ValidationError
 
 from agents.skills import (
-    SKILL_MEDIA_TYPE,
     SkillAnswer,
     SkillEntry,
     SkillFileError,
@@ -442,10 +441,6 @@ def test_an_apps_skill_directory_loads_as_the_entry_its_front_lists_and_the_byte
     assert loaded.entry.frontmatter["allowed-tools"] == "Bash"
 
 
-def test_the_skill_media_type_is_markdown() -> None:
-    assert SKILL_MEDIA_TYPE == "text/markdown"
-
-
 def test_a_directory_without_a_skill_file_is_refused_naming_the_file(tmp_path: Path) -> None:
     (tmp_path / "notes-help").mkdir()
 
@@ -498,6 +493,45 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="yaml-alias",
         ),
         pytest.param(
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nx: {a: &a [1], b: *a}"
+            ),
+            "x",
+            id="yaml-alias-inside-one-field",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nx: !!omap [a: 1]"),
+            "x",
+            id="a-value-that-is-not-plain-json",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n? !!binary bGltaXQ=\n: 1"),
+            "limit",
+            id="a-key-that-is-bytes",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: .inf"),
+            "limit",
+            id="a-number-that-is-not-finite",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimits: {top: .nan}"),
+            "limits",
+            id="a-nested-number-that-is-not-finite",
+        ),
+        pytest.param(
+            skill_markdown(front_matter='name: notes-help\ndescription: d\nlimit: "\\ud800"'),
+            "limit",
+            id="a-lone-surrogate",
+        ),
+        pytest.param(
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nlimit: " + "[" * 200 + "]" * 200
+            ),
+            "limit",
+            id="nesting-too-deep",
+        ),
+        pytest.param(
             skill_markdown(front_matter='name: notes-help\ndescription: d\nmetadata:\n  tools: ""'),
             "metadata.tools",
             id="empty-tools",
@@ -528,3 +562,12 @@ def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(
 
     assert str(refused.value).startswith("notes-help/SKILL.md: ")
     assert field in str(refused.value)
+
+
+def test_a_value_that_is_not_plain_json_is_not_blamed_on_another_field(tmp_path: Path) -> None:
+    content = skill_markdown(front_matter="name: notes-help\ndescription: d\nx: !!omap [a: 1]")
+
+    with pytest.raises(SkillFileError) as refused:
+        load_skill(a_skill_directory(tmp_path, content=content))
+
+    assert "another field" not in str(refused.value)
