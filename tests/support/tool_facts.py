@@ -10,7 +10,8 @@ STRING_ARGUMENT: dict[str, Any] = {"type": "string"}
 
 
 def an_object_schema(**arguments: dict[str, Any]) -> dict[str, Any]:
-    return {"type": "object", "properties": arguments}
+    """An object schema that declares these arguments and forbids every other."""
+    return {"type": "object", "properties": arguments, "additionalProperties": False}
 
 
 def facts_of(kind: ToolKind = ToolKind.FROM_ARGUMENTS, **fields: Any) -> ToolFacts:

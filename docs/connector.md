@@ -250,15 +250,16 @@ to side-effecting, because a tool nobody classified must be assumed to change st
 `tests/test_backend_gateway_tools.py`.
 
 **Tool facts.** A declaration may carry `facts: ToolFacts | None`, which says what the tool is; a
-tool without facts lists and is called as before. `ToolFacts` holds:
+tool without facts lists no facts key, and its calls are the same. `ToolFacts` holds:
 
 - `kind`, a `ToolKind`: `at_place` acts at and answers about the place its `place_argument` names;
   `enters_place` takes the member to a place it does not hold and carries no free content;
   `from_arguments` answers from this call's arguments alone; `reads_stored` shows stored items or
   the member's stored state across places;
 - `place_argument` and `place_kind`: the argument that holds the place and that place's kind;
-- `filled`: the argument the runner fills for each `FillKind` (`retry_key`, `view_revision`),
-  which the model never sees;
+- `filled`: the argument a runner must fill for each `FillKind` (`retry_key`, `view_revision`) and
+  hide from its model. This release only carries the fact: `GatewayBackend` still sends a tool's
+  complete parameters, the filled arguments included;
 - `keeps` and `publishes`: whether the tool keeps free content of the call, and whether it
   publishes.
 
@@ -270,8 +271,19 @@ publishes. Proved by `tests/test_tools_facts.py`.
 carry no free content. An argument is closed when its schema is an enumeration, a boolean or an
 integer bounded on both sides and it holds at most `CLOSED_VALUES_MAX` (256) values, so it carries
 at most 8 bits. The place argument and the filled arguments count as closed. A tool is closed when
-it neither keeps nor publishes and every argument is closed. The reading covers the declared
-properties; it does not read `additionalProperties`.
+its facts say that it neither keeps nor publishes, its root schema forbids every argument it does
+not declare (`additionalProperties: false`, no `patternProperties`, no `$ref`) and every declared
+argument is closed. A tool without facts has stated neither, so it is not closed. A declared
+argument is one named by the root `properties` or by an `anyOf`, `oneOf` or `allOf` alternative,
+and one open schema of a name opens that argument. `declared_arguments(parameters)` is that reading
+of the names, shared with the member client's reading of which arguments a tool declares.
+`route_tools` and a strict record already forbid further arguments. Proved by
+`test_a_tool_is_closed_by_what_its_facts_and_schema_say`.
+
+A new field of `ToolFacts`, a new `ToolKind` or a new `FillKind` is a change a runner must adopt
+first: the facts are read strictly, and one declaration whose facts a runner cannot read makes
+`declared_tools` refuse the whole listing. Only a runner that does not know the facts key at all
+ignores it.
 
 `HandTool` is a declaration with the async handler `(Principal, JsonObject) -> ToolOutcome` that
 serves it in the app's own process; `ToolOutcome` is `content`, `is_error`, `image`, which is
@@ -764,7 +776,8 @@ the app's protocol revision and yields a `MemberSession`:
 - tools: `declared_tools`, which refuses a listing with a declaration that fails validation or a
   name given twice as `UnusableAnswer(invalid_answer)` and keeps nothing from it, and returns each
   tool's facts as listed, or `None` for a tool that lists none (facts that fail validation are such
-  a declaration), `kept_tools`,
+  a declaration, so a fact, kind or fill kind the runner's release does not know fails the
+  listing), `kept_tools`,
   `tools_notices` and `invoke(name, arguments)`, whose
   `ToolOutcome` holds the one picture an app answers with, its representation free of any byte. A
   name the app never declared is no outcome: `invoke` raises `StatusFailure` with status 400. A
@@ -961,7 +974,8 @@ runner knows (as `act` does for a line's text) is a change. A union of two or mo
 resource record is told apart by a required tag, never by which keys are present, and a new
 variant is a change. A runner on a release before the function, or one that parses with the
 default, refuses every key it does not know, so until the deployed runner reads through the
-function a change and an added field alike wait for the runner's release.
+function a change and an added field alike wait for the runner's release. The facts in a tool's
+`_meta` are read strictly, so a new fact, kind or fill kind waits for the runner's release too.
 Proved by `tests/test_member_wire_evolution.py`, `tests/test_mcp_server_resources.py` and
 `tests/scripts/test_member_tool_wire_diff.py`.
 

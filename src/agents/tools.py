@@ -33,9 +33,11 @@ __all__ = [
     "ToolOutcome",
     "agent_tool",
     "closed_arguments",
+    "declared_arguments",
     "inlined_schema",
     "is_closed",
     "not_an_agent_tool",
+    "schema_alternatives",
     "untitled_schema",
     "tool_parameters",
 ]
@@ -91,7 +93,7 @@ class ToolKind(StrEnum):
 
 
 class FillKind(StrEnum):
-    """An argument the runner fills and the model never sees."""
+    """An argument a runner must fill and hide from its model."""
 
     RETRY_KEY = "retry_key"
     VIEW_REVISION = "view_revision"
@@ -150,15 +152,37 @@ class ToolDeclaration(BaseModel):
     @model_validator(mode="after")
     def _facts_name_declared_arguments(self) -> Self:
         if self.facts is not None:
-            lacking = self.facts.argument_names() - _declared_arguments(self.parameters).keys()
+            lacking = self.facts.argument_names() - declared_arguments(self.parameters).keys()
             if lacking:
                 raise ValueError(f"the facts name arguments the schema lacks: {sorted(lacking)}")
         return self
 
 
-def _declared_arguments(parameters: JsonObject) -> JsonObject:
-    properties = parameters.get("properties")
-    return properties if isinstance(properties, dict) else {}
+def schema_alternatives(schema: JsonValue) -> tuple[JsonObject, ...]:
+    """The object ``schema`` and every schema it reaches through ``anyOf``, ``oneOf`` and
+    ``allOf``. An app's declared schema has every reference inlined, so none is resolved."""
+    if not isinstance(schema, dict):
+        return ()
+    found = [schema]
+    for keyword in ("anyOf", "oneOf", "allOf"):
+        alternatives = schema.get(keyword)
+        if isinstance(alternatives, list):
+            found.extend(
+                each for alternative in alternatives for each in schema_alternatives(alternative)
+            )
+    return tuple(found)
+
+
+def declared_arguments(parameters: JsonObject) -> dict[str, list[JsonValue]]:
+    """Each argument the tool's schema names, with every schema that declares it: the root's
+    ``properties`` and those of its alternatives."""
+    declared: dict[str, list[JsonValue]] = {}
+    for alternative in schema_alternatives(parameters):
+        properties = alternative.get("properties")
+        if isinstance(properties, dict):
+            for name, schema in properties.items():
+                declared.setdefault(name, []).append(schema)
+    return declared
 
 
 def _integer_limit(schema: JsonObject, keyword: str, inward: int) -> int | None:
@@ -193,29 +217,45 @@ def _value_count(schema: JsonValue) -> int | None:
     return _integer_values(schema)
 
 
+def _is_closed_schema(schema: JsonValue) -> bool:
+    count = _value_count(schema)
+    return count is not None and count <= CLOSED_VALUES_MAX
+
+
 def closed_arguments(parameters: JsonObject) -> frozenset[str]:
-    """The arguments whose schema is closed: an enumeration, a boolean or an integer bounded on both
-    sides, holding at most ``CLOSED_VALUES_MAX`` values."""
-    closed: set[str] = set()
-    for name, schema in _declared_arguments(parameters).items():
-        count = _value_count(schema)
-        if count is not None and count <= CLOSED_VALUES_MAX:
-            closed.add(name)
-    return frozenset(closed)
+    """The arguments whose every declared schema is closed: an enumeration, a boolean or an integer
+    bounded on both sides, holding at most ``CLOSED_VALUES_MAX`` values."""
+    return frozenset(
+        name
+        for name, schemas in declared_arguments(parameters).items()
+        if all(_is_closed_schema(schema) for schema in schemas)
+    )
+
+
+def _admits_only_declared(parameters: JsonObject) -> bool:
+    """Whether the root schema allows no argument beyond the properties it declares."""
+    return parameters.get("additionalProperties") is False and not (
+        parameters.keys() & {"patternProperties", "$ref"}
+    )
 
 
 def is_closed(declaration: ToolDeclaration) -> bool:
-    """Whether the tool neither keeps nor publishes and every argument is closed.
+    """Whether the tool states that it neither keeps nor publishes, admits no argument beyond the
+    ones it declares and has every declared argument closed.
 
-    The arguments its facts name, the place and the filled ones, count as closed.
+    A tool without facts has stated neither, so it is not closed. The arguments its facts name, the
+    place and the filled ones, count as closed. A root schema that does not forbid further
+    arguments (``additionalProperties: false``) can admit free content its properties do not show,
+    so the tool is not closed.
     """
     facts = declaration.facts
-    if facts is not None and (facts.keeps or facts.publishes):
+    if facts is None or facts.keeps or facts.publishes:
         return False
-    named = frozenset[str]() if facts is None else facts.argument_names()
+    parameters = declaration.parameters
     return (
-        _declared_arguments(declaration.parameters).keys()
-        <= closed_arguments(declaration.parameters) | named
+        _admits_only_declared(parameters)
+        and declared_arguments(parameters).keys()
+        <= closed_arguments(parameters) | facts.argument_names()
     )
 
 
@@ -306,10 +346,10 @@ def read_decision(extension: JsonValue) -> ToolMark | ToolExclusion | None:
     if extension.keys() in ({_NAME_KEY, _EFFECT_KEY}, {_NAME_KEY, _EFFECT_KEY, _FACTS_KEY}):
         name, effect = extension[_NAME_KEY], extension[_EFFECT_KEY]
         if isinstance(name, str) and isinstance(effect, str) and effect in ToolEffect:
-            facts = extension.get(_FACTS_KEY)
-            return ToolMark(
-                name, ToolEffect(effect), None if facts is None else ToolFacts.model_validate(facts)
+            facts = (
+                ToolFacts.model_validate(extension[_FACTS_KEY]) if _FACTS_KEY in extension else None
             )
+            return ToolMark(name, ToolEffect(effect), facts)
     return None
 
 
