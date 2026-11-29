@@ -672,7 +672,8 @@ agent account reads a record's party fields ([the party fields](#the-party-field
 `Principal` is a caller that is none. The front calls it first on
 every request, before it reads the body. Its failure propagates to the host: no tool runs and the
 front writes no answer, because a front reached without the gate's admission is a host defect. A
-result that is neither a `Principal` nor a `Caller` of one raises `TypeError` the same way. Proved by
+result that is neither a `Principal` nor a `Caller` of one raises `TypeError` the same way, as does
+a `Caller` whose `agent_account` is not a bool. Proved by
 `test_a_resolver_failure_reaches_the_host_before_the_origin_check_and_the_body` and
 `test_a_resolver_result_that_is_not_a_person_reaches_the_host_before_the_body`.
 
