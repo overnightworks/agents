@@ -1,5 +1,5 @@
 claim_id = "12c81dbaeb4b4768867bd4c015bef31b"
-agent = "Claude 193b0c29-dfd3-4627-b8ef-3c346d4bf21a"
+agent = "Claude 6555900f-92b4-453c-a98b-4b0e78db2ee6"
 role = "builder"
 base = "5ddca4ea06f0a9e8eda99a98a09e0b2e83b69f06"
 branch = "claude/issue-1211-tool-facts"
