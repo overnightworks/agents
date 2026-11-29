@@ -147,8 +147,8 @@ The MCP person front is mounted by the host behind the host's own authentication
 resolves the person through a port, answers `tools/list` and `tools/call`, and replays a marked
 route as an in-process request into the host's application. With the app's skills it also declares
 the skills extension and answers `skills/list`, `skills/get` and each skill's `SKILL.md` on
-`resources/read`; the skills are read once from the app's package at construction and are the same
-for every member.
+`resources/read`; the app loads the skills with `load_skill` and passes them at construction; they
+are the same for every member.
 
 Every answer of the front is buffered, so a bearer reflected into it can be withheld whole. The
 one streaming path is `subscriptions/listen`, per verified principal: a change published through
