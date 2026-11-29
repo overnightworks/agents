@@ -753,5 +753,17 @@ def test_the_row_key_differs_from_the_key_under_another_apps_label_calling_22(
     assert row_key(secret, principal) != other_key
 
 
+@pytest.mark.parametrize(
+    ("secret", "principal"),
+    [(b"", "person-1"), (b"secret-1", "")],
+    ids=["empty secret", "empty principal"],
+)
+def test_the_row_key_refuses_an_empty_secret_or_principal_calling_22(
+    secret: bytes, principal: str
+) -> None:
+    with pytest.raises(ValueError, match="row key"):
+        row_key(secret, principal)
+
+
 def test_the_row_key_is_22_url_safe_characters_with_no_padding_calling_22() -> None:
     assert re.fullmatch(r"[A-Za-z0-9_-]{22}", row_key(b"secret-1", "person-1"))
