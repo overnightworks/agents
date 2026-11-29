@@ -61,6 +61,7 @@ source_modules =
     agents.front_matter
     agents.member
     agents.member_outcomes
+    agents.member_party
     agents.member_place
     agents.member_presentation
     agents.member_speaking
@@ -103,6 +104,7 @@ source_modules =
     agents.front_matter
     agents.member
     agents.member_outcomes
+    agents.member_party
     agents.member_place
     agents.member_presentation
     agents.member_speaking
@@ -141,6 +143,7 @@ source_modules =
     agents.front_matter
     agents.member
     agents.member_outcomes
+    agents.member_party
     agents.member_place
     agents.member_presentation
     agents.member_speaking
@@ -192,6 +195,7 @@ source_modules =
     agents.front_matter
     agents.member
     agents.member_outcomes
+    agents.member_party
     agents.member_place
     agents.member_presentation
     agents.member_speaking
@@ -230,6 +234,7 @@ source_modules =
     agents.front_matter
     agents.member
     agents.member_outcomes
+    agents.member_party
     agents.member_place
     agents.member_presentation
     agents.member_speaking
@@ -264,6 +269,7 @@ source_modules =
     agents.floor
     agents.member
     agents.member_outcomes
+    agents.member_party
     agents.member_place
     agents.member_presentation
     agents.member_speaking

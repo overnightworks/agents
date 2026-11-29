@@ -8,7 +8,7 @@ from pydantic import JsonValue
 
 from agents.tools import JsonObject, declared_arguments, schema_alternatives
 
-ACCEPT_OPTIONAL: Final = frozenset({"figure", "voices", "looks", "looks[].room"})
+ACCEPT_OPTIONAL: Final = frozenset({"figure", "voices", "looks", "looks[].room", "keep_days"})
 """An argument is named by its path: ``looks[].room`` is the ``room`` of each entry of ``looks``."""
 SPEAK_OPTIONAL: Final = frozenset({"style", "interrupted", "keeps_queue", "told_changes"})
 DECISION_OPTIONAL: Final = frozenset({"told_changes"})

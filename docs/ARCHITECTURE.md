@@ -69,8 +69,9 @@ flowchart TB
   vocabulary, the size bounds and the failure codes), `turn_events`, `config`, the `backend` port
   and `member` (the records an app and an agent say to each other about a member, the place window
   and the place view) with `member_presentation` (an agent's looks, figure and voices),
-  `member_place` (a place's reference and the URIs of its window and view) and `member_speaking`
-  (the records of speaking, stopping, continuing and being held), `calling` (the
+  `member_place` (a place's reference and the URIs of its window and view), `member_party` (who
+  said, received and witnessed a line, and the one projection that takes those parties out) and
+  `member_speaking` (the records of speaking, stopping, continuing and being held), `calling` (the
   decisions of calling and sending away an agent, pure, on facts the app supplies) and `floor` (who
   talks over an agent, the hold that puts on it, the refusals and answers of the member wire's hold
   and the order of its sentences, pure and in memory, on the turns, partial speech and sentences the
@@ -191,6 +192,10 @@ section; tools and MCP handlers are ports. Nothing defaults; a malformed value f
   context, ignores `allowed-tools` as SEP-2640's "No implicit permission grants" requires, and
   reads `metadata.tools` only as a selection, intersected with that app's `tools/list` of the
   moment; a deferred tool was already callable, so loading one grants nothing.
+- *Party fields go only to the realm's agent accounts.* A record's parties are people's account
+  ids, so the person front serves them to a caller its host's `resolve_person` answers as an agent
+  account and strips them, at any depth, for every other caller, a person's own agent included; the
+  host decides that from the verified token's groups, and the library never asks the caller.
 - *A runner reads an app's resource records ignoring unknown keys; an app reads every caller's
   arguments strictly.* A runner serves only apps its host chose, so a key such an app adds is no
   attack and an optional field need not wait for the runner; a person's agent is untrusted and a

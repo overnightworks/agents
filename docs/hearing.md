@@ -279,7 +279,7 @@ app proves it.
   - While Stopping, `interrupted` is absent and the tools answer as in Speaking. A `speak` without id
     queues and is held with the queue. `stop_speaking` without id cuts the sentence at once, drops the
     queue and leaves the member Silent, so no hold arises. Any id is refused `not_interrupted`. The
-    member's, the place's or the generation's end and the member's pause act as in Speaking.
+    member's, the place's or the window's generation's end and the member's pause act as in Speaking.
   - When Stopping ends, the member is Held, also when the sentence played to its end and nothing
     waits. The window gains `interrupted: Interrupted(id, place)` and `playing` turns false in one
     change. In that change a sentence that played to its end enters its line, and one that a voice
@@ -298,13 +298,13 @@ app proves it.
   - `interrupted` stands exactly while the member is Held. It leaves the window in the same change
     that ends the hold: a `continue_speaking` or a `speak` with the hold's id once it plays (HEARING-31), a
     `stop_speaking`, the member's or the place's end, the member's pause (HEARING-9), or the hold's going on by itself
-    (below). A new generation carries none. Nothing leaves Held by itself but a hold through whose
+    (below). A new window's generation carries none. Nothing leaves Held by itself but a hold through whose
     talk-over no word was heard (below), and no timer runs.
   - Without the agent's decision, nothing it held or sends is said, but the held rest and the queue
     of a hold that goes on by itself (below): a `speak` without the id is refused `held` at once. A `speak` refused for any reason (its own arguments, `not_active`) leaves
     the hold and its rest as they were.
   - The held rest is dropped for good only at a stop, at a `speak` with the id, at the member's pause
-    (HEARING-9), or at the member's, the place's or the generation's end. A held sentence with
+    (HEARING-9), or at the member's, the place's or the window's generation's end. A held sentence with
     `heard_to` above 0 enters with `cut` and `sentence[:heard_to]`, or whole when the place states no
     `heard_to`. One with `heard_to` 0, or one that had not started, enters no window.
   - A voice failure while held does not end the hold: the held sentence enters as above, and the hold
@@ -333,15 +333,15 @@ app proves it.
       `went_on: WentOn(id)` arises with the hold's `id`, and the held rest plays from its place, faded
       back in, then the queue. A hold whose record went while Stopping is Held with `wordless` for at
       least one change and goes on in the next.
-    - The member's pause, its or the place's end and a new generation end such a hold as any hold,
+    - The member's pause, its or the place's end and a new window's generation end such a hold as any hold,
       with no `went_on`. A voice that lasts the bound afterwards holds the member again, with a new
       `id` (HEARING-21).
   - `went_on` names the latest hold of the window's generation that went on by itself. It arises in
-    the change that ends that hold and stays until a later one replaces it; a new generation carries
+    the change that ends that hold and stays until a later one replaces it; a new window's generation carries
     none. It is a window field, not a line: lines are what people and the agent said (HEARING-6,
-    HEARING-16). A runner tells its next round once per generation and `id` (`told_went_on`) and never
+    HEARING-16). A runner tells its next round once per window's generation and `id` (`told_went_on`) and never
     sends that `id`.
-  - A new window generation ends a hold as a stop without id does.
+  - A new window's generation ends a hold as a stop without id does.
   - `stop_speaking` with the standing id ends the hold with Silent and answers `StoppedSpeaking(cut)`
     when the held sentence's cut line entered, else `DroppedSpeaking`; without an id it does the same
     in Held. A `speak` with the standing id enters the held sentence's cut line under the same
@@ -381,7 +381,7 @@ app proves it.
     going on by itself included), and the call answers `not_interrupted`;
   - when a later choice for the same `id` replaces it, which answers it `not_interrupted`; a later
     choice told too few changes is refused `stale` and the waiting one stands;
-  - at a `stop_speaking` with the id or a new generation, which act as at any hold. A waiting
+  - at a `stop_speaking` with the id or a new window's generation, which act as at any hold. A waiting
     continue then answers `not_interrupted`, a waiting `speak` `stopped`;
   - at the member's pause or end, or the place's end, answering `not_active`.
 
@@ -392,7 +392,7 @@ app proves it.
   - a hold with a new `id` is decided as the first;
   - the same `id` still standing means a later choice of its own for that hold waits or plays, or an
     earlier choice of its own played, so it decides nothing;
-  - no hold means the hold ended (a stop or a new generation), so there is nothing to decide.
+  - no hold means the hold ended (a stop or a new window's generation), so there is nothing to decide.
 
   After `stale` it decides the same `id` again, told what was said since.
 
@@ -517,6 +517,37 @@ app proves it.
   reason code and the place, never the sentence, a token or the voice's name. It logs nothing more
   while the voice stays `unavailable`; the next turn to `unavailable` after `available` logs again.
 
+## Who was there
+
+An app that gives the member the party fields of its records
+([connector.md](connector.md#the-party-fields)) states them by these rules; a member that is no
+agent account of the realm is given none of them.
+
+- HEARING-34: (A) A line's `audience` lists the parties the app has positive evidence reached, as
+  the sound or the text arrived at their seat; it is never filled from who was merely at the place,
+  so it errs only narrow. A line's `by` is its speaker or doer and is within its `audience`. A
+  sentence and a person's partial in `talked_over` carry `by`, `audience` and `present` as a line
+  does, all three or none, and the app reads the `audience` of a sentence from the seats that
+  heard it (HEARING-16).
+
+- HEARING-35: (A) `present` lists the parties the member's next output at the place reaches, the
+  member included: the window's `present` is read now and a line's `present` is read as the line
+  enters. It errs only wide: a seat that lost its connection and waits to resume stays present, and
+  a party leaves it only when the app knows nobody of that party can hear or see the place.
+
+- HEARING-36: (A) A join changes the window: when a person or an agent is seated at the place, the
+  app adds the party to the window's `present` in the same change that seats it and signals it per
+  HEARING-11, so a member that waits for the place wakes and reads the new `present`. A leave
+  follows the same way, once HEARING-35 lets the party go.
+
+- HEARING-37: (A) The window's `generation` changes with every stay of the member at the place,
+  and a window `generation` never repeats across the member's stays at that place. A stay runs
+  from the member's seating at the place, by an accept or by a tool that enters a place, until it
+  leaves or is sent away; a reconnect is no new stay. The app mints the window's `generation` as a
+  random token or reads it from a durable count, never from a count kept in memory, since a restart
+  would repeat it. Inside a stay the window's `generation` may still change where it does today, at
+  a new run of `seq`. The lease's generation is another fact and is no part of this rule.
+
 ## What an app supplies
 
 - HEARING-18: (A) The library owns no sound, no camera, no speech client, no token, no switch and no mark. An
@@ -537,6 +568,8 @@ app proves it.
     (HEARING-30, HEARING-31 and HEARING-33);
   - for the voice loop, the partial at a lasting voice, and the stop and resume of its sound with where
     it stopped (HEARING-32);
+  - the party fields of its lines, partials, window and view, and the window's `generation` of each
+    stay (HEARING-34 to HEARING-37);
   - what seeing needs of it (HEARING-19); and
   - its privacy text, which states what is heard and seen and its legal basis.
 

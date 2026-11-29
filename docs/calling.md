@@ -53,6 +53,12 @@ the **owner** is the person an agent works for; the **inviter** is the person wh
   row shows the outcome no answer (CALLING-14), and no refusal. A runner that lets an invitation run
   out instead of declining it stays valid.
 
+- CALLING-53: An accept may carry `keep_days`, how many days the agent's runner keeps what it
+  remembers of its stay. The runner sends it only to an app whose `accept_invitation` declares it
+  (`ACCEPT_OPTIONAL` in `agents.mcp_client`), and the app shows it, with the AI mark, at the place
+  for as long as the agent is there, so the people there know the keep period before they speak.
+  An accept without it says the runner names none; the app invents no period of its own.
+
 - CALLING-32: An agent takes a seat at a place as a person does: the place takes agents up to its
   own seats, counted with the people's, and the app sets no limit of agents apart from that, neither
   per place nor per person who brings them. How an app protects its own server stays the app's and
@@ -318,6 +324,7 @@ The rules below hold for every look the app shows; the app, not the library, sho
     call or send away an agent;
   - the shared control and the AI mark, with a stable, opaque key of its own minting for each row,
     the same across the row's states;
+  - the keep period of an accept, shown at the place (CALLING-53);
   - the mapping of its refusal codes and decline reasons, many to one, onto the control's reasons and
     outcomes;
   - its channel to its page;
@@ -338,7 +345,8 @@ The rules below hold for every look the app shows; the app, not the library, sho
    reads the person's groups fresh, opens an invitation (CALLING-6), adds it to the agent's
    standing, with its `parent` where CALLING-27 applies, and signals it.
 4. The runner reads the standing and calls `accept_invitation(place, invitation, epoch)`. The app
-   checks it (CALLING-7) and makes the place active or refuses. A runner at its limit calls
+   checks it (CALLING-7), shows its `keep_days` where it carries one (CALLING-53) and makes the
+   place active or refuses. A runner at its limit calls
    `decline_invitation(place, invitation, epoch, reason)` instead (CALLING-29); the app checks it
    and ends the invitation or refuses (CALLING-30).
 5. The row moves: inviting, then here for those who may send away, or its outcome and then

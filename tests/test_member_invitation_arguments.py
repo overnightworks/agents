@@ -43,14 +43,45 @@ def test_accept_invitation_arguments_take_the_place_straight_from_the_standing()
     assert AcceptInvitationArguments.model_validate_json(arguments.model_dump_json()) == arguments
 
 
+def test_accept_invitation_arguments_carry_the_keep_period_in_days_only_when_given() -> None:
+    standing = Standing(place=PLACE, state=StandingState.INVITED, invitation=INVITATION)
+    assert standing.invitation is not None
+    given = AcceptInvitationArguments(
+        place=standing.place,
+        invitation=standing.invitation.id,
+        epoch=standing.invitation.epoch,
+        keep_days=30,
+    )
+
+    assert json.loads(given.model_dump_json())["keep_days"] == 30
+    assert AcceptInvitationArguments.model_validate_json(given.model_dump_json()) == given
+    assert "keep_days" not in json.loads(
+        AcceptInvitationArguments(place=PLACE, invitation="i-1", epoch=3).model_dump_json()
+    )
+
+
 ACCEPT_WIRE = {"place": {"kind": "room", "id": "r-1"}, "invitation": "i-1", "epoch": 3}
 DECLINE_WIRE = ACCEPT_WIRE | {"reason": "busy"}
 
 
 @pytest.mark.parametrize(
     "fields",
-    [{"epoch": -1}, {"epoch": 1.0}, {"invitation": ""}, {"extra": 1}],
-    ids=["negative-epoch", "fractional-epoch", "empty-invitation", "unknown-member"],
+    [
+        {"epoch": -1},
+        {"epoch": 1.0},
+        {"invitation": ""},
+        {"extra": 1},
+        {"keep_days": 0},
+        {"keep_days": 1.5},
+    ],
+    ids=[
+        "negative-epoch",
+        "fractional-epoch",
+        "empty-invitation",
+        "unknown-member",
+        "zero-keep-days",
+        "fractional-keep-days",
+    ],
 )
 def test_accept_invitation_arguments_with_a_malformed_field_are_refused(
     fields: dict[str, Any],

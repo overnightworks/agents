@@ -3,8 +3,9 @@
 The host registers ``McpPersonFront`` as the exact route ``MCP_ENDPOINT_PATH``, behind the
 middleware that has already admitted or refused the caller, and enters ``running()`` once in its
 own lifespan. This front answers no challenge. ``resolve_person`` is the one seam to that
-middleware and runs first on every request: its failure, or a result that is not a ``Principal``,
-propagates, because a front reached without the gate's admission is a host defect.
+middleware and runs first on every request: its failure, or a result that is neither a ``Principal``
+nor a ``Caller``, propagates, because a front reached without the gate's admission is a host defect.
+A ``Caller`` also says whether the verified token is an agent account of the realm.
 
 A thin ASGI shell stands before the official SDK and serves revision ``2026-07-28`` only: it
 refuses every request that is not explicitly that revision, because the SDK's stateless mode
@@ -123,7 +124,18 @@ from agents.turn import (
     written_base64,
 )
 
-type ResolvePerson = Callable[[Scope], Principal]
+
+@dataclass(frozen=True)
+class Caller:
+    """The verified caller and whether it is an agent account of the realm. An app's gate sets
+    ``agent_account`` when the verified access token's ``groups`` claim holds the realm's agent
+    group; only an agent account reads the party fields of a record."""
+
+    principal: Principal
+    agent_account: bool = False
+
+
+type ResolvePerson = Callable[[Scope], Principal | Caller]
 type OfferedTools = Callable[[Principal], Awaitable[Collection[str]]]
 
 _LOG: Final = logging.getLogger(LOGGER_NAME)
@@ -147,10 +159,12 @@ _TOOL_ARGUMENTS: Final[TypeAdapter[JsonObject]] = TypeAdapter(JsonObject)
 
 @dataclass(frozen=True)
 class PersonRequest:
-    """What a handler knows of its request: the person, and the scope to replay the call from."""
+    """What a handler knows of its request: the person, the scope to replay the call from, and
+    whether the caller is an agent account of the realm."""
 
     principal: Principal
     scope: Scope
+    agent_account: bool = False
 
 
 type PersonToolHandler = Callable[[PersonRequest, JsonObject], Awaitable[ToolOutcome]]
@@ -394,15 +408,22 @@ class McpPersonFront:
         if self._changes is not None and self._changes.dead:
             await write(send, HttpAnswer(HTTPStatus.SERVICE_UNAVAILABLE, None, b""))
             return
-        principal = self._resolve_person(scope)
+        answered = self._resolve_person(scope)
+        caller = answered if isinstance(answered, Caller) else Caller(answered)
         # A host without a type checker can return anything from its callback.
-        if not isinstance(principal, Principal):  # pyright: ignore[reportUnnecessaryIsInstance]
-            raise TypeError(f"resolve_person returned {type(principal).__name__}, not a Principal")
+        if not isinstance(caller.principal, Principal):  # pyright: ignore[reportUnnecessaryIsInstance]
+            raise TypeError(
+                f"resolve_person returned {type(caller.principal).__name__}, not a Principal"
+            )
+        if not isinstance(caller.agent_account, bool):  # pyright: ignore[reportUnnecessaryIsInstance]
+            raise TypeError(
+                f"resolve_person returned agent_account {caller.agent_account!r}, not a bool"
+            )
         manager = self._manager
         if manager is None:
             raise RuntimeError("the person front is not running: enter running() in the lifespan")
         bearers = _bearers_of(scope)
-        current = _CURRENT_REQUEST.set(PersonRequest(principal, scope))
+        current = _CURRENT_REQUEST.set(PersonRequest(caller.principal, scope, caller.agent_account))
         try:
             answer, document = await self._answer(manager, scope, receive, send, bearers)
         finally:
@@ -667,7 +688,10 @@ async def _read_resource(
         return skill
     if resources is None:
         return unknown_resource_answer()
-    return await read_answer(resources, _CURRENT_REQUEST.get().principal, params.uri)
+    request = _CURRENT_REQUEST.get()
+    return await read_answer(
+        resources, request.principal, params.uri, agent_account=request.agent_account
+    )
 
 
 async def _list_skills(

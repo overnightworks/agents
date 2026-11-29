@@ -10,7 +10,7 @@ import pytest
 from mcp_types import TextResourceContents
 from pydantic import ValidationError
 
-from agents.mcp_server import McpPersonFront
+from agents.mcp_server import Caller, McpPersonFront
 from agents.member import (
     STANDING_URI,
     MemberStanding,
@@ -38,6 +38,13 @@ from tests.support.mcp_server_support import (
     rpc_body,
     sdk_client,
     view_uri,
+)
+from tests.support.member_wire import (
+    PARTY_KEYS,
+    keys_at_any_depth,
+    stamped_view_wire,
+    stamped_window_wire,
+    without_keys,
 )
 
 _FAILED = "the resource failed"
@@ -396,3 +403,67 @@ def test_an_answer_carrying_the_request_bearer_is_withheld_and_the_log_names_the
     assert not any(
         word in log_lines.everything() for word in ("sigOfTheRequest", "p1", "member://")
     )
+
+
+ALICE = a_member("alice")
+STAMPED_WINDOW = stamped_window_wire()
+STAMPED_VIEW = stamped_view_wire()
+
+
+async def read_wire(front: McpPersonFront, uri: str) -> dict[str, Any]:
+    async with sdk_client(front) as client:
+        [content] = (await client.read_resource(uri)).contents
+        assert isinstance(content, TextResourceContents)
+        return json.loads(content.text)
+
+
+def stamped_app() -> MemberApp:
+    window = PlaceWindow.model_validate_json(json.dumps(STAMPED_WINDOW))
+    view = PlaceView.model_validate_json(json.dumps(STAMPED_VIEW))
+    return MemberApp(readable={ALICE: {window_uri("p1"): window, view_uri("p1"): view}})
+
+
+RECORDS = [
+    pytest.param(PlaceWindow, window_uri("p1"), STAMPED_WINDOW, id="window"),
+    pytest.param(PlaceView, view_uri("p1"), STAMPED_VIEW, id="view"),
+]
+
+
+def as_read(record: type[PlaceWindow] | type[PlaceView], wire: dict[str, Any]) -> object:
+    return record.model_validate_json(json.dumps(wire))
+
+
+@pytest.mark.parametrize(("record", "uri", "stamped"), RECORDS)
+@pytest.mark.parametrize(
+    "answered_as",
+    [
+        pytest.param(ALICE, id="a bare principal"),
+        pytest.param(Caller(ALICE), id="a caller with agent_account at its default"),
+    ],
+)
+def test_a_caller_that_is_no_agent_account_reads_a_record_without_a_party_field_or_origin(
+    answered_as: Principal | Caller,
+    record: type[PlaceWindow] | type[PlaceView],
+    uri: str,
+    stamped: dict[str, Any],
+) -> None:
+    front = McpPersonFront([], resolve_person=lambda _scope: answered_as, resources=stamped_app())
+
+    wire = asyncio.run(read_wire(front, uri))
+
+    assert keys_at_any_depth(wire) & PARTY_KEYS == set()
+    assert as_read(record, wire) == as_read(record, without_keys(stamped, PARTY_KEYS))
+
+
+@pytest.mark.parametrize(("record", "uri", "stamped"), RECORDS)
+def test_an_agent_account_reads_a_record_with_every_party_field_and_origin(
+    record: type[PlaceWindow] | type[PlaceView], uri: str, stamped: dict[str, Any]
+) -> None:
+    front = McpPersonFront(
+        [], resolve_person=lambda _scope: Caller(ALICE, agent_account=True), resources=stamped_app()
+    )
+
+    wire = asyncio.run(read_wire(front, uri))
+
+    assert keys_at_any_depth(wire) & PARTY_KEYS == keys_at_any_depth(stamped) & PARTY_KEYS
+    assert as_read(record, wire) == as_read(record, stamped)

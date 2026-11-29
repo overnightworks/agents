@@ -563,7 +563,7 @@ async def test_a_statement_refusal_that_is_none_of_the_records_is_an_unusable_an
 # An optional argument the app's tool does not declare.
 
 THAT_PREDATE_THE_ARGUMENTS = {
-    "undeclared": frozenset({"figure", "voices", "style", "interrupted", "thinking"})
+    "undeclared": frozenset({"figure", "voices", "keep_days", "style", "interrupted", "thinking"})
 }
 
 
@@ -572,7 +572,7 @@ async def test_undeclared_optional_arguments_are_left_out_and_each_is_reported_o
     gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
 ) -> None:
     left_out: list[ArgumentLeftOut] = []
-    accept = accepting(place, figure=a_figure(), voices=("amy",))
+    accept = accepting(place, figure=a_figure(), voices=("amy",), keep_days=14)
 
     async with opened(gate, bearer, on_argument_left_out=left_out.append) as session:
         assert await session.accept(accept) is None
@@ -590,6 +590,7 @@ async def test_undeclared_optional_arguments_are_left_out_and_each_is_reported_o
     assert left_out == [
         ArgumentLeftOut(ACCEPT_INVITATION_TOOL, "figure"),
         ArgumentLeftOut(ACCEPT_INVITATION_TOOL, "voices"),
+        ArgumentLeftOut(ACCEPT_INVITATION_TOOL, "keep_days"),
         ArgumentLeftOut(SPEAK_TOOL, "style"),
         ArgumentLeftOut(SPEAK_TOOL, "interrupted"),
         ArgumentLeftOut(SET_TURN_STATE_TOOL, "thinking"),
@@ -603,11 +604,12 @@ async def test_optional_arguments_an_app_declares_are_sent_and_reported_as_none(
     figure = a_figure()
 
     async with opened(gate, bearer, on_argument_left_out=left_out.append) as session:
-        await session.accept(accepting(place, figure=figure, voices=("amy",)))
+        await session.accept(accepting(place, figure=figure, voices=("amy",), keep_days=14))
         await session.speak(place, "hello", style="calm")
 
     [sent] = tools.called(ACCEPT_INVITATION_TOOL)
     assert sent["voices"] == ["amy"]
+    assert sent["keep_days"] == 14
     assert sent["figure"]["url"] == figure.url
     assert [call.get("style") for call in tools.called(SPEAK_TOOL)] == ["calm"]
     assert left_out == []

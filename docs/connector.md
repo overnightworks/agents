@@ -698,18 +698,23 @@ the allowance timer of a listen uses the running loop, which `anyio` alone does 
 `test_an_exact_starlette_route_serves_discovery_list_and_call_without_a_redirect`,
 `test_a_request_outside_running_fails_loud`.
 
-`resolve_person` is a port, `Callable[[Scope], Principal]`, and the front's one seam to the
-host's authentication: the client imports no authentication library. The front calls it first on
+`resolve_person` is a port, `Callable[[Scope], Principal | Caller]`, and the front's one seam to the
+host's authentication: the client imports no authentication library. A `Caller(principal,
+agent_account)` also says whether the verified token is an agent account of the realm; the host's
+gate sets `agent_account` when the token's `groups` claim holds the realm's agent group. Only an
+agent account reads a record's party fields ([the party fields](#the-party-fields)), and a bare
+`Principal` is a caller that is none. The front calls it first on
 every request, before it reads the body. Its failure propagates to the host: no tool runs and the
 front writes no answer, because a front reached without the gate's admission is a host defect. A
-result that is not a `Principal` raises `TypeError` the same way. Proved by
+result that is neither a `Principal` nor a `Caller` of one raises `TypeError` the same way, as does
+a `Caller` whose `agent_account` is not a bool. Proved by
 `test_a_resolver_failure_reaches_the_host_before_the_origin_check_and_the_body` and
-`test_a_resolver_result_that_is_not_a_principal_reaches_the_host_before_the_body`.
+`test_a_resolver_result_that_is_not_a_person_reaches_the_host_before_the_body`.
 
 A tool is `PersonTool(declaration, handler)`; the handler is
 `PersonToolHandler = Callable[[PersonRequest, JsonObject], Awaitable[ToolOutcome]]`, and
-`PersonRequest(principal, scope)` carries the resolved `Principal` and the request's ASGI scope,
-which holds the bearer, `Host` and client address a handler replays. A name given twice raises
+`PersonRequest(principal, scope, agent_account)` carries the resolved `Principal`, the request's
+ASGI scope and whether the caller is an agent account; the scope holds the bearer, `Host` and client address a handler replays. A name given twice raises
 `ValueError` at construction. Proved by `test_a_call_hands_the_handler_the_resolved_person_and_the_request_scope`,
 `test_concurrent_calls_each_get_the_person_and_the_scope_of_their_own_request` and
 `test_two_tools_of_one_name_are_refused_at_construction`. An outcome answers one `text` content
@@ -827,7 +832,7 @@ the app's protocol revision and yields a `MemberSession`:
   [Reading an app's skills](#reading-an-apps-skills).
 
 The client writes no log line and decides nothing. An optional argument the app's tool does not
-declare (accept's `figure`, `voices`, `looks` and `looks[].room`, speak's `style`, `interrupted` and
+declare (accept's `figure`, `voices`, `looks`, `looks[].room` and `keep_days`, speak's `style`, `interrupted` and
 `keeps_queue` and `told_changes`, continue_speaking's and stop_speaking's `told_changes`,
 set_turn_state's `thinking`) is left out of the call, and `on_argument_left_out` is
 told once per session of each `ArgumentLeftOut(tool, argument)`; a required argument is never
@@ -954,11 +959,11 @@ descriptions ([Trust](ARCHITECTURE.md#crosscutting-concepts)).
 ## The member module
 
 `agents.member` exports what an app and an agent say to each other about a member:
-`PlaceRef` (defined in `agents.member_place`, with `STANDING_URI` and the four URI functions, and re-exported here), the speech and hold records (defined in `agents.member_speaking` and re-exported here: the arguments and answers of `speak` (with `keeps_queue`), `stop_speaking` and `continue_speaking` (with `finish`), `PartialSpeech`, `TalkedOver`, `Interrupted(id, place, wordless, worded_changes)`, `WentOn(id)`, `has_words(text)`, the place a hold stopped the member at (`HoldPoint`, `HoldPlace(at, sentence, heard_to)` and `hold_place(sentence, heard_to)`, the one mapping the loop and every app share) and `VoiceState`), `StandingState`, `Invitation`, `Standing` and its `ParentPlace(app, place)`, `MemberStanding(standings)` (what
-`STANDING_URI`, `member://standing`, answers with), `PlaceWindow(generation, starts_at, entries, talked_over, interrupted, voice_state, went_on)`
-of `PlaceEntry(seq, kind, name, text, own, spoken, cut, act, continues, language, traceparent)`, `LEASE_SECONDS` (120),
+`PlaceRef` (defined in `agents.member_place`, with `STANDING_URI` and the four URI functions, and re-exported here), the speech and hold records (defined in `agents.member_speaking` and re-exported here: the arguments and answers of `speak` (with `keeps_queue`), `stop_speaking` and `continue_speaking` (with `finish`), `PartialSpeech(name, text, by, audience, present)`, `TalkedOver`, `Interrupted(id, place, wordless, worded_changes)`, `WentOn(id)`, `has_words(text)`, the place a hold stopped the member at (`HoldPoint`, `HoldPlace(at, sentence, heard_to)` and `hold_place(sentence, heard_to)`, the one mapping the loop and every app share) and `VoiceState`), `StandingState`, `Invitation`, `Standing` and its `ParentPlace(app, place)`, `MemberStanding(standings)` (what
+`STANDING_URI`, `member://standing`, answers with), `PlaceWindow(generation, starts_at, entries, talked_over, interrupted, voice_state, went_on, present)`
+of `PlaceEntry(seq, kind, name, text, own, spoken, cut, act, continues, language, traceparent, by, audience, present, origin)`, `LEASE_SECONDS` (120),
 `INVITATION_SECONDS` (120), `LISTEN_BOUND_SECONDS` (50),
-`LISTEN_ALLOWANCE_SECONDS` (5), `AcceptInvitationArguments(place, invitation, epoch, looks, figure, voices)` for the tool
+`LISTEN_ALLOWANCE_SECONDS` (5), `AcceptInvitationArguments(place, invitation, epoch, looks, figure, voices, keep_days)` for the tool
 `ACCEPT_INVITATION_TOOL`, `DeclineInvitationArguments(place, invitation, epoch, reason)` for
 `DECLINE_INVITATION_TOOL`, `SetTurnStateArguments(place, stopped, thinking)` for `SET_TURN_STATE_TOOL`,
 `GestureArguments(place, gesture)` for `GESTURE_TOOL` with its answer `Relayed` and its refusal
@@ -1023,7 +1028,7 @@ utterance was heard in. Proved by
 and `tests/test_voice_trace.py`: `test_each_answer_runs_in_the_trace_of_the_line_that_woke_it`.
 
 **A place's view.** Every place serves the member a window. A place whose state is no
-conversation also serves a `PlaceView(revision, awaits_you, state, traceparent)` beside it: the window carries
+conversation also serves a `PlaceView(revision, awaits_you, state, traceparent, audience)` beside it: the window carries
 what happened there, in lines, and the view the place's newest state. `state` is the app's JSON
 object, carried untouched and never read by the library (a value that is no JSON value is
 refused); `revision`, an integer from 0, changes whenever the place moves on for this member, that
@@ -1068,8 +1073,9 @@ empty; `sha256` is 64 lowercase hexadecimal characters; `voices` is the
 `Voices` type, 1 to 8 names, none twice (a host types its own voice list with it), each 1 to 64
 ASCII letters of either case, digits, `.`, `_` or `-`, and `looks` is the `Looks` type (a host types
 its own look list with it): at least one `Look`, told by `kind`, at most one `FigureLook` and no
-`VideoLook` name twice, a name being a `LookName`, the form of a voice name. The app decides the
-rest ([CALLING-41](calling.md)):
+`VideoLook` name twice, a name being a `LookName`, the form of a voice name. `keep_days`, an
+integer of 1 or more, is the agent's keep period at the place and the app shows it
+([CALLING-53](calling.md)). The app decides the rest ([CALLING-41](calling.md)):
 
 - It shows the first look of `looks` it can show; the library decides the order and the form,
   never what an app can show. A look it cannot show is skipped for the next, and with none the
@@ -1159,6 +1165,34 @@ above stands for it, so a host's handler never refuses a call that does not fit,
 own arguments uses `member_arguments` instead of a copy. A call that fits and cannot be served stays the
 host's refusal. A tool that is no member tool, such as one generated from a route, is not checked here.
 Proved by `tests/test_mcp_server_member_arguments.py`.
+
+### The party fields
+
+`agents.member_party` (base, imported by `agents.member`) holds `Party(principal, kind)` and
+`PartyKind` (`person`, `agent`): a person and her own agent are two parties with one principal.
+These fields carry parties, all optional and left out of the JSON while unset:
+
+- `PlaceEntry.by`, `.audience`, `.present` and `.origin`, the party whose relayed call produced
+  the line;
+- `PartialSpeech.by`, `.audience` and `.present`, all three or none;
+- `PlaceWindow.present`, whom the member's next output at the place reaches, the member included;
+- `PlaceView.audience`, whom the app shows the state to now or on their return, every seat
+  included. The view has no `present`: it is one fact per place, read from the window.
+
+The records refuse parties that break one of three rules: `by` is within `audience` and `audience`
+within `present`, no party appears twice in a list, and every party of a record names one issuer.
+How an app fills them is [HEARING-34 to HEARING-36](hearing.md); the window's `generation` of a
+stay is [HEARING-37](hearing.md). Proved by `tests/test_member_party.py`.
+
+Only a caller that is an agent account of the realm reads them. `without_parties(record)` is the
+one projection that sets every party field and `origin` to none at any depth, a nested
+`PartialSpeech` included, and returns the same record type; the person front runs it on every
+resource a caller reads that is not an agent account, a bare `Principal` included, so a person's
+own agent never learns the account ids of the people it hears. Proved by
+`test_a_caller_that_is_no_agent_account_reads_a_record_without_a_party_field_or_origin` and
+`test_an_agent_account_reads_a_record_with_every_party_field_and_origin` in
+`tests/test_mcp_server_resources.py`. A runner on a release before the fields ignores them
+(`member_resource_from_json`), so the fields are additive.
 
 How a person calls an agent to a place and sends it away is the same in every app:
 [calling.md](calling.md).
@@ -1585,7 +1619,7 @@ A person who is already speaking does not hold the member again after a continue
 the id; a person whose new voice lasts the bound does, with a new `id`. A voice failure does not end
 the hold: the held sentence enters as above and a later continue, or the hold's going on by itself,
 plays the queue; a voice failure
-while Stopping ends Stopping. A new generation, the member's end, the place's end and the member's
+while Stopping ends Stopping. A new window's generation, the member's end, the place's end and the member's
 pause end the hold, and the new window carries no `interrupted`
 ([HEARING-30](hearing.md), [HEARING-9](hearing.md)).
 
@@ -1602,11 +1636,11 @@ app owns the hold's end and a runner starts no decision for it: once no `talked_
 and no person the member hears is speaking, the app ends the hold as `continue_speaking` does, in a
 change after the one that added `interrupted`, so `interrupted` leaves, `PlaceWindow.went_on` is
 `WentOn(id)` with the hold's `id`, and the held rest plays from its place, faded back in, then the
-queue. `went_on` names the latest hold of the generation that went on by itself and stays until a
-later one replaces it; a runner tells its next round once per generation and `id`, with the line
+queue. `went_on` names the latest hold of the window's generation that went on by itself and stays until a
+later one replaces it; a runner tells its next round once per window's generation and `id`, with the line
 `told_went_on()` of `agents.voice.conversation` (`{"went_on": true}`), and never sends that `id`. A
 tool call with the id that comes anyway acts as in Held. The member's pause, its or the place's end
-and a new generation end such a hold as any hold, with no `went_on`
+and a new window's generation end such a hold as any hold, with no `went_on`
 ([HEARING-30](hearing.md)).
 
 **Rollout order.** Answers and arguments are strict: a runner takes the release before its app
@@ -1829,7 +1863,7 @@ await run_voice_loop(
   they started, empty when nobody speaks. A person is in it only once their voice has lasted the
   app's bound (about 0.4 s), so a shorter voice reaches the loop only as its line. The app gives each
   change whether or not the agent answers, and a person's finished line comes before the change that
-  drops that utterance's partial. An app that yields only lines is never held. A new window generation is a new loop.
+  drops that utterance's partial. An app that yields only lines is never held. A new window's generation is a new loop.
 - `voice` is the app's `VoiceOut[Audio]`: `render(sentence, *, language)` returns the sound and
   neither plays nor queues it. `language` is the answered line's language: that of the newest
   line the decision sends, after the window's drops, that a person said or wrote, so not the

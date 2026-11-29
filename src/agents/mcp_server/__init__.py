@@ -9,6 +9,7 @@ from agents.mcp_server.leases import MemberLeases
 from agents.mcp_server.listen import ResourceChanges
 from agents.mcp_server.memory_place_store import InMemoryPlaceStore
 from agents.mcp_server.person import (
+    Caller,
     McpPersonFront,
     OfferedTools,
     PersonRequest,
@@ -31,6 +32,7 @@ from agents.mcp_server.resources import MemberResources
 from agents.mcp_server.routes import RouteProfileError, RouteTools, route_tools
 
 __all__ = [
+    "Caller",
     "Heard",
     "InMemoryPlaceStore",
     "LeaseRenewal",

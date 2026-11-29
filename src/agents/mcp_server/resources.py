@@ -22,6 +22,7 @@ from agents.member import (
     MemberResourceRecord,
     place_ref_from_view_uri,
     place_window_uri,
+    without_parties,
 )
 from agents.turn import Principal
 
@@ -89,15 +90,17 @@ def unknown_resource_answer() -> ErrorData:
 
 
 async def read_answer(
-    resources: MemberResources, principal: Principal, uri: str
+    resources: MemberResources, principal: Principal, uri: str, *, agent_account: bool
 ) -> ReadResourceResult | ErrorData:
-    """The port's truth for the URI, or one fixed text that echoes nothing of it."""
+    """The port's truth for the URI, or one fixed text that echoes nothing of it. Only an agent
+    account reads the party fields of a record; every other caller reads it without them."""
     try:
         record = await resources.read(principal, uri)
         if record is None:
             return unknown_resource_answer()
+        served = record if agent_account else without_parties(record)
         contents = TextResourceContents(
-            uri=uri, mime_type=JSON_MEDIA_TYPE, text=record.model_dump_json()
+            uri=uri, mime_type=JSON_MEDIA_TYPE, text=served.model_dump_json()
         )
         return ReadResourceResult(contents=[contents], ttl_ms=0, cache_scope="private")
     except Exception as failure:
