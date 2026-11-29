@@ -1,8 +1,0 @@
-claim_id = "4b07bf932e67445c99a81f42592e13e4"
-agent = "Claude 6555900f-92b4-453c-a98b-4b0e78db2ee6"
-role = "builder"
-base = "5ddca4ea06f0a9e8eda99a98a09e0b2e83b69f06"
-branch = "claude/issue-1212-party-stamps"
-scope = [".importlinter", "docs/ARCHITECTURE.md", "docs/calling.md", "docs/connector.md", "docs/hearing.md", "scripts/member-tool-wire.json", "src/agents/mcp_client/arguments.py", "src/agents/mcp_server/__init__.py", "src/agents/mcp_server/person.py", "src/agents/mcp_server/resources.py", "src/agents/member.py", "src/agents/member_party.py", "src/agents/member_speaking.py", "tests/support/member_wire.py", "tests/test_mcp_client_member_calls.py", "tests/test_mcp_server_person.py", "tests/test_mcp_server_resources.py", "tests/test_member.py", "tests/test_member_invitation_arguments.py", "tests/test_member_party.py", "tests/test_member_speaking.py", "tests/test_member_wire_evolution.py"]
-opened_commit = "5d2012a93386caa4a41ad7ad8d002e9f28c18e6c"
-whole_reason = "The party fields are one rule set on the records the front serves; the records, the projection that strips them, the identity answer that decides who reads them and the two standards that state them must change together or a person's own agent could read what only agent accounts may."
