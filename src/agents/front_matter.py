@@ -1,8 +1,9 @@
 """The YAML front matter of a Markdown file: where it ends, and what it says.
 
 An agent file and a skill file share one format: YAML front matter between two ``---`` lines,
-read as YAML 1.2 by ruamel.yaml, then the body as Markdown. Both functions raise ``ValueError``
-with a message that does not name the file; the caller prefixes it.
+read as YAML 1.2 by ruamel.yaml, then the body as Markdown. ``split_front_matter`` and
+``parse_front_matter`` raise ``ValueError`` with a message that does not name the file; the caller
+prefixes it, as it does the message ``first_message`` gives a model's first failing field.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import io
 import re
 from typing import Final
 
+from pydantic import ValidationError
 from ruamel.yaml import YAML, YAMLError
 
 _FRONT_MATTER_FENCE: Final = "---"
@@ -55,3 +57,10 @@ def _yaml_problem(error: YAMLError) -> str:
     mark = getattr(error, "problem_mark", None)
     where = f" at line {mark.line + 1}" if mark is not None else ""
     return f"front matter is not valid YAML{where}"
+
+
+def first_message(error: ValidationError) -> str:
+    """The first failure of a model validation: its field in dots, and what is wrong with it."""
+    first = error.errors(include_input=False, include_url=False)[0]
+    field = ".".join(str(part) for part in first["loc"])
+    return f"{field}: {first['msg']}" if field else first["msg"]

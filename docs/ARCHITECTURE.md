@@ -145,7 +145,10 @@ decision.
 
 The MCP person front is mounted by the host behind the host's own authentication gate. It
 resolves the person through a port, answers `tools/list` and `tools/call`, and replays a marked
-route as an in-process request into the host's application.
+route as an in-process request into the host's application. With the app's skills it also declares
+the skills extension and answers `skills/list`, `skills/get` and each skill's `SKILL.md` on
+`resources/read`; the app loads the skills with `load_skill` and passes them at construction; they
+are the same for every member.
 
 Every answer of the front is buffered, so a bearer reflected into it can be withheld whole. The
 one streaming path is `subscriptions/listen`, per verified principal: a change published through
@@ -225,6 +228,10 @@ import contracts and size and clone ratchets.
 - The implicit skill in the person front: every pin would need it, and the reader still would for
   older pins. `serverInfo.name` as the implicit skill's name: it is the same for every app of this
   library, and SEP-2640 forbids it as a server's identity.
+- Skill files in `resources/list`: a client learns a skill from `skills/list`, whose entry carries
+  the digest and size it verifies the file against, so listing the files again would be a second
+  answer to one question. The front serves single-file skills; supporting files reopen when an app
+  needs one.
 - A service between app and gateway: a hop and a second place for keys. Reopens if several apps
   need a budget or policy the gateway cannot hold.
 - A capability front that verifies run tokens minted elsewhere: the host's gate authenticates the

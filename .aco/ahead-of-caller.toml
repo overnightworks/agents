@@ -97,3 +97,18 @@ reason = "The wire's finish on continue_speaking and the short line's end_hold a
 path = "src/agents/tools.py"
 item = "overnightworks/personas#387"
 reason = "closed_arguments, is_closed and CLOSED_VALUES_MAX; personas#387's runner reads a tool's closed arguments to tell closed acts from free content, and fills the arguments the facts name."
+
+[[code]]
+path = "src/agents/skills.py"
+item = "overnightworks/skat#943"
+reason = "load_skill, SkillFile and SkillFileError; skat#943 loads its rules of Skat as one skill from its package."
+
+[[code]]
+path = "src/agents/mcp_server/skills.py"
+item = "overnightworks/skat#943"
+reason = "serve_skills and the skills/list, skills/get and SKILL.md answers; skat#943 serves its skill on its front."
+
+[[code]]
+path = "src/agents/mcp_server/person.py"
+item = "overnightworks/skat#943"
+reason = "McpPersonFront's skills parameter; skat#943 passes its skill to its front."
