@@ -1,8 +1,0 @@
-claim_id = "12c81dbaeb4b4768867bd4c015bef31b"
-agent = "Claude 6555900f-92b4-453c-a98b-4b0e78db2ee6"
-role = "builder"
-base = "5ddca4ea06f0a9e8eda99a98a09e0b2e83b69f06"
-branch = "claude/issue-1211-tool-facts"
-scope = [".aco/ahead-of-caller.toml", "docs/ARCHITECTURE.md", "docs/connector.md", "src/agents/mcp_client/arguments.py", "src/agents/mcp_client/results.py", "src/agents/mcp_client/session.py", "src/agents/mcp_server/person.py", "src/agents/mcp_server/routes.py", "src/agents/mcp_wire.py", "src/agents/tools.py", "tests/support/member_session_support.py", "tests/support/route_registration.py", "tests/support/tool_facts.py", "tests/test_mcp_client_tools.py", "tests/test_mcp_server_person.py", "tests/test_mcp_server_route_facts.py", "tests/test_mcp_server_routes.py", "tests/test_mcp_wire.py", "tests/test_tools_facts.py", "tests/test_tools_parameters.py"]
-opened_commit = "dc60df3164ca0a65f4f35fe9606b1df2b3826311"
-whole_reason = "The tool facts are one record that travels on one wire in both directions; its writer, its reader, the route mark and the tool contract's text must change together or the wire disagrees with itself."
