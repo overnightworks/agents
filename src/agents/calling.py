@@ -418,7 +418,8 @@ def control_outcome(outcome: CallOutcome) -> ControlOutcome:
 def row_key(secret: bytes, principal: str) -> str:
     """An agent's row key (CALLING-22): opaque, stable, and the same on every pod that holds
     ``secret``. It names the row and grants no right: every act checks the person. An empty
-    ``secret`` or ``principal`` is refused: the key would be computable by anyone."""
+    ``secret`` is refused because every key would be computable by anyone, an empty
+    ``principal`` because it names no one."""
     if not secret or not principal:
         raise ValueError("a row key needs a non-empty secret and principal")
     digest = hmac.digest(secret, _ROW_KEY_LABEL + principal.encode(), hashlib.sha256)
