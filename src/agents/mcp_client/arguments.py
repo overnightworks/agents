@@ -6,7 +6,7 @@ from typing import Final
 
 from pydantic import JsonValue
 
-from agents.tools import JsonObject
+from agents.tools import JsonObject, declared_arguments, schema_alternatives
 
 ACCEPT_OPTIONAL: Final = frozenset({"figure", "voices", "looks", "looks[].room", "keep_days"})
 """An argument is named by its path: ``looks[].room`` is the ``room`` of each entry of ``looks``."""
@@ -20,24 +20,21 @@ leave out."""
 
 def _property_schemas(schema: JsonValue) -> tuple[JsonObject, ...]:
     """The ``properties`` of every object schema ``schema`` is or reaches through its alternatives
-    and array items. An app's declared schema has every reference inlined, so none is resolved."""
-    if not isinstance(schema, dict):
-        return ()
-    properties = schema.get("properties")
-    found = [properties] if isinstance(properties, dict) else []
-    for keyword in ("anyOf", "oneOf", "allOf"):
-        alternatives = schema.get(keyword)
-        if isinstance(alternatives, list):
-            found.extend(
-                each for alternative in alternatives for each in _property_schemas(alternative)
-            )
-    found.extend(_property_schemas(schema.get("items")))
+    and array items."""
+    alternatives = schema_alternatives(schema)
+    found = [
+        properties
+        for alternative in alternatives
+        if isinstance(properties := alternative.get("properties"), dict)
+    ]
+    for alternative in alternatives:
+        found.extend(_property_schemas(alternative.get("items")))
     return tuple(found)
 
 
 def declares(schema: JsonValue, argument: str) -> bool:
     """Whether the tool's declared ``schema`` names ``argument`` at its top level."""
-    return any(argument in properties for properties in _property_schemas(schema))
+    return isinstance(schema, dict) and argument in declared_arguments(schema)
 
 
 def split_undeclared(

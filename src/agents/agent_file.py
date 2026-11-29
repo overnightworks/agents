@@ -30,7 +30,7 @@ from pydantic import (
     model_validator,
 )
 
-from agents.front_matter import parse_front_matter, split_front_matter
+from agents.front_matter import first_message, parse_front_matter, split_front_matter
 from agents.tools import ToolDeclaration
 from agents.turn import (
     AgentName,
@@ -315,7 +315,7 @@ def _checked_stem(file_name: str) -> str:
         _AGENT_NAME.validate_python(stem)
     except ValidationError as error:
         raise AgentFileError(
-            f"{file_name}: file name stem {stem!r}: {_first_message(error)}"
+            f"{file_name}: file name stem {stem!r}: {first_message(error)}"
         ) from None
     return stem
 
@@ -335,13 +335,7 @@ def _parse_front_matter(file_name: str, text: str) -> _FrontMatter:
     try:
         return _FrontMatter.model_validate(parsed)
     except ValidationError as error:
-        raise AgentFileError(f"{file_name}: {_first_message(error)}") from None
-
-
-def _first_message(error: ValidationError) -> str:
-    first = error.errors(include_input=False, include_url=False)[0]
-    field = ".".join(str(part) for part in first["loc"])
-    return f"{field}: {first['msg']}" if field else first["msg"]
+        raise AgentFileError(f"{file_name}: {first_message(error)}") from None
 
 
 def _selected_tools(

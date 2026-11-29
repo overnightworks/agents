@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 from typing import Final, Protocol
 
 from mcp_types import (
@@ -70,14 +70,23 @@ async def list_answer(
 ) -> ListResourcesResult | ErrorData:
     """Exactly the URIs the port lists for the principal, sorted."""
     try:
-        uris = sorted(await served_uris(resources, principal))
-        return ListResourcesResult(
-            resources=[Resource(uri=uri, name=uri, mime_type=JSON_MEDIA_TYPE) for uri in uris],
-            ttl_ms=0,
-            cache_scope="private",
-        )
+        return listed_resources(sorted(await served_uris(resources, principal)))
     except Exception as failure:
         return failure_answer("resources/list", failure)
+
+
+def listed_resources(uris: Iterable[str]) -> ListResourcesResult:
+    """The URIs as a listing the client must not cache."""
+    return ListResourcesResult(
+        resources=[Resource(uri=uri, name=uri, mime_type=JSON_MEDIA_TYPE) for uri in uris],
+        ttl_ms=0,
+        cache_scope="private",
+    )
+
+
+def unknown_resource_answer() -> ErrorData:
+    """The one answer for a URI that is none of the caller's, echoing nothing of it."""
+    return ErrorData(code=INVALID_PARAMS, message=_UNKNOWN_RESOURCE_TEXT)
 
 
 async def read_answer(
@@ -88,7 +97,7 @@ async def read_answer(
     try:
         record = await resources.read(principal, uri)
         if record is None:
-            return ErrorData(code=INVALID_PARAMS, message=_UNKNOWN_RESOURCE_TEXT)
+            return unknown_resource_answer()
         served = record if agent_account else without_parties(record)
         contents = TextResourceContents(
             uri=uri, mime_type=JSON_MEDIA_TYPE, text=served.model_dump_json()

@@ -249,6 +249,40 @@ to side-effecting, because a tool nobody classified must be assumed to change st
 `test_the_request_carries_only_model_messages_user_stream_options_and_tools_without_the_effect` in
 `tests/test_backend_gateway_tools.py`.
 
+**Tool facts.** A declaration may carry `facts: ToolFacts | None`, which says what the tool is; a
+tool without facts lists no facts key, and its calls are the same. `ToolFacts` holds:
+
+- `kind`, a `ToolKind`: `at_place` acts at and answers about the place its `place_argument` names;
+  `enters_place` takes the member to a place it does not hold and carries no free content;
+  `from_arguments` answers from this call's arguments alone; `reads_stored` shows stored items or
+  the member's stored state across places;
+- `place_argument` and `place_kind`: the argument that holds the place and that place's kind;
+- `filled`: the argument a runner must fill for each `FillKind` (`retry_key`, `view_revision`) and
+  hide from its model. This release only carries the fact: `GatewayBackend` still sends a tool's
+  complete parameters, the filled arguments included;
+- `keeps` and `publishes`: whether the tool keeps free content of the call, and whether it
+  publishes.
+
+A declaration is refused when its facts name a place or filled argument its schema lacks, when an
+`at_place` or `enters_place` tool has no place argument, and when an `enters_place` tool keeps or
+publishes. Proved by `tests/test_tools_facts.py`.
+
+`closed_arguments(parameters)` and `is_closed(declaration)` are the one reading of which arguments
+carry no free content. An argument is closed when its schema is an enumeration, a boolean or an
+integer bounded on both sides and it holds at most `CLOSED_VALUES_MAX` (256) values, so it carries
+at most 8 bits. The place argument and the filled arguments count as closed. A tool is closed when
+its facts say that it neither keeps nor publishes, its root schema forbids every argument it does
+not declare (`additionalProperties: false`, no `patternProperties`, no `$ref`) and every declared
+argument is closed. A tool without facts has stated neither, so it is not closed. A declared
+argument is one named by the root `properties` or by an `anyOf`, `oneOf` or `allOf` alternative,
+and one open schema of a name opens that argument. The member client reads the alternatives of a
+tool's schema the same way when it decides which arguments a tool declares.
+`route_tools` and a strict record already forbid further arguments. Proved by
+`test_a_tool_is_closed_by_what_its_facts_and_schema_say`.
+
+A new field of `ToolFacts`, a new `ToolKind` or a new `FillKind` waits for the runner's release
+(see "How the member wire grows").
+
 `HandTool` is a declaration with the async handler `(Principal, JsonObject) -> ToolOutcome` that
 serves it in the app's own process; `ToolOutcome` is `content`, `is_error`, `image`, which is
 `None` unless the tool lets the agent see, and `loads`, the deferred tools the answer loads (none
@@ -696,6 +730,37 @@ large`, as the gateway backend does. Proved by
 Resources and subscriptions, the standard's way for an agent to learn what changed, are one
 more port and one more object on the front: see [the standard path](#the-standard-path).
 
+**Skills.** `McpPersonFront(..., skills=[...])` serves the app's own skills, each a `SkillFile` from
+`load_skill(directory)` (`agents.skills`), so an agent can read the app's rules when it arrives. A
+skill is one directory named for the skill that holds one `SKILL.md`; a second file beside it, a
+name other than the directory's and front matter that is not JSON (a YAML date or alias) are
+refused with a `SkillFileError` naming the file and the field. `metadata.tools` names the tools the
+skill uses, and `allowed-tools` is kept in the front matter and ignored
+(`test_an_apps_skill_directory_loads_as_the_entry_its_front_lists_and_the_bytes_it_serves`); the
+refusals are proved by `test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field`.
+The front declares
+`io.modelcontextprotocol/skills` and resources, whether or not it has a resources port, answers
+`skills/list` (every skill, one page, in the order given) and `skills/get` (`-32602` for a uri that
+is no skill's `SKILL.md`), and serves each `SKILL.md` as `text/markdown` on `resources/read`; every
+answer says `ttlMs` 0 and `cacheScope` private. The files are not in `resources/list`: a client
+learns them from `skills/list`. Construction raises `ValueError` for two skills of one name and for
+a skill whose `metadata.tools` names a tool the front does not serve; `offered_tools` never filters
+a skill. A front with skills and no resources port lists no resource and answers `-32602` for an
+unknown `resources/read` uri, where a front with neither skills nor port has no handler and answers
+`-32601`
+(`test_a_front_with_skills_and_no_port_lists_no_resource_and_refuses_an_unknown_one`). A front
+without skills declares no extension and serves neither method. Proved by
+`test_the_sdk_client_lists_the_skills_the_front_serves`,
+`test_discovery_declares_the_skills_extension_and_resources`,
+`test_the_skill_file_is_read_as_markdown_with_or_without_a_resources_port`,
+`test_a_uri_that_is_no_served_skill_file_is_invalid_params_without_echoing_it`,
+`test_two_skills_of_one_name_are_refused_at_construction`,
+`test_a_skill_naming_a_tool_the_front_does_not_serve_is_refused_at_construction` and
+`test_a_front_without_skills_declares_no_extension_and_serves_neither_method`;
+`test_the_reader_lists_then_reads_each_skill_the_real_front_serves` runs
+[`MemberSession`'s reader](#reading-an-apps-skills) against it. The front serves single-file
+skills; a `SKILL.md` over the turn's event bound (`MAX_EVENT_BYTES`) fails at the runner's loader.
+
 A thin ASGI shell stands before the SDK and keeps this order. A request with an `Origin` header is
 403 (its clients are agents, which send none), anything but `POST` is 405 with `Allow: POST`, a
 body over `MAX_EVENT_BYTES` is 413, and a body with a repeated member, `NaN`, `Infinity` or a
@@ -711,7 +776,11 @@ tool, or with `offered_tools` only the tools of the moment ([the tools of the
 moment](#the-standard-path)), in declaration order, because rights are the route's, each with
 `annotations.readOnlyHint` true for a `READ_ONLY` tool and absent otherwise
 (`test_tools_list_shows_every_tool_with_the_read_only_hint_only_on_a_read_only_one` and
-`test_tools_list_answers_only_the_offered_tools_in_declaration_order_per_member`).
+`test_tools_list_answers_only_the_offered_tools_in_declaration_order_per_member`). A tool that
+declares facts lists them in its `_meta` under `agents.mcp_wire.TOOL_FACTS_META_KEY`, the
+library's own key prefix `io.github.overnightworks.agents/` followed by `facts`; a tool without
+facts has no such key, and a client that does not know it ignores it
+(`test_the_facts_a_tool_lists_are_the_facts_it_is_declared_with`).
 The SDK answers the rest of the protocol (`Mcp-Method` mismatch `-32020`, missing `_meta` `-32602`,
 unknown method 404): `test_the_sdk_ladder_answers_a_malformed_request_with_its_standard_error`.
 
@@ -739,7 +808,9 @@ the app's protocol revision and yields a `MemberSession`:
 - reads: `read_standing`, `read_place`, `read_view` (`None` for a place the app shows the member no
   more) and `read_discovery` (the app's instructions and whether it declares skills; no request);
 - tools: `declared_tools`, which refuses a listing with a declaration that fails validation or a
-  name given twice as `UnusableAnswer(invalid_answer)` and keeps nothing from it, `kept_tools`,
+  name given twice as `UnusableAnswer(invalid_answer)` and keeps nothing from it, and returns each
+  tool's facts as listed, or `None` for a tool that lists none (facts that fail validation are such
+  a declaration, so the whole listing fails; see "How the member wire grows"), `kept_tools`,
   `tools_notices` and `invoke(name, arguments)`, whose
   `ToolOutcome` holds the one picture an app answers with, its representation free of any byte. A
   name the app never declared is no outcome: `invoke` raises `StatusFailure` with status 400. A
@@ -808,8 +879,9 @@ default traceback.
 `agents.skills` reads an app's skills as SEP-2640 (the MCP skills extension, Final) defines them,
 so a runner needs no parser of its own. An app declares them with the
 `io.modelcontextprotocol/skills` extension (`SKILLS_EXTENSION`) in its discover answer and serves
-`skills/list` and `skills/get` (`SKILLS_LIST_METHOD`, `SKILLS_GET_METHOD`). The module does no
-I/O and holds the params of both requests (`SkillsListParams` with an optional `cursor`,
+`skills/list` and `skills/get` (`SKILLS_LIST_METHOD`, `SKILLS_GET_METHOD`). The reader does no
+I/O (`load_skill` reads an app's directory, under [the person front](#the-person-front)) and
+holds the params of both requests (`SkillsListParams` with an optional `cursor`,
 `SkillsGetParams` with a `uri`) beside the results. With the `mcp-client` extra the runner calls
 `MemberSession.list_skills(cursor, listed)`, one page as a `SkillListing`, and
 `get_skill(uri)`, the `Skill` whose file proves to be what the entry promised, and writes no
@@ -936,7 +1008,10 @@ runner knows (as `act` does for a line's text) is a change. A union of two or mo
 resource record is told apart by a required tag, never by which keys are present, and a new
 variant is a change. A runner on a release before the function, or one that parses with the
 default, refuses every key it does not know, so until the deployed runner reads through the
-function a change and an added field alike wait for the runner's release.
+function a change and an added field alike wait for the runner's release. The facts in a tool's
+`_meta` are read strictly, so a fact, kind or fill kind the runner's release does not know makes
+`declared_tools` refuse the whole listing and waits for that release too; a runner that does not
+know the facts key at all ignores it.
 Proved by `tests/test_member_wire_evolution.py`, `tests/test_mcp_server_resources.py` and
 `tests/scripts/test_member_tool_wire_diff.py`.
 
@@ -1642,7 +1717,9 @@ Proved by `tests/test_member.py` (among them
 A host turns the routes of its FastAPI app into person-front tools. `tools.agent_tool(name=…,
 effect=…)` is the mark and `tools.not_an_agent_tool(reason=…)` the exclusion, each passed as a
 route's `openapi_extra` and each stored under the one extension key `x-agent-tool`, so a route
-holds only one. The client imports no FastAPI.
+holds only one. A mark may carry `facts=`, which become its tool's facts; facts that fail
+validation against the route's arguments are refused with the others of the profile
+(`test_a_route_mark_with_facts_gives_its_tool_those_facts`). The client imports no FastAPI.
 
 **The rule.** Every operation of the document is decided: marked, or excluded with its reason. A
 route becomes a tool only through its own mark; an exclusion yields no tool and no mark.

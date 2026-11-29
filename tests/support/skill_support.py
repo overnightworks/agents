@@ -1,10 +1,12 @@
-"""Builders of the skills wire: a listing entry and the SKILL.md text it describes."""
+"""Builders of the skills wire: a listing entry, its SKILL.md text and an app's loaded skill."""
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from pydantic import JsonValue
 
-from agents.skills import skill_digest, skill_uri
+from agents.skills import SKILL_FILE_NAME, SkillFile, load_skill, skill_digest, skill_uri
 from agents.turn import JsonObject
 
 SKILL_DESCRIPTION = "Helps with notes"
@@ -132,3 +134,26 @@ def a_skill_entry(
         "frontmatter": {"name": name, "description": SKILL_DESCRIPTION} | (frontmatter or {}),
         "resources": [row],
     } | changes
+
+
+def a_skill_directory(parent: Path, name: str = "notes-help", content: bytes | None = None) -> Path:
+    """An app's skill directory holding one SKILL.md, ``content`` or a valid one named ``name``."""
+    directory = parent / name
+    directory.mkdir()
+    front_matter = f"name: {name}\ndescription: {SKILL_DESCRIPTION}"
+    file_bytes = skill_markdown(front_matter=front_matter) if content is None else content
+    (directory / SKILL_FILE_NAME).write_bytes(file_bytes)
+    return directory
+
+
+def a_skill_file(
+    parent: Path, name: str = "notes-help", *, tools: str | None = None, body: str = "Read."
+) -> SkillFile:
+    """The skill an app loads from a directory named ``name``; ``tools`` is its metadata.tools."""
+    front_matter = f"name: {name}\ndescription: {SKILL_DESCRIPTION}"
+    if tools is not None:
+        front_matter += f'\nmetadata:\n  tools: "{tools}"'
+    directory = a_skill_directory(
+        parent, name, skill_markdown(front_matter=front_matter, body=body)
+    )
+    return load_skill(directory)

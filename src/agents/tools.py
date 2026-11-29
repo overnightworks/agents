@@ -11,24 +11,30 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any, Final, cast
+from typing import Any, Final, Self, cast
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
 from agents.turn import JsonObject, Principal, ToolImage
 
 __all__ = [
+    "CLOSED_VALUES_MAX",
     "SCHEMA_ANNOTATIONS",
+    "FillKind",
     "HandTool",
     "HandToolHandler",
     "JsonObject",
     "Principal",
     "ToolDeclaration",
     "ToolEffect",
+    "ToolFacts",
     "ToolImage",
+    "ToolKind",
     "ToolOutcome",
     "agent_tool",
+    "closed_arguments",
     "inlined_schema",
+    "is_closed",
     "not_an_agent_tool",
     "untitled_schema",
     "tool_parameters",
@@ -55,6 +61,10 @@ _SCHEMA_DROPPED: Final = frozenset({"title", "discriminator"})
 _SCHEMA_MAPPED: Final = frozenset({"properties", "patternProperties", "dependentSchemas"})
 _SCHEMA_LISTED: Final = frozenset({"anyOf", "allOf", "oneOf", "prefixItems"})
 _RECORD_DEFINITIONS: Final = "#/$defs/"
+CLOSED_VALUES_MAX: Final = 256
+"""The most values a closed argument holds, so it carries at most 8 bits: the smallest power of two
+that holds a 32-card deck and a bid bounded from 18 to 264."""
+_BOOLEAN_VALUES: Final = 2
 
 
 class ToolEffect(StrEnum):
@@ -65,12 +75,68 @@ class ToolEffect(StrEnum):
     SIDE_EFFECTING = "side_effecting"
 
 
+class ToolKind(StrEnum):
+    """What a tool is, which decides what its answer may depend on."""
+
+    AT_PLACE = "at_place"
+    """Acts at and answers about the place its ``place_argument`` names."""
+    ENTERS_PLACE = "enters_place"
+    """Takes the member to a place it does not hold; carries no free content, keeps and
+    publishes nothing."""
+    FROM_ARGUMENTS = "from_arguments"
+    """Its answer depends only on this call's arguments."""
+    READS_STORED = "reads_stored"
+    """Its answer shows stored items or the member's stored state across places, so it carries its
+    own sets."""
+
+
+class FillKind(StrEnum):
+    """An argument a runner must fill and hide from its model."""
+
+    RETRY_KEY = "retry_key"
+    VIEW_REVISION = "view_revision"
+
+
+class ToolFacts(BaseModel):
+    """What a tool says of itself: its kind, where it acts, which arguments the runner fills and
+    whether it keeps free content of the call or publishes.
+
+    ``place_argument`` names the argument that holds the place, of the kind ``place_kind``;
+    ``filled`` names the argument the runner fills for each ``FillKind``.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    kind: ToolKind
+    place_argument: str | None = Field(default=None, min_length=1)
+    place_kind: str | None = Field(default=None, min_length=1)
+    filled: dict[FillKind, str] = Field(default_factory=dict[FillKind, str])
+    keeps: bool = Field(default=False, strict=True)
+    publishes: bool = Field(default=False, strict=True)
+
+    @model_validator(mode="after")
+    def _consistent(self) -> Self:
+        placed = self.kind in {ToolKind.AT_PLACE, ToolKind.ENTERS_PLACE}
+        if placed and self.place_argument is None:
+            raise ValueError("a tool that acts at or enters a place names its place argument")
+        if self.kind is ToolKind.ENTERS_PLACE and (self.keeps or self.publishes):
+            raise ValueError("a tool that enters a place carries no content to keep or publish")
+        return self
+
+    def argument_names(self) -> frozenset[str]:
+        """The arguments the facts name: the place argument and the filled ones."""
+        named = {*self.filled.values()}
+        if self.place_argument is not None:
+            named.add(self.place_argument)
+        return frozenset(named)
+
+
 class ToolDeclaration(BaseModel):
     """One tool as a model sees it: its name, its purpose, its arguments.
 
-    ``effect`` is for the host, not the model: the gateway projection picks its fields explicitly,
-    so it never reaches a prompt. It defaults to side-effecting because a tool nobody classified
-    must be assumed to change state.
+    ``effect`` and ``facts`` are for the host, not the model: the gateway projection picks its
+    fields explicitly, so they never reach a prompt. ``effect`` defaults to side-effecting because
+    a tool nobody classified must be assumed to change state.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -79,6 +145,116 @@ class ToolDeclaration(BaseModel):
     description: str = Field(min_length=1)
     parameters: dict[str, Any]
     effect: ToolEffect = ToolEffect.SIDE_EFFECTING
+    facts: ToolFacts | None = None
+
+    @model_validator(mode="after")
+    def _facts_name_declared_arguments(self) -> Self:
+        if self.facts is not None:
+            lacking = self.facts.argument_names() - declared_arguments(self.parameters).keys()
+            if lacking:
+                raise ValueError(f"the facts name arguments the schema lacks: {sorted(lacking)}")
+        return self
+
+
+def schema_alternatives(schema: JsonValue) -> tuple[JsonObject, ...]:
+    """The object ``schema`` and every schema it reaches through ``anyOf``, ``oneOf`` and
+    ``allOf``. An app's declared schema has every reference inlined, so none is resolved."""
+    if not isinstance(schema, dict):
+        return ()
+    found = [schema]
+    for keyword in ("anyOf", "oneOf", "allOf"):
+        alternatives = schema.get(keyword)
+        if isinstance(alternatives, list):
+            found.extend(
+                each for alternative in alternatives for each in schema_alternatives(alternative)
+            )
+    return tuple(found)
+
+
+def declared_arguments(parameters: JsonObject) -> dict[str, list[JsonValue]]:
+    """Each argument the tool's schema names, with every schema that declares it: the root's
+    ``properties`` and those of its alternatives."""
+    declared: dict[str, list[JsonValue]] = {}
+    for alternative in schema_alternatives(parameters):
+        properties = alternative.get("properties")
+        if isinstance(properties, dict):
+            for name, schema in properties.items():
+                declared.setdefault(name, []).append(schema)
+    return declared
+
+
+def _integer_limit(schema: JsonObject, keyword: str, inward: int) -> int | None:
+    limit = schema.get(keyword)
+    if isinstance(limit, int) and not isinstance(limit, bool):
+        return limit + inward
+    return None
+
+
+def _integer_values(schema: JsonObject) -> int | None:
+    """How many integers the schema allows, or ``None`` when a side is unbounded."""
+    lows = (_integer_limit(schema, "minimum", 0), _integer_limit(schema, "exclusiveMinimum", 1))
+    highs = (_integer_limit(schema, "maximum", 0), _integer_limit(schema, "exclusiveMaximum", -1))
+    low, high = (
+        [limit for limit in lows if limit is not None],
+        [limit for limit in highs if limit is not None],
+    )
+    if schema.get("type") != "integer" or not low or not high:
+        return None
+    return max(min(high) - max(low) + 1, 0)
+
+
+def _value_count(schema: JsonValue) -> int | None:
+    """How many values an enumeration, a boolean or a doubly bounded integer allows."""
+    if not isinstance(schema, dict):
+        return None
+    enumeration = schema.get("enum")
+    if isinstance(enumeration, list):
+        return len(enumeration)
+    if schema.get("type") == "boolean":
+        return _BOOLEAN_VALUES
+    return _integer_values(schema)
+
+
+def _is_closed_schema(schema: JsonValue) -> bool:
+    count = _value_count(schema)
+    return count is not None and count <= CLOSED_VALUES_MAX
+
+
+def closed_arguments(parameters: JsonObject) -> frozenset[str]:
+    """The arguments whose every declared schema is closed: an enumeration, a boolean or an integer
+    bounded on both sides, holding at most ``CLOSED_VALUES_MAX`` values."""
+    return frozenset(
+        name
+        for name, schemas in declared_arguments(parameters).items()
+        if all(_is_closed_schema(schema) for schema in schemas)
+    )
+
+
+def _admits_only_declared(parameters: JsonObject) -> bool:
+    """Whether the root schema allows no argument beyond the properties it declares."""
+    return parameters.get("additionalProperties") is False and not (
+        parameters.keys() & {"patternProperties", "$ref"}
+    )
+
+
+def is_closed(declaration: ToolDeclaration) -> bool:
+    """Whether the tool states that it neither keeps nor publishes, admits no argument beyond the
+    ones it declares and has every declared argument closed.
+
+    A tool without facts has stated neither, so it is not closed. The arguments its facts name, the
+    place and the filled ones, count as closed. A root schema that does not forbid further
+    arguments (``additionalProperties: false``) can admit free content its properties do not show,
+    so the tool is not closed.
+    """
+    facts = declaration.facts
+    if facts is None or facts.keeps or facts.publishes:
+        return False
+    parameters = declaration.parameters
+    return (
+        _admits_only_declared(parameters)
+        and declared_arguments(parameters).keys()
+        <= closed_arguments(parameters) | facts.argument_names()
+    )
 
 
 @dataclass(frozen=True)
@@ -109,15 +285,17 @@ class HandTool:
 
 _NAME_KEY: Final = "name"
 _EFFECT_KEY: Final = "effect"
+_FACTS_KEY: Final = "facts"
 _EXCLUDED_KEY: Final = "excluded"
 
 
 @dataclass(frozen=True)
 class ToolMark:
-    """What ``agent_tool`` wrote: the tool's name and its effect class."""
+    """What ``agent_tool`` wrote: the tool's name, its effect class and its facts, if any."""
 
     name: str
     effect: ToolEffect
+    facts: ToolFacts | None = None
 
 
 @dataclass(frozen=True)
@@ -127,13 +305,18 @@ class ToolExclusion:
     reason: str
 
 
-def agent_tool(*, name: str, effect: ToolEffect) -> dict[str, object]:
+def agent_tool(
+    *, name: str, effect: ToolEffect, facts: ToolFacts | None = None
+) -> dict[str, object]:
     """The mark that makes a route a tool: pass it as FastAPI's ``openapi_extra``.
 
     A route becomes a tool only through its own mark; the other decision is
-    ``not_an_agent_tool``. The client imports no FastAPI.
+    ``not_an_agent_tool``. ``facts`` become the tool's facts. The client imports no FastAPI.
     """
-    return {AGENT_TOOL_EXTENSION: {_NAME_KEY: name, _EFFECT_KEY: effect.value}}
+    mark: dict[str, object] = {_NAME_KEY: name, _EFFECT_KEY: effect.value}
+    if facts is not None:
+        mark[_FACTS_KEY] = facts.model_dump(mode="json")
+    return {AGENT_TOOL_EXTENSION: mark}
 
 
 def not_an_agent_tool(*, reason: str) -> dict[str, object]:
@@ -148,7 +331,8 @@ def not_an_agent_tool(*, reason: str) -> dict[str, object]:
 def read_decision(extension: JsonValue) -> ToolMark | ToolExclusion | None:
     """The decision an ``x-agent-tool`` value holds, or ``None`` when it is neither shape.
 
-    Raises ``ValueError`` for an exclusion whose reason is not a non-blank string.
+    Raises ``ValueError`` for an exclusion whose reason is not a non-blank string and for facts
+    that fail validation.
     """
     if not isinstance(extension, dict):
         return None
@@ -157,10 +341,13 @@ def read_decision(extension: JsonValue) -> ToolMark | ToolExclusion | None:
         if not isinstance(reason, str) or not reason.strip():
             raise ValueError("an exclusion needs a reason that is a non-blank string")
         return ToolExclusion(reason)
-    if extension.keys() == {_NAME_KEY, _EFFECT_KEY}:
+    if extension.keys() in ({_NAME_KEY, _EFFECT_KEY}, {_NAME_KEY, _EFFECT_KEY, _FACTS_KEY}):
         name, effect = extension[_NAME_KEY], extension[_EFFECT_KEY]
         if isinstance(name, str) and isinstance(effect, str) and effect in ToolEffect:
-            return ToolMark(name, ToolEffect(effect))
+            facts = (
+                ToolFacts.model_validate(extension[_FACTS_KEY]) if _FACTS_KEY in extension else None
+            )
+            return ToolMark(name, ToolEffect(effect), facts)
     return None
 
 

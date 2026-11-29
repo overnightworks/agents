@@ -12,6 +12,7 @@ import anyio.lowlevel
 from pydantic import JsonValue
 
 from agents.mcp_wire import PROTOCOL_VERSION_HEADER, carries_signature_of
+from agents.skills import SKILLS_GET_METHOD, SKILLS_LIST_METHOD
 from agents.turn import MAX_EVENT_BYTES
 
 type Scope = MutableMapping[str, Any]
@@ -81,6 +82,8 @@ _SERVED_METHODS: Final = frozenset(
         _TOOLS_CALL,
         "resources/list",
         "resources/read",
+        SKILLS_LIST_METHOD,
+        SKILLS_GET_METHOD,
         LISTEN_METHOD,
     }
 )

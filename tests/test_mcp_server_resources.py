@@ -25,10 +25,12 @@ from agents.member import (
 from agents.tools import Principal
 from tests.support.log_lines import LogLines, log_lines
 from tests.support.mcp_server_support import (
+    UNKNOWN_RESOURCE,
     MemberApp,
     a_member,
     a_standing,
     a_view,
+    answered,
     drive,
     exchange,
     member_scope,
@@ -45,7 +47,6 @@ from tests.support.member_wire import (
     without_keys,
 )
 
-_UNKNOWN_RESOURCE = "Unknown resource"
 _FAILED = "the resource failed"
 
 log_lines = log_lines
@@ -82,10 +83,6 @@ def app() -> MemberApp:
 @pytest.fixture
 def front(app: MemberApp) -> McpPersonFront:
     return McpPersonFront([], resolve_person=resolve_member, resources=app)
-
-
-def answered(front: McpPersonFront, member: Principal, method: str, **params: Any) -> Any:
-    return asyncio.run(exchange(front, member, method, **params))
 
 
 def test_one_uri_read_by_two_members_answers_each_its_own_record_for_the_verified_principal(
@@ -125,7 +122,7 @@ def test_a_guessed_uri_answers_one_fixed_error_that_does_not_echo_the_uri(
     reply = answered(front, a_member("alice"), "resources/read", uri=uri)
 
     assert reply["error"]["code"] == -32602
-    assert reply["error"]["message"] == _UNKNOWN_RESOURCE
+    assert reply["error"]["message"] == UNKNOWN_RESOURCE
     assert uri not in json.dumps(reply)
 
 
