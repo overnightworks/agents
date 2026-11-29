@@ -33,11 +33,9 @@ __all__ = [
     "ToolOutcome",
     "agent_tool",
     "closed_arguments",
-    "declared_arguments",
     "inlined_schema",
     "is_closed",
     "not_an_agent_tool",
-    "schema_alternatives",
     "untitled_schema",
     "tool_parameters",
 ]

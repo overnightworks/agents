@@ -275,15 +275,13 @@ its facts say that it neither keeps nor publishes, its root schema forbids every
 not declare (`additionalProperties: false`, no `patternProperties`, no `$ref`) and every declared
 argument is closed. A tool without facts has stated neither, so it is not closed. A declared
 argument is one named by the root `properties` or by an `anyOf`, `oneOf` or `allOf` alternative,
-and one open schema of a name opens that argument. `declared_arguments(parameters)` is that reading
-of the names, shared with the member client's reading of which arguments a tool declares.
+and one open schema of a name opens that argument. The member client reads the alternatives of a
+tool's schema the same way when it decides which arguments a tool declares.
 `route_tools` and a strict record already forbid further arguments. Proved by
 `test_a_tool_is_closed_by_what_its_facts_and_schema_say`.
 
-A new field of `ToolFacts`, a new `ToolKind` or a new `FillKind` is a change a runner must adopt
-first: the facts are read strictly, and one declaration whose facts a runner cannot read makes
-`declared_tools` refuse the whole listing. Only a runner that does not know the facts key at all
-ignores it.
+A new field of `ToolFacts`, a new `ToolKind` or a new `FillKind` waits for the runner's release
+(see "How the member wire grows").
 
 `HandTool` is a declaration with the async handler `(Principal, JsonObject) -> ToolOutcome` that
 serves it in the app's own process; `ToolOutcome` is `content`, `is_error`, `image`, which is
@@ -776,8 +774,7 @@ the app's protocol revision and yields a `MemberSession`:
 - tools: `declared_tools`, which refuses a listing with a declaration that fails validation or a
   name given twice as `UnusableAnswer(invalid_answer)` and keeps nothing from it, and returns each
   tool's facts as listed, or `None` for a tool that lists none (facts that fail validation are such
-  a declaration, so a fact, kind or fill kind the runner's release does not know fails the
-  listing), `kept_tools`,
+  a declaration, so the whole listing fails; see "How the member wire grows"), `kept_tools`,
   `tools_notices` and `invoke(name, arguments)`, whose
   `ToolOutcome` holds the one picture an app answers with, its representation free of any byte. A
   name the app never declared is no outcome: `invoke` raises `StatusFailure` with status 400. A
@@ -975,7 +972,9 @@ resource record is told apart by a required tag, never by which keys are present
 variant is a change. A runner on a release before the function, or one that parses with the
 default, refuses every key it does not know, so until the deployed runner reads through the
 function a change and an added field alike wait for the runner's release. The facts in a tool's
-`_meta` are read strictly, so a new fact, kind or fill kind waits for the runner's release too.
+`_meta` are read strictly, so a fact, kind or fill kind the runner's release does not know makes
+`declared_tools` refuse the whole listing and waits for that release too; a runner that does not
+know the facts key at all ignores it.
 Proved by `tests/test_member_wire_evolution.py`, `tests/test_mcp_server_resources.py` and
 `tests/scripts/test_member_tool_wire_diff.py`.
 
