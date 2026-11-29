@@ -570,9 +570,7 @@ def test_a_seated_agent_is_here_for_a_present_viewer_who_may_send_it_away_callin
     assert offer(None, seated_facts(**title), now=now()) == Offer(answer=OfferState.HERE)
 
 
-def test_a_seated_agent_is_not_offered_to_a_present_viewer_who_may_not_send_it_away_calling_16() -> (
-    None
-):
+def test_a_seated_agent_is_not_offered_to_a_present_viewer_without_the_title_calling_16() -> None:
     assert offer(None, seated_facts(), now=now()) == Offer(answer=InviteRefusal.NOT_A_MEMBER)
 
 

@@ -8,13 +8,18 @@ keeps each agent's row (``BookEntry``) in its own store and writes the entry a d
 in the same step as its seats. A binding is an opaque, non-empty text the app chooses, compared by
 equality only. An invitation is open while ``now < expires_at``.
 
-The refusals and outcomes here are this module's own vocabulary; an app maps them onto its own.
-The module imports pydantic and agents' pure modules (``member``, ``turn``) only, so an app's core
-may import it.
+The refusals and outcomes here are this module's own vocabulary; ``control_refusal`` and
+``control_outcome`` map them onto the tokens the shared control declares. The module imports
+pydantic, the standard library and agents' pure modules (``member``, ``turn``) only, so an app's
+core may import it.
 """
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+from collections.abc import Iterable
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Final, Literal
@@ -43,17 +48,28 @@ __all__ = [
     "BookEntry",
     "CallFacts",
     "CallOutcome",
+    "ControlOutcome",
+    "ControlRefusal",
+    "ControlView",
     "Ended",
     "InviteRefusal",
     "Invited",
+    "Offer",
+    "OfferState",
     "OpenInvitation",
     "OwnerAt",
+    "SeatedFacts",
     "after_send_away",
     "check_accept",
     "check_decline",
+    "control_outcome",
+    "control_refusal",
+    "control_view",
     "expired",
     "invite",
+    "offer",
     "owner_left",
+    "row_key",
     "send_away_allowed",
     "standing",
 ]
@@ -171,6 +187,59 @@ class AcceptRefused(StrictModel):
     ended: Ended | None = None
 
 
+class OfferState(StrEnum):
+    """What an agent is to a person: ``AVAILABLE`` to call, ``INVITING`` for the person's own open
+    call, ``HERE`` at a seat the person may send it away from (CALLING-14)."""
+
+    AVAILABLE = "available"
+    INVITING = "inviting"
+    HERE = "here"
+
+
+class Offer(StrictModel):
+    """What a person's call to one agent comes to now: a state of the row, or the refusal a call
+    would get. ``ends_at`` is when the open invitation of an ``INVITING`` answer ends."""
+
+    answer: OfferState | InviteRefusal
+    ends_at: AwareDatetime | None = None
+
+
+class SeatedFacts(StrictModel):
+    """What an app reads about a person and an agent that holds a seat: ``viewer_is_owner`` is that
+    the person is the agent's owner, ``place_right`` a right the place's own rules give."""
+
+    viewer_present: bool
+    viewer_is_member: bool
+    viewer_is_owner: bool
+    place_right: bool
+
+
+class ControlView(StrictModel):
+    """What the control shows a person: whether at all, and whether it says the place is full."""
+
+    shown: bool
+    full: bool
+
+
+class ControlRefusal(StrEnum):
+    """The reasons the shared control has a sentence for. ``TRY_AGAIN`` is the app's own answer to
+    a failed read or a reused command id; no core refusal maps to it."""
+
+    NOT_ALLOWED = "not-allowed"
+    OWNER_ABSENT = "owner-absent"
+    PLACE_FULL = "place-full"
+    AGENT_UNAVAILABLE = "agent-unavailable"
+    TRY_AGAIN = "try-again"
+
+
+class ControlOutcome(StrEnum):
+    """The outcomes the shared control shows on an inviter's row."""
+
+    NO_ANSWER = "no-answer"
+    BUSY = "busy"
+    OWNER_ABSENT = "owner-absent"
+
+
 _OWNER_REFUSALS: Final = {
     OwnerAt.ABSENT: InviteRefusal.OWNER_ABSENT,
     OwnerAt.AWAY: InviteRefusal.OWNER_AWAY,
@@ -190,6 +259,31 @@ _ACCEPT_OUTCOMES: Final = {
 }
 
 _DECLINE_OUTCOMES: Final = {DeclineInvitationReason.BUSY: CallOutcome.BUSY}
+
+_CONTROL_REFUSALS: Final[dict[InviteRefusal | AcceptInvitationRefusal, ControlRefusal]] = {
+    InviteRefusal.NOT_PRESENT: ControlRefusal.NOT_ALLOWED,
+    InviteRefusal.NOT_A_MEMBER: ControlRefusal.NOT_ALLOWED,
+    InviteRefusal.OWNER_ABSENT: ControlRefusal.OWNER_ABSENT,
+    InviteRefusal.OWNER_AWAY: ControlRefusal.OWNER_ABSENT,
+    InviteRefusal.OWNER_ELSEWHERE: ControlRefusal.OWNER_ABSENT,
+    AcceptInvitationRefusal.SPONSOR_AWAY: ControlRefusal.OWNER_ABSENT,
+    AcceptInvitationRefusal.TWO_SEATS: ControlRefusal.OWNER_ABSENT,
+    InviteRefusal.NO_FREE_SEAT: ControlRefusal.PLACE_FULL,
+    AcceptInvitationRefusal.BUSY: ControlRefusal.PLACE_FULL,
+    InviteRefusal.ALREADY_THERE: ControlRefusal.AGENT_UNAVAILABLE,
+    InviteRefusal.NOT_LISTENING: ControlRefusal.AGENT_UNAVAILABLE,
+    InviteRefusal.INVITED_BY_ANOTHER: ControlRefusal.AGENT_UNAVAILABLE,
+    AcceptInvitationRefusal.STALE_INVITATION: ControlRefusal.AGENT_UNAVAILABLE,
+}
+
+_CONTROL_OUTCOMES: Final = {
+    CallOutcome.NO_ANSWER: ControlOutcome.NO_ANSWER,
+    CallOutcome.BUSY: ControlOutcome.BUSY,
+    CallOutcome.OWNER_AWAY: ControlOutcome.OWNER_ABSENT,
+}
+
+_ROW_KEY_LABEL: Final = b"agents-agent-row-key\x00"
+_ROW_KEY_BYTES: Final = 16
 
 
 def _open_invitation(entry: BookEntry | None, now: datetime) -> OpenInvitation | None:
@@ -229,6 +323,16 @@ def _call_refusal(
     return None
 
 
+def _refusal(facts: CallFacts, standing_invitation: OpenInvitation | None) -> InviteRefusal | None:
+    refusal = _call_refusal(facts, standing_invitation)
+    if refusal is not None or standing_invitation is not None:
+        return refusal
+    owner_refusal = _OWNER_REFUSALS.get(facts.owner_at)
+    if owner_refusal is not None:
+        return owner_refusal
+    return None if facts.seat_free else InviteRefusal.NO_FREE_SEAT
+
+
 def invite(
     entry: BookEntry | None, facts: CallFacts, *, invitation_id: str, now: datetime
 ) -> Invited | InviteRefusal:
@@ -236,16 +340,11 @@ def invite(
     ``InviteRefusal`` checks below; an open invitation by the same inviter is returned unchanged,
     otherwise the entry gets a new one that expires ``INVITATION_SECONDS`` after ``now``."""
     standing_invitation = _open_invitation(entry, now)
-    refusal = _call_refusal(facts, standing_invitation)
+    refusal = _refusal(facts, standing_invitation)
     if refusal is not None:
         return refusal
     if standing_invitation is not None:
         return _invited(_epoch(entry), standing_invitation)
-    owner_refusal = _OWNER_REFUSALS.get(facts.owner_at)
-    if owner_refusal is not None:
-        return owner_refusal
-    if not facts.seat_free:
-        return InviteRefusal.NO_FREE_SEAT
     opened = OpenInvitation(
         id=invitation_id,
         expires_at=now + timedelta(seconds=INVITATION_SECONDS),
@@ -254,6 +353,67 @@ def invite(
         inviter=facts.inviter,
     )
     return _invited(_epoch(entry), opened)
+
+
+def offer(entry: BookEntry | None, facts: CallFacts | SeatedFacts, *, now: datetime) -> Offer:
+    """What a person's call to one agent comes to now (CALLING-1 to 5, 14, 16). For an agent that
+    holds a seat: ``HERE`` exactly when the person may send it away (CALLING-16), otherwise
+    ``NOT_A_MEMBER`` for a present person and ``NOT_PRESENT`` for an absent one. For any other
+    agent: ``invite``'s refusals in its order; with none, ``INVITING`` with the end of the
+    person's own open invitation, otherwise ``AVAILABLE``. It needs no invitation id and changes
+    nothing."""
+    if isinstance(facts, SeatedFacts):
+        may_send_away = send_away_allowed(
+            sender_present=facts.viewer_present,
+            sender_is_member=facts.viewer_is_member,
+            sender_is_owner=facts.viewer_is_owner,
+            place_right=facts.place_right,
+        )
+        if may_send_away:
+            return Offer(answer=OfferState.HERE)
+        return Offer(
+            answer=InviteRefusal.NOT_A_MEMBER if facts.viewer_present else InviteRefusal.NOT_PRESENT
+        )
+    standing_invitation = _open_invitation(entry, now)
+    refusal = _refusal(facts, standing_invitation)
+    if refusal is not None:
+        return Offer(answer=refusal)
+    if standing_invitation is None:
+        return Offer(answer=OfferState.AVAILABLE)
+    return Offer(answer=OfferState.INVITING, ends_at=standing_invitation.expires_at)
+
+
+def control_view(
+    offers: Iterable[Offer],
+    *,
+    viewer_present: bool,
+    viewer_is_member: bool,
+    place_right: bool,
+    seat_free: bool,
+) -> ControlView:
+    """What the control shows a person (CALLING-17): ``shown`` when any offer lists an agent
+    (answers a state, not a refusal), or the person is present and a member or holds the place's
+    right; ``full`` when the place has no free seat, whether or not an agent is offered."""
+    lists_an_agent = any(isinstance(each.answer, OfferState) for each in offers)
+    may_call = viewer_present and (viewer_is_member or place_right)
+    return ControlView(shown=lists_an_agent or may_call, full=not seat_free)
+
+
+def control_refusal(refusal: InviteRefusal | AcceptInvitationRefusal) -> ControlRefusal:
+    """The control's reason for a refusal of a call or an accept, many to one (CALLING-24)."""
+    return _CONTROL_REFUSALS[refusal]
+
+
+def control_outcome(outcome: CallOutcome) -> ControlOutcome:
+    """The control's outcome for a call that ended without a seat (CALLING-24)."""
+    return _CONTROL_OUTCOMES[outcome]
+
+
+def row_key(secret: bytes, principal: str) -> str:
+    """An agent's row key (CALLING-22): opaque, stable, and the same on every pod that holds
+    ``secret``. It names the row and grants no right: every act checks the person."""
+    digest = hmac.digest(secret, _ROW_KEY_LABEL + principal.encode(), hashlib.sha256)
+    return base64.urlsafe_b64encode(digest[:_ROW_KEY_BYTES]).rstrip(b"=").decode()
 
 
 def _ended(epoch: int, invitation: OpenInvitation, outcome: CallOutcome, at: datetime) -> Ended:
