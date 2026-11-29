@@ -395,7 +395,8 @@ The rules below hold for every look the app shows; the app, not the library, sho
   - when its place lies inside another app's place, the `parent` of its standing (CALLING-27).
 
   Proved by `test_the_row_key_is_the_same_for_the_same_secret_and_principal_calling_22`,
-  `test_the_row_key_differs_for_another_secret_or_principal_calling_22` and
+  `test_the_row_key_differs_for_another_secret_or_principal_calling_22`,
+  `test_the_row_key_differs_from_the_key_under_skats_label_calling_22` and
   `test_the_row_key_is_22_url_safe_characters_with_no_padding_calling_22`.
 
 ## The steps
