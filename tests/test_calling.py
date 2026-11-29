@@ -537,11 +537,28 @@ def test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14() -> Non
 
 
 def test_an_offer_is_inviting_with_the_end_of_the_viewers_own_invitation_calling_5_14() -> None:
-    book = entry(invitation=open_invitation())
+    expires_at = now() + timedelta(seconds=45)
+    book = entry(invitation=open_invitation(expires_at=expires_at))
 
     assert offer(book, call_facts(), now=now()) == Offer(
-        answer=OfferState.INVITING, ends_at=now() + timedelta(seconds=30)
+        answer=OfferState.INVITING, ends_at=expires_at
     )
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"answer": OfferState.AVAILABLE, "ends_at": now()},
+        {"answer": InviteRefusal.ALREADY_THERE, "ends_at": now()},
+        {"answer": OfferState.INVITING},
+    ],
+    ids=["available with an end", "a refusal with an end", "inviting without an end"],
+)
+def test_an_offer_has_an_end_exactly_when_it_is_inviting_calling_5_14(
+    fields: dict[str, object],
+) -> None:
+    with pytest.raises(ValueError, match="inviting"):
+        Offer.model_validate(fields)
 
 
 def test_an_offer_is_inviting_whatever_the_owner_and_the_seat_say_calling_5() -> None:
@@ -589,7 +606,7 @@ def test_a_seated_agent_is_not_offered_to_an_absent_viewer_whatever_their_titles
 
 
 def offer_with(answer: OfferState | InviteRefusal) -> Offer:
-    return Offer(answer=answer)
+    return Offer(answer=answer, ends_at=now() if answer is OfferState.INVITING else None)
 
 
 @pytest.mark.parametrize(

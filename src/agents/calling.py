@@ -24,7 +24,7 @@ from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Final, Literal
 
-from pydantic import AwareDatetime, Field
+from pydantic import AwareDatetime, Field, model_validator
 
 from agents.member import (
     INVITATION_SECONDS,
@@ -202,6 +202,12 @@ class Offer(StrictModel):
 
     answer: OfferState | InviteRefusal
     ends_at: AwareDatetime | None = None
+
+    @model_validator(mode="after")
+    def _end_only_an_inviting_answer(self) -> Offer:
+        if (self.answer is OfferState.INVITING) != (self.ends_at is not None):
+            raise ValueError("an offer has an end exactly when its answer is inviting")
+        return self
 
 
 class SeatedFacts(StrictModel):

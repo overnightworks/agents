@@ -110,8 +110,7 @@ the **owner** is the person an agent works for; the **inviter** is the person wh
   outcome busy (CALLING-14), mapped from the decline's reason (CALLING-24), and no refusal. A declined
   agent may be called again; the app adds no wait of its own before a new call, and the outcome's
   duration from CALLING-14 still applies.
-  Proved by `test_a_decline_ends_the_call_busy_and_keeps_the_epoch_calling_30_31` and
-  `test_an_outcome_maps_onto_the_controls_outcome_calling_14_24`.
+  Proved by `test_a_decline_ends_the_call_busy_and_keeps_the_epoch_calling_30_31`.
 
 ## Sending away
 
