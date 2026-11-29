@@ -5,9 +5,8 @@ from __future__ import annotations
 from typing import Any, Literal
 
 import pytest
-from pydantic import ValidationError
 
-from agents.tools import FillKind, ToolEffect, ToolFacts, ToolKind, read_decision
+from agents.tools import FillKind, ToolEffect, ToolFacts, ToolKind
 from tests.support.route_registration import Registration, application, generated, refused
 
 MOVE_FACTS = ToolFacts(
@@ -34,16 +33,13 @@ def moves(facts: ToolFacts | None) -> Registration:
     )
 
 
-def test_a_route_mark_with_facts_gives_its_tool_those_facts() -> None:
-    (tool,) = generated(application(moves(MOVE_FACTS))).tools
+@pytest.mark.parametrize(
+    "facts", [MOVE_FACTS, None], ids=["facts given to the tool", "no facts, none given"]
+)
+def test_a_route_mark_gives_its_tool_the_facts_it_carries(facts: ToolFacts | None) -> None:
+    (tool,) = generated(application(moves(facts))).tools
 
-    assert tool.declaration.facts == MOVE_FACTS
-
-
-def test_a_route_mark_without_facts_gives_its_tool_none() -> None:
-    (tool,) = generated(application(moves(None))).tools
-
-    assert tool.declaration.facts is None
+    assert tool.declaration.facts == facts
 
 
 def test_a_route_mark_whose_facts_name_an_argument_the_route_lacks_is_refused() -> None:
@@ -52,6 +48,9 @@ def test_a_route_mark_whose_facts_name_an_argument_the_route_lacks_is_refused() 
     assert "POST /tables/{table}/moves" in str(refused(application(moves(lacking))))
 
 
-def test_a_hand_written_mark_whose_facts_are_null_is_refused() -> None:
-    with pytest.raises(ValidationError):
-        read_decision({"name": "move_card", "effect": "side_effecting", "facts": None})
+def test_a_hand_edited_mark_whose_facts_are_null_is_refused() -> None:
+    app = application(moves(MOVE_FACTS))
+    document = app.openapi()
+    document["paths"]["/tables/{table}/moves"]["post"]["x-agent-tool"]["facts"] = None
+
+    assert "POST /tables/{table}/moves" in str(refused(app, document))

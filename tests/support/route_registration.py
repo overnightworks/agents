@@ -53,11 +53,16 @@ def application(*registrations: Registration) -> FastAPI:
     return app
 
 
-def generated(app: FastAPI) -> Any:
-    return route_tools(app.openapi(), app, mark_route=lambda method, template: (method, template))
+def generated(app: FastAPI, document: Any = None) -> Any:
+    """The tools of ``app``; ``document`` stands in for its generated OpenAPI document."""
+    return route_tools(
+        app.openapi() if document is None else document,
+        app,
+        mark_route=lambda method, template: (method, template),
+    )
 
 
-def refused(app: FastAPI) -> RouteProfileError:
+def refused(app: FastAPI, document: Any = None) -> RouteProfileError:
     with pytest.raises(RouteProfileError) as raised:
-        generated(app)
+        generated(app, document)
     return raised.value
