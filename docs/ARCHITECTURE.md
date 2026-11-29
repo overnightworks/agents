@@ -72,8 +72,9 @@ flowchart TB
   `member_place` (a place's reference and the URIs of its window and view), `member_party` (who
   said, received and witnessed a line, and the one projection that takes those parties out) and
   `member_speaking` (the records of speaking, stopping, continuing and being held), `calling` (the
-  decisions of calling and sending away an agent, pure, on facts the app supplies) and `floor` (who
-  talks over an agent, the hold that puts on it, the refusals and answers of the member wire's hold
+  decisions of calling and sending away an agent, each row's offer and the control's view, the
+  control's reason and outcome tokens and the row key, pure, on facts the app supplies) and
+  `floor` (who talks over an agent, the hold that puts on it, the refusals and answers of the member wire's hold
   and the order of its sentences, pure and in memory, on the turns, partial speech and sentences the
   voice loop or an app gives; it imports `member_speaking` and `talk_over` from `agents`;
   `talk_over` keeps the talk-over's state, imports only `member_speaking`, and only `floor` imports

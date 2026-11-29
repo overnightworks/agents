@@ -44,6 +44,7 @@ def test_accept_invitation_arguments_take_the_place_straight_from_the_standing()
 
 
 def test_accept_invitation_arguments_carry_the_keep_period_in_days_only_when_given() -> None:
+    """CALLING-53."""
     standing = Standing(place=PLACE, state=StandingState.INVITED, invitation=INVITATION)
     assert standing.invitation is not None
     given = AcceptInvitationArguments(
@@ -95,6 +96,7 @@ def test_accept_invitation_arguments_with_a_malformed_field_are_refused(
 
 
 def test_decline_invitation_arguments_take_the_place_from_the_standing_with_reason_busy() -> None:
+    """CALLING-29."""
     standing = Standing(place=PLACE, state=StandingState.INVITED, invitation=INVITATION)
     assert standing.invitation is not None
 
@@ -360,6 +362,7 @@ def test_a_host_side_voices_type_refuses_what_the_accept_arguments_refuse(
 
 
 def test_a_figure_takes_a_clip_for_each_base_gesture_and_reads_them_back() -> None:
+    """CALLING-39."""
     wire = ACCEPT_WIRE | clip_with()
 
     arguments = AcceptInvitationArguments.model_validate_json(json.dumps(wire))
@@ -407,6 +410,7 @@ def test_a_figure_refuses_clips_that_name_no_base_gesture_or_are_no_file_referen
     ids=["clips", "room"],
 )
 def test_clips_or_a_room_cannot_be_given_without_a_figure(fields: dict[str, Any]) -> None:
+    """CALLING-39, CALLING-52."""
     wire_text = json.dumps(ACCEPT_WIRE | fields)
 
     with pytest.raises(ValidationError):
@@ -414,6 +418,7 @@ def test_clips_or_a_room_cannot_be_given_without_a_figure(fields: dict[str, Any]
 
 
 def test_the_old_figure_carries_no_room() -> None:
+    """CALLING-52."""
     wire_text = json.dumps(ACCEPT_WIRE | {"figure": FIGURE_WIRE | {"room": ROOM_WIRE}})
 
     with pytest.raises(ValidationError):
@@ -444,6 +449,7 @@ def test_the_old_figure_carries_no_room() -> None:
 def test_accept_invitation_arguments_keep_the_looks_in_order_and_read_them_back(
     looks: list[dict[str, Any]],
 ) -> None:
+    """CALLING-41."""
     wire = ACCEPT_WIRE | {"looks": looks}
 
     arguments = AcceptInvitationArguments.model_validate_json(json.dumps(wire))
@@ -518,6 +524,7 @@ def test_an_accept_without_looks_dumps_without_the_key_and_the_figure_stays_besi
     ],
 )
 def test_accept_invitation_arguments_refuse_looks_outside_the_form(looks: Any) -> None:
+    """CALLING-41."""
     wire_text = json.dumps(ACCEPT_WIRE | {"looks": looks})
 
     with pytest.raises(ValidationError):

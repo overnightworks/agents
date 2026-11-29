@@ -15,8 +15,13 @@ reason = "The set_turn_state tool and its records; Skat shows each agent's state
 
 [[code]]
 path = "src/agents/calling.py"
-item = "overnightworks/skat#832"
-reason = "The calling core; skat#832 moves skat's calling and send-away decisions onto it and deletes its copy."
+item = "overnightworks/skat#954"
+reason = "offer, control_view, the control's refusal and outcome tokens and row_key; skat's row, control and key spans move onto them and are deleted."
+
+[[code]]
+path = "src/agents/calling.py"
+item = "overnightworks/hopin#1228"
+reason = "offer, control_view, the control's refusal and outcome tokens and row_key; hopin's offer, full, key and mapping spans move onto them and are deleted."
 
 [[code]]
 path = "src/agents/turn.py"
