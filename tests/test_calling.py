@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime, timedelta
 from itertools import product
 from typing import Literal
@@ -15,17 +16,27 @@ from agents.calling import (
     BookEntry,
     CallFacts,
     CallOutcome,
+    ControlOutcome,
+    ControlRefusal,
     Ended,
     Invited,
     InviteRefusal,
+    Offer,
+    OfferState,
     OpenInvitation,
     OwnerAt,
+    SeatedFacts,
     after_send_away,
     check_accept,
     check_decline,
+    control_outcome,
+    control_refusal,
+    control_view,
     expired,
     invite,
+    offer,
     owner_left,
+    row_key,
     send_away_allowed,
     standing,
 )
@@ -126,7 +137,7 @@ def failing_fact(refusal: InviteRefusal) -> dict[str, object]:
     }.get(refusal, {})
 
 
-def call_with_failing(*refusals: InviteRefusal) -> Invited | InviteRefusal:
+def failing_call(*refusals: InviteRefusal) -> tuple[BookEntry | None, CallFacts]:
     facts: dict[str, object] = {}
     for refusal in refusals:
         facts |= failing_fact(refusal)
@@ -135,7 +146,22 @@ def call_with_failing(*refusals: InviteRefusal) -> Invited | InviteRefusal:
         if InviteRefusal.INVITED_BY_ANOTHER in refusals
         else None
     )
-    return invite(book, call_facts(**facts), invitation_id="i-new", now=now())
+    return book, call_facts(**facts)
+
+
+def call_with_failing(*refusals: InviteRefusal) -> Invited | InviteRefusal:
+    book, facts = failing_call(*refusals)
+    return invite(book, facts, invitation_id="i-new", now=now())
+
+
+def seated_facts(**changes: object) -> SeatedFacts:
+    fields: dict[str, object] = {
+        "viewer_present": True,
+        "viewer_is_member": False,
+        "viewer_is_owner": False,
+        "place_right": False,
+    }
+    return SeatedFacts.model_validate(fields | changes)
 
 
 @pytest.mark.parametrize("refusal", list(InviteRefusal))
@@ -494,3 +520,205 @@ def test_a_book_entry_with_an_open_invitation_round_trips_through_json() -> None
     book = entry(epoch=2, invitation=open_invitation())
 
     assert BookEntry.model_validate_json(book.model_dump_json()) == book
+
+
+@pytest.mark.parametrize("refusal", list(InviteRefusal))
+def test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5(refusal: InviteRefusal) -> None:
+    book, facts = failing_call(refusal)
+
+    assert offer(book, facts, now=now()) == Offer(answer=refusal)
+
+
+def test_an_offer_is_available_for_a_call_that_would_stand_calling_4() -> None:
+    assert offer(None, call_facts(), now=now()) == Offer(answer=OfferState.AVAILABLE)
+
+
+def test_an_offer_is_inviting_with_the_end_for_the_viewers_own_open_invitation_calling_5() -> None:
+    book = entry(invitation=open_invitation())
+
+    assert offer(book, call_facts(), now=now()) == Offer(
+        answer=OfferState.INVITING, ends_at=now() + timedelta(seconds=30)
+    )
+
+
+def test_an_offer_is_inviting_whatever_the_owner_and_the_seat_say_calling_5() -> None:
+    book = entry(invitation=open_invitation())
+    facts = call_facts(owner_at=OwnerAt.ABSENT, seat_free=False)
+
+    assert offer(book, facts, now=now()).answer == OfferState.INVITING
+
+
+@pytest.mark.parametrize("inviter", ["person-1", "person-2"])
+def test_an_invitation_that_is_no_longer_open_leaves_the_agent_available_calling_8(
+    inviter: str,
+) -> None:
+    lapsed = open_invitation(inviter=inviter, expires_at=now())
+
+    assert offer(entry(invitation=lapsed), call_facts(), now=now()) == Offer(
+        answer=OfferState.AVAILABLE
+    )
+
+
+@pytest.mark.parametrize(
+    "title",
+    [{"viewer_is_member": True}, {"viewer_is_owner": True}, {"place_right": True}],
+    ids=["member", "owner", "place right"],
+)
+def test_a_seated_agent_is_here_for_a_present_viewer_who_may_send_it_away_calling_16(
+    title: dict[str, object],
+) -> None:
+    assert offer(None, seated_facts(**title), now=now()) == Offer(answer=OfferState.HERE)
+
+
+def test_a_seated_agent_is_not_offered_to_a_present_viewer_who_may_not_send_it_away_calling_16() -> (
+    None
+):
+    assert offer(None, seated_facts(), now=now()) == Offer(answer=InviteRefusal.NOT_A_MEMBER)
+
+
+@pytest.mark.parametrize(("member", "owner", "right"), list(product([False, True], repeat=3)))
+def test_a_seated_agent_is_not_offered_to_an_absent_viewer_whatever_their_titles_calling_16(
+    member: bool, owner: bool, right: bool
+) -> None:
+    facts = seated_facts(
+        viewer_present=False, viewer_is_member=member, viewer_is_owner=owner, place_right=right
+    )
+
+    assert offer(None, facts, now=now()) == Offer(answer=InviteRefusal.NOT_PRESENT)
+
+
+def offer_with(answer: OfferState | InviteRefusal) -> Offer:
+    return Offer(answer=answer)
+
+
+@pytest.mark.parametrize(
+    ("answers", "present", "member", "right", "shown"),
+    [
+        ([OfferState.AVAILABLE], False, False, False, True),
+        ([OfferState.INVITING], True, False, False, True),
+        ([OfferState.HERE], False, False, False, True),
+        ([], True, True, False, True),
+        ([], True, False, True, True),
+        ([InviteRefusal.NOT_LISTENING], True, True, False, True),
+        ([], False, True, True, False),
+        ([], True, False, False, False),
+        ([InviteRefusal.NOT_A_MEMBER, InviteRefusal.OWNER_ABSENT], False, False, False, False),
+    ],
+    ids=[
+        "an available agent shows it to an absent non-member",
+        "an inviting agent shows it to a non-member",
+        "a here agent shows it to an absent person",
+        "a present member sees it with no agent",
+        "the place's right sees it with no agent",
+        "a present member sees it when every agent is refused",
+        "an absent member with no agent does not",
+        "a present non-member with no agent does not",
+        "refused agents show it to nobody who is absent and no member",
+    ],
+)
+def test_the_control_is_shown_to_whom_it_lists_an_agent_or_who_may_call_calling_17(
+    answers: list[OfferState | InviteRefusal],
+    present: bool,
+    member: bool,
+    right: bool,
+    shown: bool,
+) -> None:
+    view = control_view(
+        [offer_with(answer) for answer in answers],
+        viewer_present=present,
+        viewer_is_member=member,
+        place_right=right,
+        seat_free=True,
+    )
+
+    assert view.shown is shown
+
+
+@pytest.mark.parametrize("answers", [[], [OfferState.AVAILABLE], [InviteRefusal.NOT_LISTENING]])
+@pytest.mark.parametrize("seat_free", [True, False])
+def test_the_control_is_full_exactly_when_the_place_has_no_free_seat_calling_17(
+    answers: list[OfferState | InviteRefusal], seat_free: bool
+) -> None:
+    view = control_view(
+        [offer_with(answer) for answer in answers],
+        viewer_present=True,
+        viewer_is_member=True,
+        place_right=False,
+        seat_free=seat_free,
+    )
+
+    assert view.full is not seat_free
+
+
+@pytest.mark.parametrize("refusal", [*InviteRefusal, *AcceptInvitationRefusal])
+def test_every_refusal_has_a_control_token_calling_24(
+    refusal: InviteRefusal | AcceptInvitationRefusal,
+) -> None:
+    assert control_refusal(refusal) in set(ControlRefusal)
+
+
+@pytest.mark.parametrize("outcome", list(CallOutcome))
+def test_every_outcome_has_a_control_token_calling_24(outcome: CallOutcome) -> None:
+    assert control_outcome(outcome) in set(ControlOutcome)
+
+
+@pytest.mark.parametrize(
+    ("refusal", "token"),
+    [
+        (InviteRefusal.NOT_PRESENT, ControlRefusal.NOT_ALLOWED),
+        (InviteRefusal.NOT_A_MEMBER, ControlRefusal.NOT_ALLOWED),
+        (InviteRefusal.OWNER_ABSENT, ControlRefusal.OWNER_ABSENT),
+        (InviteRefusal.OWNER_AWAY, ControlRefusal.OWNER_ABSENT),
+        (InviteRefusal.OWNER_ELSEWHERE, ControlRefusal.OWNER_ABSENT),
+        (AcceptInvitationRefusal.SPONSOR_AWAY, ControlRefusal.OWNER_ABSENT),
+        (AcceptInvitationRefusal.TWO_SEATS, ControlRefusal.OWNER_ABSENT),
+        (InviteRefusal.NO_FREE_SEAT, ControlRefusal.PLACE_FULL),
+        (AcceptInvitationRefusal.BUSY, ControlRefusal.PLACE_FULL),
+        (InviteRefusal.ALREADY_THERE, ControlRefusal.AGENT_UNAVAILABLE),
+        (InviteRefusal.NOT_LISTENING, ControlRefusal.AGENT_UNAVAILABLE),
+        (InviteRefusal.INVITED_BY_ANOTHER, ControlRefusal.AGENT_UNAVAILABLE),
+        (AcceptInvitationRefusal.STALE_INVITATION, ControlRefusal.AGENT_UNAVAILABLE),
+    ],
+    ids=lambda case: str(case),
+)
+def test_a_refusal_maps_onto_the_controls_reason_many_to_one_calling_24(
+    refusal: InviteRefusal | AcceptInvitationRefusal, token: ControlRefusal
+) -> None:
+    assert control_refusal(refusal) is token
+
+
+@pytest.mark.parametrize(
+    ("outcome", "token"),
+    [
+        (CallOutcome.NO_ANSWER, ControlOutcome.NO_ANSWER),
+        (CallOutcome.BUSY, ControlOutcome.BUSY),
+        (CallOutcome.OWNER_AWAY, ControlOutcome.OWNER_ABSENT),
+    ],
+    ids=lambda case: str(case),
+)
+def test_an_outcome_maps_onto_the_controls_outcome_calling_24(
+    outcome: CallOutcome, token: ControlOutcome
+) -> None:
+    assert control_outcome(outcome) is token
+
+
+@pytest.mark.parametrize("principal", ["person-1", "agent-ünï"])
+def test_the_row_key_is_the_same_for_the_same_secret_and_principal_calling_22(
+    principal: str,
+) -> None:
+    assert row_key(b"secret-1", principal) == row_key(b"secret-1", principal)
+
+
+@pytest.mark.parametrize(
+    ("other_secret", "other_principal"),
+    [(b"secret-2", "person-1"), (b"secret-1", "person-2")],
+    ids=["another secret", "another principal"],
+)
+def test_the_row_key_differs_for_another_secret_or_principal_calling_22(
+    other_secret: bytes, other_principal: str
+) -> None:
+    assert row_key(other_secret, other_principal) != row_key(b"secret-1", "person-1")
+
+
+def test_the_row_key_is_22_url_safe_characters_with_no_padding_calling_22() -> None:
+    assert re.fullmatch(r"[A-Za-z0-9_-]{22}", row_key(b"secret-1", "person-1"))
