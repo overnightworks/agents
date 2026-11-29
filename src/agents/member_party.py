@@ -62,7 +62,7 @@ def refuse_unsound_parties(
     layers = [
         frozenset(layer) for layer in ([by] if by else None, audience, present) if layer is not None
     ]
-    if any(not inner <= outer for inner, outer in pairwise(layers)):
+    if any(not inner.issubset(outer) for inner, outer in pairwise(layers)):
         raise ValueError("by is within audience, and audience within present")
 
 
