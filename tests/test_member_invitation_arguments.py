@@ -45,7 +45,7 @@ def test_accept_invitation_arguments_take_the_place_straight_from_the_standing()
 
 
 def test_accept_invitation_arguments_carry_the_keep_period_in_days_only_when_given() -> None:
-    """CALLING-53."""
+    """CALLING-69."""
     standing = Standing(place=PLACE, state=StandingState.INVITED, invitation=INVITATION)
     assert standing.invitation is not None
     given = AcceptInvitationArguments(
@@ -63,7 +63,7 @@ def test_accept_invitation_arguments_carry_the_keep_period_in_days_only_when_giv
 
 
 def test_accept_invitation_arguments_bound_the_keep_period_at_the_largest_keep_days() -> None:
-    """CALLING-53."""
+    """CALLING-69."""
     largest = AcceptInvitationArguments(
         place=PLACE, invitation="i-1", epoch=3, keep_days=LARGEST_KEEP_DAYS
     )
