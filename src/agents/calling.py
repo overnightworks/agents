@@ -377,9 +377,10 @@ def _refusal(facts: CallFacts, standing_invitation: OpenInvitation | None) -> In
 def invite(
     entry: BookEntry | None, facts: CallFacts, *, invitation_id: str, now: datetime
 ) -> Invited | InviteRefusal:
-    """Decide a call (CALLING-1 to 6, 55): the first refusal that holds wins, in the order of the
-    ``InviteRefusal`` checks below; an open invitation by the same inviter is returned unchanged,
-    otherwise the entry gets a new one that expires ``INVITATION_SECONDS`` after ``now``."""
+    """Decide a call (CALLING-1 to 6, 60, 63): the first refusal that holds wins, in the order of
+    the ``InviteRefusal`` checks below; an open invitation by the same inviter is returned
+    unchanged, otherwise the entry gets a new one that expires ``INVITATION_SECONDS`` after
+    ``now``."""
     standing_invitation = _open_invitation(entry, now)
     refusal = _refusal(facts, standing_invitation)
     if refusal is not None:
@@ -492,11 +493,11 @@ def check_accept(
     *,
     now: datetime,
 ) -> Accepted | AcceptRefused:
-    """Decide an agent's accept (CALLING-7, 55). A stale one changes nothing, and neither does one
-    under no valid sharing list. Otherwise the admission, the owner and the seat are judged in that
-    order, and a refusal ends the call: not everyone agreed for ``not_everyone_agreed``, owner away
-    for ``two_seats`` and ``sponsor_away``, busy for ``busy``. An accept clears the invitation and
-    keeps the epoch; the app seats the agent in the same write."""
+    """Decide an agent's accept (CALLING-7, 61, 64). A stale one changes nothing, and neither does
+    one under no valid sharing list. Otherwise the admission, the owner and the seat are judged in
+    that order, and a refusal ends the call: not everyone agreed for ``not_everyone_agreed``, owner
+    away for ``two_seats`` and ``sponsor_away``, busy for ``busy``. An accept clears the invitation
+    and keeps the epoch; the app seats the agent in the same write."""
     epoch = _epoch(entry)
     invitation = _open_invitation(entry, now)
     if invitation is None or _accept_is_stale(epoch, invitation, acceptance, facts):
