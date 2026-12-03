@@ -118,8 +118,11 @@ def test_no_valid_list_is_unknown_whoever_is_there_calling_56(
 
 
 def test_a_negative_count_of_unnamed_participants_is_refused() -> None:
+    list_in_hand = sharing_list()
+    moment = now()
+
     with pytest.raises(ValueError, match="unidentified"):
-        shares_with_agents(sharing_list(), [], now(), unidentified=-1)
+        shares_with_agents(list_in_hand, [], moment, unidentified=-1)
 
 
 @pytest.mark.parametrize(
@@ -181,9 +184,10 @@ def test_a_served_list_ignores_a_key_it_does_not_know() -> None:
 def test_a_served_list_without_a_key_is_refused(key: str) -> None:
     body = json.loads(served())
     del body[key]
+    data = json.dumps(body).encode()
 
     with pytest.raises(SharingListError):
-        sharing_list_from_json(json.dumps(body).encode())
+        sharing_list_from_json(data)
 
 
 @pytest.mark.parametrize(
