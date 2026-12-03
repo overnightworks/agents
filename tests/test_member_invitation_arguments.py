@@ -12,6 +12,7 @@ from pydantic import TypeAdapter, ValidationError
 
 from agents.figure_vocabulary import FigureGesture
 from agents.member import (
+    LARGEST_KEEP_DAYS,
     AcceptInvitationArguments,
     DeclineInvitationArguments,
     DeclineInvitationReason,
@@ -59,6 +60,14 @@ def test_accept_invitation_arguments_carry_the_keep_period_in_days_only_when_giv
     assert "keep_days" not in json.loads(
         AcceptInvitationArguments(place=PLACE, invitation="i-1", epoch=3).model_dump_json()
     )
+    largest = AcceptInvitationArguments(
+        place=PLACE, invitation="i-1", epoch=3, keep_days=LARGEST_KEEP_DAYS
+    )
+    assert largest.keep_days == LARGEST_KEEP_DAYS
+    with pytest.raises(ValidationError):
+        AcceptInvitationArguments(
+            place=PLACE, invitation="i-1", epoch=3, keep_days=LARGEST_KEEP_DAYS + 1
+        )
 
 
 ACCEPT_WIRE = {"place": {"kind": "room", "id": "r-1"}, "invitation": "i-1", "epoch": 3}
