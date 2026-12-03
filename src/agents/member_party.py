@@ -149,7 +149,7 @@ def _refuse_repeats_and_mixed_issuers(
     if any(len(set(entries)) != len(entries) for entries in lists):
         raise ValueError(f"no {noun} appears twice")
     if len(set(issuers)) > 1:
-        raise ValueError(f"every {noun} of a record names one issuer")
+        raise ValueError("a record names one issuer")
 
 
 def without_parties[RecordT: BaseModel](record: RecordT) -> RecordT:

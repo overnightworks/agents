@@ -335,7 +335,7 @@ def test_speak_on_a_front_without_resources_passes_unmarked_keep_9(person: Perso
 def test_a_tool_that_takes_no_meta_is_never_refused_or_guarded_keep_11(
     person: Person, tool: str, arguments: dict[str, Any], facts: ToolFacts | None
 ) -> None:
-    """KEEP-11: not an account, a missing set or a window that changed stops such a tool."""
+    """KEEP-11: neither an account, a missing set nor a window that changed stops such a tool."""
     front = front_of(person.tool(tool, facts=facts), window=A_PARTY_JOINED, agent_account=False)
 
     result = call(front, tool, arguments, lacking("listeners"))
