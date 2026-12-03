@@ -117,3 +117,28 @@ reason = "serve_skills and the skills/list, skills/get and SKILL.md answers; ska
 path = "src/agents/mcp_server/person.py"
 item = "overnightworks/skat#943"
 reason = "McpPersonFront's skills parameter; skat#943 passes its skill to its front."
+
+[[code]]
+path = "src/agents/sharing.py"
+item = "overnightworks/hopin#1226"
+reason = "SharingList, sharing_list_from_json, Admission and shares_with_agents; hopin#1226's join guard reads the admission of a place before it seats an agent or a person."
+
+[[code]]
+path = "src/agents/sharing.py"
+item = "overnightworks/skat#948"
+reason = "SharingList, sharing_list_from_json, Admission and shares_with_agents; skat#948's join guard reads the admission of a table before it seats an agent or a person."
+
+[[code]]
+path = "src/agents/sharing.py"
+item = "overnightworks/songmaker#3563"
+reason = "is_public; songmaker#3563's public view asks it over an item's wide set at publishing and at every view."
+
+[[code]]
+path = "src/agents/calling.py"
+item = "overnightworks/hopin#1226"
+reason = "CallFacts.present_admission, AcceptFacts.present_admission, the refusals NOT_EVERYONE_AGREED and NO_SHARING_LIST and the not-everyone-agreed token; hopin#1226 passes the admission and maps the refusals."
+
+[[code]]
+path = "src/agents/calling.py"
+item = "overnightworks/skat#948"
+reason = "CallFacts.present_admission, AcceptFacts.present_admission, the refusals NOT_EVERYONE_AGREED and NO_SHARING_LIST and the not-everyone-agreed token; skat#948 passes the admission and maps the refusals."

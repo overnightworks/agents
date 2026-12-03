@@ -10,8 +10,8 @@ equality only. An invitation is open while ``now < expires_at``.
 
 The refusals and outcomes here are this module's own vocabulary; ``control_refusal`` and
 ``control_outcome`` map them onto the tokens the shared control declares. The module imports
-pydantic, the standard library and agents' pure modules (``member``, ``turn``) only, so an app's
-core may import it.
+pydantic, the standard library and agents' pure modules (``member``, ``sharing``, ``turn``) only,
+so an app's core may import it.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Final, Literal
@@ -39,6 +39,7 @@ from agents.member import (
     Standing,
     StandingState,
 )
+from agents.sharing import Admission
 from agents.turn import NonEmptyUnicodeText, StrictModel
 
 __all__ = [
@@ -109,8 +110,10 @@ class OwnerAt(StrEnum):
 
 class CallFacts(StrictModel):
     """What an app reads when a person calls an agent: ``inviter_is_member`` is the fresh read of
-    the agent-adders group at the call and ``agent_listens`` whether the agent's runner listens
-    for invitations."""
+    the agent-adders group at the call, ``agent_listens`` whether the agent's runner listens
+    for invitations and ``present_admission`` whether everyone present said yes to agents
+    (``shares_with_agents``); ``None`` is an app that has not adopted the admission and keeps
+    today's decisions."""
 
     inviter: NonEmptyUnicodeText
     inviter_present: bool
@@ -121,17 +124,19 @@ class CallFacts(StrictModel):
     owner_at: OwnerAt
     bound_to: NonEmptyUnicodeText
     seat_free: bool
+    present_admission: Admission | None = None
 
 
 class AcceptFacts(StrictModel):
     """What an app reads when an agent accepts: ``owner`` is the agent's owner as its lease now
-    carries it."""
+    carries it and ``present_admission`` as ``CallFacts`` has it."""
 
     holds_lease: bool
     owner: NonEmptyUnicodeText
     owner_at: OwnerAt
     agent_seated: bool
     seat_free: bool
+    present_admission: Admission | None = None
 
 
 class InviteRefusal(StrEnum):
@@ -139,6 +144,8 @@ class InviteRefusal(StrEnum):
 
     NOT_PRESENT = "not_present"
     NOT_A_MEMBER = "not_a_member"
+    NOT_EVERYONE_AGREED = "not_everyone_agreed"
+    NO_SHARING_LIST = "no_sharing_list"
     ALREADY_THERE = "already_there"
     NOT_LISTENING = "not_listening"
     INVITED_BY_ANOTHER = "invited_by_another"
@@ -154,6 +161,7 @@ class CallOutcome(StrEnum):
     NO_ANSWER = "no_answer"
     BUSY = "busy"
     OWNER_AWAY = "owner_away"
+    NOT_EVERYONE_AGREED = "not_everyone_agreed"
 
 
 class Invited(StrictModel):
@@ -180,8 +188,8 @@ class Ended(StrictModel):
 
 
 class AcceptRefused(StrictModel):
-    """An accept the app refuses with ``refusal``; ``ended`` is the call's end, ``None`` for a
-    stale accept, which changes nothing."""
+    """An accept the app refuses with ``refusal``; ``ended`` is the call's end, ``None`` for an
+    accept that changes nothing: a stale one, or one under no valid sharing list."""
 
     refusal: AcceptInvitationRefusal
     ended: Ended | None = None
@@ -228,13 +236,14 @@ class ControlView(StrictModel):
 
 
 class ControlRefusal(StrEnum):
-    """The reasons the shared control has a sentence for. ``TRY_AGAIN`` is the app's own answer to
-    a failed read or a reused command id; no core refusal maps to it."""
+    """The reasons the shared control has a sentence for. ``TRY_AGAIN`` is also the app's own answer
+    to a failed read or a reused command id; the core maps ``NO_SHARING_LIST`` onto it."""
 
     NOT_ALLOWED = "not-allowed"
     OWNER_ABSENT = "owner-absent"
     PLACE_FULL = "place-full"
     AGENT_UNAVAILABLE = "agent-unavailable"
+    NOT_EVERYONE_AGREED = "not-everyone-agreed"
     TRY_AGAIN = "try-again"
 
 
@@ -244,6 +253,7 @@ class ControlOutcome(StrEnum):
     NO_ANSWER = "no-answer"
     BUSY = "busy"
     OWNER_ABSENT = "owner-absent"
+    NOT_EVERYONE_AGREED = "not-everyone-agreed"
 
 
 _OWNER_REFUSALS: Final = {
@@ -262,6 +272,17 @@ _ACCEPT_OUTCOMES: Final = {
     AcceptInvitationRefusal.TWO_SEATS: CallOutcome.OWNER_AWAY,
     AcceptInvitationRefusal.SPONSOR_AWAY: CallOutcome.OWNER_AWAY,
     AcceptInvitationRefusal.BUSY: CallOutcome.BUSY,
+    AcceptInvitationRefusal.NOT_EVERYONE_AGREED: CallOutcome.NOT_EVERYONE_AGREED,
+}
+
+_ADMISSION_REFUSALS: Final = {
+    Admission.NOT_KNOWN_YES: InviteRefusal.NOT_EVERYONE_AGREED,
+    Admission.NO_LIST: InviteRefusal.NO_SHARING_LIST,
+}
+
+_ACCEPT_ADMISSION_REFUSALS: Final = {
+    Admission.NOT_KNOWN_YES: AcceptInvitationRefusal.NOT_EVERYONE_AGREED,
+    Admission.NO_LIST: AcceptInvitationRefusal.NO_SHARING_LIST,
 }
 
 _DECLINE_OUTCOMES: Final = {DeclineInvitationReason.BUSY: CallOutcome.BUSY}
@@ -280,12 +301,17 @@ _CONTROL_REFUSALS: Final[dict[InviteRefusal | AcceptInvitationRefusal, ControlRe
     InviteRefusal.NOT_LISTENING: ControlRefusal.AGENT_UNAVAILABLE,
     InviteRefusal.INVITED_BY_ANOTHER: ControlRefusal.AGENT_UNAVAILABLE,
     AcceptInvitationRefusal.STALE_INVITATION: ControlRefusal.AGENT_UNAVAILABLE,
+    InviteRefusal.NOT_EVERYONE_AGREED: ControlRefusal.NOT_EVERYONE_AGREED,
+    AcceptInvitationRefusal.NOT_EVERYONE_AGREED: ControlRefusal.NOT_EVERYONE_AGREED,
+    InviteRefusal.NO_SHARING_LIST: ControlRefusal.TRY_AGAIN,
+    AcceptInvitationRefusal.NO_SHARING_LIST: ControlRefusal.TRY_AGAIN,
 }
 
 _CONTROL_OUTCOMES: Final = {
     CallOutcome.NO_ANSWER: ControlOutcome.NO_ANSWER,
     CallOutcome.BUSY: ControlOutcome.BUSY,
     CallOutcome.OWNER_AWAY: ControlOutcome.OWNER_ABSENT,
+    CallOutcome.NOT_EVERYONE_AGREED: ControlOutcome.NOT_EVERYONE_AGREED,
 }
 
 _ROW_KEY_LABEL: Final = b"agents-agent-row-key\x00"
@@ -313,6 +339,12 @@ def _invitation_view(epoch: int, invitation: OpenInvitation) -> Invitation:
     return Invitation(id=invitation.id, epoch=epoch, expires_at=invitation.expires_at)
 
 
+def _for_admission[Refusal](
+    refusals: Mapping[Admission, Refusal], admission: Admission | None
+) -> Refusal | None:
+    return None if admission is None else refusals.get(admission)
+
+
 def _call_refusal(
     facts: CallFacts, standing_invitation: OpenInvitation | None
 ) -> InviteRefusal | None:
@@ -320,6 +352,9 @@ def _call_refusal(
         return InviteRefusal.NOT_PRESENT
     if not facts.inviter_is_member:
         return InviteRefusal.NOT_A_MEMBER
+    admission_refusal = _for_admission(_ADMISSION_REFUSALS, facts.present_admission)
+    if admission_refusal is not None:
+        return admission_refusal
     if facts.agent_seated:
         return InviteRefusal.ALREADY_THERE
     if not facts.agent_listens:
@@ -342,9 +377,10 @@ def _refusal(facts: CallFacts, standing_invitation: OpenInvitation | None) -> In
 def invite(
     entry: BookEntry | None, facts: CallFacts, *, invitation_id: str, now: datetime
 ) -> Invited | InviteRefusal:
-    """Decide a call (CALLING-1 to 6): the first refusal that holds wins, in the order of the
-    ``InviteRefusal`` checks below; an open invitation by the same inviter is returned unchanged,
-    otherwise the entry gets a new one that expires ``INVITATION_SECONDS`` after ``now``."""
+    """Decide a call (CALLING-1 to 6, 60, 63): the first refusal that holds wins, in the order of
+    the ``InviteRefusal`` checks below; an open invitation by the same inviter is returned
+    unchanged, otherwise the entry gets a new one that expires ``INVITATION_SECONDS`` after
+    ``now``."""
     standing_invitation = _open_invitation(entry, now)
     refusal = _refusal(facts, standing_invitation)
     if refusal is not None:
@@ -457,15 +493,20 @@ def check_accept(
     *,
     now: datetime,
 ) -> Accepted | AcceptRefused:
-    """Decide an agent's accept (CALLING-7). A stale one changes nothing. Otherwise the owner and
-    the seat are judged, and a refusal ends the call: owner away for ``two_seats`` and
-    ``sponsor_away``, busy for ``busy``. An accept clears the invitation and keeps the epoch; the
-    app seats the agent in the same write."""
+    """Decide an agent's accept (CALLING-7, 61, 64). A stale one changes nothing, and neither does
+    one under no valid sharing list. Otherwise the admission, the owner and the seat are judged in
+    that order, and a refusal ends the call: not everyone agreed for ``not_everyone_agreed``, owner
+    away for ``two_seats`` and ``sponsor_away``, busy for ``busy``. An accept clears the invitation
+    and keeps the epoch; the app seats the agent in the same write."""
     epoch = _epoch(entry)
     invitation = _open_invitation(entry, now)
     if invitation is None or _accept_is_stale(epoch, invitation, acceptance, facts):
         return AcceptRefused(refusal=AcceptInvitationRefusal.STALE_INVITATION)
-    refusal = _ACCEPT_OWNER_REFUSALS.get(facts.owner_at)
+    refusal = _for_admission(_ACCEPT_ADMISSION_REFUSALS, facts.present_admission)
+    if refusal is AcceptInvitationRefusal.NO_SHARING_LIST:
+        return AcceptRefused(refusal=refusal)
+    if refusal is None:
+        refusal = _ACCEPT_OWNER_REFUSALS.get(facts.owner_at)
     if refusal is None and not facts.seat_free:
         refusal = AcceptInvitationRefusal.BUSY
     if refusal is None:

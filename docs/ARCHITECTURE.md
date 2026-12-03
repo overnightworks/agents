@@ -23,6 +23,7 @@ flowchart TB
     mcp["mcp_server, mcp_wire<br/>the MCP person front"]
     member["member<br/>member records, place window, URIs"]
     calling["calling<br/>the calling and send-away decisions"]
+    sharing["sharing<br/>who said yes to agents, the admission, the public check"]
     floor["floor<br/>the talk-over, its hold and the order of an agent's sentences,<br/>for the voice loop and the member wire"]
     voice["voice<br/>the voice loop, reply markers, sentences"]
     place_store["redis_place_store<br/>the place store, the leases"]
@@ -36,6 +37,7 @@ flowchart TB
     app --> mcp
     app --> member
     app --> calling
+    app --> sharing
     app --> voice
     agent_file --> tools
     backend --> tools
@@ -44,6 +46,7 @@ flowchart TB
     mcp --> turn
     mcp --> member
     calling --> member
+    calling --> sharing
     app -.->|"only with the redis extra"| place_store
     place_store -->|"implements the PlaceStore port"| mcp
     place_store --> member
@@ -73,7 +76,9 @@ flowchart TB
   said, received and witnessed a line, and the one projection that takes those parties out) and
   `member_speaking` (the records of speaking, stopping, continuing and being held), `calling` (the
   decisions of calling and sending away an agent, each row's offer and the control's view, the
-  control's reason and outcome tokens and the row key, pure, on facts the app supplies) and
+  control's reason and outcome tokens and the row key, pure, on facts the app supplies), `sharing`
+  (platform's list of who said yes to agents, the admission of a place and the public check of an
+  item, pure, on the list the app fetches) and
   `floor` (who talks over an agent, the hold that puts on it, the refusals and answers of the member wire's hold
   and the order of its sentences, pure and in memory, on the turns, partial speech and sentences the
   voice loop or an app gives; it imports `member_speaking` and `talk_over` from `agents`;

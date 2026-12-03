@@ -971,12 +971,14 @@
         {
           "$defs": {
             "AcceptInvitationRefusal": {
-              "description": "Why the app does not accept an invitation: ``stale_invitation`` when the invitation is no\nlonger standing, has expired, or its id or epoch no longer matches, or the member holds no\nlease; ``two_seats`` when the person who brought the member does not hold exactly\none seat in the place, the inviting one; ``sponsor_away`` when that person's seat lost its\nconnection and waits to resume; ``busy`` when the place has no free seat.",
+              "description": "Why the app does not accept an invitation: ``stale_invitation`` when the invitation is no\nlonger standing, has expired, or its id or epoch no longer matches, or the member holds no\nlease; ``two_seats`` when the person who brought the member does not hold exactly\none seat in the place, the inviting one; ``sponsor_away`` when that person's seat lost its\nconnection and waits to resume; ``busy`` when the place has no free seat;\n``not_everyone_agreed`` when someone at the place is not known to share places with agents;\n``no_sharing_list`` when the app holds no valid list of those choices, so the invitation\nstands.",
               "enum": [
                 "stale_invitation",
                 "two_seats",
                 "sponsor_away",
-                "busy"
+                "busy",
+                "not_everyone_agreed",
+                "no_sharing_list"
               ],
               "title": "AcceptInvitationRefusal",
               "type": "string"

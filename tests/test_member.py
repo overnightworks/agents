@@ -360,7 +360,14 @@ REFUSALS = [
     pytest.param(
         AcceptInvitationRefused,
         AcceptInvitationRefusal,
-        ("stale_invitation", "two_seats", "sponsor_away", "busy"),
+        (
+            "stale_invitation",
+            "two_seats",
+            "sponsor_away",
+            "busy",
+            "not_everyone_agreed",
+            "no_sharing_list",
+        ),
         id="accept-invitation",
     ),
     pytest.param(

@@ -1121,8 +1121,10 @@ An `accept_invitation` refusal is an `is_error` result whose content is
 `AcceptInvitationRefusal` code: `stale_invitation` (the invitation is no longer standing, has
 expired, or its id or epoch no longer matches, or the member holds no lease),
 `two_seats` (the person who brought the member does not hold exactly one seat in the place, the
-inviting one), `sponsor_away` (that person's seat lost its connection and waits to resume) or `busy`
-(the place has no free seat). A code the app adds for every tool alike is its own and not part of
+inviting one), `sponsor_away` (that person's seat lost its connection and waits to resume), `busy`
+(the place has no free seat), `not_everyone_agreed` (someone at the place is not known to share
+places with agents) or `no_sharing_list` (the app holds no valid list of those choices; the
+invitation stands). A code the app adds for every tool alike is its own and not part of
 the record; a runner reading it gets a validation error and decides itself. Proved by
 `tests/test_member.py`.
 
@@ -1202,7 +1204,7 @@ How a person calls an agent to a place and sends it away is the same in every ap
 `agents.calling` decides how an agent is called to a place and sent away, by the rules of
 [calling.md](calling.md), on facts the app supplies. It is pure: it holds no state, reads no clock,
 store, token or realm and performs no I/O, and it imports pydantic and agents' pure modules
-(`member`, `turn`) only, which `.importlinter` holds, so an app's core may import it. The app
+(`member`, `sharing`, `turn`) only, which `.importlinter` holds, so an app's core may import it. The app
 passes `now` and the invitation's id, keeps one `BookEntry(epoch, invitation)` per agent and place
 in its own store, and writes the entry a decision returns in the same step as its seats. Every
 binding is an opaque, non-empty text the app chooses, compared by equality only; an invitation is
@@ -1210,8 +1212,8 @@ open while `now < expires_at`. A missing row counts as epoch 0.
 
 | Decision | Answers | Order and rule |
 | --- | --- | --- |
-| `invite(entry, CallFacts, invitation_id, now)` | `Invited(entry, invitation)` or an `InviteRefusal` | `not_present`, `not_a_member`, `already_there`, `not_listening`, `invited_by_another`; then an open invitation by the same inviter is returned unchanged; then `owner_absent`, `owner_away`, `owner_elsewhere`, `no_free_seat` (CALLING-1 to 6). The first that holds wins |
-| `check_accept(entry, AcceptInvitationArguments, AcceptFacts, now)` | `Accepted(entry)` or `AcceptRefused(refusal, ended)` | `stale_invitation` (no open invitation, another id, epoch or owner, already seated, no lease) changes nothing; then `two_seats`, `sponsor_away`, `busy`, each ending the call (CALLING-7) |
+| `invite(entry, CallFacts, invitation_id, now)` | `Invited(entry, invitation)` or an `InviteRefusal` | `not_present`, `not_a_member`, then the admission, `not_everyone_agreed` or `no_sharing_list` (CALLING-60, CALLING-63), then `already_there`, `not_listening`, `invited_by_another`; then an open invitation by the same inviter is returned unchanged; then `owner_absent`, `owner_away`, `owner_elsewhere`, `no_free_seat` (CALLING-1 to 6). The first that holds wins |
+| `check_accept(entry, AcceptInvitationArguments, AcceptFacts, now)` | `Accepted(entry)` or `AcceptRefused(refusal, ended)` | `stale_invitation` (no open invitation, another id, epoch or owner, already seated, no lease) changes nothing; then the admission, `not_everyone_agreed` ending the call and `no_sharing_list` changing nothing (CALLING-61, CALLING-64); then `two_seats`, `sponsor_away`, `busy`, each ending the call (CALLING-7) |
 | `check_decline(entry, DeclineInvitationArguments, now)` | `Ended` or `DeclineInvitationRefusal` | `stale_invitation` when no invitation is open or its id or epoch differs; otherwise the call ends busy (CALLING-30, 31) |
 | `expired(entry, now)` | `Ended` or `None` | an invitation no longer open ends with `no_answer` at its `expires_at` (CALLING-8) |
 | `owner_left(entry, now)` | `Ended` or `None` | an open invitation ends with `owner_away` at `now` (CALLING-6) |
@@ -1222,10 +1224,42 @@ open while `now < expires_at`. A missing row counts as epoch 0.
 `OwnerAt` is the app's reading of its presence rule: `AT_BINDING`, `ABSENT`, `AWAY` (its seat lost
 its connection and waits to resume) or `ELSEWHERE` (present, but not on exactly that binding).
 `Ended(entry, inviter, outcome, at)` tells the inviter, and only the inviter, how a call ended
-without a seat (`CallOutcome`: `no_answer`, `busy`, `owner_away`); its entry keeps the epoch and
+without a seat (`CallOutcome`: `no_answer`, `busy`, `owner_away`, `not_everyone_agreed`); its entry keeps the epoch and
 holds no invitation. `InviteRefusal` and `CallOutcome` are this module's own words: an app maps
 them onto its own refusal tokens. How long an app keeps an `Ended` for its page is the app's.
-Proved by `tests/test_calling.py`.
+`CallFacts.present_admission` and `AcceptFacts.present_admission` carry the `Admission` of everyone
+present (`shares_with_agents`); `None` is an app that has not adopted it and keeps the decisions
+without it. `offer` follows `invite`'s order, so the agent stays on its row with the refusal. The
+control's tokens are `ControlRefusal` and `ControlOutcome`: `control_refusal` maps both
+`not_everyone_agreed` values onto `not-everyone-agreed` and both `no_sharing_list` values onto
+`try-again`, and `control_outcome` maps `CallOutcome.NOT_EVERYONE_AGREED` onto `not-everyone-agreed`
+(CALLING-24). Proved by `tests/test_calling.py` and `tests/test_calling_control.py`.
+
+## The sharing module
+
+`agents.sharing` reads platform's list of who said yes to agents, and decides over it, by the rules of
+[calling.md](calling.md) (CALLING-54 to CALLING-68). The list's owner is platform's people-sharing
+service, which serves `{version: 1, issuer, valid_until, agents, public, agent_accounts}`: the subs
+whose choice is yes, the subs whose public switch is on and the subs of the realm's agents. The
+module is pure: it parses bytes, takes `now`, and performs no I/O and no logging. The app fetches
+the list, and `sharing_list_from_json` raises `SharingListError` on a malformed list or an unknown
+version, after which the app holds no list; keys it does not know are ignored.
+
+- `shares_with_agents(sharing, principals, now, *, unidentified)` answers an `Admission`.
+  `ADMITTED` needs a list with `now < valid_until`, the list's `issuer` on every principal and
+  every principal's `sub` in `agent_accounts` or `agents`. A person's own assistant carries her
+  principal, so it counts as her. `unidentified` counts the participants the app cannot name by
+  `iss` and `sub`; any above zero is `NOT_KNOWN_YES`, and a negative one raises `ValueError`.
+- `NO_LIST` is an outage, not a person's no: with no valid list the answer is `NO_LIST`, and the
+  app refuses and closes. It never reaches an erase path; only `NOT_KNOWN_YES` on a valid list is
+  a person's no.
+- `is_public(sharing, people, now)` is true only for a valid list in which every person of an
+  item's wide set, which holds persons only, has the issuer and a `sub` in both `agents` and
+  `public`. `agent_accounts` makes nobody yes or public.
+
+`Admission` is no truth value: `bool()` raises `TypeError`, so a caller compares with
+`is Admission.ADMITTED`. The app knows a realm agent at its place from how it seated it, never
+from the list (CALLING-57). Proved by `tests/test_sharing.py`.
 
 ## The standard path
 
