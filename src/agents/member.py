@@ -34,9 +34,12 @@ from pydantic import (
 
 from agents.figure_vocabulary import FigureFraming, FigureGesture
 from agents.member_party import (
+    CallMeta,
     Parties,
     Party,
     PartyKind,
+    RelayedCallRefusal,
+    RelayedCallRefused,
     refuse_unsound_parties,
     without_parties,
 )
@@ -120,6 +123,7 @@ __all__ = [
     "AcceptInvitationArguments",
     "AcceptInvitationRefusal",
     "AcceptInvitationRefused",
+    "CallMeta",
     "ContinueSpeakingArguments",
     "ContinueSpeakingRefusal",
     "ContinueSpeakingRefused",
@@ -155,6 +159,8 @@ __all__ = [
     "PlaceView",
     "PlaceWindow",
     "Relayed",
+    "RelayedCallRefusal",
+    "RelayedCallRefused",
     "SetFramingArguments",
     "SetFramingRefusal",
     "SetFramingRefused",

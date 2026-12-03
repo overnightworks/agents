@@ -23,10 +23,16 @@ BASE: Tools = {
 }
 
 
-def snapshot(tools: Tools, resources: dict[str, object] | None = None) -> str:
+def snapshot(
+    tools: Tools,
+    resources: dict[str, object] | None = None,
+    relayed_call: dict[str, object] | None = None,
+) -> str:
     document: dict[str, object] = {"version": 1, "tools": tools}
     if resources is not None:
         document["resources"] = resources
+    if relayed_call is not None:
+        document["relayed_call"] = relayed_call
     return json.dumps(document)
 
 
@@ -544,6 +550,47 @@ def test_a_previous_snapshot_without_resources_sees_every_record_as_added() -> N
 
     assert diff.note_line(snapshot(BASE), wire_of(**records)) == (
         "**Member-tool wire:** changed: resources: Alpha, Beta."
+    )
+
+
+def relayed_wire_of(**records: type[StrictModel]) -> str:
+    return snapshot(BASE, relayed_call=resources_of(**records))
+
+
+@pytest.mark.parametrize(
+    ("before", "after", "line"),
+    [
+        pytest.param(
+            record("Alpha", one=(int, ...)),
+            record("Alpha", one=(str, ...)),
+            "**Member-tool wire:** changed: relayed call: Alpha.",
+            id="a field of the meta changes its type",
+        ),
+        pytest.param(
+            record("Alpha", one=(int, ...)),
+            record("Alpha", one=(int, ...), extra=(str | None, None)),
+            ADDED,
+            id="an optional field is added to the meta",
+        ),
+        pytest.param(
+            record("Alpha", one=(int, ...)),
+            record("Alpha", one=(int, ...)),
+            "**Member-tool wire:** unchanged.",
+            id="the relayed call stays as it was",
+        ),
+    ],
+)
+def test_a_change_to_the_relayed_call_section_is_named_apart_from_the_resources(
+    before: type[StrictModel], after: type[StrictModel], line: str
+) -> None:
+    assert diff.note_line(relayed_wire_of(Alpha=before), relayed_wire_of(Alpha=after)) == line
+
+
+def test_a_previous_snapshot_without_a_relayed_call_section_sees_every_record_as_added() -> None:
+    records = {"Alpha": record("Alpha", one=(int, ...)), "Beta": record("Beta", two=(int, ...))}
+
+    assert diff.note_line(snapshot(BASE), relayed_wire_of(**records)) == (
+        "**Member-tool wire:** changed: relayed call: Alpha, Beta."
     )
 
 

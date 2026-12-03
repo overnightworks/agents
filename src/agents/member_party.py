@@ -3,8 +3,9 @@
 A ``Party`` is a ``Principal`` and whether it acts as a person or as an agent, so a person and her
 own agent are two parties with one principal. The records carry parties as optional fields
 (``PARTY_FIELDS``); an app serves them only to a caller that is an agent account of the realm, and
-``without_parties`` is the one projection that takes them out. This module is base: a runner reads
-the records without the ``mcp-server`` extra.
+``without_parties`` is the one projection that takes them out. ``CallMeta`` is the other direction:
+the people a runner says a relayed call concerns, which the person front checks before the app's
+handler runs. This module is base: a runner reads the records without the ``mcp-server`` extra.
 """
 
 from __future__ import annotations
@@ -13,9 +14,9 @@ from enum import StrEnum
 from itertools import pairwise
 from typing import Annotated, Final, cast
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
-from agents.turn import Principal, StrictModel
+from agents.turn import Principal, StrictModel, is_none
 
 
 class PartyKind(StrEnum):
@@ -64,6 +65,80 @@ def refuse_unsound_parties(
     ]
     if any(not inner.issubset(outer) for inner, outer in pairwise(layers)):
         raise ValueError("by is within audience, and audience within present")
+
+
+class RelayedCallRefusal(StrEnum):
+    """Why the person front refuses a relayed call before the app's handler runs: ``people_missing``
+    when a keeping call lacks its ``listeners`` or its ``concerned``; ``audience_changed`` when
+    the place's window shows a party outside the call's ``told_present``; ``not_held`` when the
+    caller's window read of the place is ``None``, as for ``SetTurnStateRefusal.NOT_HELD``;
+    ``not_an_agent_account`` when a caller that is no agent account sent the meta."""
+
+    PEOPLE_MISSING = "people_missing"
+    AUDIENCE_CHANGED = "audience_changed"
+    NOT_HELD = "not_held"
+    NOT_AN_AGENT_ACCOUNT = "not_an_agent_account"
+
+
+class RelayedCallRefused(StrictModel):
+    """What the person front answers on a refusal of a relayed call, as JSON in an ``is_error``
+    result."""
+
+    refused: Annotated[RelayedCallRefusal, Field(strict=False)]
+
+
+class CallMeta(StrictModel):
+    """What a runner says of one relayed call, in the call's ``_meta`` under ``CALL_META_KEY``.
+
+    ``told_present`` is who the runner believed was at the place: the app's window shows a
+    party outside it when someone joined since. ``listeners`` are the people the turn's words
+    reached and ``concerned`` every other person the model request that produced the call drew
+    on, both by the stable person ids platform's people erasure names; a keeping call carries
+    both, and an empty set is a set, so only an absent one is missing. The sets are disjoint and
+    hold no one twice, and every party and person of the meta names one issuer. The place comes
+    from the call's arguments and the origin from the verified caller: the meta names neither.
+    """
+
+    told_present: Parties
+    listeners: tuple[Principal, ...] | None = Field(default=None, exclude_if=is_none)
+    concerned: tuple[Principal, ...] | None = Field(default=None, exclude_if=is_none)
+
+    @field_validator("told_present")
+    @classmethod
+    def _told_present_keeps_the_party_rules(cls, told_present: Parties) -> Parties:
+        refuse_unsound_parties(present=told_present)
+        return told_present
+
+    @field_validator("listeners")
+    @classmethod
+    def _listeners_keep_the_people_rules(
+        cls, listeners: tuple[Principal, ...] | None, info: ValidationInfo
+    ) -> tuple[Principal, ...] | None:
+        told_present: Parties = info.data.get("told_present", ())
+        _refuse_unsound_people(listeners or (), [party.principal for party in told_present])
+        return listeners
+
+    @field_validator("concerned")
+    @classmethod
+    def _concerned_keep_the_people_rules(
+        cls, concerned: tuple[Principal, ...] | None, info: ValidationInfo
+    ) -> tuple[Principal, ...] | None:
+        told_present: Parties = info.data.get("told_present", ())
+        listeners: tuple[Principal, ...] = info.data.get("listeners") or ()
+        named = [party.principal for party in told_present] + list(listeners)
+        _refuse_unsound_people(concerned or (), named)
+        if set(concerned or ()) & set(listeners):
+            raise ValueError("no one listens and is concerned")
+        return concerned
+
+
+def _refuse_unsound_people(people: tuple[Principal, ...], others: list[Principal]) -> None:
+    """Raises ``ValueError`` when a person appears twice or ``people`` and ``others`` name more than
+    one issuer between them."""
+    if len(set(people)) != len(people):
+        raise ValueError("no person appears twice")
+    if len({person.iss for person in [*people, *others]}) > 1:
+        raise ValueError("every party and person of a call names one issuer")
 
 
 def without_parties[RecordT: BaseModel](record: RecordT) -> RecordT:

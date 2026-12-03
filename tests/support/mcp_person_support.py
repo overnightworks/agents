@@ -7,11 +7,13 @@ import json
 from dataclasses import dataclass, field
 from typing import Any
 
+import pytest
+from mcp import MCPError
 from mcp_types import CallToolResult
 
 from agents.mcp_server import McpPersonFront, PersonRequest, PersonTool
-from agents.mcp_wire import PROTOCOL_VERSION
-from agents.tools import Principal, ToolEffect, ToolOutcome
+from agents.mcp_wire import CALL_META_KEY, PROTOCOL_VERSION
+from agents.tools import Principal, ToolDeclaration, ToolEffect, ToolFacts, ToolOutcome
 from agents.turn import JsonObject
 from tests.support.mcp_server_support import (
     Headers,
@@ -46,6 +48,21 @@ async def drive_scope(front: McpPersonFront, scope: dict[str, Any], body: bytes)
         return reply_of(await drive(front, scope, body))
 
 
+def declared_with(name: str, effect: ToolEffect, facts: ToolFacts | None) -> ToolDeclaration:
+    """The test declaration of ``name``, with the arguments its facts name added to its schema."""
+    plain = declaration(name, effect)
+    if facts is None:
+        return plain
+    parameters = {
+        **plain.parameters,
+        "properties": {
+            **plain.parameters["properties"],
+            **{argument: {"type": "string"} for argument in facts.argument_names()},
+        },
+    }
+    return plain.model_copy(update={"parameters": parameters, "facts": facts})
+
+
 @dataclass
 class Person:
     """The host side: a resolver that reads the caller off a header, and recording tools."""
@@ -62,7 +79,9 @@ class Person:
             raise LookupError("the gate admitted nobody")
         return Principal(iss="https://issuer.test", sub=headers.get(b"x-person", b"alice").decode())
 
-    def tool(self, name: str, effect: ToolEffect = ToolEffect.READ_ONLY) -> PersonTool:
+    def tool(
+        self, name: str, effect: ToolEffect = ToolEffect.READ_ONLY, facts: ToolFacts | None = None
+    ) -> PersonTool:
         async def handler(request: PersonRequest, arguments: JsonObject) -> ToolOutcome:
             await asyncio.sleep(0)
             self.calls.append((name, request, arguments))
@@ -70,7 +89,7 @@ class Person:
                 raise self.failure
             return self.outcome
 
-        return PersonTool(declaration(name, effect), handler)
+        return PersonTool(declared_with(name, effect, facts), handler)
 
 
 def headers_of(
@@ -85,11 +104,34 @@ def post(front: McpPersonFront, body: bytes, *extra: tuple[bytes, bytes], **opti
     return asyncio.run(drive_scope(front, scope, body))
 
 
+def _request_meta(call_meta: dict[str, Any] | None) -> dict[str, Any] | None:
+    return None if call_meta is None else {CALL_META_KEY: call_meta}
+
+
 async def call_tool(
-    front: McpPersonFront, name: str, arguments: dict[str, Any] | None = None
+    front: McpPersonFront,
+    name: str,
+    arguments: dict[str, Any] | None = None,
+    *,
+    call_meta: dict[str, Any] | None = None,
 ) -> CallToolResult:
+    """The SDK client's call; ``call_meta`` travels as the call's meta, as a runner sends it."""
     async with sdk_client(front) as client:
-        return await client.call_tool(name, arguments or {})
+        return await client.call_tool(name, arguments or {}, meta=_request_meta(call_meta))
+
+
+async def call_tool_error(
+    front: McpPersonFront,
+    name: str,
+    arguments: dict[str, Any] | None = None,
+    *,
+    call_meta: dict[str, Any] | None = None,
+) -> MCPError:
+    """The JSON-RPC error the front answers the call with."""
+    async with sdk_client(front) as client:
+        with pytest.raises(MCPError) as answered:
+            await client.call_tool(name, arguments or {}, meta=_request_meta(call_meta))
+    return answered.value
 
 
 async def call_read_note(front: McpPersonFront) -> CallToolResult:

@@ -2,7 +2,9 @@
 
 ``app`` is the object the host's server runs, never a router, so the request passes every
 middleware. The inner scope is built from the outer one by an allowlist and carries no cookie,
-no ``Origin`` and no outer admission: the host's gate admits the inner request on its own.
+no ``Origin`` and no outer admission: the host's gate admits the inner request on its own. The one
+thing it carries on is the ``CallMeta`` the person front checked, which the route reads with
+``relayed_call(scope)``.
 """
 
 import json
@@ -25,13 +27,16 @@ from agents.mcp_server.asgi import (
     Scope,
     field_values,
 )
+from agents.member import CallMeta
 from agents.tools import JsonObject, ToolOutcome
 from agents.turn import MAX_EVENT_BYTES
 
 _LOG: Final = logging.getLogger(LOGGER_NAME)
 ARGUMENTS_REFUSED_TEXT: Final = "the arguments do not fit the tool"
 _ROUTE_FAILED_TEXT: Final = "the route did not give a usable answer"
+_RELAYED_CALL_SCOPE_KEY: Final = "agents.relayed_call"
 _CARRIED_SCOPE_KEYS: Final = (
+    _RELAYED_CALL_SCOPE_KEY,
     "type",
     "asgi",
     "http_version",
@@ -43,6 +48,19 @@ _CARRIED_SCOPE_KEYS: Final = (
 _REPLAYED_FIELDS: Final = (b"authorization", b"host", b"x-forwarded-for", b"x-forwarded-proto")
 _UNSAFE_SEGMENTS: Final = frozenset({"", ".", ".."})
 _PLACEHOLDER: Final = re.compile(r"\{([^{}]+)\}")
+
+
+def with_relayed_call(scope: Scope, call: CallMeta) -> Scope:
+    """The scope with the relayed call's meta, set only by the person front after its checks."""
+    return {**scope, _RELAYED_CALL_SCOPE_KEY: call}
+
+
+def relayed_call(scope: Scope) -> CallMeta | None:
+    """The relayed call's meta the person front checked, or ``None``. A request from outside holds
+    no scope key, since a server builds the scope from the connection, never from a client's
+    bytes."""
+    call = scope.get(_RELAYED_CALL_SCOPE_KEY)
+    return call if isinstance(call, CallMeta) else None
 
 
 def placeholder_names(template: str) -> frozenset[str]:

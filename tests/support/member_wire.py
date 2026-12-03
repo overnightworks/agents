@@ -56,6 +56,20 @@ BOB = party_wire("bob")
 THE_MEMBER = party_wire("member-1", "agent")
 
 
+def principal_wire(sub: str, iss: str = "https://realm.test") -> dict[str, Any]:
+    return {"iss": iss, "sub": sub}
+
+
+def call_meta_wire(**fields: Any) -> dict[str, Any]:
+    """The meta of a relayed call as a runner sends it: ada and the member were told the place's
+    people, ada listens and bob is the one other person the call concerns."""
+    return {
+        "told_present": [ADA, THE_MEMBER],
+        "listeners": [principal_wire("ada")],
+        "concerned": [principal_wire("bob")],
+    } | fields
+
+
 def party_stamp(**fields: Any) -> dict[str, Any]:
     """The party fields of a line or a partial: ada said it to the member, bob only was there."""
     return {"by": ADA, "audience": [ADA, THE_MEMBER], "present": [ADA, THE_MEMBER, BOB]} | fields

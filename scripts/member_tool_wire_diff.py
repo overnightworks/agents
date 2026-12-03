@@ -8,10 +8,11 @@ keyword of a schema the guard walks, a gained optional property included; a tool
 in such prose is named apart, since descriptions reach the model. A resource record counts as
 changed when it was added or removed or its schema differs in the same way, and as having gained
 fields when its schema differs only by properties the previous schema lacks that are not required,
-and by ``$defs`` entries it lacks. A keyword the guard does not know is compared byte for byte, so
-it can only make a tool or record changed. A snapshot without resources holds none. A schema does
-not show a ``model_validator``, an ``AfterValidator`` or ``exclude_if``, so a rule across fields is
-not seen here.
+and by ``$defs`` entries it lacks. The records of the ``relayed_call`` section are compared the
+same way and named under ``relayed call``. A keyword the guard does not know is compared byte for
+byte, so it can only make a tool or record changed. A snapshot without resources or without
+``relayed_call`` holds none. A schema does not show a ``model_validator``, an ``AfterValidator``
+or ``exclude_if``, so a rule across fields is not seen here.
 """
 
 from __future__ import annotations
@@ -65,7 +66,7 @@ class _Difference(IntEnum):
 
 def _section(snapshot: str, key: str) -> dict[str, object]:
     document = cast("dict[str, dict[str, object]]", json.loads(snapshot))
-    return document[key] if key != "resources" else document.get(key, {})
+    return document[key] if key == "tools" else document.get(key, {})
 
 
 def _compared_bytes(old: object, new: object) -> _Difference:
@@ -182,9 +183,9 @@ def _classified_tools(previous: str, current: str) -> tuple[list[str], list[str]
     return changed, descriptions_only
 
 
-def _classified_resources(previous: str, current: str) -> tuple[list[str], list[str]]:
-    """The resource records changed and the ones that only gained fields."""
-    before, after = _section(previous, "resources"), _section(current, "resources")
+def _classified_records(previous: str, current: str, section: str) -> tuple[list[str], list[str]]:
+    """The records of ``section`` changed and the ones that only gained fields."""
+    before, after = _section(previous, section), _section(current, section)
     changed: list[str] = []
     gained: list[str] = []
     for name in sorted(before.keys() | after.keys()):
@@ -203,10 +204,14 @@ def note_line(previous: str | None, current: str) -> str:
     if previous is None:
         return f"{LABEL} changed (the previous release has no snapshot to compare)."
     tools, descriptions_only = _classified_tools(previous, current)
-    resources, gained = _classified_resources(previous, current)
+    resources, resources_gained = _classified_records(previous, current, "resources")
+    relayed, relayed_gained = _classified_records(previous, current, "relayed_call")
+    gained = resources_gained + relayed_gained
     changed = [", ".join(tools)] if tools else []
     if resources:
         changed.append(f"resources: {', '.join(resources)}")
+    if relayed:
+        changed.append(f"relayed call: {', '.join(relayed)}")
     parts = [
         f"{label}: {names}."
         for label, names in (
