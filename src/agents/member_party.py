@@ -10,6 +10,7 @@ handler runs. This module is base: a runner reads the records without the ``mcp-
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from enum import StrEnum
 from itertools import pairwise
 from typing import Annotated, Final, cast
@@ -49,17 +50,17 @@ def refuse_unsound_parties(
     """Raises ``ValueError`` unless the parties of one record keep the rules: ``by`` is within
     ``audience`` and ``audience`` within ``present`` (a field the record leaves out is skipped),
     no party appears twice in a list, and every party of the record names one issuer."""
-    for parties in (audience, present):
-        if parties is not None and len(set(parties)) != len(parties):
-            raise ValueError("no party appears twice")
     named = [
         *([by] if by else []),
         *(audience or ()),
         *(present or ()),
         *([origin] if origin else []),
     ]
-    if len({party.principal.iss for party in named}) > 1:
-        raise ValueError("every party of a record names one issuer")
+    _refuse_repeats_and_mixed_issuers(
+        [parties for parties in (audience, present) if parties is not None],
+        [party.principal.iss for party in named],
+        "party",
+    )
     layers = [
         frozenset(layer) for layer in ([by] if by else None, audience, present) if layer is not None
     ]
@@ -135,10 +136,20 @@ class CallMeta(StrictModel):
 def _refuse_unsound_people(people: tuple[Principal, ...], others: list[Principal]) -> None:
     """Raises ``ValueError`` when a person appears twice or ``people`` and ``others`` name more than
     one issuer between them."""
-    if len(set(people)) != len(people):
-        raise ValueError("no person appears twice")
-    if len({person.iss for person in [*people, *others]}) > 1:
-        raise ValueError("every party and person of a call names one issuer")
+    _refuse_repeats_and_mixed_issuers(
+        [people], [person.iss for person in [*people, *others]], "person"
+    )
+
+
+def _refuse_repeats_and_mixed_issuers(
+    lists: Sequence[Sequence[object]], issuers: Iterable[str], noun: str
+) -> None:
+    """Raises ``ValueError`` when an entry of a list appears twice or the entries of a record name
+    more than one issuer."""
+    if any(len(set(entries)) != len(entries) for entries in lists):
+        raise ValueError(f"no {noun} appears twice")
+    if len(set(issuers)) > 1:
+        raise ValueError(f"every {noun} of a record names one issuer")
 
 
 def without_parties[RecordT: BaseModel](record: RecordT) -> RecordT:

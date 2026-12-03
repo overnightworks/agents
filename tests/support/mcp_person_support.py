@@ -23,6 +23,7 @@ from tests.support.mcp_server_support import (
     routing_headers,
     sdk_client,
 )
+from tests.support.tool_facts import STRING_ARGUMENT
 
 
 @dataclass(frozen=True)
@@ -57,7 +58,7 @@ def declared_with(name: str, effect: ToolEffect, facts: ToolFacts | None) -> Too
         **plain.parameters,
         "properties": {
             **plain.parameters["properties"],
-            **{argument: {"type": "string"} for argument in facts.argument_names()},
+            **{argument: STRING_ARGUMENT for argument in facts.argument_names()},
         },
     }
     return plain.model_copy(update={"parameters": parameters, "facts": facts})
