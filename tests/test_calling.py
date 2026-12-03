@@ -142,7 +142,7 @@ def test_the_same_inviters_open_invitation_is_still_refused_when_the_agent_does_
     ],
     ids=["not known yes", "no list"],
 )
-def test_the_same_inviters_open_invitation_is_refused_when_the_place_is_not_admitted_calling_55(
+def test_the_same_inviters_open_invitation_is_refused_when_the_place_is_not_admitted_calling_60(
     admission: Admission, refusal: InviteRefusal
 ) -> None:
     book = entry(invitation=open_invitation())
@@ -153,7 +153,7 @@ def test_the_same_inviters_open_invitation_is_refused_when_the_place_is_not_admi
 
 
 @pytest.mark.parametrize("admission", [Admission.ADMITTED, None], ids=["admitted", "no fact"])
-def test_a_call_stands_when_the_place_is_admitted_or_the_app_passes_no_admission_calling_55(
+def test_a_call_stands_when_the_place_is_admitted_or_the_app_passes_no_admission_calling_60(
     admission: Admission | None,
 ) -> None:
     result = invite(None, call_facts(present_admission=admission), invitation_id="i-new", now=now())
@@ -341,7 +341,7 @@ def test_a_refused_accept_ends_the_call_with_its_outcome_calling_7(
     ],
     ids=["no sharing list", "no sharing list before owner and seat"],
 )
-def test_an_accept_under_no_valid_list_changes_nothing_calling_55_56(facts: AcceptFacts) -> None:
+def test_an_accept_under_no_valid_list_changes_nothing_calling_64_65(facts: AcceptFacts) -> None:
     book = entry(epoch=3, invitation=open_invitation())
 
     result = check_accept(book, acceptance(), facts, now=now())
@@ -350,7 +350,7 @@ def test_an_accept_under_no_valid_list_changes_nothing_calling_55_56(facts: Acce
 
 
 @pytest.mark.parametrize("admission", [Admission.ADMITTED, None], ids=["admitted", "no fact"])
-def test_an_accept_stands_when_the_place_is_admitted_or_the_app_passes_no_admission_calling_55(
+def test_an_accept_stands_when_the_place_is_admitted_or_the_app_passes_no_admission_calling_61(
     admission: Admission | None,
 ) -> None:
     book = entry(epoch=3, invitation=open_invitation())

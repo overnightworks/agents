@@ -132,13 +132,15 @@ reads it ([connector.md](connector.md#the-sharing-module)). A person unset count
 - CALLING-60: (L) A call is refused with `not_everyone_agreed` while someone present is not known
   yes, after the present and member checks and before the agent's seat; a repeated call by the same
   inviter too.
-  Proved by `test_the_same_inviters_open_invitation_is_refused_when_the_place_is_not_admitted_calling_55`,
+  Proved by `test_the_same_inviters_open_invitation_is_refused_when_the_place_is_not_admitted_calling_60`,
   `test_a_call_is_refused_for_the_one_fact_that_fails_calling_1_to_6` and
   `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6`.
 
 - CALLING-61: (L) An agent's accept is refused for the same reason, after the stale test and before
-  the owner and the seat, and ends the call with the outcome not everyone agreed.
-  Proved by `test_a_refused_accept_ends_the_call_with_its_outcome_calling_7`.
+  the owner and the seat, and ends the call as not everyone agreed, shown on the inviter's row
+  (CALLING-14).
+  Proved by `test_a_refused_accept_ends_the_call_with_its_outcome_calling_7` and
+  `test_a_stale_accept_changes_nothing_calling_7`.
 
 - CALLING-62: (L) The inviter's reason names no one: the control's token `not-everyone-agreed` says
   only that someone there said no or has not said yes.
@@ -146,20 +148,25 @@ reads it ([connector.md](connector.md#the-sharing-module)). A person unset count
 
 - CALLING-63: (L) With no valid list a call is refused with `no_sharing_list`, which
   `agents.calling` maps onto the control's token `try-again`.
-  Proved by `test_a_refusal_maps_onto_the_controls_reason_many_to_one_calling_24`.
+  Proved by `test_a_call_is_refused_for_the_one_fact_that_fails_calling_1_to_6`,
+  `test_the_same_inviters_open_invitation_is_refused_when_the_place_is_not_admitted_calling_60` and
+  `test_a_refusal_maps_onto_the_controls_reason_many_to_one_calling_24`.
 
 - CALLING-64: (L) With no valid list an accept is refused with `no_sharing_list` and changes
   nothing: the invitation stands, a later accept on a valid list may seat the agent, and a lapse ends
   the call as no answer.
-  Proved by `test_an_accept_under_no_valid_list_changes_nothing_calling_55_56`.
+  Proved by `test_an_accept_under_no_valid_list_changes_nothing_calling_64_65`.
 
 - CALLING-56: (L) A list that is missing, expired, of an unknown version or malformed is unknown,
   not no: it refuses a call and an accept and closes a place.
-  Proved by `test_no_valid_list_is_unknown_whoever_is_there_calling_56`.
+  Proved by `test_no_valid_list_is_unknown_whoever_is_there_calling_56`,
+  `test_a_call_is_refused_for_the_one_fact_that_fails_calling_1_to_6` and
+  `test_an_accept_under_no_valid_list_changes_nothing_calling_64_65`.
 
 - CALLING-65: (L) A list that is not valid never erases: only a valid list that omits a person is
   her no.
-  Proved by `test_an_accept_under_no_valid_list_changes_nothing_calling_55_56`.
+  Proved by `test_an_accept_under_no_valid_list_changes_nothing_calling_64_65` and
+  `test_a_place_is_not_known_yes_when_anyone_there_is_not_calling_54`.
 
 - CALLING-57: (A) The app knows a realm agent at its place from how it seated it, by the agent's
   verified account, never from the list, so a missing list hides none; `agent_accounts` serves only
