@@ -79,6 +79,7 @@ def test_a_call_is_refused_for_the_one_fact_that_fails_calling_1_to_6(
         (InviteRefusal.NOT_PRESENT, InviteRefusal.NOT_A_MEMBER),
         (InviteRefusal.NOT_A_MEMBER, InviteRefusal.NOT_EVERYONE_AGREED),
         (InviteRefusal.NOT_A_MEMBER, InviteRefusal.NO_SHARING_LIST),
+        (InviteRefusal.NOT_A_MEMBER, InviteRefusal.ALREADY_THERE),
         (InviteRefusal.NOT_PRESENT, InviteRefusal.NOT_EVERYONE_AGREED),
         (InviteRefusal.NOT_PRESENT, InviteRefusal.NO_SHARING_LIST),
         (InviteRefusal.NOT_EVERYONE_AGREED, InviteRefusal.ALREADY_THERE),
