@@ -60,6 +60,10 @@ def test_accept_invitation_arguments_carry_the_keep_period_in_days_only_when_giv
     assert "keep_days" not in json.loads(
         AcceptInvitationArguments(place=PLACE, invitation="i-1", epoch=3).model_dump_json()
     )
+
+
+def test_accept_invitation_arguments_bound_the_keep_period_at_the_largest_keep_days() -> None:
+    """CALLING-53."""
     largest = AcceptInvitationArguments(
         place=PLACE, invitation="i-1", epoch=3, keep_days=LARGEST_KEEP_DAYS
     )
