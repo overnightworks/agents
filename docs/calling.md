@@ -142,8 +142,10 @@ reads it ([connector.md](connector.md#the-sharing-module)). A person unset count
   `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6`,
   `test_a_refused_accept_ends_the_call_with_its_outcome_calling_7`,
   `test_an_accept_under_no_valid_list_changes_nothing_calling_55_56`,
-  `test_an_accept_stands_when_the_place_is_admitted_or_the_app_passes_no_admission_calling_55` and
-  `test_a_refusal_maps_onto_the_controls_reason_many_to_one_calling_24`.
+  `test_an_accept_stands_when_the_place_is_admitted_or_the_app_passes_no_admission_calling_55`,
+  `test_a_refusal_maps_onto_the_controls_reason_many_to_one_calling_24`,
+  `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
+  `test_the_control_is_shown_to_whom_it_lists_an_agent_or_who_may_call_calling_17`.
 
 - CALLING-56: (L) No valid list, one that is missing, expired, of an unknown version or malformed, is
   unknown, not no. It refuses a call and an accept and closes a place, and it never erases: only a
