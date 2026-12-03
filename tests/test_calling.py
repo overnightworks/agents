@@ -8,7 +8,6 @@ from itertools import product
 from typing import Literal
 
 import pytest
-from agents.sharing import Admission
 
 from agents.calling import (
     Accepted,
@@ -43,6 +42,7 @@ from agents.member import (
     Standing,
     StandingState,
 )
+from agents.sharing import Admission
 from tests.support.calling_facts import (
     accept_facts,
     acceptance,

@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from agents.sharing import Admission
-
 from agents.calling import (
     AcceptFacts,
     BookEntry,
@@ -23,6 +21,7 @@ from agents.member import (
     DeclineInvitationReason,
     PlaceRef,
 )
+from agents.sharing import Admission
 
 
 def now() -> datetime:

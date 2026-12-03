@@ -6,6 +6,7 @@ import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
+
 from agents.sharing import (
     Admission,
     SharingList,
@@ -14,7 +15,6 @@ from agents.sharing import (
     shares_with_agents,
     sharing_list_from_json,
 )
-
 from agents.turn import Principal
 
 ISSUER = "https://id.test"
