@@ -144,14 +144,14 @@ def guarded(result: CallToolResult) -> object:
         ),
     ],
 )
-def test_a_relayed_keeping_call_is_refused_and_the_handler_never_runs_keep_1_to_4(
+def test_a_relayed_keeping_call_is_refused_and_the_handler_never_runs_keep_3_5_6_7(
     person: Person,
     meta: dict[str, Any],
     window: PlaceWindow | None,
     agent_account: bool,
     refusal: RelayedCallRefusal,
 ) -> None:
-    """KEEP-1 (the two sets), KEEP-2 (the seat), KEEP-3 (the audience) and KEEP-4 (the account)."""
+    """KEEP-3 (a set absent), KEEP-5 (no seat), KEEP-6 (a party joined), KEEP-7 (no account)."""
     front = keeping_front(person, window=window, agent_account=agent_account)
 
     result = call(front, "keep_note", THE_TABLE, meta)
@@ -161,10 +161,10 @@ def test_a_relayed_keeping_call_is_refused_and_the_handler_never_runs_keep_1_to_
     assert person.calls == []
 
 
-def test_a_window_that_is_not_there_and_one_a_party_joined_are_refused_apart_keep_2_and_3(
+def test_a_window_that_is_not_there_and_one_a_party_joined_are_refused_apart_keep_5_6(
     person: Person,
 ) -> None:
-    """KEEP-2 and KEEP-3: the seat lost and the people changed are two facts with two tokens."""
+    """KEEP-5 and KEEP-6: the seat lost and the people changed are two facts with two tokens."""
     no_seat = call(keeping_front(person, window=None), "keep_note", THE_TABLE, call_meta_wire())
     joined = call(
         keeping_front(person, window=A_PARTY_JOINED), "keep_note", THE_TABLE, call_meta_wire()
@@ -183,10 +183,10 @@ def test_a_window_that_is_not_there_and_one_a_party_joined_are_refused_apart_kee
         pytest.param(None, HELD, False, id="a call without a meta"),
     ],
 )
-def test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_1_3_5(
+def test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_3_6_8_9(
     person: Person, meta: dict[str, Any] | None, window: PlaceWindow, compared: bool
 ) -> None:
-    """KEEP-1 (an empty set passes), KEEP-3 (a leave refuses nothing) and KEEP-5 (the mark)."""
+    """KEEP-3, KEEP-6, KEEP-8 and KEEP-9: an empty set and a leave pass; a compare is marked."""
     result = call(keeping_front(person, window=window), "keep_note", THE_TABLE, meta)
 
     assert not result.is_error
@@ -195,10 +195,10 @@ def test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compare
 
 
 @pytest.mark.parametrize("agent_account", [True, False], ids=["an agent account", "no account"])
-def test_a_keeping_call_without_a_meta_runs_for_any_caller_keep_4(
+def test_a_keeping_call_without_a_meta_runs_for_any_caller_keep_7(
     person: Person, agent_account: bool
 ) -> None:
-    """KEEP-4: only a call with the meta is judged by it; a person's own agent sends none."""
+    """KEEP-7: only a call with the meta is judged by it; a person's own agent sends none."""
     front = keeping_front(person, agent_account=agent_account)
 
     result = call(front, "keep_note", THE_TABLE, None)
@@ -207,10 +207,10 @@ def test_a_keeping_call_without_a_meta_runs_for_any_caller_keep_4(
     assert person.calls[0][1].call is None
 
 
-def test_the_sets_a_call_carries_reach_the_handler_as_stable_person_ids_keep_6(
+def test_the_sets_a_call_carries_reach_the_handler_as_stable_person_ids_keep_12(
     person: Person,
 ) -> None:
-    """KEEP-6: the app gets the told parties, the listeners and the concerned of the call."""
+    """KEEP-12: the app gets the told parties, the listeners and the concerned of the call."""
     call(keeping_front(person), "keep_note", THE_TABLE, call_meta_wire())
 
     reached = person.calls[0][1].call
@@ -238,10 +238,10 @@ def test_the_sets_a_call_carries_reach_the_handler_as_stable_person_ids_keep_6(
         pytest.param(call_meta_wire(origin=ADA), "", id="a key the meta does not declare"),
     ],
 )
-def test_a_meta_that_breaks_its_rules_is_invalid_params_naming_only_the_field_keep_1(
+def test_a_meta_that_breaks_its_rules_is_invalid_params_naming_only_the_field_keep_2(
     person: Person, meta: dict[str, Any], named: str
 ) -> None:
-    """KEEP-1: the answer names a declared field and none of the ids, keys or validator text."""
+    """KEEP-2: the answer names a declared field and none of the ids, keys or validator text."""
     front = keeping_front(person)
 
     refused = asyncio.run(call_tool_error(front, "keep_note", THE_TABLE, call_meta=meta))
@@ -258,10 +258,10 @@ MEMBER_TOOLS = [
 
 
 @pytest.mark.parametrize(("tool", "arguments"), MEMBER_TOOLS)
-def test_speak_and_continue_speaking_are_guarded_with_no_facts_declared_keep_7(
+def test_speak_and_continue_speaking_are_guarded_with_no_facts_declared_keep_10(
     person: Person, tool: str, arguments: dict[str, Any]
 ) -> None:
-    """KEEP-7: the member tools take their place from their own arguments."""
+    """KEEP-10: the member tools take their place from their own arguments."""
     refused = call(
         front_of(person.tool(tool), window=A_PARTY_JOINED), tool, arguments, call_meta_wire()
     )
@@ -272,10 +272,10 @@ def test_speak_and_continue_speaking_are_guarded_with_no_facts_declared_keep_7(
     assert len(person.calls) == 1
 
 
-def test_speak_keeps_its_sentence_so_it_needs_both_sets_and_continue_speaking_does_not_keep_7(
+def test_speak_keeps_its_sentence_so_it_needs_both_sets_and_continue_speaking_does_not_keep_3_4(
     person: Person,
 ) -> None:
-    """KEEP-7: a sentence is free content to keep, a held sentence's going on is not."""
+    """KEEP-3 and KEEP-4: a sentence is free content to keep, a held sentence's going on is not."""
     spoken = call(front_of(person.tool(SPEAK_TOOL)), SPEAK_TOOL, speak_wire(), lacking("concerned"))
     continued = call(
         front_of(person.tool(CONTINUE_SPEAKING_TOOL)),
@@ -288,8 +288,8 @@ def test_speak_keeps_its_sentence_so_it_needs_both_sets_and_continue_speaking_do
     assert not continued.is_error
 
 
-def test_speak_on_a_front_without_resources_passes_unmarked_keep_5(person: Person) -> None:
-    """KEEP-5: with no window to compare, the call runs and carries no mark."""
+def test_speak_on_a_front_without_resources_passes_unmarked_keep_9(person: Person) -> None:
+    """KEEP-9: with no window to compare, the call runs and carries no mark."""
     front = front_of(person.tool(SPEAK_TOOL), resources=False)
 
     result = call(front, SPEAK_TOOL, speak_wire(), call_meta_wire())
@@ -313,10 +313,10 @@ def test_speak_on_a_front_without_resources_passes_unmarked_keep_5(person: Perso
         ),
     ],
 )
-def test_a_tool_that_takes_no_meta_is_never_refused_or_guarded_keep_7(
+def test_a_tool_that_takes_no_meta_is_never_refused_or_guarded_keep_11(
     person: Person, make_tool: Any, tool: str, arguments: dict[str, Any]
 ) -> None:
-    """KEEP-7: not an account, a missing set or a window that changed stops such a tool."""
+    """KEEP-11: not an account, a missing set or a window that changed stops such a tool."""
     front = front_of(make_tool(person), window=A_PARTY_JOINED, agent_account=False)
 
     result = call(front, tool, arguments, lacking("listeners"))
@@ -326,10 +326,10 @@ def test_a_tool_that_takes_no_meta_is_never_refused_or_guarded_keep_7(
     assert person.calls[0][1].call is None
 
 
-def test_a_call_that_does_not_keep_needs_neither_set_and_a_placeless_one_is_not_marked_keep_5_7(
+def test_a_call_that_does_not_keep_needs_neither_set_and_a_placeless_one_is_not_marked_keep_4_9(
     person: Person,
 ) -> None:
-    """KEEP-5 and KEEP-7: a keeping tool needs the sets; a tool with no place has no window."""
+    """KEEP-4 and KEEP-9: a keeping tool needs the sets; a tool with no place has no window."""
     plain = call(
         front_of(person.tool("look", facts=NOT_KEEPING)), "look", THE_TABLE, lacking("listeners")
     )
@@ -349,10 +349,10 @@ def test_a_call_that_does_not_keep_needs_neither_set_and_a_placeless_one_is_not_
         pytest.param(MemberApp(unusable=an_empty_record()), id="a record that is no window"),
     ],
 )
-def test_a_window_that_cannot_be_read_fails_closed_and_the_handler_never_runs_keep_8(
+def test_a_window_that_cannot_be_read_fails_closed_and_the_handler_never_runs_keep_14(
     person: Person, app: MemberApp
 ) -> None:
-    """KEEP-8: the existing failed-resource answer, and nothing runs."""
+    """KEEP-14: the existing failed-resource answer, and nothing runs."""
     front = keeping_front(person, app=app)
 
     failed = asyncio.run(call_tool_error(front, "keep_note", THE_TABLE, call_meta=call_meta_wire()))
@@ -367,10 +367,10 @@ def test_a_window_that_cannot_be_read_fails_closed_and_the_handler_never_runs_ke
     [{}, {"table": 5}, {"table": ""}],
     ids=["a missing place argument", "a number for the place", "an empty place"],
 )
-def test_a_bad_place_argument_with_a_meta_is_invalid_params_keep_8(
+def test_a_bad_place_argument_with_a_meta_is_invalid_params_keep_15(
     person: Person, arguments: dict[str, Any]
 ) -> None:
-    """KEEP-8: a call that names no place cannot be compared, so it is refused, not passed."""
+    """KEEP-15: a call that names no place cannot be compared, so it is refused, not passed."""
     front = keeping_front(person)
 
     refused = asyncio.run(
@@ -381,10 +381,10 @@ def test_a_bad_place_argument_with_a_meta_is_invalid_params_keep_8(
     assert person.calls == []
 
 
-def test_a_bare_principal_with_a_keeping_tool_declared_raises_at_the_first_call_keep_9(
+def test_a_bare_principal_with_a_keeping_tool_declared_raises_at_the_first_call_keep_16(
     person: Person,
 ) -> None:
-    """KEEP-9: a host whose gate never says agent account cannot serve a keeping tool."""
+    """KEEP-16: a host whose gate never says agent account cannot serve a keeping tool."""
     front = McpPersonFront(
         [person.tool("keep_note", facts=KEEPING)],
         resolve_person=lambda _scope: THE_CALLER,
@@ -405,10 +405,10 @@ def test_a_bare_principal_with_a_keeping_tool_declared_raises_at_the_first_call_
         asyncio.run(serve())
 
 
-def test_a_bare_principal_is_served_while_no_keeping_tool_is_declared_keep_9(
+def test_a_bare_principal_is_served_while_no_keeping_tool_is_declared_keep_16(
     person: Person,
 ) -> None:
-    """KEEP-9: the demand follows the declared tool, not the front."""
+    """KEEP-16: the demand follows the declared tool, not the front."""
     front = McpPersonFront(
         [person.tool("look", facts=NOT_KEEPING)],
         resolve_person=lambda _scope: THE_CALLER,
@@ -429,10 +429,10 @@ def test_a_bare_principal_is_served_while_no_keeping_tool_is_declared_keep_9(
         ),
     ],
 )
-def test_a_tool_at_a_place_that_could_never_be_guarded_is_refused_at_construction_keep_9(
+def test_a_tool_at_a_place_that_could_never_be_guarded_is_refused_at_construction_keep_17(
     person: Person, facts: ToolFacts, resources: MemberApp | None
 ) -> None:
-    """KEEP-9: a placed tool needs the window to read and the kind that names the place."""
+    """KEEP-17: a placed tool needs the window to read and the kind that names the place."""
     tools: Sequence[PersonTool] = [person.tool("keep_note", facts=facts)]
 
     with pytest.raises(ValueError, match="keep_note"):

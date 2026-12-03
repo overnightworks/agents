@@ -165,7 +165,7 @@ ELSEWHERE_ID = principal_wire("ada", iss="https://elsewhere.test")
         pytest.param(call_meta_wire(origin=ADA), id="an origin the server knows"),
     ],
 )
-def test_a_call_meta_that_breaks_its_rules_is_refused(wire: dict[str, Any]) -> None:
+def test_a_call_meta_that_breaks_its_rules_is_refused_keep_1(wire: dict[str, Any]) -> None:
     """KEEP-1: the sets of a relayed call are disjoint, hold no one twice and name one issuer."""
     assert is_refused(CallMeta, wire)
 
@@ -189,7 +189,7 @@ def test_a_call_meta_that_breaks_its_rules_is_refused(wire: dict[str, Any]) -> N
         ),
     ],
 )
-def test_a_call_meta_that_keeps_its_rules_reads_back_unchanged(wire: dict[str, Any]) -> None:
+def test_a_call_meta_that_keeps_its_rules_reads_back_unchanged_keep_1(wire: dict[str, Any]) -> None:
     """KEEP-1: an empty set is a set; only an absent one is missing."""
     read = CallMeta.model_validate_json(json.dumps(wire))
 

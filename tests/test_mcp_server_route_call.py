@@ -416,10 +416,10 @@ LISTENERS_TARGET = RouteTarget("GET", "/listeners", path=frozenset(), query=(), 
 A_CALL = CallMeta.model_validate_json(json.dumps(call_meta_wire()))
 
 
-def test_a_marked_route_reads_the_calls_meta_from_the_scope_it_is_called_with_keep_6(
+def test_a_marked_route_reads_the_calls_meta_from_the_scope_it_is_called_with_keep_13(
     echo_app: FastAPI,
 ) -> None:
-    """KEEP-6: the call the front carried in the scope reaches the host's own route."""
+    """KEEP-13: the call the front carried in the scope reaches the host's own route."""
     outer = with_relayed_call(outer_scope(), A_CALL)
 
     outcome = asyncio.run(call_route(echo_app, outer, LISTENERS_TARGET, {}))
@@ -427,17 +427,17 @@ def test_a_marked_route_reads_the_calls_meta_from_the_scope_it_is_called_with_ke
     assert json.loads(outcome.content) == {"told": ["ada", "member-1"]}
 
 
-def test_a_marked_route_reads_none_from_the_scope_of_a_call_without_a_meta_keep_6(
+def test_a_marked_route_reads_none_from_the_scope_of_a_call_without_a_meta_keep_13(
     echo_app: FastAPI,
 ) -> None:
-    """KEEP-6: a call without a meta is no relayed call."""
+    """KEEP-13: a call without a meta is no relayed call."""
     outcome = run(echo_app, LISTENERS_TARGET, {})
 
     assert json.loads(outcome.content) == {"told": None}
 
 
-def test_an_outside_request_can_set_no_relayed_call_keep_6(echo_app: FastAPI) -> None:
-    """KEEP-6: what a client sends, its headers and query included, never reaches the scope key."""
+def test_an_outside_request_can_set_no_relayed_call_keep_13(echo_app: FastAPI) -> None:
+    """KEEP-13: what a client sends, its headers and query included, never reaches the scope key."""
     meta = json.dumps(call_meta_wire())
     forged = {"x-relayed-call": meta, "x-agents-relayed-call": meta, "relayed_call": meta}
 
