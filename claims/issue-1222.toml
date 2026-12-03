@@ -1,8 +1,0 @@
-claim_id = "047666dd41f0443b96a969367e31ca56"
-agent = "Claude 4e84f090-6dae-49a0-b50a-f70dc6175ed4"
-role = "builder"
-base = "dd875fa758a4a21b3f635cd764f70d0ffacd1f27"
-branch = "claude/issue-1222-who-may-share-a-place-with-a-realm-agent"
-scope = [".aco/ahead-of-caller.toml", ".importlinter", "docs/ARCHITECTURE.md", "docs/calling.md", "docs/connector.md", "scripts/member-tool-wire.json", "src/agents/calling.py", "src/agents/member.py", "src/agents/sharing.py", "tests/support/calling_facts.py", "tests/test_calling.py", "tests/test_calling_control.py", "tests/test_member.py", "tests/test_sharing.py"]
-opened_commit = "75e80252ebe92d7ca30e8260a338d3aa333dfd7c"
-whole_reason = "The admission is one decision with its refusals, wire values, tokens and rules: the pure reader, the calling core that refuses on it, the wire that carries the refusal and the standard that states it must change together or an app could seat a realm agent beside a person who said no."
