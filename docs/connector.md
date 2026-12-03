@@ -1212,8 +1212,8 @@ open while `now < expires_at`. A missing row counts as epoch 0.
 
 | Decision | Answers | Order and rule |
 | --- | --- | --- |
-| `invite(entry, CallFacts, invitation_id, now)` | `Invited(entry, invitation)` or an `InviteRefusal` | `not_present`, `not_a_member`, then the admission, `not_everyone_agreed` or `no_sharing_list` (CALLING-55), then `already_there`, `not_listening`, `invited_by_another`; then an open invitation by the same inviter is returned unchanged; then `owner_absent`, `owner_away`, `owner_elsewhere`, `no_free_seat` (CALLING-1 to 6). The first that holds wins |
-| `check_accept(entry, AcceptInvitationArguments, AcceptFacts, now)` | `Accepted(entry)` or `AcceptRefused(refusal, ended)` | `stale_invitation` (no open invitation, another id, epoch or owner, already seated, no lease) changes nothing; then the admission, `not_everyone_agreed` ending the call and `no_sharing_list` changing nothing (CALLING-55); then `two_seats`, `sponsor_away`, `busy`, each ending the call (CALLING-7) |
+| `invite(entry, CallFacts, invitation_id, now)` | `Invited(entry, invitation)` or an `InviteRefusal` | `not_present`, `not_a_member`, then the admission, `not_everyone_agreed` or `no_sharing_list` (CALLING-60 to CALLING-64), then `already_there`, `not_listening`, `invited_by_another`; then an open invitation by the same inviter is returned unchanged; then `owner_absent`, `owner_away`, `owner_elsewhere`, `no_free_seat` (CALLING-1 to 6). The first that holds wins |
+| `check_accept(entry, AcceptInvitationArguments, AcceptFacts, now)` | `Accepted(entry)` or `AcceptRefused(refusal, ended)` | `stale_invitation` (no open invitation, another id, epoch or owner, already seated, no lease) changes nothing; then the admission, `not_everyone_agreed` ending the call and `no_sharing_list` changing nothing (CALLING-61, CALLING-64); then `two_seats`, `sponsor_away`, `busy`, each ending the call (CALLING-7) |
 | `check_decline(entry, DeclineInvitationArguments, now)` | `Ended` or `DeclineInvitationRefusal` | `stale_invitation` when no invitation is open or its id or epoch differs; otherwise the call ends busy (CALLING-30, 31) |
 | `expired(entry, now)` | `Ended` or `None` | an invitation no longer open ends with `no_answer` at its `expires_at` (CALLING-8) |
 | `owner_left(entry, now)` | `Ended` or `None` | an open invitation ends with `owner_away` at `now` (CALLING-6) |
@@ -1238,7 +1238,7 @@ control's tokens are `ControlRefusal` and `ControlOutcome`: `control_refusal` ma
 ## The sharing module
 
 `agents.sharing` reads platform's list of who said yes to agents, and decides over it, by the rules of
-[calling.md](calling.md) (CALLING-54 to CALLING-59). The list's owner is platform's people-sharing
+[calling.md](calling.md) (CALLING-54 to CALLING-68). The list's owner is platform's people-sharing
 service, which serves `{version: 1, issuer, valid_until, agents, public, agent_accounts}`: the subs
 whose choice is yes, the subs whose public switch is on and the subs of the realm's agents. The
 module is pure: it parses bytes, takes `now`, and performs no I/O and no logging. The app fetches
