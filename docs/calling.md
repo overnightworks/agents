@@ -137,10 +137,10 @@ reads it ([connector.md](connector.md#the-sharing-module)). A person unset count
   `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6`.
 
 - CALLING-61: (L) An agent's accept is refused for the same reason, after the stale test and before
-  the owner and the seat, and ends the call as not everyone agreed, shown on the inviter's row
-  (CALLING-14).
-  Proved by `test_a_refused_accept_ends_the_call_with_its_outcome_calling_7` and
-  `test_a_stale_accept_changes_nothing_calling_7`.
+  the owner and the seat, and ends the call as not everyone agreed, shown on the inviter's row.
+  Proved by `test_a_refused_accept_ends_the_call_with_its_outcome_calling_7`,
+  `test_a_stale_accept_changes_nothing_calling_7` and
+  `test_an_outcome_maps_onto_the_controls_outcome_calling_14_24`.
 
 - CALLING-62: (L) The inviter's reason names no one: the control's token `not-everyone-agreed` says
   only that someone there said no or has not said yes.
