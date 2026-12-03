@@ -1,5 +1,5 @@
 claim_id = "047666dd41f0443b96a969367e31ca56"
-agent = "Claude 6555900f-92b4-453c-a98b-4b0e78db2ee6"
+agent = "Claude 4e84f090-6dae-49a0-b50a-f70dc6175ed4"
 role = "builder"
 base = "dd875fa758a4a21b3f635cd764f70d0ffacd1f27"
 branch = "claude/issue-1222-who-may-share-a-place-with-a-realm-agent"
