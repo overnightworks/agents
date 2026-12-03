@@ -1075,8 +1075,8 @@ ASCII letters of either case, digits, `.`, `_` or `-`, and `looks` is the `Looks
 its own look list with it): at least one `Look`, told by `kind`, at most one `FigureLook` and no
 `VideoLook` name twice, a name being a `LookName`, the form of a voice name. `keep_days`, an
 integer from 1 to `LARGEST_KEEP_DAYS` (2147483647, what an app's store can hold), is the agent's
-keep period at the place ([CALLING-69](calling.md)) and the app shows it ([CALLING-53](calling.md)). The app decides the rest
-([CALLING-41](calling.md)):
+keep period at the place ([CALLING-69](calling.md)) and the app shows it
+([CALLING-53](calling.md)). The app decides the rest ([CALLING-41](calling.md)):
 
 - It shows the first look of `looks` it can show; the library decides the order and the form,
   never what an app can show. A look it cannot show is skipped for the next, and with none the

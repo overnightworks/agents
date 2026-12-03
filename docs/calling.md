@@ -87,7 +87,9 @@ the **owner** is the person an agent works for; the **inviter** is the person wh
   2147483647, what an app's store holds) the runner keeps what the agent remembers. Only an app
   whose `accept_invitation` declares it gets it. Proved by
   `test_accept_invitation_arguments_carry_the_keep_period_in_days_only_when_given` and
-  `test_accept_invitation_arguments_bound_the_keep_period_at_the_largest_keep_days`.
+  `test_accept_invitation_arguments_bound_the_keep_period_at_the_largest_keep_days`,
+  `test_undeclared_optional_arguments_are_left_out_and_each_is_reported_once_per_session` and
+  `test_optional_arguments_an_app_declares_are_sent_and_reported_as_none`.
 
 - CALLING-32: (A) An agent takes a seat at a place as a person does: the place takes agents up to its
   own seats, counted with the people's, and the app sets no limit of agents apart from that, neither
