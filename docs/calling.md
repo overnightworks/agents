@@ -65,7 +65,8 @@ the **owner** is the person an agent works for; the **inviter** is the person wh
   invitation refused with `two_seats`, `sponsor_away` or `busy` ends the invitation as a decline does
   (CALLING-30) and the call without a seat: the inviter's row shows the outcome `agents.calling` maps
   from the code (CALLING-14, CALLING-24): owner away for `two_seats` and `sponsor_away`, busy for
-  `busy`, and no refusal. A `stale_invitation` refusal changes nothing.
+  `busy`, and no refusal. A `stale_invitation` refusal changes nothing. The admission of CALLING-55
+  comes after that test and before the owner and the seat.
   Proved by `test_a_stale_accept_changes_nothing_calling_7`,
   `test_a_refused_accept_ends_the_call_with_its_outcome_calling_7` and
   `test_an_accept_clears_the_invitation_and_keeps_the_epoch_calling_7`.
@@ -112,6 +113,59 @@ the **owner** is the person an agent works for; the **inviter** is the person wh
   duration from CALLING-14 still applies.
   Proved by `test_a_decline_ends_the_call_busy_and_keeps_the_epoch_calling_30_31`.
 
+## Who may share a place with an agent
+
+A person's choice to share places with agents, and her separate switch for what she stands at to be
+public, are platform's; one list holds them, with the realm's agent accounts, and `agents.sharing`
+reads it ([connector.md](connector.md#the-sharing-module)). A person unset counts as no.
+
+- CALLING-54: (L) "An agent" in these rules means a realm agent, an agent with an account of its own
+  in the realm. A person's own assistant carries its person's principal and counts as that person,
+  never as an agent, so it shares a place only where she said yes. Two realm agents never refuse
+  each other.
+  Proved by `test_a_place_is_admitted_when_everyone_there_is_known_yes_calling_54` and
+  `test_a_place_is_not_known_yes_when_anyone_there_is_not_calling_54`.
+
+- CALLING-55: (L) The agent stays offered (CALLING-4 holds): its row's offer carries the refusal and
+  a press shows its token (CALLING-14). A call is refused while someone present is not known yes,
+  with `not_everyone_agreed`, after the present and member checks and before the agent's seat, so a
+  repeated call by the same inviter is refused too. An agent's accept is refused for the same
+  reason, after the stale test and before the owner and the seat, and ends the call with the outcome
+  not everyone agreed. The inviter's reason names no one: the control's token `not-everyone-agreed`
+  says only that someone there said no or has not said yes. With no valid list the call is refused
+  with `no_sharing_list`, which `agents.calling` maps onto the control's token `try-again`, and the
+  accept is refused with `no_sharing_list` and changes nothing: the invitation stands, an accept on
+  a valid list may still seat the agent, and a lapse ends the call as no answer (CALLING-8).
+  Proved by `test_the_same_inviters_open_invitation_is_refused_when_the_place_is_not_admitted_calling_55`,
+  `test_a_call_stands_when_the_place_is_admitted_or_the_app_passes_no_admission_calling_55`,
+  `test_a_call_is_refused_for_the_one_fact_that_fails_calling_1_to_6`,
+  `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6`,
+  `test_a_refused_accept_ends_the_call_with_its_outcome_calling_7`,
+  `test_an_accept_under_no_valid_list_changes_nothing_calling_55_56`,
+  `test_an_accept_stands_when_the_place_is_admitted_or_the_app_passes_no_admission_calling_55` and
+  `test_a_refusal_maps_onto_the_controls_reason_many_to_one_calling_24`.
+
+- CALLING-56: (L) No valid list, one that is missing, expired, of an unknown version or malformed, is
+  unknown, not no. It refuses a call and an accept and closes a place, and it never erases: only a
+  valid list that omits a person is her no.
+  Proved by `test_no_valid_list_is_unknown_whoever_is_there_calling_56` and
+  `test_an_accept_under_no_valid_list_changes_nothing_calling_55_56`.
+
+- CALLING-57: (A) The app knows a realm agent at its place from how it seated it, by the agent's
+  verified account, and never from the list, so a missing list never hides a realm agent. It
+  refuses a seat to a person not known yes where a realm agent sits, and tells her why with a link
+  to her switch, or, under no valid list, that agents are unavailable. The list's `agent_accounts`
+  serves only for parties the app did not seat.
+
+- CALLING-58: (A) The app refuses the entering tool of a realm agent where such a person sits.
+
+- CALLING-59: (L+A) An item is public only while `agents.sharing.is_public` holds over its wide set,
+  which holds persons only: every person it stands at said yes and switched public on. The app asks
+  it when it publishes and at every public view.
+  Proved by `test_an_item_is_public_only_when_every_person_is_yes_and_public_calling_59`,
+  `test_no_valid_list_makes_nothing_public_calling_59` and
+  `test_an_item_of_a_foreign_issuers_person_is_not_public_calling_59`.
+
 ## Sending away
 
 - CALLING-9: (L) A person present at the place may send an agent away that holds it when they are a
@@ -156,9 +210,9 @@ the **owner** is the person an agent works for; the **inviter** is the person wh
 
 - CALLING-14: (L+A) The control lists each agent in one of three states: available (the person may
   call it), inviting (no action) or here (the person may send it away). Inviting shows no deadline.
-  A call that ends without a seat shows its outcome (no answer, busy, owner away) on the inviter's
-  row for a time the shared kit owns, then the row is available again. A refusal above the rows
-  answers only a refused press.
+  A call that ends without a seat shows its outcome (no answer, busy, owner away, not everyone
+  agreed) on the inviter's row for a time the shared kit owns, then the row is available again. A
+  refusal above the rows answers only a refused press.
   Proved by `test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14`,
   `test_an_offer_is_inviting_with_the_end_of_the_viewers_own_invitation_calling_5_14` and
   `test_an_outcome_maps_onto_the_controls_outcome_calling_14_24`.
@@ -379,8 +433,8 @@ The rules below hold for every look the app shows; the app, not the library, sho
   - its place (the `PlaceRef` kind and id) and its presence rule;
   - what accepting and pausing mean at the place, and its seats (CALLING-32);
   - the store of its invitation book, written in one step with its seats, and the facts agents.calling
-    decides on (who is present, where the owner is, a free seat, a right the place's own rules give);
-    and acting on a lease's lapse;
+    decides on (who is present, where the owner is, a free seat, a right the place's own rules give,
+    the admission of everyone present, CALLING-55); and acting on a lease's lapse;
   - the person routes for calling and sending away, which are never an MCP tool, so no agent can
     call or send away an agent;
   - the shared control and the AI mark, with each row's key from `agents.calling`, stable, opaque and

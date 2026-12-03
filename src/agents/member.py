@@ -308,12 +308,17 @@ class AcceptInvitationRefusal(StrEnum):
     longer standing, has expired, or its id or epoch no longer matches, or the member holds no
     lease; ``two_seats`` when the person who brought the member does not hold exactly
     one seat in the place, the inviting one; ``sponsor_away`` when that person's seat lost its
-    connection and waits to resume; ``busy`` when the place has no free seat."""
+    connection and waits to resume; ``busy`` when the place has no free seat;
+    ``not_everyone_agreed`` when someone at the place is not known to share places with agents;
+    ``no_sharing_list`` when the app holds no valid list of those choices, so the invitation
+    stands."""
 
     STALE_INVITATION = "stale_invitation"
     TWO_SEATS = "two_seats"
     SPONSOR_AWAY = "sponsor_away"
     BUSY = "busy"
+    NOT_EVERYONE_AGREED = "not_everyone_agreed"
+    NO_SHARING_LIST = "no_sharing_list"
 
 
 class AcceptInvitationRefused(StrictModel):
