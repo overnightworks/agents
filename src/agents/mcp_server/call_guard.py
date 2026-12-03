@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
-from typing import Final, cast
+from typing import Final, Protocol, cast
 
 from mcp_types import INVALID_PARAMS, ErrorData
 from pydantic import ValidationError
@@ -25,12 +25,10 @@ from agents.member import (
     MEMBER_TOOL_ARGUMENTS,
     SPEAK_TOOL,
     CallMeta,
-    ContinueSpeakingArguments,
     PlaceRef,
     PlaceWindow,
     RelayedCallRefusal,
     RelayedCallRefused,
-    SpeakArguments,
     member_arguments,
     place_window_uri,
 )
@@ -40,7 +38,12 @@ from agents.turn import JsonObject, Principal, StrictModel
 CALL_META_REFUSED_TEXT: Final = "the call's meta does not fit"
 _PLACE_REFUSED_TEXT: Final = "the call's place does not fit the tool"
 _GUARDED_MEMBER_TOOLS: Final = frozenset({SPEAK_TOOL, CONTINUE_SPEAKING_TOOL})
-_KEEPING_MEMBER_TOOLS: Final = frozenset({SPEAK_TOOL})
+
+
+class _AtPlace(Protocol):
+    """The validated arguments of a guarded member tool: each names its place in ``place``."""
+
+    place: PlaceRef
 
 
 class _NotAWindowError(Exception):
@@ -62,10 +65,7 @@ type Verdict = Guarded | ToolOutcome | ErrorData
 def declares_keeping_tool(declarations: Collection[ToolDeclaration]) -> bool:
     """Whether a tool says its calls keep content: such a front needs callers that say whether they
     are an agent account."""
-    return any(
-        (facts := _app_facts(declaration)) is not None and facts.keeps
-        for declaration in declarations
-    )
+    return any(_keeps(declaration) for declaration in declarations)
 
 
 def refuse_unguardable_tools(
@@ -73,10 +73,10 @@ def refuse_unguardable_tools(
 ) -> None:
     """Raises ``ValueError`` for an app's tool at a place that no window read could guard: the front
     has no ``MemberResources``, or the facts name no kind to build the place with. A member tool
-    names its place in its own arguments."""
+    names its place in its own arguments; a tool that enters a place is not guarded."""
     for declaration in declarations:
-        facts = _app_facts(declaration)
-        if facts is None or facts.kind is not ToolKind.AT_PLACE:
+        facts = _placed_facts(declaration)
+        if facts is None:
             continue
         if not reads_windows or facts.place_kind is None:
             raise ValueError(
@@ -142,7 +142,7 @@ def _takes_call_meta(declaration: ToolDeclaration) -> bool:
 
 def _keeps(declaration: ToolDeclaration) -> bool:
     facts = _app_facts(declaration)
-    return declaration.name in _KEEPING_MEMBER_TOOLS or (facts is not None and facts.keeps)
+    return facts is not None and facts.keeps
 
 
 def _app_facts(declaration: ToolDeclaration) -> ToolFacts | None:
@@ -150,19 +150,29 @@ def _app_facts(declaration: ToolDeclaration) -> ToolFacts | None:
     return None if declaration.name in MEMBER_TOOL_ARGUMENTS else declaration.facts
 
 
+def _placed_facts(declaration: ToolDeclaration) -> ToolFacts | None:
+    """The facts of an app's tool the guard compares at a place: those that name a place argument
+    and are not an ``enters_place`` tool's. The one answer to whether such a tool acts at a place,
+    for the construction check and for each call."""
+    facts = _app_facts(declaration)
+    if facts is None or facts.kind is ToolKind.ENTERS_PLACE or facts.place_argument is None:
+        return None
+    return facts
+
+
 def _place_of(
     declaration: ToolDeclaration, arguments: JsonObject, member: StrictModel | None
 ) -> PlaceRef | ErrorData | None:
     """The place the call acts at; ``None`` for a tool with none, an invalid-params answer for a
     place the facts cannot build from the arguments."""
-    if isinstance(member, SpeakArguments | ContinueSpeakingArguments):
-        return member.place
-    facts = _app_facts(declaration)
-    if facts is None or facts.place_argument is None:
+    if declaration.name in _GUARDED_MEMBER_TOOLS:
+        return cast("_AtPlace", member).place
+    facts = _placed_facts(declaration)
+    if facts is None:
         return None
     try:
         return PlaceRef.model_validate(
-            {"kind": facts.place_kind, "id": arguments.get(facts.place_argument)}
+            {"kind": facts.place_kind, "id": arguments.get(cast("str", facts.place_argument))}
         )
     except ValidationError:
         return ErrorData(code=INVALID_PARAMS, message=_PLACE_REFUSED_TEXT)

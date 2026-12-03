@@ -1230,10 +1230,9 @@ rules below are the library's; each app rule lands with the app's own scenario.
   Proved by `test_a_relayed_keeping_call_is_refused_and_the_handler_never_runs_keep_3_5_6_7` and
   `test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_3_6_8_9`.
 
-- KEEP-4: (L) A tool keeps when its facts say `keeps`, and `speak` keeps its sentence;
-  `continue_speaking` keeps nothing. A call that does not keep needs neither set.
-  Proved by `test_speak_keeps_its_sentence_so_it_needs_both_sets_and_continue_speaking_does_not_keep_3_4`
-  and `test_a_call_that_does_not_keep_needs_neither_set_and_a_placeless_one_is_not_marked_keep_4_9`.
+- KEEP-4: (L) A tool keeps when its facts say `keeps`; a member tool declares no facts and keeps
+  nothing. A call that does not keep needs neither set.
+  Proved by `test_a_call_that_does_not_keep_needs_neither_set_and_a_placeless_one_is_not_marked_keep_4_9`.
 
 - KEEP-5: (L) A call is refused `not_held` when the app's window read of the place, as the caller,
   is `None`: the caller holds no seat there. It is `SetTurnStateRefusal`'s `not_held` and differs
@@ -1255,7 +1254,8 @@ rules below are the library's; each app rule lands with the app's own scenario.
 
 - KEEP-8: (L) A call that passed after the guard compared the window's `present` with
   `told_present` answers with `_meta` `GUARDED_META_KEY` true, whatever its result.
-  Proved by `test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_3_6_8_9`.
+  Proved by `test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_3_6_8_9`
+  and `test_a_compared_call_is_marked_whatever_its_result_keep_8`.
 
 - KEEP-9: (L) A window without `present`, a call without a meta, a tool with no place and `speak`
   on a front without `resources` pass without the mark.
@@ -1297,8 +1297,9 @@ rules below are the library's; each app rule lands with the app's own scenario.
   Proved by `test_a_bare_principal_with_a_keeping_tool_declared_raises_at_the_first_call_keep_16`
   and `test_a_bare_principal_is_served_while_no_keeping_tool_is_declared_keep_16`.
 
-- KEEP-17: (L) An app's tool at a place is refused with `ValueError` at construction when the front
-  has no `resources` to read its window or its facts name no `place_kind`.
+- KEEP-17: (L) An app's tool whose facts name a `place_argument` and that is no `enters_place` tool
+  is refused with `ValueError` at construction when the front has no `resources` to read its
+  window or its facts name no `place_kind`.
   Proved by `test_a_tool_at_a_place_that_could_never_be_guarded_is_refused_at_construction_keep_17`.
 
 The refusals are `RelayedCallRefused(refused)` as JSON in an `is_error` result, with the codes of

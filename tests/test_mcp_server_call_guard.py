@@ -18,7 +18,12 @@ from agents.mcp_server.call_guard import CALL_META_REFUSED_TEXT
 from agents.mcp_server.route_call import relayed_call
 from agents.mcp_wire import GUARDED_META_KEY
 from agents.member import (
+    ACCEPT_INVITATION_TOOL,
     CONTINUE_SPEAKING_TOOL,
+    DECLINE_INVITATION_TOOL,
+    GESTURE_TOOL,
+    SET_FRAMING_TOOL,
+    SET_TURN_STATE_TOOL,
     SPEAK_TOOL,
     STOP_SPEAKING_TOOL,
     CallMeta,
@@ -28,18 +33,29 @@ from agents.member import (
     RelayedCallRefused,
     place_window_uri,
 )
-from agents.tools import Principal, ToolFacts, ToolKind
+from agents.tools import Principal, ToolFacts, ToolKind, ToolOutcome
 from tests.support.mcp_person_support import Person, call_tool, call_tool_error
-from tests.support.mcp_server_support import MemberApp, a_member, an_empty_record
+from tests.support.mcp_server_support import (
+    MemberApp,
+    a_member,
+    an_empty_record,
+    drive,
+    http_scope,
+)
 from tests.support.member_wire import (
     ADA,
     BOB,
     THE_MEMBER,
+    accept_wire,
     call_meta_wire,
     continue_wire,
+    decline_wire,
+    framing_wire,
+    gesture_wire,
     principal_wire,
     speak_wire,
     stop_wire,
+    turn_state_wire,
     window_from,
 )
 from tests.support.tool_facts import facts_of
@@ -194,6 +210,16 @@ def test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compare
     assert (guarded(result) is True) is compared
 
 
+def test_a_compared_call_is_marked_whatever_its_result_keep_8(person: Person) -> None:
+    """KEEP-8: the mark says the people were compared, not that the handler succeeded."""
+    person.outcome = ToolOutcome("the store is full", is_error=True)
+
+    result = call(keeping_front(person), "keep_note", THE_TABLE, call_meta_wire())
+
+    assert result.is_error
+    assert guarded(result) is True
+
+
 @pytest.mark.parametrize("agent_account", [True, False], ids=["an agent account", "no account"])
 def test_a_keeping_call_without_a_meta_runs_for_any_caller_keep_7(
     person: Person, agent_account: bool
@@ -272,22 +298,6 @@ def test_speak_and_continue_speaking_are_guarded_with_no_facts_declared_keep_10(
     assert len(person.calls) == 1
 
 
-def test_speak_keeps_its_sentence_so_it_needs_both_sets_and_continue_speaking_does_not_keep_3_4(
-    person: Person,
-) -> None:
-    """KEEP-3 and KEEP-4: a sentence is free content to keep, a held sentence's going on is not."""
-    spoken = call(front_of(person.tool(SPEAK_TOOL)), SPEAK_TOOL, speak_wire(), lacking("concerned"))
-    continued = call(
-        front_of(person.tool(CONTINUE_SPEAKING_TOOL)),
-        CONTINUE_SPEAKING_TOOL,
-        continue_wire(),
-        lacking("concerned"),
-    )
-
-    assert refusal_of(spoken) is RelayedCallRefusal.PEOPLE_MISSING
-    assert not continued.is_error
-
-
 def test_speak_on_a_front_without_resources_passes_unmarked_keep_9(person: Person) -> None:
     """KEEP-9: with no window to compare, the call runs and carries no mark."""
     front = front_of(person.tool(SPEAK_TOOL), resources=False)
@@ -299,25 +309,23 @@ def test_speak_on_a_front_without_resources_passes_unmarked_keep_9(person: Perso
 
 
 @pytest.mark.parametrize(
-    ("make_tool", "tool", "arguments"),
+    ("tool", "arguments", "facts"),
     [
-        pytest.param(lambda p: p.tool("plain"), "plain", {}, id="an app tool without facts"),
-        pytest.param(
-            lambda p: p.tool("enter", facts=ENTERS), "enter", THE_TABLE, id="a tool that enters"
-        ),
-        pytest.param(
-            lambda p: p.tool(STOP_SPEAKING_TOOL),
-            STOP_SPEAKING_TOOL,
-            stop_wire(),
-            id="stop speaking",
-        ),
+        pytest.param("plain", {}, None, id="an app tool without facts"),
+        pytest.param("enter", THE_TABLE, ENTERS, id="a tool that enters"),
+        pytest.param(STOP_SPEAKING_TOOL, stop_wire(), None, id="stop speaking"),
+        pytest.param(ACCEPT_INVITATION_TOOL, accept_wire(), None, id="accept invitation"),
+        pytest.param(DECLINE_INVITATION_TOOL, decline_wire(), None, id="decline invitation"),
+        pytest.param(SET_TURN_STATE_TOOL, turn_state_wire(), None, id="set turn state"),
+        pytest.param(GESTURE_TOOL, gesture_wire(), None, id="gesture"),
+        pytest.param(SET_FRAMING_TOOL, framing_wire(), None, id="set framing"),
     ],
 )
 def test_a_tool_that_takes_no_meta_is_never_refused_or_guarded_keep_11(
-    person: Person, make_tool: Any, tool: str, arguments: dict[str, Any]
+    person: Person, tool: str, arguments: dict[str, Any], facts: ToolFacts | None
 ) -> None:
     """KEEP-11: not an account, a missing set or a window that changed stops such a tool."""
-    front = front_of(make_tool(person), window=A_PARTY_JOINED, agent_account=False)
+    front = front_of(person.tool(tool, facts=facts), window=A_PARTY_JOINED, agent_account=False)
 
     result = call(front, tool, arguments, lacking("listeners"))
 
@@ -391,18 +399,8 @@ def test_a_bare_principal_with_a_keeping_tool_declared_raises_at_the_first_call_
         resources=MemberApp(),
     )
 
-    async def serve() -> None:
-        async def receive() -> dict[str, Any]:
-            return {"type": "http.request", "body": b""}
-
-        async def send(_message: dict[str, Any]) -> None:
-            return None
-
-        scope = {"type": "http", "method": "POST", "headers": []}
-        await front(scope, receive, send)
-
     with pytest.raises(TypeError):
-        asyncio.run(serve())
+        asyncio.run(drive(front, http_scope([]), b""))
 
 
 def test_a_bare_principal_is_served_while_no_keeping_tool_is_declared_keep_16(
@@ -426,6 +424,16 @@ def test_a_bare_principal_is_served_while_no_keeping_tool_is_declared_keep_16(
             facts_of(ToolKind.AT_PLACE, place_argument="table"),
             MemberApp(),
             id="no kind to name the place with",
+        ),
+        pytest.param(
+            facts_of(ToolKind.READS_STORED, **AT_THE_PLACE),
+            None,
+            id="a reading tool with a place and no resources",
+        ),
+        pytest.param(
+            facts_of(place_argument="table"),
+            MemberApp(),
+            id="a tool of arguments with a place and no kind",
         ),
     ],
 )
