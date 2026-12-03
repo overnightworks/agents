@@ -79,8 +79,9 @@ the **owner** is the person an agent works for; the **inviter** is the person wh
   `test_an_invitation_that_is_no_longer_open_counts_as_none_calling_8` and
   `test_an_invitation_that_is_no_longer_open_leaves_the_agent_available_calling_8`.
 
-- CALLING-53: (L+A) An accept may carry `keep_days`, how many days the agent's runner keeps what it
-  remembers of its stay. The runner sends it only to an app whose `accept_invitation` declares it
+- CALLING-53: (L+A) An accept may carry `keep_days`, how many days, from 1 to 2147483647
+  (`LARGEST_KEEP_DAYS`, what an app's store can hold), the agent's runner keeps what it remembers
+  of its stay. The runner sends it only to an app whose `accept_invitation` declares it
   (`ACCEPT_OPTIONAL` in `agents.mcp_client`), and the app shows it, with the AI mark, at the place
   for as long as the agent is there, so the people there know the keep period before they speak.
   An accept without it says the runner names none; the app invents no period of its own.
