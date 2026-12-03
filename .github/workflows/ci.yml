@@ -106,6 +106,7 @@ jobs:
         run: |
           proof="$(mktemp -d "$RUNNER_TEMP/client-only.XXXXXX")"
           uv venv "$proof/venv"
+          # runtime-install: the proof venv installs the built wheel alone, so it cannot come from the lockfile
           uv pip install --python "$proof/venv/bin/python" \
             "$GITHUB_WORKSPACE"/dist/overnightworks_agents-*-py3-none-any.whl
           cd "$proof"
@@ -140,6 +141,7 @@ jobs:
           proof="$(mktemp -d "$RUNNER_TEMP/client-mcp-server.XXXXXX")"
           uv venv "$proof/venv"
           client_wheel="$(ls "$GITHUB_WORKSPACE"/dist/overnightworks_agents-*-py3-none-any.whl)"
+          # runtime-install: the proof venv installs the built wheel alone, so it cannot come from the lockfile
           uv pip install --python "$proof/venv/bin/python" "$client_wheel[mcp-server]" "$LOGLINE_SOURCE"
           cd "$proof"
           "$proof/venv/bin/python" -I -c '
@@ -153,6 +155,7 @@ jobs:
           proof="$(mktemp -d "$RUNNER_TEMP/client-mcp-client.XXXXXX")"
           uv venv "$proof/venv"
           client_wheel="$(ls "$GITHUB_WORKSPACE"/dist/overnightworks_agents-*-py3-none-any.whl)"
+          # runtime-install: the proof venv installs the built wheel alone, so it cannot come from the lockfile
           uv pip install --python "$proof/venv/bin/python" "$client_wheel[mcp-client]" "$LOGLINE_SOURCE"
           cd "$proof"
           "$proof/venv/bin/python" -I -c '
@@ -166,6 +169,7 @@ jobs:
           proof="$(mktemp -d "$RUNNER_TEMP/client-redis.XXXXXX")"
           uv venv "$proof/venv"
           client_wheel="$(ls "$GITHUB_WORKSPACE"/dist/overnightworks_agents-*-py3-none-any.whl)"
+          # runtime-install: the proof venv installs the built wheel alone, so it cannot come from the lockfile
           uv pip install --python "$proof/venv/bin/python" "$client_wheel[redis]" "$LOGLINE_SOURCE" "$TANDEM_SOURCE"
           cd "$proof"
           "$proof/venv/bin/python" -I -c '
@@ -179,6 +183,7 @@ jobs:
           proof="$(mktemp -d "$RUNNER_TEMP/client-backend.XXXXXX")"
           uv venv "$proof/venv"
           client_wheel="$(ls "$GITHUB_WORKSPACE"/dist/overnightworks_agents-*-py3-none-any.whl)"
+          # runtime-install: the proof venv installs the built wheel alone, so it cannot come from the lockfile
           uv pip install --python "$proof/venv/bin/python" "$client_wheel[backend]" "$LOGLINE_SOURCE"
           cd "$proof"
           "$proof/venv/bin/python" -I -c '
@@ -193,6 +198,7 @@ jobs:
           proof="$(mktemp -d "$RUNNER_TEMP/client-voice.XXXXXX")"
           uv venv "$proof/venv"
           client_wheel="$(ls "$GITHUB_WORKSPACE"/dist/overnightworks_agents-*-py3-none-any.whl)"
+          # runtime-install: the proof venv installs the built wheel alone, so it cannot come from the lockfile
           uv pip install --python "$proof/venv/bin/python" "$client_wheel[voice]" "$LOGLINE_SOURCE"
           cd "$proof"
           "$proof/venv/bin/python" -I -c '
@@ -252,7 +258,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: overnightworks/quality/.github/workflows/gate.yml@c4e75830ac6581f5216cda127eee4c0b026e6822 # v0.28.0
+    uses: overnightworks/quality/.github/workflows/gate.yml@2cadc6f59916cd585dbfb7e842824c77867fbf83 # v0.30.0
     with:
       coverage-artifact: coverage
     secrets:
