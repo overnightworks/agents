@@ -195,6 +195,8 @@ def test_a_served_list_without_a_key_is_refused(key: str) -> None:
     [
         pytest.param(served(version=2), id="an unknown version"),
         pytest.param(served(version="1"), id="a version that is not a number"),
+        pytest.param(served(version=True), id="a version that is a boolean"),
+        pytest.param(served(version=1.0), id="a version that is a float"),
         pytest.param(b"not json", id="a body that is not json"),
         pytest.param(b"", id="an empty body"),
         pytest.param(b"[]", id="a body that is not an object"),

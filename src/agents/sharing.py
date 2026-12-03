@@ -16,9 +16,9 @@ from __future__ import annotations
 from collections.abc import Collection
 from datetime import datetime
 from enum import Enum
-from typing import Literal
+from typing import Annotated
 
-from pydantic import AwareDatetime, ConfigDict, ValidationError
+from pydantic import AwareDatetime, ConfigDict, Field, StrictInt, ValidationError
 
 from agents.turn import NonEmptyUnicodeText, Principal, StrictModel
 
@@ -39,7 +39,8 @@ class SharingList(StrictModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    version: Literal[1]
+    # Not Literal[1]: that reads the JSON values true and 1.0 as version 1.
+    version: Annotated[StrictInt, Field(ge=1, le=1)]
     issuer: NonEmptyUnicodeText
     valid_until: AwareDatetime
     agents: frozenset[str]
