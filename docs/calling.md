@@ -160,6 +160,7 @@ reads it ([connector.md](connector.md#the-sharing-module)). A person unset count
 - CALLING-56: (L) A list that is missing, expired, of an unknown version or malformed is unknown,
   not no: it refuses a call and an accept and closes a place.
   Proved by `test_no_valid_list_is_unknown_whoever_is_there_calling_56`,
+  `test_a_malformed_served_list_is_refused`, `test_no_valid_list_makes_nothing_public_calling_59`,
   `test_a_call_is_refused_for_the_one_fact_that_fails_calling_1_to_6` and
   `test_an_accept_under_no_valid_list_changes_nothing_calling_64_65`.
 
