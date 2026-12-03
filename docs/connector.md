@@ -1230,9 +1230,10 @@ rules below are the library's; each app rule lands with the app's own scenario.
   Proved by `test_a_relayed_keeping_call_is_refused_and_the_handler_never_runs_keep_3_5_6_7` and
   `test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_3_6_8_9`.
 
-- KEEP-4: (L) A tool keeps when its facts say `keeps`; a member tool declares no facts and keeps
-  nothing. A call that does not keep needs neither set.
-  Proved by `test_a_call_that_does_not_keep_needs_neither_set_and_a_placeless_one_is_not_marked_keep_4_9`.
+- KEEP-4: (L) A tool keeps when its facts say `keeps`; the guard reads no facts for a member tool,
+  so a member tool keeps nothing. A call that does not keep needs neither set.
+  Proved by `test_a_call_that_does_not_keep_needs_neither_set_and_a_placeless_one_is_not_marked_keep_4_9`
+  and `test_a_member_tool_keeps_nothing_and_needs_neither_set_keep_4`.
 
 - KEEP-5: (L) A call is refused `not_held` when the app's window read of the place, as the caller,
   is `None`: the caller holds no seat there. It is `SetTurnStateRefusal`'s `not_held` and differs

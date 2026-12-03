@@ -298,6 +298,17 @@ def test_speak_and_continue_speaking_are_guarded_with_no_facts_declared_keep_10(
     assert len(person.calls) == 1
 
 
+@pytest.mark.parametrize(("tool", "arguments"), MEMBER_TOOLS)
+def test_a_member_tool_keeps_nothing_and_needs_neither_set_keep_4(
+    person: Person, tool: str, arguments: dict[str, Any]
+) -> None:
+    """KEEP-4: the guard reads no facts for a member tool, so a call without a set still runs."""
+    result = call(front_of(person.tool(tool)), tool, arguments, lacking("listeners", "concerned"))
+
+    assert not result.is_error
+    assert guarded(result) is True
+
+
 def test_speak_on_a_front_without_resources_passes_unmarked_keep_9(person: Person) -> None:
     """KEEP-9: with no window to compare, the call runs and carries no mark."""
     front = front_of(person.tool(SPEAK_TOOL), resources=False)
