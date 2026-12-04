@@ -10,7 +10,6 @@ from logline import current_traceparent, unit_trace
 from pydantic import BaseModel
 from starlette.testclient import TestClient
 
-from agents.mcp_server.asgi import AsgiApp
 from agents.mcp_server.route_call import (
     RouteTarget,
     call_route,
@@ -19,6 +18,7 @@ from agents.mcp_server.route_call import (
     told_answer_parties,
     with_relayed_call,
 )
+from agents.mcp_wire import AsgiApp
 from agents.member import CallMeta
 from agents.tools import ToolOutcome
 from agents.turn import MAX_EVENT_BYTES

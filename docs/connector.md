@@ -928,6 +928,46 @@ SDK's `mcp.client.streamable_http` ERROR record, which quotes a short body whole
 in the middle, and in the answer's exception chain, in the suppressed `__context__` and not in the
 default traceback.
 
+## The host suite
+
+`agents.conformance` (the `conformance` extra) is the proof an app runs against its own MCP
+endpoint. It drives the endpoint through the member client, in process, as a runner reaches it, and
+cites the rule IDs of [hearing.md](hearing.md) each scenario proves. Nothing loads it by itself:
+pytest collects tests from a host's own files only, so a host opts in with one module and a fixture
+that yields its `PlaceHost`:
+
+```python
+from agents.conformance import PlaceScenarios
+
+
+class TestPlaceConformance(PlaceScenarios): ...
+```
+
+- **What the host supplies.** The `place_host` fixture yields a `PlaceHost`. It hands the suite the
+  app's whole ASGI app, the URL its gate accepts, an agent account with a token, and the blocking
+  portal whose loop runs the app's lifespan, on the asyncio backend. Its other members move the
+  place as the people would: open a place, invite and send the agent away, seat and unseat a person,
+  and prepare a call of an `at_place` tool. Each member's docstring states the host's duty. A
+  subclass raises `wake_within_seconds`, the bound on a wake the host owes the member.
+- **Why the scenarios are synchronous.** A host serves its app in a test client whose portal runs
+  the lifespan, so its stores, its front's `running()` and its place subscriptions live on that
+  loop, and its person moves are synchronous calls. The suite runs its member sessions on that
+  portal and leaves the host's other tests as they are.
+- **The transport.** `InProcessTransport` carries each request to the app as a task of the session's
+  task group. `httpx2.ASGITransport` collects a whole response before it returns it, so a listen
+  would never answer; this transport returns once the app has started its response and yields each
+  body chunk in the order and with the bounds of the app's `send`. Closing the response reaches the
+  app as `http.disconnect`. The scope carries no lifespan state.
+- **The bound on parties.** A scenario adds at most one party of its own, seated or watching, beside
+  the opener, the agent and the parties the host's preparation seats, so it asks no more than the
+  host's place admits.
+- **What the suite cannot see.** A path the port does not model, so a host that stamps right on the
+  paths the suite drives and wrong elsewhere passes, and intent.
+
+`PlaceScenarios` proves that a join and a leave move the window's `present` and wake the member,
+that an entry written before a join lists the joiner in neither `audience` nor `present`
+(HEARING-34 to HEARING-36), and that two stays have two window `generation`s (HEARING-37).
+
 ## Reading an app's skills
 
 `agents.skills` reads an app's skills as SEP-2640 (the MCP skills extension, Final) defines them,

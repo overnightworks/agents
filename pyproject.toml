@@ -27,6 +27,10 @@ mcp-client = [
     "mcp>=2.3,<3",
     "overnightworks-logline>=1.11,<2",
 ]
+conformance = [
+    "overnightworks-agents[mcp-client]",
+    "pytest>=9.1,<10",
+]
 redis = [
     "overnightworks-agents[mcp-server]",
     "overnightworks-tandem>=0.16,<0.19",
@@ -36,7 +40,7 @@ voice = [
     "syntok>=1.4.4,<2",
 ]
 dev = [
-    "overnightworks-agents[backend,mcp-client,mcp-server,redis,voice]",
+    "overnightworks-agents[backend,conformance,mcp-client,mcp-server,redis,voice]",
     "fakeredis[lua]>=2.41,<3",
     "redis>=8.2,<9",
     "pyright==1.1.414",

@@ -3,23 +3,24 @@ withheld answer and the closed label a withheld answer is logged under."""
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Collection, Container, MutableMapping
+from collections.abc import Awaitable, Callable, Collection, Container
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import Any, Final
+from typing import Final
 
 import anyio.lowlevel
 from pydantic import JsonValue
 
-from agents.mcp_wire import PROTOCOL_VERSION_HEADER, carries_signature_of
+from agents.mcp_wire import (
+    PROTOCOL_VERSION_HEADER,
+    Message,
+    Receive,
+    Scope,
+    Send,
+    carries_signature_of,
+)
 from agents.skills import SKILLS_GET_METHOD, SKILLS_LIST_METHOD
 from agents.turn import MAX_EVENT_BYTES
-
-type Scope = MutableMapping[str, Any]
-type Message = MutableMapping[str, Any]
-type Receive = Callable[[], Awaitable[Message]]
-type Send = Callable[[Message], Awaitable[None]]
-type AsgiApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 
 @dataclass(frozen=True)

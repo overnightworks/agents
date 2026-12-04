@@ -125,6 +125,8 @@ jobs:
                   "agents.mcp_client."
               ) or module.name == "agents.voice" or module.name.startswith(
                   "agents.voice."
+              ) or module.name == "agents.conformance" or module.name.startswith(
+                  "agents.conformance."
               ) or module.name in (
                   "agents.http_client",
                   "agents.backend.gateway",
@@ -162,6 +164,20 @@ jobs:
           import agents.mcp_client
 
           print("imported", agents.mcp_client.__name__)
+          '
+
+      - name: The client wheel with the conformance extra imports the host suite
+        run: |
+          proof="$(mktemp -d "$RUNNER_TEMP/client-conformance.XXXXXX")"
+          uv venv "$proof/venv"
+          client_wheel="$(ls "$GITHUB_WORKSPACE"/dist/overnightworks_agents-*-py3-none-any.whl)"
+          # runtime-install: the proof venv installs the built wheel alone, so it cannot come from the lockfile
+          uv pip install --python "$proof/venv/bin/python" "$client_wheel[conformance]" "$LOGLINE_SOURCE"
+          cd "$proof"
+          "$proof/venv/bin/python" -I -c '
+          import agents.conformance
+
+          print("imported", agents.conformance.__name__)
           '
 
       - name: The client wheel with the redis extra imports its place store

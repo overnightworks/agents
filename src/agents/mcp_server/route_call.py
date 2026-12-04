@@ -22,11 +22,9 @@ from logline import outgoing_headers
 
 from agents.mcp_server.asgi import (
     LOGGER_NAME,
-    AsgiApp,
-    Message,
-    Scope,
     field_values,
 )
+from agents.mcp_wire import AsgiApp, Message, Scope
 from agents.member import AnswerParties, CallMeta
 from agents.tools import JsonObject, ToolOutcome
 from agents.turn import MAX_EVENT_BYTES
