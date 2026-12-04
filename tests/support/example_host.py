@@ -61,7 +61,8 @@ KIND = "call"
 class Variant(StrEnum):
     """What the example does differently; the value of a fault is the id of the case that uses
     it, and ``SIGNALS_THE_STANDING_FIRST``, ``ANSWER_SHOWS_NOBODY`` and ``SERVES_NO_VIEW`` are
-    other hosts the scenarios pass on."""
+    other hosts the scenarios pass on. ``VIEW_LISTED_BUT_NOT_SERVED`` breaks the session's duty to
+    read the view its standing lists, no rule of ``docs/hearing.md``."""
 
     JOIN_LEAVES_PRESENT_UNCHANGED = "join_leaves_present_unchanged_hearing_36"
     JOIN_DOES_NOT_WAKE = "join_does_not_wake_hearing_36"
@@ -87,6 +88,7 @@ class Variant(StrEnum):
     SIGNALS_THE_STANDING_FIRST = "signals_the_standing_first"
     ANSWER_SHOWS_NOBODY = "answer_shows_nobody"
     SERVES_NO_VIEW = "serves_no_view"
+    VIEW_LISTED_BUT_NOT_SERVED = "view_listed_but_not_served"
 
 
 class ExampleHost:
@@ -310,7 +312,7 @@ class ExampleHost:
                 if Variant.WINDOW_WITHOUT_PRESENT in self._variants
                 else self._present(),
             )
-            if Variant.SERVES_NO_VIEW not in self._variants:
+            if not {Variant.SERVES_NO_VIEW, Variant.VIEW_LISTED_BUT_NOT_SERVED} & self._variants:
                 shown[view_uri(self._place.id)] = PlaceView(
                     revision=1, awaits_you=False, state={}, audience=self._shown_to()
                 )

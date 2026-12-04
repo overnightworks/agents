@@ -135,6 +135,12 @@ CUT_PARTY = "the party whose delivery is cut"
             id=Variant.VIEW_DROPS_THE_CUT_SEAT,
         ),
         pytest.param(
+            CUT,
+            Variant.VIEW_LISTED_BUT_NOT_SERVED,
+            "the view its standing lists",
+            id=Variant.VIEW_LISTED_BUT_NOT_SERVED,
+        ),
+        pytest.param(
             GUARD,
             Variant.JOIN_LEAVES_PRESENT_UNCHANGED,
             "refused audience_changed",
