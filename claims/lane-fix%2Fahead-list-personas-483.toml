@@ -1,7 +1,0 @@
-claim_id = "0a5648f5d5ad4c4faaec0c85fa788cdf"
-agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
-role = "builder"
-base = "4a16b75ad37c0051b6afeedaeb050e8db2cfaed8"
-branch = "fix/ahead-list-personas-483"
-scope = [".aco/ahead-of-caller.toml"]
-opened_commit = "003d1981e728d9ebe9460246b64ea765c64d1483"
