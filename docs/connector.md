@@ -1766,7 +1766,7 @@ the hold: the held sentence enters as above and a later continue, or the hold's 
 plays the queue; a voice failure
 while Stopping ends Stopping. A new window's generation, the member's end, the place's end and the member's
 pause end the hold, and the new window carries no `interrupted`
-([HEARING-97](hearing.md), [HEARING-98](hearing.md), [HEARING-99](hearing.md), [HEARING-9](hearing.md)).
+([HEARING-30](hearing.md), [HEARING-9](hearing.md)).
 
 A runner needs no gate for sending the id: it sends only an id it read from a window's
 `interrupted`, which only an app with the hold writes.
@@ -1786,7 +1786,7 @@ later one replaces it; a runner tells its next round once per window's generatio
 `told_went_on()` of `agents.voice.conversation` (`{"went_on": true}`), and never sends that `id`. A
 tool call with the id that comes anyway acts as in Held. The member's pause, its or the place's end
 and a new window's generation end such a hold as any hold, with no `went_on`
-([HEARING-124](hearing.md)).
+([HEARING-30](hearing.md)).
 
 **Rollout order.** Answers and arguments are strict: a runner takes the release before its app
 answers `DroppedSpeaking`, `held`, `not_interrupted` or `stale`, and an app on an older release
@@ -1844,7 +1844,7 @@ Proved by `tests/test_member.py` (among them
   word end or lets it finish under the bound, reports where the sound stopped with the hold's id
   (`sound_stopped_at`), writes `interrupted` with its `place` exactly while it is held, and continues
   by itself only a hold through whose talk-over no word was heard, once nobody the member hears
-  speaks ([HEARING-88](hearing.md), [HEARING-96](hearing.md), [HEARING-108](hearing.md), [HEARING-120](hearing.md)). It reads `heard_to` from the word marks against the seats'
+  speaks ([HEARING-30](hearing.md)). It reads `heard_to` from the word marks against the seats'
   reports, never from the time.
 - It enters each sentence into `agents.floor`'s order once it is rendered (a written one at its
   `speak`), keeps its text, sound and answer, carries out each step the floor returns, and answers
