@@ -306,6 +306,9 @@ app proves it.
   `test_a_stop_naming_an_id_that_does_not_stand_is_refused_and_changes_nothing`; the app proves the
   cut of the sound and the line that enters.
 
+- HEARING-140: (L+A) A stop while nothing plays, nothing waits and the member is Stopping answers
+  `DroppedSpeaking(dropped: true)`: no cut line entered.
+
 - HEARING-23: (A) `speak` may carry a `style`, free text that the app passes on unchanged to its
   speech service. The app neither bounds nor checks it: the speech service owns its length bound and
   its check. Every refusal of the style by the voice (a voice that takes no style, a style too long,
@@ -512,6 +515,9 @@ app proves it.
   `test_a_wordless_hold_may_go_on_once_nobody_speaks_and_went_on_names_it`.
 
 - HEARING-138: (L+A) The app proves the sound it stops, the place it reports and its window.
+
+- HEARING-139: (L+A) A sentence that played to its end while the member was Stopping enters its line whole
+  in the change that ends Stopping, however it ends; no stop cuts a line of it.
 
 - HEARING-31: (L+A) `continue_speaking(place, interrupted)` with the standing id is the agent's
   choice to go on, and with `finish` its choice to finish only the held sentence (HEARING-33).

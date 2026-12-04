@@ -443,6 +443,12 @@ def _held_ended_while_held() -> tuple[Floor[str], str | None, HoldPlace]:
     return member, HOLD, BETWEEN
 
 
+def _ended_while_stopping() -> tuple[Floor[str], str | None, HoldPlace]:
+    member = stopping(FIRST)
+    member.sentence_ended()
+    return member, None, place_in()
+
+
 @pytest.mark.parametrize(
     ("scene", "expected"),
     [
@@ -458,6 +464,11 @@ def _held_ended_while_held() -> tuple[Floor[str], str | None, HoldPlace]:
             Drop(None, (SECOND,), None),
             id="a held one that ended while held",
         ),
+        pytest.param(
+            _ended_while_stopping,
+            Drop(None, (), None),
+            id="nothing playing or waiting while stopping drops with no cut line (HEARING-140)",
+        ),
     ],
 )
 def test_a_stop_answers_what_it_cut_or_dropped(
@@ -467,6 +478,37 @@ def test_a_stop_answers_what_it_cut_or_dropped(
     assert member.stop(interrupted, place) == expected
     assert member.holding is False
     assert member.renders == 0
+
+
+def _stopped_without_an_id(member: Floor[str]) -> object:
+    return member.stop(None, place_in())
+
+
+def _placed_then_stopped(member: Floor[str]) -> object:
+    member.sound_stopped_at(place_in(), HOLD)
+    return member.stop(HOLD, place_in())
+
+
+def _answer_ended_then_stopped(member: Floor[str]) -> object:
+    member.answer_ends()
+    return member.stop(None, place_in())
+
+
+@pytest.mark.parametrize(
+    "ending",
+    [
+        pytest.param(_stopped_without_an_id, id="a stop without an id"),
+        pytest.param(_placed_then_stopped, id="the place report"),
+        pytest.param(_answer_ended_then_stopped, id="the end of the answer"),
+    ],
+)
+def test_a_sentence_that_ended_while_stopping_yields_no_cut_line_however_stopping_ends(
+    ending: Callable[[Floor[str]], object],
+) -> None:
+    """HEARING-139: the ended sentence's line enters whole, so no stop cuts a line of it."""
+    member = stopping(FIRST, SECOND)
+    member.sentence_ended()
+    assert ending(member) == Drop(None, (SECOND,), None)
 
 
 def test_a_stop_of_a_silent_member_answers_nothing_playing() -> None:
