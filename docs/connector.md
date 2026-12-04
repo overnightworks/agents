@@ -875,9 +875,9 @@ client sends in the call's `_meta` under `CALL_META_KEY`; `accept`, `decline`, `
   parties on every answer that passed the guard and tells empty sets when the answer shows no
   person, because a runner reads their absence as unknown; `AnswerParties` accepts empty sets. A
   call without a meta never reads the key.
-- The front's refusal is a `RelayedCallRefusal`: `people_missing`, `audience_changed`, `not_held`
-  or `not_an_agent_account`. The app's handler never ran. An app tool's own error text that is
-  exactly such a refusal reads as the front's.
+- The front's refusal is a `RelayedCallRefusal`: `people_missing`, `audience_changed`, `not_held`,
+  `not_an_agent_account` or `another_issuer`. The app's handler never ran. An app tool's own error
+  text that is exactly such a refusal reads as the front's.
 - Without `meta`, each answers as it always did and the app's handler is handed no call.
 
 A client that relays a call fills both sets by their meaning: `listeners` are the people its output
@@ -1421,6 +1421,11 @@ rules below are the library's; each app rule lands with the app's own scenario.
   Proved by `test_a_call_that_is_no_relayed_call_answers_no_parties_though_its_handler_told_them_keep_19`,
   `test_an_outside_request_to_the_same_route_answers_unchanged_and_tells_nothing_keep_19` and
   `test_telling_parties_in_a_scope_without_a_relayed_call_changes_nothing_keep_19`.
+
+- KEEP-20: (L) A call whose meta names a party or person of an issuer other than the caller's is
+  refused `another_issuer`: an app keeps bare subs, and another issuer's sub would name a stranger
+  here.
+  Proved by `test_a_call_whose_meta_names_another_issuer_is_refused_and_the_handler_never_runs_keep_20`.
 
 `AnswerParties` keeps the party rules: `audience` within `present`, no party twice and one issuer;
 empty sets are valid.
