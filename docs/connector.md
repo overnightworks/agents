@@ -816,7 +816,7 @@ the app's protocol revision and yields a `MemberSession`:
   name given twice as `UnusableAnswer(invalid_answer)` and keeps nothing from it, and returns each
   tool's facts as listed, or `None` for a tool that lists none (facts that fail validation are such
   a declaration, so the whole listing fails; see "How the member wire grows"), `kept_tools`,
-  `tools_notices` and `invoke(name, arguments)`, whose
+  `tools_notices` and `invoke(name, arguments, *, meta=None)`, whose
   `ToolOutcome` holds the one picture an app answers with, its representation free of any byte. A
   name the app never declared is no outcome: `invoke` raises `StatusFailure` with status 400. A
   declared tool outside the app's current offer returns an error `ToolOutcome`, so a runner that
@@ -847,6 +847,32 @@ declares none, so the queue answers `stopped`, and a `keeps_queue` or `told_chan
 `interrupted` raises `ValueError` before anything is sent, against every app; a call with only
 `told_changes` lists nothing first; the second sends nothing to an app whose
 `continue_speaking` declares no `finish` and answers `Delivery.NOT_SERVED`.
+
+**A relayed call.** `invoke`, `speak` and `continue_speaking` take `meta=`, a `CallMeta` that the
+client sends in the call's `_meta` under `CALL_META_KEY`; `accept`, `decline`, `stop_speaking`,
+`set_turn_state`, `gesture` and `set_framing` take none. A runner that sends one reads
+[the person front's guard](#keeping-from-a-relayed-call) back as values, never as an exception:
+
+- `Relayed(answer, guarded)` holds only an answer the app sent: the `ToolOutcome` of `invoke`, the
+  `SpeakAnswer` or `SpeakRefusal` of `speak`, the `ContinueSpeakingRefusal` or `None` of
+  `continue_speaking`. A refusal of the tool itself stays its own inside `Relayed`, and
+  `continue_speaking`'s `Delivery.NOT_SERVED`, which sends nothing, stays outside it whatever the
+  meta. `guarded` is true when the front compared the call's `told_present` with the people at its
+  place, and false when it could not (the window states no `present`, or the tool acts at no
+  place). A mark that is neither absent nor true is `UnusableAnswer(invalid_answer)`.
+- The front's refusal is a `RelayedCallRefusal`: `people_missing`, `audience_changed`, `not_held`
+  or `not_an_agent_account`. The app's handler never ran. An app tool's own error text that is
+  exactly such a refusal reads as the front's.
+- Without `meta`, each answers as it always did and the app's handler is handed no call.
+
+A client that relays a call fills both sets by their meaning: `listeners` are the people its output
+reaches and `concerned` every other realm person whose words its request holds, so an agent working
+for its owner alone names its owner as listener. `told_present` is the place's `present` at the
+caller's latest read of its window.
+
+The client sends the meta wherever the runner passes it and checks no capability of the front. A
+front whose host resolves a bare `Principal` refuses every call that carries a meta
+`not_an_agent_account`, so each host resolves a `Caller` before a runner sends it a `CallMeta`.
 
 **What leaves a session.** A `CallFailure` (`StatusFailure`, `Unreachable` or `UnusableAnswer` of
 `agents.member_outcomes`), `asyncio.CancelledError`, a defect, and anyio's late-answer errors
@@ -1308,7 +1334,8 @@ The refusals are `RelayedCallRefused(refused)` as JSON in an `is_error` result, 
 `RelayedCallRefusal`. A party that joins after the guard's window read and before the handler
 writes is not caught; the race waits for usage evidence. `scripts/member-tool-wire.json` holds the
 schemas of `CallMeta` and `RelayedCallRefused` under `relayed_call`; both are additive, and a
-runner that sends no meta sees no change.
+runner that sends no meta sees no change. The member client sends the meta and reads the refusals
+back: [A relayed call](#the-member-client).
 
 ## The calling module
 

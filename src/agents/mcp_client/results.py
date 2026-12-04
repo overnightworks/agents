@@ -1,39 +1,53 @@
 """What the member session reads out of an app's answers: records, tools, pictures and refusals.
 
 A refusal the app answers with is a value; an answer that is none of the records this release
-knows is an ``UnusableAnswer`` that carries none of the app's content.
+knows is an ``UnusableAnswer`` that carries none of the app's content. A call sent with a
+``CallMeta`` is read as a ``Relayed`` answer or the front's ``RelayedCallRefusal``.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
 from typing import Final, override
 
 from mcp_types import (
     CallToolResult,
     ImageContent,
     ReadResourceResult,
+    RequestParamsMeta,
     TextContent,
     TextResourceContents,
     Tool,
 )
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from agents.mcp_wire import TOOL_FACTS_META_KEY
+from agents.mcp_wire import CALL_META_KEY, GUARDED_META_KEY, TOOL_FACTS_META_KEY
 from agents.member import (
     AcceptInvitationRefusal,
     AcceptInvitationRefused,
+    ContinueSpeakingRefusal,
+    ContinueSpeakingRefused,
     DeclineInvitationRefusal,
     DeclineInvitationRefused,
     MemberResourceRecord,
     PlaceRef,
+    RelayedCallRefusal,
+    RelayedCallRefused,
     SpeakAnswer,
     SpeakRefusal,
     SpeakRefused,
     member_resource_from_json,
 )
 from agents.member_outcomes import INVALID_ANSWER_CODE, UnrecognisedRefusal, UnusableAnswer
-from agents.tools import JsonObject, ToolDeclaration, ToolEffect, ToolFacts, ToolImage
+from agents.tools import (
+    JsonObject,
+    ToolDeclaration,
+    ToolEffect,
+    ToolFacts,
+    ToolImage,
+    ToolOutcome,
+)
 from agents.turn import TOOL_IMAGE_MEDIA_TYPE
 
 _SPEAK_ANSWER: Final = TypeAdapter(SpeakAnswer)
@@ -119,6 +133,14 @@ def speak_answer_of(result: CallToolResult) -> SpeakAnswer | SpeakRefusal:
         raise UnusableAnswer(INVALID_ANSWER_CODE) from None
 
 
+def continue_speaking_answer_of(result: CallToolResult) -> ContinueSpeakingRefusal | None:
+    return refusal_in(ContinueSpeakingRefused, result).refused if result.is_error else None
+
+
+def outcome_of(result: CallToolResult) -> ToolOutcome:
+    return ToolOutcome(text_of(result), result.is_error, picture_of(result))
+
+
 def naming_hold(
     place: PlaceRef, interrupted: str, *, finish: bool = False, told_changes: int | None = None
 ) -> JsonObject:
@@ -138,3 +160,45 @@ def refusal_in[Refused: BaseModel](refused: type[Refused], result: CallToolResul
         return refused.model_validate_json(text_of(result))
     except ValidationError:
         raise UnusableAnswer(INVALID_ANSWER_CODE) from None
+
+
+@dataclass(frozen=True)
+class Relayed[Answer]:
+    """An answer the app sent to a call that carried a ``CallMeta``, and whether the person front
+    compared the call's ``told_present`` with the people at its place before the app saw it."""
+
+    answer: Answer
+    guarded: bool
+
+
+def call_meta_in_request(call: JsonObject) -> RequestParamsMeta:
+    """The request ``_meta`` that carries a relayed call's meta, as its wire document."""
+    return {CALL_META_KEY: call}
+
+
+def answer_to[Answer](
+    result: CallToolResult, answer_of: Callable[[CallToolResult], Answer], *, relayed: bool
+) -> Answer | Relayed[Answer] | RelayedCallRefusal:
+    """What the call answered: the answer ``answer_of`` reads, or, for a call sent with a meta, the
+    front's refusal or the answer with whether the front compared the call.
+
+    The front's refusal is read before the tool's own, from an error body only; a body that is
+    neither is the tool's own.
+    """
+    if not relayed:
+        return answer_of(result)
+    if result.is_error:
+        try:
+            return RelayedCallRefused.model_validate_json(text_of(result)).refused
+        except ValidationError:
+            pass
+    return Relayed(answer_of(result), guarded=_guarded(result))
+
+
+def _guarded(result: CallToolResult) -> bool:
+    marked = (result.meta or {}).get(GUARDED_META_KEY)
+    if marked is None:
+        return False
+    if marked is not True:
+        raise UnusableAnswer(INVALID_ANSWER_CODE)
+    return True
