@@ -81,7 +81,7 @@ reason = "ContinueSpeakingArguments.finish, SpeakArguments.keeps_queue, the told
 [[code]]
 path = "src/agents/floor.py"
 item = "overnightworks/hopin#1218"
-reason = "The wire's finish on continue_speaking and the short line's end_hold and reply_ended, Floor.voice_went_on, Floor.worded_changes, and the told_changes of continue_speaking, speak_refusal, render_ended and stop with their Stale refusals; hopin#1218 serves them, reports a person already speaking at a choice, tells its runner the count a decision was told and checks the count passed back. The false path of hear_finished's ends_utterance, which only hopin#1218 calls with its speech client's ends_turn."
+reason = "The wire's finish on continue_speaking and the short line's end_hold and reply_ended, Floor.voice_went_on, Floor.worded_changes, and the told_changes of continue_speaking, speak_refusal, render_ended and stop with their Stale refusals; hopin#1218 serves them, reports a person already speaking at a choice, tells its runner the count a decision was told and checks the count passed back. The false path of hear_finished's ends_utterance, which only hopin#1218 calls with its speech client's ends_turn. Floor.enter's reply false while a choice waits, which only hopin#1218 reaches."
 
 [[code]]
 path = "src/agents/tools.py"

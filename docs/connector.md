@@ -1906,8 +1906,10 @@ nothing: a waiting choice stands, and the runner decides again with what was sai
   `keeps_queue`, which is absent while false and valid only with the id, the queued `speak`s stay
   behind the new sentence and none answers `stopped`: a short own line and then the queue goes on.
 
-A person who is already speaking does not hold the member again after a continue or a `speak` with
-the id; a person whose new voice lasts the bound does, with a new `id`. A voice failure does not end
+A choice that plays waits until no person of the talk-over speaks. A voice that lasts the bound
+after the choice arrived voids it; once it played, a voice that lasts the bound holds the member
+again with a new `id`, a turn that began in the span and was under the bound at the play included
+([HEARING-62](hearing.md), [HEARING-31](hearing.md)). A voice failure does not end
 the hold: the held sentence enters as above and a later continue, or the hold's going on by itself,
 plays the queue; a voice failure
 while Stopping ends Stopping. A new window's generation, the member's end, the place's end and the member's
@@ -1977,13 +1979,13 @@ Proved by `tests/test_member.py` (among them
   the sentences start in, the refusals `held` and `not_interrupted` (`speak_refusal`), the stop's and
   the continue's steps and answers (`continue_speaking(..., finish)`), and `wordless`, `may_go_on` and
   `went_on`. A `speak` naming the hold ends with `end_hold(ANSWERED)`, or with
-  `end_hold(SAID_THEN_CONTINUED)` when it keeps the queue, then `answer_goes_on`, `enter` and, after
-  the second, `reply_ended`. A choice that plays waits in the floor while a person of the talk-over
-  speaks (`choice_waits`); the app calls `play_choice()` in the same synchronous step as the event
-  that made `choice_may_play` true, carries out its steps and then calls `answer_goes_on`. It
-  reports `voice_went_on(key)` for a person already speaking at a waiting choice whose voice lasts
-  its bound after it; a fresh speaker's first `hear_partial` comes before any `voice_went_on` of
-  theirs, and voids the choice. A choice told too few `worded_changes` is
+  `end_hold(SAID_THEN_CONTINUED)` when it keeps the queue, then `answer_goes_on`, `enter(...,
+  reply=True)` and, after the second, `reply_ended`. A choice that plays waits in the floor while a
+  person of the talk-over speaks (`choice_waits`); the app calls `play_choice()` in the same
+  synchronous step as the event that made `choice_may_play` true, carries out its steps and then
+  calls `answer_goes_on`. It reports `voice_went_on(key)` for a person already speaking at a waiting
+  choice whose voice lasts its bound after it; a fresh speaker's first `hear_partial` comes before
+  any `voice_went_on` of theirs, and voids the choice. A choice told too few `worded_changes` is
   `Stale`. A finished line says whether it ends the person's utterance
   (`hear_finished(..., ends_utterance=...)`): a line of an earlier utterance while a later one of
   the person stands passes false, counts its words and leaves the later one in the talk-over. A
@@ -1996,11 +1998,13 @@ Proved by `tests/test_member.py` (among them
   reports, never from the time.
 - It enters each sentence into `agents.floor`'s order once it is rendered (a written one at its
   `speak`), keeps its text, sound and answer, carries out each step the floor returns, and answers
-  each at its turn with `Spoken` when it starts to play or `Written`
-  ([HEARING-14, 17](hearing.md)).
-- It bounds a sentence's length, refuses with these codes, and drops what a member has not yet said
-  when an end or a pause takes it, answering each unanswered `speak` `not_active`
-  ([HEARING-15](hearing.md)).
+  each at its turn with `Spoken` when it starts to play or `Written` ([HEARING-14, 17](hearing.md)).
+  Every sentence enters with `reply=False` except the named `speak`'s; one that named no hold waits
+  even when it ends while a choice waits ([HEARING-81](hearing.md)).
+- It bounds a sentence's length and refuses with these codes. When an end or a pause takes the
+  member it takes the floor's drop from `Floor.stop(None, place)`, whose `Drop.waiting` also holds
+  the sentences behind a `keeps_queue` reply, and answers each `not_active`; it never walks
+  `waiting` ([HEARING-15](hearing.md)).
 - It bounds its window as it does without speech.
 - Its own privacy section states what it sends and its legal basis.
 

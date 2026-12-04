@@ -26,7 +26,7 @@ def rendered(wire: Floor[str], sentence: str) -> RenderTicket:
     """A voiced sentence of the wire: its render begins and ends, and it waits."""
     ticket = wire.render_begins()
     assert wire.render_ended(ticket) is None
-    wire.enter(sentence)
+    wire.enter(sentence, reply=False)
     return ticket
 
 
@@ -86,3 +86,14 @@ def held_while_speaking(
         lasts(member, speaker, text)
     member.sound_stopped_at(place_in(), HOLD)
     return member
+
+
+def held_while_rendering(*waiting: str, text: str = "Moment") -> tuple[Floor[str], RenderTicket]:
+    """``FIRST`` plays with ``waiting`` behind it and a render that names no hold begins, then
+    ``ann`` begins and lasts the bound with ``text`` and the sound stops under ``HOLD``. ``ann``
+    is still speaking; the render has not ended."""
+    member = playing(new_floor(), FIRST, *waiting)
+    ticket = member.render_begins()
+    lasts(member, "ann", text)
+    member.sound_stopped_at(place_in(), HOLD)
+    return member, ticket

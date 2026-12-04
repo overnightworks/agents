@@ -60,7 +60,7 @@ def test_a_sentence_answering_the_hold_starts_first_after_the_held_rest_is_dropp
     assert member.render_ended(ticket, HOLD) is None
     steps = member.end_hold(HoldEnding.ANSWERED)
     assert member.answer_goes_on() is False
-    member.enter(THIRD)
+    member.enter(THIRD, reply=True)
     assert steps == (Drop(FIRST, (SECOND,), FIRST[:CUT_AT]),)
     member.sentence_ended()
     assert member.next_start() == Start(THIRD)
@@ -79,11 +79,11 @@ def test_a_short_line_cuts_the_held_sentence_and_goes_ahead_of_the_waiting_ones(
     member = held(FIRST, SECOND)
     member.decision_opens()
     if entered_before_the_choice:
-        member.enter(THIRD)
+        member.enter(THIRD, reply=True)
     steps = member.end_hold(HoldEnding.SAID_THEN_CONTINUED)
     assert member.answer_goes_on() is False
     if not entered_before_the_choice:
-        member.enter(THIRD)
+        member.enter(THIRD, reply=True)
     member.reply_ended()
     assert steps == (Drop(FIRST, (), FIRST[:CUT_AT]),)
     started = []
@@ -104,11 +104,11 @@ def test_later_reply_sentences_of_a_short_line_stay_ahead_of_the_waiting_ones_un
     member.answer_goes_on()
     member.sentence_ended()
     assert member.next_start() is None
-    member.enter(THIRD)
+    member.enter(THIRD, reply=True)
     assert member.next_start() == Start(THIRD)
     member.sentence_ended()
     assert member.next_start() is None
-    member.enter(later)
+    member.enter(later, reply=True)
     assert member.next_start() == Start(later)
     member.sentence_ended()
     member.reply_ended()
@@ -119,7 +119,7 @@ def test_a_stop_after_a_short_line_drops_the_sentences_that_wait_behind_its_repl
     member = held(FIRST, SECOND)
     member.end_hold(HoldEnding.SAID_THEN_CONTINUED)
     member.answer_goes_on()
-    member.enter(THIRD)
+    member.enter(THIRD, reply=True)
     member.sentence_ended()
     stopped = member.stop(None, BETWEEN)
     assert stopped == Drop(None, (THIRD, SECOND), None)
@@ -259,8 +259,8 @@ def test_a_person_still_speaking_across_a_close_and_a_new_opening_does_not_hold(
 def test_sentences_left_waiting_after_an_answer_ended_open_no_span() -> None:
     member = new_floor()
     member.answer_begins()
-    member.enter(FIRST)
-    member.enter(SECOND)
+    member.enter(FIRST, reply=False)
+    member.enter(SECOND, reply=False)
     assert member.next_start() == Start(FIRST)
     member.sentence_ended()
     member.answer_ends()
@@ -402,7 +402,7 @@ def test_a_hold_that_arose_during_an_id_less_render_refuses_nothing() -> None:
     assert lasts(member, "ann", "Moment")
     member.sound_stopped_at(place_in(), HOLD)
     assert member.render_ended(ticket) is None
-    member.enter(SECOND)
+    member.enter(SECOND, reply=False)
     assert member.waiting == (SECOND,)
 
 
@@ -704,12 +704,12 @@ def test_a_sentence_ended_in_the_step_of_its_start_is_never_a_later_cut() -> Non
 def test_no_empty_drop_and_a_finish_drops_only_the_waiting_sentences() -> None:
     member = new_floor()
     member.answer_begins()
-    member.enter(FIRST)
+    member.enter(FIRST, reply=False)
     member.next_start()
     assert member.hear_partials((partial("ann", "Moment"),)) is True
     member.sound_stopped_at(place_in())
     member.hear_partials(())
-    member.enter(SECOND)
+    member.enter(SECOND, reply=False)
     steps = member.end_hold(HoldEnding.FINISHED)
     assert steps == (Drop(None, (SECOND,), None), PlayOn(FIRST))
     assert member.end_hold(HoldEnding.CONTINUED) == (PlayOn(FIRST),)
@@ -742,7 +742,7 @@ def test_a_span_a_render_opened_stays_open_through_the_step_that_ends_the_ticket
     ticket = member.render_begins()
     member.utterance_began("ann")
     assert member.render_ended(ticket) is None
-    member.enter(FIRST)
+    member.enter(FIRST, reply=False)
     assert member.hear_partial("ann", "Moment") is True
 
 
@@ -760,7 +760,7 @@ def test_a_name_the_snapshot_lists_again_after_its_line_begins_anew_during_the_a
     member = new_floor()
     assert member.hear_partials((partial("ann", "Ja"),)) is False
     member.answer_begins()
-    member.enter(FIRST)
+    member.enter(FIRST, reply=False)
     member.next_start()
     assert member.hear_partials((partial("ann", "Ja"),)) is False
     member.hear_finished("ann", "Ja.", ends_utterance=True)
@@ -770,7 +770,7 @@ def test_a_name_the_snapshot_lists_again_after_its_line_begins_anew_during_the_a
 def test_a_name_the_snapshot_lists_again_outside_an_answer_holds_nothing() -> None:
     member = new_floor()
     member.answer_begins()
-    member.enter(FIRST)
+    member.enter(FIRST, reply=False)
     member.next_start()
     member.hear_partials((partial("ann", "Ja"),))
     member.answer_ends()
