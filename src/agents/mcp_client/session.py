@@ -269,7 +269,7 @@ class _McpMemberSession:
 
     @overload
     async def invoke(
-        self, name: str, arguments: JsonObject, *, meta: None = None
+        self, name: str, arguments: JsonObject, *, meta: None = ...
     ) -> ToolOutcome: ...
 
     @overload
@@ -366,9 +366,9 @@ class _McpMemberSession:
         place: PlaceRef,
         interrupted: str,
         *,
-        finish: bool = False,
-        told_changes: int | None = None,
-        meta: None = None,
+        finish: bool = ...,
+        told_changes: int | None = ...,
+        meta: None = ...,
     ) -> ContinueSpeakingRefusal | Literal[Delivery.NOT_SERVED] | None: ...
 
     @overload
@@ -377,8 +377,8 @@ class _McpMemberSession:
         place: PlaceRef,
         interrupted: str,
         *,
-        finish: bool = False,
-        told_changes: int | None = None,
+        finish: bool = ...,
+        told_changes: int | None = ...,
         meta: CallMeta,
     ) -> (
         Relayed[ContinueSpeakingRefusal | None] | RelayedCallRefusal | Literal[Delivery.NOT_SERVED]
