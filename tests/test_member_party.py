@@ -8,13 +8,14 @@ from typing import Any
 import pytest
 
 from agents.member import PlaceEntry, PlaceView, PlaceWindow
-from agents.member_party import CallMeta, Party, PartyKind
+from agents.member_party import AnswerParties, CallMeta, Party, PartyKind
 from agents.member_speaking import PartialSpeech
 from tests.support.member_wire import (
     ADA,
     BOB,
     PARTY_KEYS,
     THE_MEMBER,
+    answer_parties_wire,
     call_meta_wire,
     entry,
     is_refused,
@@ -192,5 +193,44 @@ def test_a_call_meta_that_breaks_its_rules_is_refused_keep_1(wire: dict[str, Any
 def test_a_call_meta_that_keeps_its_rules_reads_back_unchanged_keep_1(wire: dict[str, Any]) -> None:
     """KEEP-1: an empty set is a set; only an absent one is missing."""
     read = CallMeta.model_validate_json(json.dumps(wire))
+
+    assert json.loads(read.model_dump_json()) == wire
+
+
+@pytest.mark.parametrize(
+    "wire",
+    [
+        pytest.param(
+            answer_parties_wire(audience=[ADA, BOB], present=[ADA]), id="audience outside present"
+        ),
+        pytest.param(answer_parties_wire(present=[ADA, ADA]), id="a party twice in present"),
+        pytest.param(answer_parties_wire(audience=[ADA, ADA]), id="a party twice in audience"),
+        pytest.param(
+            answer_parties_wire(present=[ADA, OTHER_ISSUER]), id="two issuers among the parties"
+        ),
+        pytest.param({"audience": [ADA]}, id="no present"),
+        pytest.param({"present": [ADA]}, id="no audience"),
+    ],
+)
+def test_answer_parties_that_break_the_party_rules_are_refused(wire: dict[str, Any]) -> None:
+    assert is_refused(AnswerParties, wire)
+
+
+@pytest.mark.parametrize(
+    "wire",
+    [
+        pytest.param(answer_parties_wire(), id="a narrow set within a wide one"),
+        pytest.param(answer_parties_wire(audience=[], present=[]), id="both sets empty"),
+        pytest.param(answer_parties_wire(audience=[ADA], present=[ADA]), id="the sets equal"),
+        pytest.param(
+            answer_parties_wire(audience=[ADA_AS_AGENT], present=[ADA, ADA_AS_AGENT, THE_MEMBER]),
+            id="a place's sets hold agents",
+        ),
+    ],
+)
+def test_answer_parties_that_keep_the_party_rules_read_back_unchanged(
+    wire: dict[str, Any],
+) -> None:
+    read = AnswerParties.model_validate_json(json.dumps(wire))
 
     assert json.loads(read.model_dump_json()) == wire

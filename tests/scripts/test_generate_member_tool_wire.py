@@ -10,7 +10,12 @@ import pytest
 
 import scripts.generate_member_tool_wire as generator
 from agents.mcp_server.resources import MemberResources
-from agents.member import MEMBER_RESOURCE_RECORDS, MEMBER_TOOL_ARGUMENTS, MEMBER_TOOL_RESULTS
+from agents.member import (
+    MEMBER_RESOURCE_RECORDS,
+    MEMBER_TOOL_ARGUMENTS,
+    MEMBER_TOOL_RESULTS,
+    RELAYED_CALL_RECORDS,
+)
 from tests.support.generator_script import assert_script_writes_its_file_under_the_root
 
 
@@ -48,6 +53,13 @@ def test_the_snapshot_holds_the_schema_of_each_resource_record_by_name() -> None
     resources = json.loads(generator.render())["resources"]
 
     assert resources.keys() == {record.__name__ for record in MEMBER_RESOURCE_RECORDS}
+
+
+def test_the_snapshot_holds_the_schema_of_each_relayed_call_record_by_name() -> None:
+    relayed_call = json.loads(generator.render())["relayed_call"]
+
+    assert relayed_call.keys() == {record.__name__ for record in RELAYED_CALL_RECORDS}
+    assert "AnswerParties" in relayed_call
 
 
 def test_the_snapshot_covers_every_record_the_resource_port_can_return() -> None:

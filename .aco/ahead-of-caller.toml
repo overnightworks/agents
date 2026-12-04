@@ -126,7 +126,7 @@ reason = "CallFacts.present_admission, AcceptFacts.present_admission, the refusa
 [[code]]
 path = "src/agents/member_party.py"
 item = "overnightworks/personas#487"
-reason = "CallMeta, RelayedCallRefusal and RelayedCallRefused; personas#487's runner fills a keeping call's told_present, listeners and concerned and reads the refusals."
+reason = "CallMeta, RelayedCallRefusal and RelayedCallRefused; personas#487's runner fills a keeping call's told_present, listeners and concerned and reads the refusals. AnswerParties; its runner reads the parties an answer carries."
 
 [[code]]
 path = "src/agents/mcp_server/call_guard.py"
@@ -136,12 +136,12 @@ reason = "The guard that refuses a relayed call before the handler and marks it 
 [[code]]
 path = "src/agents/mcp_server/person.py"
 item = "overnightworks/personas#487"
-reason = "PersonRequest.call and the guard's plumbing; personas#487's runner sends the meta, and board's gates read not_held."
+reason = "PersonRequest.call and the guard's plumbing; personas#487's runner sends the meta, and board's gates read not_held. The answer's parties the front writes into the result's _meta; personas#487 slice 3 reads them."
 
 [[code]]
 path = "src/agents/mcp_client/results.py"
 item = "overnightworks/personas#487"
-reason = "Relayed, answer_to's relayed reading and call_meta_in_request; personas#487 slice 8's runner reads each relayed call's answer, guarded mark and refusal."
+reason = "Relayed, answer_to's relayed reading and call_meta_in_request; personas#487 slice 8's runner reads each relayed call's answer, guarded mark, parties and refusal."
 
 [[code]]
 path = "src/agents/mcp_client/session.py"
@@ -152,3 +152,8 @@ reason = "The meta= forms of invoke, speak and continue_speaking; personas#487 s
 path = "src/agents/mcp_client/member_session.py"
 item = "overnightworks/personas#487"
 reason = "The meta= overloads of MemberSession.invoke, speak and continue_speaking; personas#487 slice 8's runner calls them. The overloads without meta are frozen predecessors and leave with #1252."
+
+[[code]]
+path = "src/agents/mcp_server/route_call.py"
+item = "overnightworks/hopin#1235"
+reason = "tell_answer_parties; hopin#1235's marked routes tell the parties of an answer that shows a place or stored items, as do skat#965's and songmaker#3645's read-back of kept items."

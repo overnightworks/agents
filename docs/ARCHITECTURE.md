@@ -163,7 +163,9 @@ Before an app's handler runs, `mcp_server.call_guard` decides every refusal of a
 reads the call's `CallMeta`, the caller's window of the place and the tool's facts, and refuses a
 keeping call that lacks its people, a place the caller no longer holds and a party that joined
 since. The front only plumbs the verdict, so the app never sees a call the guard refused; the
-guard reads the app's truth through the `MemberResources` port and nothing else.
+guard reads the app's truth through the `MemberResources` port and nothing else. After the handler,
+the front carries the answer's `AnswerParties` back in the result's `_meta`, on a call whose guard
+passed a `CallMeta` alone; the handler or marked route tells them through the scope.
 
 Every answer of the front is buffered, so a bearer reflected into it can be withheld whole. The
 one streaming path is `subscriptions/listen`, per verified principal: a change published through
@@ -209,7 +211,8 @@ section; tools and MCP handlers are ports. Nothing defaults; a malformed value f
 - *Party fields go only to the realm's agent accounts.* A record's parties are people's account
   ids, so the person front serves them to a caller its host's `resolve_person` answers as an agent
   account and strips them, at any depth, for every other caller, a person's own agent included; the
-  host decides that from the verified token's groups, and the library never asks the caller.
+  host decides that from the verified token's groups, and the library never asks the caller. An
+  answer's parties go back the same way, on the relayed call of an agent account alone.
 - *A runner reads an app's resource records ignoring unknown keys; an app reads every caller's
   arguments strictly.* A runner serves only apps its host chose, so a key such an app adds is no
   attack and an optional field need not wait for the runner; a person's agent is untrusted and a

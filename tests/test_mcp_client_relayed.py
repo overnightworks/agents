@@ -14,10 +14,11 @@ import pytest
 from pydantic import SecretStr
 
 from agents.mcp_client import MemberSession, Relayed
-from agents.mcp_wire import GUARDED_META_KEY
+from agents.mcp_wire import ANSWER_PARTIES_META_KEY, GUARDED_META_KEY
 from agents.member import (
     CONTINUE_SPEAKING_TOOL,
     SPEAK_TOOL,
+    AnswerParties,
     CallMeta,
     ContinueSpeakingRefusal,
     ContinueSpeakingRefused,
@@ -44,6 +45,7 @@ from tests.support.member_session_support import (
     served,
     stands,
 )
+from tests.support.member_wire import answer_parties_wire
 from tests.support.scripted_gate import CALL, ScriptedGate
 from tests.support.tool_facts import facts_of
 
@@ -368,6 +370,102 @@ async def test_a_call_without_a_meta_hands_the_app_no_call_and_answers_as_before
         answered = await action.send(session, place, None)
 
     assert (answered, tools.relayed) == (action.answer, [None])
+
+
+ADA_WIRE = ADA.model_dump(mode="json")
+BOB_WIRE = BOB.model_dump(mode="json")
+THE_PARTIES = AnswerParties(audience=(ADA,), present=(ADA, BOB))
+
+
+@pytest.mark.parametrize("action", EVERY_CALL)
+@pytest.mark.parametrize(
+    "parties",
+    [
+        pytest.param(THE_PARTIES, id="a narrow set within a wide one"),
+        pytest.param(AnswerParties(audience=(), present=()), id="an answer that shows no person"),
+    ],
+)
+async def test_a_relayed_answer_carries_the_parties_the_app_told(
+    gate: ScriptedGate,
+    bearer: SecretStr,
+    place: PlaceRef,
+    tools: MemberTools,
+    action: Relaying,
+    parties: AnswerParties,
+) -> None:
+    tools.told[action.tool] = parties
+
+    async with opened(gate, bearer) as session:
+        answered = await action.send(session, place, META)
+
+    assert answered == Relayed(action.answer, guarded=True, parties=parties)
+
+
+@pytest.mark.parametrize("action", EVERY_CALL)
+async def test_a_relayed_answer_without_parties_reads_none(
+    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, action: Relaying
+) -> None:
+    async with opened(gate, bearer) as session:
+        answered = await action.send(session, place, META)
+
+    assert isinstance(answered, Relayed)
+    assert answered.parties is None
+
+
+@pytest.mark.parametrize(
+    "marked",
+    [
+        pytest.param(
+            answer_parties_wire(audience=[ADA_WIRE, BOB_WIRE], present=[ADA_WIRE]),
+            id="audience outside present",
+        ),
+        pytest.param(answer_parties_wire(present=[ADA_WIRE, ADA_WIRE]), id="a party twice"),
+        pytest.param({"audience": [ADA_WIRE]}, id="a set missing"),
+        pytest.param("ada", id="a string"),
+        pytest.param(None, id="null"),
+    ],
+)
+async def test_parties_that_break_the_record_rules_are_an_unusable_answer(
+    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, marked: object
+) -> None:
+    gate.script(
+        CALL,
+        lambda reply: reply.raw_result(
+            {
+                "resultType": "complete",
+                "content": [{"type": "text", "text": Spoken(spoken=True).model_dump_json()}],
+                "isError": False,
+                "_meta": {ANSWER_PARTIES_META_KEY: marked},
+            }
+        ),
+    )
+
+    async with opened(gate, bearer) as session:
+        with pytest.raises(UnusableAnswer) as failure:
+            await SPEAKING.send(session, place, META)
+
+    assert failure.value.code == INVALID_ANSWER_CODE
+
+
+async def test_a_call_without_a_meta_never_reads_the_parties_key(
+    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef
+) -> None:
+    gate.script(
+        CALL,
+        lambda reply: reply.raw_result(
+            {
+                "resultType": "complete",
+                "content": [{"type": "text", "text": Spoken(spoken=True).model_dump_json()}],
+                "isError": False,
+                "_meta": {ANSWER_PARTIES_META_KEY: "not parties"},
+            }
+        ),
+    )
+
+    async with opened(gate, bearer) as session:
+        answered = await SPEAKING.send(session, place, None)
+
+    assert answered == Spoken(spoken=True)
 
 
 @pytest.mark.parametrize(
