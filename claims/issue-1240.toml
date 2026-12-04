@@ -1,8 +1,0 @@
-claim_id = "59eef242dfd341c0b6ac880fe30fe366"
-agent = "Claude 4e84f090-6dae-49a0-b50a-f70dc6175ed4"
-role = "builder"
-base = "4f226907f5a61d45b4db858badcb6231db671ddb"
-branch = "claude/issue-1240-is-public-unknown-sets"
-scope = ["docs/calling.md", "docs/connector.md", "src/agents/sharing.py", "tests/test_sharing.py"]
-opened_commit = "cb58a6bf12f797338fc301f7f4bfcd779d56c434"
-whole_reason = "The parameter, the rule that states it and its tests change together or the standard and the code disagree."
