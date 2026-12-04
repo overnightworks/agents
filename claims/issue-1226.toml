@@ -1,8 +1,0 @@
-claim_id = "d77404d0bc7c4742b1d03665a327bf34"
-agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
-role = "builder"
-base = "4eb6e52addeed49254ff5e0b57153a12e85b4452"
-branch = "claude/issue-1226-lease-fake-for-hosts"
-scope = ["docs/ARCHITECTURE.md", "docs/connector.md", "src/agents/mcp_server/leases.py", "src/agents/mcp_server/memory_place_store.py", "src/agents/mcp_server/place_store.py", "src/agents/mcp_server/redis_place_store.py", "tests/support/place_store_support.py", "tests/test_mcp_server_leases.py", "tests/test_mcp_server_memory_place_store.py", "tests/test_mcp_server_redis_leases.py"]
-opened_commit = "452472da40ab93b2b1cf7bac2c4cec9775d48bea"
-whole_reason = "One public capability, the in-memory and Redis lease surface for hosts' tests, with the agents fake it replaces and the docs that state it; split, the fake would live twice."
