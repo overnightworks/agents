@@ -85,7 +85,7 @@ decision."""
 
 
 ChangeCount = Annotated[int, Field(ge=1)]
-"""A count of worded changes: how many ``Interrupted.worded_changes`` a decision was told."""
+"""A count of worded changes: how many of the hold's ``worded_changes`` a decision was told."""
 
 
 def require_the_hold_the_sentence_answers(
@@ -105,12 +105,12 @@ class SpeakArguments(StrictModel):
     optionally the ``language`` of that sentence, the ``style`` it should sound in, which the app
     passes on unchanged, and the ``mood`` the agent's figure shows while it speaks; an absent one
     means the app's own default, and an app that draws no figure ignores the ``mood``.
-    ``interrupted`` names the hold (``PlaceWindow.interrupted``) the sentence answers instead of
+    ``interrupted`` names the hold (the window's ``interrupted``) the sentence answers instead of
     the held rest; without it, a held member refuses the sentence. ``keeps_queue``, valid only with
     ``interrupted``, makes the sentence a short own line: it takes the head of the queue and the
     queued sentences stay behind it, none of them answering ``stopped``; absent while false, the
     sentence replaces the queue. An app that does not declare it leaves the queue to ``stopped``.
-    ``told_changes``, valid only with ``interrupted``, is the ``Interrupted.worded_changes`` the
+    ``told_changes``, valid only with ``interrupted``, is the hold's ``worded_changes`` the
     runner's decision was told; absent, the app does not check it."""
 
     place: PlaceRef
@@ -188,8 +188,8 @@ class SpeakRefused(StrictModel):
 
 class StopSpeakingArguments(StrictModel):
     """The arguments of ``stop_speaking``: the place whose sentence and queue of the member are
-    cut, and optionally ``interrupted``, the hold (``PlaceWindow.interrupted``) the stop ends; one
-    that does not stand is refused. ``told_changes`` is the ``Interrupted.worded_changes`` the
+    cut, and optionally ``interrupted``, the hold (the window's ``interrupted``) the stop ends; one
+    that does not stand is refused. ``told_changes`` is the hold's ``worded_changes`` the
     runner's decision was told; absent, the app does not check it."""
 
     place: PlaceRef
@@ -236,10 +236,10 @@ class StopSpeakingRefused(StrictModel):
 
 
 class ContinueSpeakingArguments(StrictModel):
-    """The arguments of ``continue_speaking``: the place and the hold (``PlaceWindow.interrupted``)
+    """The arguments of ``continue_speaking``: the place and the hold (the window's ``interrupted``)
     whose held sentence goes on. With ``finish``, only the held sentence's rest plays and the queue
     is dropped, each dropped ``speak`` answering ``stopped``; absent while false, the queue plays
-    too. ``told_changes`` is the ``Interrupted.worded_changes`` the runner's decision was told;
+    too. ``told_changes`` is the hold's ``worded_changes`` the runner's decision was told;
     absent, the app does not check it."""
 
     place: PlaceRef

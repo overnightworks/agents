@@ -338,8 +338,8 @@ class AcceptInvitationRefused(StrictModel):
 
 class DeclineInvitationReason(StrEnum):
     """Why the runner declines an invitation: ``busy`` when the runner is at its own limit of how
-    many places it is in at once; not ``AcceptInvitationRefusal.BUSY``, which is the app's full
-    place."""
+    many places it is in at once; not the app's full place, which the app
+    refuses as ``busy`` too."""
 
     BUSY = "busy"
 
