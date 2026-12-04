@@ -12,9 +12,9 @@ from typing import Final
 
 from pydantic import JsonValue
 
-from agents.mcp_server.asgi import AsgiApp
 from agents.mcp_server.person import PersonRequest, PersonTool, PersonToolHandler
 from agents.mcp_server.route_call import RouteTarget, call_route, placeholder_names
+from agents.mcp_wire import AsgiApp
 from agents.tools import (
     AGENT_TOOL_EXTENSION,
     SCHEMA_ANNOTATIONS,

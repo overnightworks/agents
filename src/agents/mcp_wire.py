@@ -1,4 +1,5 @@
-"""What an app's MCP endpoint keeps out of the SDK: its path, the revision, the strict reader.
+"""What an app's MCP endpoint keeps out of the SDK: its path, the revision, the strict reader and
+the ASGI types of its shell (``Scope``, ``Message``, ``Receive``, ``Send``, ``AsgiApp``).
 
 The person front speaks revision ``2026-07-28`` of the Model Context Protocol through the
 official SDK, which lives behind the ``mcp-server`` extra. This base module holds only what the
@@ -11,12 +12,19 @@ from __future__ import annotations
 
 import json
 import math
+from collections.abc import Awaitable, Callable, MutableMapping
 from typing import Any, Final
 
 from pydantic import JsonValue
 
 from agents.errors import raise_without_chain
 from agents.turn import refuse_non_json_constant
+
+type Scope = MutableMapping[str, Any]
+type Message = MutableMapping[str, Any]
+type Receive = Callable[[], Awaitable[Message]]
+type Send = Callable[[Message], Awaitable[None]]
+type AsgiApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 JSON_MEDIA_TYPE: Final = "application/json"
 MCP_ENDPOINT_PATH: Final = "/mcp"
