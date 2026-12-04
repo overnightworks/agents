@@ -163,11 +163,11 @@ def refusal_in[Refused: BaseModel](refused: type[Refused], result: CallToolResul
 
 
 @dataclass(frozen=True)
-class Relayed[Told]:
+class Relayed[Reply]:
     """An answer the app sent to a call that carried a ``CallMeta``, and whether the person front
     compared the call's ``told_present`` with the people at its place before the app saw it."""
 
-    answer: Told
+    answer: Reply
     guarded: bool
 
 
@@ -176,9 +176,9 @@ def call_meta_in_request(call: JsonObject) -> RequestParamsMeta:
     return {CALL_META_KEY: call}
 
 
-def answer_to[Told](
-    result: CallToolResult, answer_of: Callable[[CallToolResult], Told], *, relayed: bool
-) -> Told | Relayed[Told] | RelayedCallRefusal:
+def answer_to[Reply](
+    result: CallToolResult, answer_of: Callable[[CallToolResult], Reply], *, relayed: bool
+) -> Reply | Relayed[Reply] | RelayedCallRefusal:
     """What the call answered: the answer ``answer_of`` reads, or, for a call sent with a meta, the
     front's refusal or the answer with whether the front compared the call.
 
