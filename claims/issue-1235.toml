@@ -1,8 +1,0 @@
-claim_id = "72b13444ea1347d8b9a2bcdaee220b2b"
-agent = "Claude 4e84f090-6dae-49a0-b50a-f70dc6175ed4"
-role = "builder"
-base = "9c1177a67047abcf9f8d7cc160bea1bb98ab5e29"
-branch = "claude/issue-1235-relayed-call-guard"
-scope = [".aco/ahead-of-caller.toml", "AGENTS.md", "docs/ARCHITECTURE.md", "docs/connector.md", "scripts/generate_member_tool_wire.py", "scripts/member-tool-wire.json", "scripts/member_tool_wire_diff.py", "src/agents/mcp_server/call_guard.py", "src/agents/mcp_server/person.py", "src/agents/mcp_server/route_call.py", "src/agents/mcp_wire.py", "src/agents/member.py", "src/agents/member_party.py", "tests/scripts/test_member_tool_wire_diff.py", "tests/support/mcp_person_support.py", "tests/support/member_wire.py", "tests/test_mcp_server_call_guard.py", "tests/test_mcp_server_route_call.py", "tests/test_member.py", "tests/test_member_party.py"]
-opened_commit = "0ce7d83ff20f7c0b7c8b85de23e111bc4efc6b3e"
-whole_reason = "The relayed call's contract, its refusals before the handler, the wire record that carries them and the rules that state them are one decision: split, an app could see a refusal the wire does not declare or a guard the standard does not state."
