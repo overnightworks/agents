@@ -219,7 +219,8 @@ class ResourceChanges:
     def dead(self) -> bool:
         """Whether the front is dead: the subscription failed for good, so that no change arrives
         any more, or the lapse service ended unexpectedly, so that no lapse turns an answer to no
-        any more."""
+        any more. A host fails its liveness probe while this is true, so that its platform restarts
+        the pod."""
         return self._dead
 
     @asynccontextmanager
