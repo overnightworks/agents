@@ -58,8 +58,8 @@ class Variant(StrEnum):
     EARLIER_ENTRY_LISTS_THE_JOINER = "earlier_entry_lists_the_joiner_hearing_35"
     JOIN_DROPS_THE_MEMBER_FROM_PRESENT = "join_drops_the_member_from_present_hearing_35"
     LEAVE_DROPS_THE_MEMBER_FROM_PRESENT = "leave_drops_the_member_from_present_hearing_35"
-    WINDOW_WITHOUT_PRESENT = "window_without_present_hearing_34"
-    ENTRY_WITHOUT_AUDIENCE_AND_PRESENT = "entry_without_audience_and_present_hearing_34"
+    WINDOW_WITHOUT_PRESENT = "window_without_present_hearing_35"
+    ENTRY_WITHOUT_AUDIENCE_AND_PRESENT = "entry_without_audience_and_present_hearing_34_35"
     SECOND_STAY_REPEATS_THE_GENERATION = "second_stay_repeats_the_generation_hearing_37"
     SIGNALS_THE_STANDING_FIRST = "signals_the_standing_first"
 
