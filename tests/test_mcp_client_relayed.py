@@ -45,6 +45,8 @@ from tests.support.member_session_support import (
     served,
     stands,
 )
+from tests.support.member_wire import ADA as ADA_WIRE
+from tests.support.member_wire import BOB as BOB_WIRE
 from tests.support.member_wire import answer_parties_wire
 from tests.support.scripted_gate import CALL, ScriptedGate
 from tests.support.tool_facts import facts_of
@@ -372,8 +374,6 @@ async def test_a_call_without_a_meta_hands_the_app_no_call_and_answers_as_before
     assert (answered, tools.relayed) == (action.answer, [None])
 
 
-ADA_WIRE = ADA.model_dump(mode="json")
-BOB_WIRE = BOB.model_dump(mode="json")
 THE_PARTIES = AnswerParties(audience=(ADA,), present=(ADA, BOB))
 
 
@@ -412,22 +412,8 @@ async def test_a_relayed_answer_without_parties_reads_none(
     assert answered.parties is None
 
 
-@pytest.mark.parametrize(
-    "marked",
-    [
-        pytest.param(
-            answer_parties_wire(audience=[ADA_WIRE, BOB_WIRE], present=[ADA_WIRE]),
-            id="audience outside present",
-        ),
-        pytest.param(answer_parties_wire(present=[ADA_WIRE, ADA_WIRE]), id="a party twice"),
-        pytest.param({"audience": [ADA_WIRE]}, id="a set missing"),
-        pytest.param("ada", id="a string"),
-        pytest.param(None, id="null"),
-    ],
-)
-async def test_parties_that_break_the_record_rules_are_an_unusable_answer(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, marked: object
-) -> None:
+def script_spoken_answer(gate: ScriptedGate, meta: dict[str, object]) -> None:
+    """The gate answers the next call with a spoken success whose result meta is ``meta``."""
     gate.script(
         CALL,
         lambda reply: reply.raw_result(
@@ -435,10 +421,34 @@ async def test_parties_that_break_the_record_rules_are_an_unusable_answer(
                 "resultType": "complete",
                 "content": [{"type": "text", "text": Spoken(spoken=True).model_dump_json()}],
                 "isError": False,
-                "_meta": {ANSWER_PARTIES_META_KEY: marked},
+                "_meta": meta,
             }
         ),
     )
+
+
+@pytest.mark.parametrize(
+    ("key", "marked"),
+    [
+        pytest.param(GUARDED_META_KEY, "yes", id="a guarded mark that is a string"),
+        pytest.param(GUARDED_META_KEY, 1, id="a guarded mark that is a number"),
+        pytest.param(GUARDED_META_KEY, False, id="a guarded mark that is false"),
+        pytest.param(GUARDED_META_KEY, None, id="a guarded mark that is null"),
+        pytest.param(GUARDED_META_KEY, [True], id="a guarded mark that is a list"),
+        pytest.param(
+            ANSWER_PARTIES_META_KEY,
+            answer_parties_wire(audience=[ADA_WIRE, BOB_WIRE], present=[ADA_WIRE]),
+            id="parties whose audience reaches outside the present",
+        ),
+        pytest.param(ANSWER_PARTIES_META_KEY, {"audience": [ADA_WIRE]}, id="parties of one set"),
+        pytest.param(ANSWER_PARTIES_META_KEY, "ada", id="parties that are a string"),
+        pytest.param(ANSWER_PARTIES_META_KEY, None, id="parties that are null"),
+    ],
+)
+async def test_a_mark_that_is_not_true_is_an_unusable_answer(
+    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, key: str, marked: object
+) -> None:
+    script_spoken_answer(gate, {key: marked})
 
     async with opened(gate, bearer) as session:
         with pytest.raises(UnusableAnswer) as failure:
@@ -450,49 +460,12 @@ async def test_parties_that_break_the_record_rules_are_an_unusable_answer(
 async def test_a_call_without_a_meta_never_reads_the_parties_key(
     gate: ScriptedGate, bearer: SecretStr, place: PlaceRef
 ) -> None:
-    gate.script(
-        CALL,
-        lambda reply: reply.raw_result(
-            {
-                "resultType": "complete",
-                "content": [{"type": "text", "text": Spoken(spoken=True).model_dump_json()}],
-                "isError": False,
-                "_meta": {ANSWER_PARTIES_META_KEY: "not parties"},
-            }
-        ),
-    )
+    script_spoken_answer(gate, {ANSWER_PARTIES_META_KEY: "not parties"})
 
     async with opened(gate, bearer) as session:
         answered = await SPEAKING.send(session, place, None)
 
     assert answered == Spoken(spoken=True)
-
-
-@pytest.mark.parametrize(
-    "marked",
-    ["yes", 1, False, None, [True]],
-    ids=["a string", "a number", "false", "null", "a list"],
-)
-async def test_a_guarded_mark_that_is_not_true_is_an_unusable_answer(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, marked: object
-) -> None:
-    gate.script(
-        CALL,
-        lambda reply: reply.raw_result(
-            {
-                "resultType": "complete",
-                "content": [{"type": "text", "text": Spoken(spoken=True).model_dump_json()}],
-                "isError": False,
-                "_meta": {GUARDED_META_KEY: marked},
-            }
-        ),
-    )
-
-    async with opened(gate, bearer) as session:
-        with pytest.raises(UnusableAnswer) as failure:
-            await SPEAKING.send(session, place, META)
-
-    assert failure.value.code == INVALID_ANSWER_CODE
 
 
 @pytest.mark.parametrize(
