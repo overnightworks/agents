@@ -14,6 +14,7 @@ from agents.member import (
     CONTINUE_SPEAKING_TOOL,
     DECLINE_INVITATION_TOOL,
     GESTURE_TOOL,
+    LARGEST_KEEP_DAYS,
     SET_FRAMING_TOOL,
     SET_TURN_STATE_TOOL,
     SPEAK_TOOL,
@@ -66,6 +67,12 @@ def front(person: Person) -> McpPersonFront:
     ("tool", "arguments", "failing"),
     [
         (ACCEPT_INVITATION_TOOL, accept_wire(epoch=-1), "epoch (greater_than_equal)"),
+        pytest.param(
+            ACCEPT_INVITATION_TOOL,
+            accept_wire(keep_days=LARGEST_KEEP_DAYS + 1),
+            "keep_days (less_than_equal)",
+            id="a keep period above what an app's store can hold is refused",
+        ),
         (DECLINE_INVITATION_TOOL, decline_wire(reason="later"), "reason (enum)"),
         (SPEAK_TOOL, speak_wire(text=5), "text (string_type)"),
         (STOP_SPEAKING_TOOL, {}, "place (missing)"),
@@ -113,6 +120,11 @@ def test_a_member_tool_call_that_does_not_fit_its_record_is_a_tool_error_and_nev
         (
             ACCEPT_INVITATION_TOOL,
             accept_wire(looks=[{"kind": "figure"} | _FIGURE | {"room": _FIGURE}]),
+        ),
+        pytest.param(
+            ACCEPT_INVITATION_TOOL,
+            accept_wire(keep_days=LARGEST_KEEP_DAYS),
+            id="the largest keep period an app's store can hold is accepted",
         ),
         (DECLINE_INVITATION_TOOL, decline_wire()),
         (SPEAK_TOOL, speak_wire(mood="happy")),

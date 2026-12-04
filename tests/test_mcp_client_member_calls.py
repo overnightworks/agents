@@ -571,6 +571,7 @@ THAT_PREDATE_THE_ARGUMENTS = {
 async def test_undeclared_optional_arguments_are_left_out_and_each_is_reported_once_per_session(
     gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
 ) -> None:
+    """CALLING-69."""
     left_out: list[ArgumentLeftOut] = []
     accept = accepting(place, figure=a_figure(), voices=("amy",), keep_days=14)
 
@@ -600,6 +601,7 @@ async def test_undeclared_optional_arguments_are_left_out_and_each_is_reported_o
 async def test_optional_arguments_an_app_declares_are_sent_and_reported_as_none(
     gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
 ) -> None:
+    """CALLING-69."""
     left_out: list[ArgumentLeftOut] = []
     figure = a_figure()
 
