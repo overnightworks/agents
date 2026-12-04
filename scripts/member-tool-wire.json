@@ -858,7 +858,7 @@
     "accept_invitation": {
       "arguments": {
         "additionalProperties": false,
-        "description": "The arguments of ``accept_invitation``: the place and the invitation's id and epoch, and\noptionally the agent's ``looks``, first choice first, its ``figure`` and its ``voices``, the\nnames of the voices it would speak with, first choice first; an absent one means the app's own\ndefault. The app shows the first look it can; ``figure`` is read only while ``looks`` is\nabsent. The app passes the ``voices`` unchanged and in order to its speech service, which\npicks the voice. ``keep_days`` is how many days the agent's runner keeps what it remembers of\nits stay, at most 2147483647 days, the largest keep period an app's store can hold; the\napp shows it at the place, and an absent one says the runner names none.",
+        "description": "The arguments of ``accept_invitation``: the place and the invitation's id and epoch, and\noptionally the agent's ``looks``, first choice first, its ``figure`` and its ``voices``, the\nnames of the voices it would speak with, first choice first; an absent one means the app's own\ndefault. The app shows the first look it can; ``figure`` is read only while ``looks`` is\nabsent. The app passes the ``voices`` unchanged and in order to its speech service, which\npicks the voice. ``keep_days`` is how many days the agent's runner keeps what it remembers of\nits stay, at most the largest keep period an app's store can hold; the\napp shows it at the place, and an absent one says the runner names none.",
         "properties": {
           "epoch": {
             "minimum": 0,
