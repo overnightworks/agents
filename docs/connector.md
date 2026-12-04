@@ -1361,7 +1361,7 @@ rules below are the library's; each app rule lands with the app's own scenario.
   `AnswerParties(audience, present)` with `tell_answer_parties(scope, ...)`. The front answers it in
   the result's `_meta` under `ANSWER_PARTIES_META_KEY`, whatever the result.
   Proved by `test_a_relayed_call_answers_the_parties_its_handler_told_keep_18`,
-  `test_an_answer_that_shows_no_person_tells_empty_sets_keep_18` and
+  `test_a_handler_that_told_parties_and_raised_answers_none_keep_18` and
   `test_a_marked_route_tells_its_answers_parties_through_the_relayed_call_keep_18`.
 
 - KEEP-19: (L) A call without a meta, a tool that takes none (KEEP-11) and an outside request to the
