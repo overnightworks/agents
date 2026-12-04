@@ -83,8 +83,8 @@ the **owner** is the person an agent works for; the **inviter** is the person wh
   agent is there, so people know it before they speak. An accept without one says the runner names
   none; the app invents none.
 
-- CALLING-69: (L) An accept may carry `keep_days`, how many days (1 to `LARGEST_KEEP_DAYS`,
-  2147483647, what an app's store holds) the runner keeps what the agent remembers. Only an app
+- CALLING-69: (L) An accept may carry `keep_days`, how many days (1 to `LARGEST_KEEP_DAYS`) the
+  runner keeps what the agent remembers. Only an app
   whose `accept_invitation` declares it gets it. Proved by
   `test_accept_invitation_arguments_carry_the_keep_period_in_days_only_when_given` and
   `test_accept_invitation_arguments_bound_the_keep_period_at_the_largest_keep_days`,
