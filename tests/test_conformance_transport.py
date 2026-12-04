@@ -46,7 +46,7 @@ async def test_a_streamed_body_arrives_in_the_order_and_bounds_the_app_wrote_it(
 
 
 @pytest.mark.anyio
-async def test_a_client_that_closes_the_response_disconnects_the_app() -> None:
+async def test_a_closed_response_disconnects_the_app_and_drops_its_late_writes() -> None:
     disconnected: list[Message] = []
 
     async def app(_scope: Scope, receive: Receive, send: Send) -> None:
@@ -54,6 +54,7 @@ async def test_a_client_that_closes_the_response_disconnects_the_app() -> None:
         await send({"type": "http.response.body", "body": b"open", "more_body": True})
         await receive()
         disconnected.append(await receive())
+        await send({"type": "http.response.body", "body": b"late", "more_body": True})
 
     with anyio.fail_after(BOUND_SECONDS):
         async with anyio.create_task_group() as tasks:

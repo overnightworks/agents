@@ -33,7 +33,6 @@ from agents.member import (
 )
 from agents.tools import JsonObject, Principal, ToolKind, ToolOutcome
 from tests.support.mcp_server_support import (
-    ISSUER,
     MemberApp,
     a_member,
     a_standing,
@@ -57,6 +56,10 @@ class Variant(StrEnum):
     LEAVE_DOES_NOT_WAKE = "leave_does_not_wake_hearing_36"
     LEAVE_KEEPS_PRESENT = "leave_keeps_present_hearing_35"
     EARLIER_ENTRY_LISTS_THE_JOINER = "earlier_entry_lists_the_joiner_hearing_35"
+    JOIN_DROPS_THE_MEMBER_FROM_PRESENT = "join_drops_the_member_from_present_hearing_35"
+    LEAVE_DROPS_THE_MEMBER_FROM_PRESENT = "leave_drops_the_member_from_present_hearing_35"
+    WINDOW_WITHOUT_PRESENT = "window_without_present_hearing_34"
+    ENTRY_WITHOUT_AUDIENCE_AND_PRESENT = "entry_without_audience_and_present_hearing_34"
     SECOND_STAY_REPEATS_THE_GENERATION = "second_stay_repeats_the_generation_hearing_37"
     SIGNALS_THE_STANDING_FIRST = "signals_the_standing_first"
 
@@ -78,6 +81,7 @@ class ExampleHost:
         self._place = PlaceRef(kind=KIND, id="place-1")
         self._standing: StandingState | None = None
         self._seated: list[Party] = []
+        self._member_present = True
         self._entries: list[PlaceEntry] = []
         self._generation = ""
 
@@ -123,6 +127,7 @@ class ExampleHost:
 
     def seat_person(self, place: PlaceRef) -> Party:
         joiner = self._a_person()
+        self._member_present = Variant.JOIN_DROPS_THE_MEMBER_FROM_PRESENT not in self._variants
         if Variant.JOIN_LEAVES_PRESENT_UNCHANGED not in self._variants:
             self._seated.append(joiner)
         if Variant.EARLIER_ENTRY_LISTS_THE_JOINER in self._variants:
@@ -135,6 +140,8 @@ class ExampleHost:
     def unseat_person(self, place: PlaceRef, party: Party) -> None:
         if Variant.LEAVE_KEEPS_PRESENT not in self._variants:
             self._seated = [seated for seated in self._seated if seated != party]
+        if Variant.LEAVE_DROPS_THE_MEMBER_FROM_PRESENT in self._variants:
+            self._member_present = False
         self._show()
         if Variant.LEAVE_DOES_NOT_WAKE not in self._variants:
             self.portal.call(self._signal, window_uri(place.id))
@@ -166,6 +173,7 @@ class ExampleHost:
 
     async def _marked(self, _request: PersonRequest, _arguments: JsonObject) -> ToolOutcome:
         parties = self._present()
+        stamped = Variant.ENTRY_WITHOUT_AUDIENCE_AND_PRESENT not in self._variants
         self._entries.append(
             PlaceEntry(
                 seq=len(self._entries) + 1,
@@ -174,8 +182,8 @@ class ExampleHost:
                 text="marked",
                 own=True,
                 by=self._agent_party(),
-                audience=parties,
-                present=parties,
+                audience=parties if stamped else None,
+                present=parties if stamped else None,
             )
         )
         self._show()
@@ -197,20 +205,22 @@ class ExampleHost:
                 generation=self._generation,
                 starts_at=1,
                 entries=tuple(self._entries),
-                present=self._present(),
+                present=None
+                if Variant.WINDOW_WITHOUT_PRESENT in self._variants
+                else self._present(),
             )
         self._resources.readable[self.agent] = shown
 
     def _present(self) -> tuple[Party, ...]:
-        return (*self._seated, self._agent_party())
+        member = (self._agent_party(),) if self._member_present else ()
+        return (*self._seated, *member)
 
     def _agent_party(self) -> Party:
         return Party(principal=self.agent, kind=PartyKind.AGENT)
 
     def _a_person(self) -> Party:
         self._people += 1
-        person = Principal(iss=ISSUER, sub=f"person-{self._people}")
-        return Party(principal=person, kind=PartyKind.PERSON)
+        return Party(principal=a_member(f"person-{self._people}"), kind=PartyKind.PERSON)
 
     @staticmethod
     def _listing(entry: PlaceEntry, joiner: Party) -> PlaceEntry:

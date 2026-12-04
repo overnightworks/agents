@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import math
 from collections.abc import AsyncIterator
+from contextlib import suppress
 
 import anyio
 import httpx2
-from anyio.abc import ObjectReceiveStream, TaskGroup
+from anyio.abc import TaskGroup
+from anyio.streams.memory import MemoryObjectReceiveStream
 
 from agents.mcp_wire import AsgiApp, Message, Scope
 
@@ -17,7 +19,9 @@ _CLIENT_ADDRESS = ("127.0.0.1", 123)
 class _Body(httpx2.AsyncByteStream):
     """The app's body chunks, each as the app's ``send`` wrote it, until the app completes."""
 
-    def __init__(self, messages: ObjectReceiveStream[Message], disconnected: anyio.Event) -> None:
+    def __init__(
+        self, messages: MemoryObjectReceiveStream[Message], disconnected: anyio.Event
+    ) -> None:
         self._messages = messages
         self._disconnected = disconnected
 
@@ -27,6 +31,7 @@ class _Body(httpx2.AsyncByteStream):
 
     async def aclose(self) -> None:
         self._disconnected.set()
+        self._messages.close()
 
 
 class InProcessTransport(httpx2.AsyncBaseTransport):
@@ -59,9 +64,10 @@ class InProcessTransport(httpx2.AsyncBaseTransport):
             return {"type": "http.disconnect"}
 
         async def send(message: Message) -> None:
-            sender.send_nowait(message)
-            if message["type"] == "http.response.body" and not message.get("more_body", False):
-                sender.close()
+            with suppress(anyio.BrokenResourceError):
+                sender.send_nowait(message)
+                if message["type"] == "http.response.body" and not message.get("more_body", False):
+                    sender.close()
 
         async def serve() -> None:
             try:
