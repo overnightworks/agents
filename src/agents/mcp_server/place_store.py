@@ -11,7 +11,6 @@ in ``agents.mcp_server.redis_place_store``; a host's tests give ``ResourceChange
 
 from __future__ import annotations
 
-import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
@@ -41,13 +40,10 @@ def failure_type(failure: Exception) -> str:
 
 
 @asynccontextmanager
-async def store_step(
-    event: str, logger: logging.Logger, **fields: int | str
-) -> AsyncGenerator[StepTimer, None]:
+async def store_step(timer: StepTimer, **fields: int | str) -> AsyncGenerator[StepTimer, None]:
     """One timed call of the place store: the timer's line, and on a failure the line also carries
     ``cause_type``, the name ``failure_type`` gives, since the timer's ``error_type`` is the class
     of the ``PlaceStoreError`` itself."""
-    timer = StepTimer(event, logger)
     timer.add(**fields)
     async with timer as step:
         try:

@@ -30,6 +30,7 @@ from typing import Any, Final
 from uuid import uuid4
 
 import anyio
+from logline import StepTimer
 from mcp.server.context import ServerRequestContext
 from mcp.shared.subscriptions import (
     SUBSCRIPTION_ID_META_KEY,
@@ -190,7 +191,7 @@ class ResourceChanges:
         Runs on the front's event loop or through ``anyio.from_thread.run``, and only after the
         change is visible to the read.
         """
-        async with store_step("place_publish.ended", _LOG, signal_kind="resource"):
+        async with store_step(StepTimer("place_publish.ended", _LOG), signal_kind="resource"):
             await self._store.publish(ResourceChange(recipient, uri, self._origin))
 
     async def tools_changed(self, recipient: Principal) -> None:
@@ -211,7 +212,7 @@ class ResourceChanges:
         A runner that keeps its list lists tools again when a notice arrives during a turn and after
         a call answers ``the tool is not offered now``.
         """
-        async with store_step("place_publish.ended", _LOG, signal_kind="tools"):
+        async with store_step(StepTimer("place_publish.ended", _LOG), signal_kind="tools"):
             await self._store.publish(ToolsChange(recipient, self._origin))
 
     @property
@@ -320,13 +321,13 @@ class ResourceChanges:
         only the tool list counts for no URI. A stream lapses ``LISTEN_ALLOWANCE_SECONDS`` after it
         ends, at the next lapse round. Raises ``PlaceStoreError`` when the store fails.
         """
-        async with store_step("listening_lookup.ended", _LOG):
+        async with store_step(StepTimer("listening_lookup.ended", _LOG)):
             return await self._store.listens_to(principal, uri)
 
     async def listeners(self, uri: str) -> frozenset[Principal]:
         """The principals for whom ``listens_to`` answers yes for the URI. Raises
         ``PlaceStoreError`` when the store fails."""
-        async with store_step("listeners_lookup.ended", _LOG) as step:
+        async with store_step(StepTimer("listeners_lookup.ended", _LOG)) as step:
             principals = await self._store.listeners(uri)
             step.add(principal_count=len(principals))
             return principals
@@ -365,7 +366,7 @@ class ResourceChanges:
         if honored:
             stream.recorded = True
             async with store_step(
-                "listen_acknowledgement.ended", _LOG, uri_count=len(honored)
+                StepTimer("listen_acknowledgement.ended", _LOG), uri_count=len(honored)
             ) as step:
                 step.handled()
                 turned = await self._store.acknowledged(
@@ -388,7 +389,7 @@ class ResourceChanges:
 
     async def _end_in_store(self, stream: _ListenStream) -> None:
         with suppress(PlaceStoreError, TimeoutError):  # the failed line is the record
-            async with store_step("listen_end.ended", _LOG) as step:
+            async with store_step(StepTimer("listen_end.ended", _LOG)) as step:
                 step.handled()
                 await asyncio.wait_for(
                     self._store.ended(stream.identity, _HOLDS_ENDED), _END_CAP_SECONDS
