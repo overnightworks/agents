@@ -11,7 +11,7 @@ from logline.trace import current_trace_id
 from pydantic import BaseModel, ValidationError
 
 from agents.figure_vocabulary import FigureFraming, FigureGesture
-from agents.member import Interrupted, PlaceWindow, hold_place
+from agents.member import Interrupted, PlaceWindow
 
 
 @dataclass(frozen=True)
@@ -139,7 +139,7 @@ def interrupted_wire(**fields: Any) -> dict[str, Any]:
 
 
 def a_hold(**fields: Any) -> Interrupted:
-    return Interrupted(**({"id": "h-1", "place": hold_place(None, None)} | fields))
+    return Interrupted.model_validate(interrupted_wire(**fields))
 
 
 def stop_wire(**fields: Any) -> dict[str, Any]:
