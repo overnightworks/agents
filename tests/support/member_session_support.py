@@ -216,9 +216,11 @@ def logged_outside_the_wire_trace(caplog: pytest.LogCaptureFixture) -> str:
     )
 
 
-def a_bearer_let_in(gate: ScriptedGate) -> SecretStr:
+def a_bearer_let_in(
+    gate: ScriptedGate, subject: str = SUBJECT, *, agent_account: bool = False
+) -> SecretStr:
     token = SecretStr(secrets.token_urlsafe(24))
-    gate.let_in(token.get_secret_value(), SUBJECT)
+    gate.let_in(token.get_secret_value(), subject, agent_account=agent_account)
     return token
 
 

@@ -55,7 +55,6 @@ pytestmark = pytest.mark.anyio
 
 anyio_backend = member_session_support.anyio_backend
 app = member_session_support.app
-bearer = member_session_support.bearer
 place = member_session_support.place
 
 KEEP_NOTE = "keep_note"
@@ -136,10 +135,15 @@ def tools(agent_account: bool, request: pytest.FixtureRequest) -> MemberTools:
 
 @pytest.fixture
 async def gate(
-    app: MemberApp, tools: MemberTools, agent_account: bool, caplog: pytest.LogCaptureFixture
+    app: MemberApp, tools: MemberTools, caplog: pytest.LogCaptureFixture
 ) -> AsyncIterator[ScriptedGate]:
-    async with served(app, caplog, tools=tools.served(), agent_account=agent_account) as gate:
+    async with served(app, caplog, tools=tools.served()) as gate:
         yield gate
+
+
+@pytest.fixture
+def bearer(gate: ScriptedGate, agent_account: bool) -> SecretStr:
+    return member_session_support.a_bearer_let_in(gate, agent_account=agent_account)
 
 
 @pytest.mark.parametrize("action", EVERY_CALL)
