@@ -3,17 +3,19 @@ host's member tests serve without a place port."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+import anyio
 import pytest
+from anyio.from_thread import start_blocking_portal
 from pydantic import SecretStr
 
-from agents.conformance import PortalSession, open_portal_session
-from agents.mcp_client import ToolsWake
+from agents.conformance import PortalSession, PortalWakes, open_portal_session
+from agents.mcp_client import ResourceWake, ToolsWake
 from agents.mcp_server import McpPersonFront, ResourceChanges
-from agents.member import STANDING_URI
+from agents.member import STANDING_URI, PlaceRef, place_window_uri
 from agents.skills import SkillFile
 from agents.tools import Principal
 from tests.support import member_session_support
@@ -107,3 +109,20 @@ def test_the_portal_session_fails_when_no_wake_comes_within_its_bound(
         pytest.raises(AssertionError, match="was not woken"),
     ):
         wakes.next_wake()
+
+
+def test_the_portal_session_bounds_the_whole_wait_for_the_window_wake() -> None:
+    place = PlaceRef(kind="room", id="r-1")
+    other_wake_count = 6
+
+    async def other_wakes_before_the_window() -> AsyncIterator[ResourceWake]:
+        for _ in range(other_wake_count):
+            await anyio.sleep(0.15)
+            yield ResourceWake(STANDING_URI)
+        yield ResourceWake(place_window_uri(place))
+
+    with start_blocking_portal() as portal:
+        wakes = PortalWakes(portal, other_wakes_before_the_window(), within_seconds=0.3)
+
+        with pytest.raises(AssertionError, match="was not woken for the window"):
+            wakes.of_window(place)

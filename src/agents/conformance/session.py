@@ -52,7 +52,8 @@ async def _opened(
 
 @dataclass(frozen=True)
 class PortalWakes:
-    """The wakes of an open listen, each awaited for at most ``within_seconds``."""
+    """The wakes of an open listen: ``next_wake`` awaits one for at most ``within_seconds``, and
+    ``of_window`` awaits the window's within that bound in all."""
 
     portal: BlockingPortal
     stream: AsyncIterator[MemberWake]
@@ -83,8 +84,9 @@ class PortalWakes:
             return await anext(self.stream)
 
     async def _window_wake(self, uri: str) -> None:
-        while await self._next_wake() != ResourceWake(uri):
-            pass
+        with anyio.fail_after(self.within_seconds):
+            while await anext(self.stream) != ResourceWake(uri):
+                pass
 
 
 @dataclass(frozen=True)
