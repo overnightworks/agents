@@ -1357,10 +1357,9 @@ rules below are the library's; each app rule lands with the app's own scenario.
   window or its facts name no `place_kind`.
   Proved by `test_a_tool_at_a_place_that_could_never_be_guarded_is_refused_at_construction_keep_17`.
 
-- KEEP-18: (L) A handler or marked route of a relayed call that passed tells
-  `AnswerParties(audience, present)` with `tell_answer_parties(scope, ...)`. The front answers it in
-  the result's `_meta` under `ANSWER_PARTIES_META_KEY`, whatever the result the handler returned.
-  An answer the front writes in place of a handler that raised carries none.
+- KEEP-18: (L) A handler or marked route of a passed relayed call tells `AnswerParties` with
+  `tell_answer_parties`; the front answers them in the result's `_meta` under
+  `ANSWER_PARTIES_META_KEY`, whatever the result, none after a handler raised.
   Proved by `test_a_relayed_call_answers_the_parties_its_handler_told_keep_18`,
   `test_a_handler_that_told_parties_and_raised_answers_none_keep_18` and
   `test_a_marked_route_tells_its_answers_parties_through_the_relayed_call_keep_18`.
