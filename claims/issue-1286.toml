@@ -1,7 +1,0 @@
-claim_id = "4009f828f0574a5bbff22f9c222b18ae"
-agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
-role = "builder"
-base = "f3fea34b655b5debc183a1aa945dabb6340629ae"
-branch = "claude/issue-1286-skill-load-on-request"
-scope = ["docs/connector.md", "src/agents/skills.py", "tests/test_skills.py"]
-opened_commit = "0fb57c676ad5ffe5abf85f737ec4bbe0354d7f1e"
