@@ -39,7 +39,7 @@ class Wakes:
     """The wakes of an open listen."""
 
     portal: BlockingPortal
-    wakes: AsyncIterator[MemberWake]
+    stream: AsyncIterator[MemberWake]
     within_seconds: float
 
     def of_window(self, place: PlaceRef) -> None:
@@ -54,8 +54,9 @@ class Wakes:
 
     async def _window_wake(self, uri: str) -> None:
         with anyio.fail_after(self.within_seconds):
-            while await anext(self.wakes) != ResourceWake(uri):
-                pass
+            wake = await anext(self.stream)
+            while wake != ResourceWake(uri):
+                wake = await anext(self.stream)
 
 
 @dataclass(frozen=True)
