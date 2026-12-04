@@ -3,6 +3,6 @@ agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
 role = "builder"
 base = "6812c8167687c92af48b1449dd285649f211020f"
 branch = "claude/issue-1291-suite-part-1b"
-scope = [".aco/ahead-of-caller.toml", "docs/connector.md", "docs/hearing.md", "src/agents/conformance/__init__.py", "src/agents/conformance/host.py", "src/agents/conformance/place.py", "src/agents/conformance/session.py", "tests/support/example_host.py", "tests/support/member_session_support.py", "tests/support/scripted_gate.py", "tests/test_conformance_place.py", "tests/test_conformance_session.py", "tests/test_mcp_client_relayed.py"]
+scope = [".aco/ahead-of-caller.toml", "docs/connector.md", "docs/hearing.md", "src/agents/conformance/__init__.py", "src/agents/conformance/host.py", "src/agents/conformance/place.py", "src/agents/conformance/session.py", "tests/support/example_host.py", "tests/support/mcp_server_support.py", "tests/support/member_session_support.py", "tests/support/scripted_gate.py", "tests/test_conformance_place.py", "tests/test_conformance_session.py", "tests/test_mcp_client_member_calls.py", "tests/test_mcp_client_member_tools_notice.py", "tests/test_mcp_client_relayed.py", "tests/test_mcp_client_tools.py", "tests/test_mcp_server_call_guard.py", "tests/test_mcp_server_resources.py"]
 opened_commit = "42e533751fe4bb3dc6575e5845677938b65184cf"
 whole_reason = "Part 1b is one suite slice: the port, the session and four scenarios with their rules, about 265 production lines in four files, read in one sitting."
