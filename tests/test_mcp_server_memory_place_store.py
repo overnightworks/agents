@@ -494,6 +494,7 @@ def test_a_renewal_after_a_lapse_hands_the_lapsed_generation_over(
 ) -> None:
     async def scenario() -> tuple[LeaseRenewal, LeaseRenewal, list[object]]:
         async with serving_lapses(leased) as handled:
+            await settled()
             first = await leased.renew(_ALICE, a_member_facts())
             clock.now += LEASE_SECONDS
             second = await leased.renew(_ALICE, a_member_facts())

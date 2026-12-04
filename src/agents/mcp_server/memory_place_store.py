@@ -275,6 +275,7 @@ class InMemoryPlaceStore:
             if lease.due <= self._now():
                 del self._leases[principal]
                 self._lapses.append(_Lapse(principal, lease.generation, lease.due))
+                self._lapse_wake.set()
 
     def _take_due_lapse(self) -> _Lapse | None:
         for lapse in self._lapses:
