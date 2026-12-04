@@ -196,9 +196,9 @@ def answer_to[Reply](
 
 
 def _guarded(result: CallToolResult) -> bool:
-    marked = (result.meta or {}).get(GUARDED_META_KEY)
-    if marked is None:
+    meta = result.meta or {}
+    if GUARDED_META_KEY not in meta:
         return False
-    if marked is not True:
+    if meta[GUARDED_META_KEY] is not True:
         raise UnusableAnswer(INVALID_ANSWER_CODE)
     return True

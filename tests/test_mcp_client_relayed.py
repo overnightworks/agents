@@ -370,7 +370,11 @@ async def test_a_call_without_a_meta_hands_the_app_no_call_and_answers_as_before
     assert (answered, tools.relayed) == (action.answer, [None])
 
 
-@pytest.mark.parametrize("marked", ["yes", 1, False], ids=["a string", "a number", "false"])
+@pytest.mark.parametrize(
+    "marked",
+    ["yes", 1, False, None, [True]],
+    ids=["a string", "a number", "false", "null", "a list"],
+)
 async def test_a_guarded_mark_that_is_not_true_is_an_unusable_answer(
     gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, marked: object
 ) -> None:
