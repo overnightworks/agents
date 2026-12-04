@@ -129,9 +129,10 @@ async def call_tool_error(
     call_meta: dict[str, Any] | None = None,
 ) -> MCPError:
     """The JSON-RPC error the front answers the call with."""
+    meta = _request_meta(call_meta)
     async with sdk_client(front) as client:
         with pytest.raises(MCPError) as answered:
-            await client.call_tool(name, arguments or {}, meta=_request_meta(call_meta))
+            await client.call_tool(name, arguments or {}, meta=meta)
     return answered.value
 
 
