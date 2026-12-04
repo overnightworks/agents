@@ -1,0 +1,8 @@
+claim_id = "267d1ef63ac74cebbd2f922b0c60dcac"
+agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
+role = "builder"
+base = "ae014b92d2f52a44969c6fb8b860fd7dc92b10b6"
+branch = "claude/issue-1279-shared-suite-part-1-the-in-process-membe"
+scope = [".aco/ahead-of-caller.toml", ".importlinter", "AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "docs/connector.md", "docs/hearing.md", "pyproject.toml", "src/agents/conformance/__init__.py", "src/agents/conformance/host.py", "src/agents/conformance/place.py", "src/agents/conformance/session.py", "src/agents/conformance/transport.py", "src/agents/mcp_server/asgi.py", "src/agents/mcp_server/person.py", "src/agents/mcp_server/route_call.py", "src/agents/mcp_server/routes.py", "src/agents/mcp_wire.py", "tests/support/example_host.py", "tests/test_conformance_place.py", "tests/test_conformance_transport.py", "tests/test_mcp_server_route_call.py", "uv.lock"]
+opened_commit = "2bcd104aa33c10dcf6748de2f81870b15d7248d8"
+whole_reason = "One host port, the transport and session that reach the host, and the scenarios that need them, with the example host that proves them; a smaller cut would ship a port or a transport that no scenario calls."
