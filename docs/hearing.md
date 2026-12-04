@@ -25,6 +25,8 @@ app proves it.
 
 ## Who may hear
 
+Ruled by the operator.
+
 - HEARING-1: (A) Only the app's own rule decides who may hear whom, and the app records every
   decision with `allow(place, speaker, member, sense, allowed)`. A person's speech is entered only
   while that person allows it under the app's own rule, so the app records `allowed` true for a
@@ -43,6 +45,8 @@ app proves it.
   `test_nobody_hears_before_an_allow_is_recorded`.
 
 ## What is heard
+
+Ruled by the operator.
 
 - HEARING-4: (L) The rule of the moment: a member hears an utterance only if its entry exists
   when `heard` runs and its switch-on time is no later than `Utterance.began_at`. `allow` with
@@ -75,6 +79,8 @@ app proves it.
 
 ## Where hearing ends
 
+Ruled by the operator.
+
 - HEARING-7: (L+A) A member's end (`member_ended`), a speaker's end (`speaker_ended`) and a
   place's end (`place_ended`) each end hearing at once, for an utterance that finishes after it
   included. After a rejoin, only an utterance that began after the new `allow` is heard. The app
@@ -104,11 +110,15 @@ app proves it.
 
 ## Where the line goes
 
+Ruled by the operator.
+
 - HEARING-11: (A) The library returns lines and owns no window. The app gives each line its
   `seq`, appends it to the window of each member in `Heard.members`, and signals the change with
   `ResourceChanges.changed` once the append is visible to a read.
 
 ## The record's life
+
+Ruled by the operator.
 
 - HEARING-12: (A) The record lives in one process. The app calls it on the front's event loop
   or through `anyio.from_thread.run_sync`; a call from another thread is not safe.
@@ -119,6 +129,8 @@ app proves it.
   `test_the_record_keeps_neither_an_utterance_nor_its_line_once_the_caller_lets_go`.
 
 ## An agent's sentences
+
+Ruled by the operator.
 
 - HEARING-14: (L+A) An agent's sentences at a place take their turns in the order the app enters
   them: `agents.floor` starts the sentences in that order. A voiced sentence is entered once its first
@@ -194,6 +206,8 @@ app proves it.
   does not speak is refused at once with `language_unavailable`, as `too_long` is.
 
 ## Being talked over
+
+Ruled by the operator.
 
 - HEARING-21: (L+A) The talked-over record follows HEARING-38 to HEARING-68.
 
@@ -315,6 +329,8 @@ app proves it.
   or one the voice does not support) reaches the agent as `style_unavailable`, with no second code.
 
 ## Holding and going on
+
+Ruled by the operator.
 
 - HEARING-30: (L+A) A member's state and its hold follow HEARING-69 to HEARING-139 and HEARING-141 to
   HEARING-145.
@@ -675,6 +691,8 @@ app proves it.
 
 ## When the voice fails
 
+Ruled by the operator.
+
 - HEARING-24: (A) The app sets the window's `voice_state` for the member at that place:
   `unavailable` while the app's own voice has failed there, so that a `speak` would not be voiced for
   that reason, and `available` while it works; it signals each change per HEARING-11, and a runner
@@ -699,6 +717,8 @@ app proves it.
   while the voice stays `unavailable`; the next turn to `unavailable` after `available` logs again.
 
 ## Who was there
+
+Ruled by the operator.
 
 An app that gives the member the party fields of its records
 ([connector.md](connector.md#the-party-fields)) states them by these rules; a member that is no
@@ -733,6 +753,8 @@ scenarios cite the rules they prove.
 
 ## What an app supplies
 
+Ruled by the operator.
+
 - HEARING-18: (A) The library owns no sound, no camera, no speech client, no token, no switch and no mark. An
   app supplies:
 
@@ -757,6 +779,8 @@ scenarios cite the rules they prove.
   - its privacy text, which states what is heard and seen and its legal basis.
 
 ## Owners
+
+Ruled by the operator.
 
 - HEARING-19: (L+A) Every app the standard covers follows these rules, so that who may hear or
   see whom works the same in each. This file owns the rules; the shared design kit holds the
