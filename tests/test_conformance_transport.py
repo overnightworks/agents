@@ -59,6 +59,7 @@ async def test_a_closed_response_disconnects_the_app_and_drops_its_late_writes()
         disconnected.append(await receive())
         await send({"type": "http.response.body", "body": b"late", "more_body": True})
 
+    gc.collect()
     with warnings.catch_warnings(record=True) as leaks:
         warnings.simplefilter("always", ResourceWarning)
         with anyio.fail_after(BOUND_SECONDS):
