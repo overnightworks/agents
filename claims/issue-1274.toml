@@ -1,0 +1,8 @@
+claim_id = "8cf39318d92d47b3aa98d2f87b908cd9"
+agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
+role = "builder"
+base = "4a16b75ad37c0051b6afeedaeb050e8db2cfaed8"
+branch = "claude/issue-1274-answer-parties"
+scope = [".aco/ahead-of-caller.toml", "AGENTS.md", "docs/ARCHITECTURE.md", "docs/connector.md", "scripts/generate_member_tool_wire.py", "scripts/member-tool-wire.json", "src/agents/mcp_client/member_session.py", "src/agents/mcp_client/results.py", "src/agents/mcp_server/__init__.py", "src/agents/mcp_server/person.py", "src/agents/mcp_server/route_call.py", "src/agents/mcp_wire.py", "src/agents/member.py", "src/agents/member_party.py", "tests/scripts/test_generate_member_tool_wire.py", "tests/support/member_session_support.py", "tests/support/member_wire.py", "tests/test_mcp_client_relayed.py", "tests/test_mcp_server_answer_parties.py", "tests/test_mcp_server_route_call.py", "tests/test_member_party.py"]
+opened_commit = "370473c9943302e0caac04df0f1538d3bcf14fe5"
+whole_reason = "One back channel of the relayed call: the record, the scope cell the front reads, the client's reading, the generated wire and the docs that state it; splitting would ship a writer without a reader or a wire record without a writer."
