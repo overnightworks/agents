@@ -5,8 +5,7 @@ run on a real Redis in ``tests/e2e``."""
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
-from contextlib import asynccontextmanager
+from collections.abc import Awaitable, Callable, Mapping
 
 import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
@@ -25,6 +24,7 @@ from tests.support import redis_listen_support
 from tests.support.faulty_redis import FakeEvalshaStopsAfter
 from tests.support.log_lines import LogLines, log_lines
 from tests.support.mcp_server_support import a_member, a_member_facts
+from tests.support.place_store_support import serving_lapses
 from tests.support.redis_listen_support import UNUSUAL_PRINCIPALS, RedisClock, namespace_of
 
 pytestmark = pytest.mark.integration
@@ -52,27 +52,6 @@ async def a_settled_namespace(pod: RedisPlaceStore, clock: RedisClock) -> None:
     """Creates the epoch and lets one lease span pass, so that a missing lease is gone."""
     await pod.live()
     clock.advance(LEASE_SECONDS)
-
-
-@asynccontextmanager
-async def serving(
-    pod: RedisPlaceStore, *, refusals: int = 0
-) -> AsyncIterator[list[tuple[Principal, str]]]:
-    """Every lapse the pod's lapse service hands over, collected until the block ends; the handler
-    raises on its first ``refusals`` calls."""
-    handled: list[tuple[Principal, str]] = []
-
-    async def handle(principal: Principal, generation: str) -> None:
-        handled.append((principal, generation))
-        if len(handled) <= refusals:
-            raise RuntimeError("the host failed")
-
-    task = asyncio.create_task(pod.serve_lapses(handle))
-    try:
-        yield handled
-    finally:
-        task.cancel()
-        await asyncio.wait({task})
 
 
 async def handed_over(handled: list[tuple[Principal, str]], count: int) -> None:
@@ -112,7 +91,7 @@ def test_a_running_lease_holds_with_its_generation_and_after_its_lapse_holds_no_
         running = await pod.state(_ALICE)
         roster = await pod.live()
         redis_clock.advance(LEASE_SECONDS)
-        async with serving(pod) as handled:
+        async with serving_lapses(pod) as handled:
             await handed_over(handled, 1)
             return renewal, running, roster, await pod.state(_ALICE), handled
 
@@ -132,7 +111,7 @@ def test_a_read_does_not_renew_the_lease(server: FakeServer, redis_clock: RedisC
         redis_clock.advance(LEASE_SECONDS - 1)
         near_the_end = await pod.state(_ALICE)
         redis_clock.advance(1)
-        async with serving(pod) as handled:
+        async with serving_lapses(pod) as handled:
             await handed_over(handled, 1)
             return near_the_end, await pod.state(_ALICE), handled
 
@@ -196,7 +175,7 @@ def test_a_principal_with_unusual_text_lapses_to_its_handler_as_the_same_princip
         renewal = await pod.renew(principal, _FACTS)
         listed = (await pod.live()).holders
         redis_clock.advance(LEASE_SECONDS)
-        async with serving(a_pod(server)) as handled:
+        async with serving_lapses(a_pod(server)) as handled:
             await handed_over(handled, 1)
             return renewal.generation, listed, handled
 
@@ -251,7 +230,7 @@ def test_a_lapse_whose_handler_raised_returns_with_the_same_generation_after_the
         await a_settled_namespace(pod, redis_clock)
         renewal = await pod.renew(_ALICE, _FACTS)
         redis_clock.advance(LEASE_SECONDS)
-        async with serving(a_pod(server), refusals=1) as handled:
+        async with serving_lapses(a_pod(server), refusals=1) as handled:
             await handed_over(handled, 1)
             redis_clock.advance(CLAIM_FOR.total_seconds() + 1)
             await handed_over(handled, 2)
@@ -260,6 +239,53 @@ def test_a_lapse_whose_handler_raised_returns_with_the_same_generation_after_the
     generation, handled = asyncio.run(scenario())
 
     assert handled == [(_ALICE, generation)] * 2
+
+
+def test_ending_a_lease_by_its_live_generation_hands_it_over_once_and_its_facts_leave_at_once(
+    server: FakeServer, redis_clock: RedisClock
+) -> None:
+    async def scenario() -> tuple[
+        LeaseRenewal, bool, Mapping[Principal, MemberFacts], list[object]
+    ]:
+        pod = a_pod(server)
+        await a_settled_namespace(pod, redis_clock)
+        renewal = await pod.renew(_ALICE, _FACTS)
+        ended = await pod.end_lease(_ALICE, renewal.generation)
+        facts = await pod.facts([_ALICE])
+        async with serving_lapses(a_pod(server)) as handled:
+            await handed_over(handled, 1)
+            assert not await pod.end_lease(_ALICE, renewal.generation)
+            redis_clock.advance(CLAIM_FOR.total_seconds() + 1)
+            return renewal, ended, facts, list(handled)
+
+    renewal, ended, facts, handled = asyncio.run(scenario())
+
+    assert ended is True
+    assert facts == {}
+    assert handled == [(_ALICE, renewal.generation)]
+
+
+def test_ending_a_lease_by_a_stale_generation_changes_nothing_and_answers_false(
+    server: FakeServer, redis_clock: RedisClock
+) -> None:
+    async def scenario() -> tuple[
+        bool, LeaseStanding, Mapping[Principal, MemberFacts], list[object]
+    ]:
+        pod = a_pod(server)
+        await a_settled_namespace(pod, redis_clock)
+        await pod.renew(_ALICE, _FACTS)
+        ended = await pod.end_lease(_ALICE, "another generation")
+        async with serving_lapses(pod) as handled:
+            redis_clock.advance(CLAIM_FOR.total_seconds())
+            await asyncio.sleep(0)
+            return ended, await pod.state(_ALICE), await pod.facts([_ALICE]), list(handled)
+
+    ended, standing, facts, handled = asyncio.run(scenario())
+
+    assert ended is False
+    assert standing.holds
+    assert facts == {_ALICE: _FACTS}
+    assert handled == []
 
 
 def test_leaving_running_during_a_handler_cuts_it_and_the_lapse_is_handed_over_again(
@@ -295,7 +321,7 @@ def test_leaving_running_during_a_handler_cuts_it_and_the_lapse_is_handed_over_a
         assert runner.cancelled()
         left = len(asyncio.all_tasks()) - 1
         redis_clock.advance(CLAIM_FOR.total_seconds() + 1)
-        async with serving(a_pod(server)) as handled:
+        async with serving_lapses(a_pod(server)) as handled:
             await handed_over(handled, 1)
             return renewal.generation, cut, left, list(handled)
 

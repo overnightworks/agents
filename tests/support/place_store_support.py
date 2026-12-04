@@ -1,8 +1,7 @@
-"""Test builders around the in-memory ports: a place store that fails on demand, and a lease record.
+"""Test builders around the in-memory ports: a place store that fails on demand and a lapse service.
 
 ``PlaceStoreFake`` is the package's ``InMemoryPlaceStore`` with the faults a suite makes it show.
-``LeaseRecordFake`` is a ``LeaseRecord``. Time is the running loop's, so the virtual clock moves a
-stream's or a lease's deadline.
+Time is the running loop's, so the virtual clock moves a stream's or a lease's deadline.
 """
 
 from __future__ import annotations
@@ -10,12 +9,12 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Mapping
 from contextlib import asynccontextmanager, suppress
-from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import NoReturn
 
 from agents.mcp_server import InMemoryPlaceStore
 from agents.mcp_server.place_store import (
+    LeaseRecord,
     LeaseRenewal,
     LeaseRoster,
     LeaseStanding,
@@ -24,7 +23,7 @@ from agents.mcp_server.place_store import (
     PlaceSignal,
     PlaceStoreError,
 )
-from agents.member import LEASE_SECONDS, MemberFacts
+from agents.member import MemberFacts
 from agents.turn import Principal
 
 
@@ -49,6 +48,28 @@ async def lapsing(record: ListenRecord, *, every: timedelta) -> AsyncGenerator[l
             await serving
 
 
+@asynccontextmanager
+async def serving_lapses(
+    record: LeaseRecord, *, refusals: int = 0
+) -> AsyncGenerator[list[tuple[Principal, str]]]:
+    """``record.serve_lapses`` as a task for the block, which yields every lapse it handed over; the
+    handler raises on its first ``refusals`` calls, and the block's end cancels the service."""
+    handled: list[tuple[Principal, str]] = []
+
+    async def handle(principal: Principal, generation: str) -> None:
+        handled.append((principal, generation))
+        if len(handled) <= refusals:
+            raise RuntimeError("the host failed")
+
+    serving = asyncio.create_task(record.serve_lapses(handle))
+    try:
+        yield handled
+    finally:
+        serving.cancel()
+        with suppress(asyncio.CancelledError):
+            await serving
+
+
 class PlaceStoreFake(InMemoryPlaceStore):
     """An ``InMemoryPlaceStore`` that fails the calls a test names.
 
@@ -59,6 +80,10 @@ class PlaceStoreFake(InMemoryPlaceStore):
     exception. ``published`` holds the signals published and ``stream_calls`` the calls a
     stream made to the record. ``signal_tasks`` are the tasks that handle the subscriptions'
     signals, which tells a host's callable which task called it.
+
+    ``lease_failure`` makes ``renew``, ``state``, ``facts`` and ``live`` raise. ``serve_failures``
+    are raised by the next calls of ``serve_lapses``, one each. ``serving`` is true while a call of
+    ``serve_lapses`` runs, and ``serve_call_count`` counts them.
     """
 
     def __init__(self, *, confirms_subscription: bool = True) -> None:
@@ -69,6 +94,10 @@ class PlaceStoreFake(InMemoryPlaceStore):
         self.ended_takes: float = 0
         self.serve_failure: Exception | None = None
         self.read_failure: PlaceStoreError | None = None
+        self.lease_failure: PlaceStoreError | None = None
+        self.serve_failures: list[Exception] = []
+        self.serve_call_count = 0
+        self.serving = False
         self.published: list[PlaceSignal] = []
         self.stream_calls: list[str] = []
         self.signal_tasks: set[asyncio.Task[object]] = set()
@@ -129,72 +158,22 @@ class PlaceStoreFake(InMemoryPlaceStore):
             raise self.read_failure
         return await super().listeners(uri)
 
-    def _lapse_round(self) -> list[ListeningTurn]:
-        if self.serve_failure is not None:
-            raise self.serve_failure
-        return super()._lapse_round()
-
-
-@dataclass
-class LeaseRecordFake:
-    """A ``LeaseRecord`` whose leases last ``LEASE_SECONDS`` of the loop's time.
-
-    ``serve_failures`` are raised by the next calls of ``serve_lapses``, one each. A ``handle`` that
-    raises is recorded in ``handler_failures`` and its lapse stays due, as the store gives it again.
-    ``failure`` makes ``renew``, ``state``, ``facts`` and ``live`` raise. ``serving`` is true while
-    a call of ``serve_lapses`` runs, and ``serve_call_count`` counts them.
-    """
-
-    failure: PlaceStoreError | None = None
-    serve_failures: list[Exception] = field(default_factory=list)
-    handler_failures: list[Exception] = field(default_factory=list)
-    serve_call_count: int = 0
-    serving: bool = False
-    _leases: dict[Principal, tuple[float, str]] = field(default_factory=dict)
-    _facts: dict[Principal, MemberFacts] = field(default_factory=dict)
-    _lapses: list[tuple[Principal, str]] = field(default_factory=list)
-    _starts: int = 0
-
     async def renew(self, principal: Principal, facts: MemberFacts) -> LeaseRenewal:
-        self._reads()
-        now = asyncio.get_running_loop().time()
-        held = self._leases.get(principal)
-        started = held is None or held[0] <= now
-        if started:
-            self._starts += 1
-            generation = f"generation-{self._starts}"
-            if held is not None:
-                self._lapses.append((principal, held[1]))
-        else:
-            generation = held[1]
-        self._leases[principal] = (now + LEASE_SECONDS, generation)
-        self._facts[principal] = facts
-        return LeaseRenewal(started=started, generation=generation)
-
-    async def state(self, principal: Principal) -> LeaseStanding:
-        self._reads()
-        held = self._leases.get(principal)
-        if held is None or held[0] <= asyncio.get_running_loop().time():
-            return LeaseStanding(holds=False, generation=None)
-        return LeaseStanding(holds=True, generation=held[1])
+        self._lease_reads()
+        return await super().renew(principal, facts)
 
     async def facts(self, principals: Collection[Principal]) -> Mapping[Principal, MemberFacts]:
-        if not principals:
-            return {}
-        self._reads()
-        now = asyncio.get_running_loop().time()
-        return {
-            principal: self._facts[principal]
-            for principal in principals
-            if principal in self._leases and self._leases[principal][0] > now
-        }
+        if principals:
+            self._lease_reads()
+        return await super().facts(principals)
+
+    async def state(self, principal: Principal) -> LeaseStanding:
+        self._lease_reads()
+        return await super().state(principal)
 
     async def live(self) -> LeaseRoster:
-        self._reads()
-        now = asyncio.get_running_loop().time()
-        return LeaseRoster(
-            holders=frozenset(p for p, (due, _) in self._leases.items() if due > now), settled=True
-        )
+        self._lease_reads()
+        return await super().live()
 
     async def serve_lapses(self, handle: Callable[[Principal, str], Awaitable[None]]) -> NoReturn:
         self.serve_call_count += 1
@@ -202,27 +181,15 @@ class LeaseRecordFake:
             raise self.serve_failures.pop(0)
         self.serving = True
         try:
-            while True:
-                self._sweep()
-                for lapse in list(self._lapses):
-                    try:
-                        await handle(*lapse)
-                    except Exception as failure:
-                        self.handler_failures.append(failure)
-                    else:
-                        self._lapses.remove(lapse)
-                await asyncio.sleep(1)
+            await super().serve_lapses(handle)
         finally:
             self.serving = False
 
-    def _reads(self) -> None:
-        if self.failure is not None:
-            raise self.failure
+    def _lease_reads(self) -> None:
+        if self.lease_failure is not None:
+            raise self.lease_failure
 
-    def _sweep(self) -> None:
-        now = asyncio.get_running_loop().time()
-        for principal, (due, generation) in list(self._leases.items()):
-            if due <= now:
-                del self._leases[principal]
-                del self._facts[principal]
-                self._lapses.append((principal, generation))
+    def _lapse_round(self) -> list[ListeningTurn]:
+        if self.serve_failure is not None:
+            raise self.serve_failure
+        return super()._lapse_round()
