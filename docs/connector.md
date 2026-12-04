@@ -858,8 +858,9 @@ client sends in the call's `_meta` under `CALL_META_KEY`; `accept`, `decline`, `
   `continue_speaking`. A refusal of the tool itself stays its own inside `Relayed`, and
   `continue_speaking`'s `Delivery.NOT_SERVED`, which sends nothing, stays outside it whatever the
   meta. `guarded` is true when the front compared the call's `told_present` with the people at its
-  place, and false when it could not (the window states no `present`, or the tool acts at no
-  place). A mark that is neither absent nor true is `UnusableAnswer(invalid_answer)`.
+  place, and false when it could not (the window states no `present`, the tool acts at no place, or
+  the front takes no meta for the tool, [KEEP-11](#keeping-from-a-relayed-call), and the handler
+  is handed no call). A mark that is neither absent nor true is `UnusableAnswer(invalid_answer)`.
 - The front's refusal is a `RelayedCallRefusal`: `people_missing`, `audience_changed`, `not_held`
   or `not_an_agent_account`. The app's handler never ran. An app tool's own error text that is
   exactly such a refusal reads as the front's.

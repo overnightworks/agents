@@ -7,9 +7,8 @@ not adopted a ``Caller``, as a bare ``Principal``.
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any
 
 import pytest
 from pydantic import SecretStr
@@ -134,7 +133,7 @@ def tools(agent_account: bool, request: pytest.FixtureRequest) -> MemberTools:
 @pytest.fixture
 async def gate(
     app: MemberApp, tools: MemberTools, agent_account: bool, caplog: pytest.LogCaptureFixture
-) -> Any:
+) -> AsyncIterator[ScriptedGate]:
     async with served(app, caplog, tools=tools.served(), agent_account=agent_account) as gate:
         yield gate
 
