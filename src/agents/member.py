@@ -222,6 +222,8 @@ LISTEN_ALLOWANCE_SECONDS: Final = 5
 """How long an ended listen still counts as one: a runner listens again at once, which takes the
 connection and one call of the port (a few milliseconds plus the port's latency), so the answer
 never turns no between two listens; far below ``LEASE_SECONDS``."""
+LARGEST_KEEP_DAYS: Final = 2_147_483_647
+"""The largest keep period, in days, an app's store can hold: a signed 32-bit integer."""
 ACCEPT_INVITATION_TOOL: Final = "accept_invitation"
 """The name of the tool that accepts an open invitation."""
 DECLINE_INVITATION_TOOL: Final = "decline_invitation"
@@ -298,7 +300,8 @@ class AcceptInvitationArguments(StrictModel):
     default. The app shows the first look it can; ``figure`` is read only while ``looks`` is
     absent. The app passes the ``voices`` unchanged and in order to its speech service, which
     picks the voice. ``keep_days`` is how many days the agent's runner keeps what it remembers of
-    its stay; the app shows it at the place, and an absent one says the runner names none."""
+    its stay, at most ``LARGEST_KEEP_DAYS``, the largest keep period an app's store can hold; the
+    app shows it at the place, and an absent one says the runner names none."""
 
     place: PlaceRef
     invitation: NonEmptyUnicodeText
@@ -306,7 +309,7 @@ class AcceptInvitationArguments(StrictModel):
     looks: Looks | None = Field(default=None, exclude_if=is_none)
     figure: FigureRef | None = Field(default=None, exclude_if=is_none)
     voices: Voices | None = Field(default=None, exclude_if=is_none)
-    keep_days: int | None = Field(default=None, ge=1, exclude_if=is_none)
+    keep_days: int | None = Field(default=None, ge=1, le=LARGEST_KEEP_DAYS, exclude_if=is_none)
 
 
 class AcceptInvitationRefusal(StrEnum):

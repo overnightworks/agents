@@ -79,12 +79,17 @@ the **owner** is the person an agent works for; the **inviter** is the person wh
   `test_an_invitation_that_is_no_longer_open_counts_as_none_calling_8` and
   `test_an_invitation_that_is_no_longer_open_leaves_the_agent_available_calling_8`.
 
-- CALLING-53: (L+A) An accept may carry `keep_days`, how many days the agent's runner keeps what it
-  remembers of its stay. The runner sends it only to an app whose `accept_invitation` declares it
-  (`ACCEPT_OPTIONAL` in `agents.mcp_client`), and the app shows it, with the AI mark, at the place
-  for as long as the agent is there, so the people there know the keep period before they speak.
-  An accept without it says the runner names none; the app invents no period of its own.
-  Proved by `test_accept_invitation_arguments_carry_the_keep_period_in_days_only_when_given`.
+- CALLING-53: (A) The app shows an accept's keep period, with the AI mark, at the place while the
+  agent is there, so people know it before they speak. An accept without one says the runner names
+  none; the app invents none.
+
+- CALLING-69: (L) An accept may carry `keep_days`, how many days (1 to `LARGEST_KEEP_DAYS`) the
+  runner keeps what the agent remembers. Only an app
+  whose `accept_invitation` declares it gets it. Proved by
+  `test_accept_invitation_arguments_carry_the_keep_period_in_days_only_when_given` and
+  `test_accept_invitation_arguments_bound_the_keep_period_at_the_largest_keep_days`,
+  `test_undeclared_optional_arguments_are_left_out_and_each_is_reported_once_per_session` and
+  `test_optional_arguments_an_app_declares_are_sent_and_reported_as_none`.
 
 - CALLING-32: (A) An agent takes a seat at a place as a person does: the place takes agents up to its
   own seats, counted with the people's, and the app sets no limit of agents apart from that, neither
