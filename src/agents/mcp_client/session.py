@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Coroutine
-from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field
-from typing import Final, Literal, Protocol, override
+from typing import Final, Literal, overload, override
 
 import httpx2
 from mcp import ClientSession
@@ -47,12 +47,17 @@ from agents.mcp_client.fold import (
     leaves_of,
     task_is_being_cancelled,
 )
+from agents.mcp_client.member_session import AppDiscovery, MemberSession
 from agents.mcp_client.results import (
+    Relayed,
     accept_refusal_of,
+    answer_to,
+    call_meta_in_request,
+    continue_speaking_answer_of,
     declaration_of,
     decline_refusal_of,
     naming_hold,
-    picture_of,
+    outcome_of,
     record_of,
     refusal_in,
     speak_answer_of,
@@ -70,8 +75,8 @@ from agents.member import (
     STOP_SPEAKING_TOOL,
     AcceptInvitationArguments,
     AcceptInvitationRefusal,
+    CallMeta,
     ContinueSpeakingRefusal,
-    ContinueSpeakingRefused,
     DeclineInvitationArguments,
     DeclineInvitationRefusal,
     MemberResourceRecord,
@@ -79,6 +84,7 @@ from agents.member import (
     PlaceRef,
     PlaceView,
     PlaceWindow,
+    RelayedCallRefusal,
     SetTurnStateArguments,
     SetTurnStateRefusal,
     SetTurnStateRefused,
@@ -117,163 +123,6 @@ from agents.tools import JsonObject, ToolDeclaration, ToolOutcome
 CONNECT_SECONDS: Final = 30.0
 READ_SECONDS: Final = 2 * LISTEN_BOUND_SECONDS
 """Twice the bound an app puts on a stream: the runner cuts a stream that outlasts it."""
-
-
-@dataclass(frozen=True)
-class AppDiscovery:
-    """What the app said of itself when the session found its protocol revision."""
-
-    instructions: str | None
-    declares_skills: bool
-
-
-class MemberSession(Protocol):
-    """What a runner reads of an app and asks of it; each call fails with a ``StatusFailure``,
-    ``Unreachable`` or ``UnusableAnswer``, except a transport failure.
-
-    A transport failure of a call, such as a request the app leaves unanswered for
-    ``stream_seconds``, reaches the call as a bare ``asyncio.CancelledError``; the ``Unreachable``
-    is raised when the session ends.
-    """
-
-    def listen(self) -> AbstractAsyncContextManager[AsyncIterator[MemberWake]]:
-        """A stream of wakes; entering returns once the app acknowledged it with the standing
-        honored.
-
-        Iterating yields a wake for each change of a resource or of the app's tools, in the order
-        the app sent them, and ends when the app ends the stream. The stream, its acknowledgement
-        and everything the body does share one deadline.
-        """
-        ...
-
-    async def read_standing(self) -> MemberStanding:
-        """Every standing of the member."""
-        ...
-
-    async def read_place(self, place: PlaceRef) -> PlaceWindow | None:
-        """The place's window, or ``None`` when the app shows it to this member no more."""
-        ...
-
-    async def read_view(self, place: PlaceRef) -> PlaceView | None:
-        """The place's view, or ``None`` when the app shows it to this member no more."""
-        ...
-
-    async def read_discovery(self) -> AppDiscovery:
-        """What the app said of itself; no request."""
-        ...
-
-    async def declared_tools(self) -> tuple[ToolDeclaration, ...]:
-        """The first page of the app's tools."""
-        ...
-
-    def kept_tools(self) -> tuple[ToolDeclaration, ...] | None:
-        """The list ``declared_tools`` kept, or ``None`` when there is none.
-
-        A list is kept while a stream that honoured the app's tools notice is open and no notice,
-        acknowledgement or stream end came after the listing started.
-        """
-        ...
-
-    def tools_notices(self) -> int:
-        """How many tools notices this session received."""
-        ...
-
-    async def invoke(self, name: str, arguments: JsonObject) -> ToolOutcome:
-        """The tool's outcome, an error one included.
-
-        A name the app never declared is no outcome: the app answers 400, which raises
-        ``StatusFailure``. A declared tool outside the app's current offer returns an error
-        ``ToolOutcome``, so a runner that keeps a tool list handles both.
-        """
-        ...
-
-    async def accept(
-        self, arguments: AcceptInvitationArguments
-    ) -> AcceptInvitationRefusal | UnrecognisedRefusal | None:
-        """``None`` when joined, else the refusal."""
-        ...
-
-    async def decline(
-        self, arguments: DeclineInvitationArguments
-    ) -> Delivery | DeclineInvitationRefusal | UnrecognisedRefusal:
-        """Declines an invitation, unless the app lists no tool to decline with, which leaves the
-        invitation to run out (``Delivery.NOT_SERVED``); the refusal says the invitation is
-        gone."""
-        ...
-
-    async def speak(
-        self,
-        place: PlaceRef,
-        sentence: str,
-        style: str | None = None,
-        interrupted: str | None = None,
-        *,
-        keeps_queue: bool = False,
-        told_changes: int | None = None,
-    ) -> SpeakAnswer | SpeakRefusal:
-        """That the sentence starts to play, that the app wrote it at the place instead, or why it
-        does not speak it.
-
-        ``style`` is how it sounds, passed on unchanged; ``interrupted`` names the hold the
-        sentence answers instead of the held rest; ``keeps_queue``, with ``interrupted``, keeps
-        the queue behind the sentence. An app whose ``speak`` does not declare ``keeps_queue``
-        is sent the call without it, the tools listed first, and the queue then answers
-        ``stopped``. ``told_changes``, with ``interrupted``, is the ``Interrupted.worded_changes``
-        the decision was told; an app that declares none is sent the call without it, and the app
-        refuses ``stale`` a sentence told fewer than it counted. A sentence that names a hold
-        answers when it plays, so its answer can come late and as ``not_interrupted``.
-        ``keeps_queue`` or ``told_changes`` without ``interrupted`` raises ``ValueError`` before
-        anything is sent, against every app. An answer that is none of these is an
-        ``UnusableAnswer``.
-        """
-        ...
-
-    async def continue_speaking(
-        self,
-        place: PlaceRef,
-        interrupted: str,
-        *,
-        finish: bool = False,
-        told_changes: int | None = None,
-    ) -> ContinueSpeakingRefusal | Literal[Delivery.NOT_SERVED] | None:
-        """``None`` when the held sentence goes on, else the refusal.
-
-        The answer comes when the sentence plays on, which waits until no person of the hold's
-        talk-over speaks, so it can come late and as ``not_interrupted``. With ``finish``, only
-        the held sentence's rest plays and the queue is dropped. It is sent only to an app whose
-        ``continue_speaking`` declares ``finish``, the tools listed first; otherwise nothing is
-        sent and the outcome is ``Delivery.NOT_SERVED``. ``told_changes`` is the
-        ``Interrupted.worded_changes`` the decision was told; an app that declares none is sent
-        the call without it, and the app refuses ``stale`` a call told fewer than it counted.
-        """
-        ...
-
-    async def stop_speaking(
-        self, place: PlaceRef, interrupted: str, *, told_changes: int | None = None
-    ) -> StopSpeakingRefusal | None:
-        """``None`` when the hold ended with nothing more said, else the refusal.
-
-        ``told_changes`` is the ``Interrupted.worded_changes`` the decision was told; an app that
-        declares none is sent the call without it, and the app refuses ``stale`` a call told
-        fewer than it counted. A stop that ends no decision of its own names none."""
-        ...
-
-    async def set_turn_state(self, statement: SetTurnStateArguments) -> SetTurnStateRefusal | None:
-        """``None`` when the app took what the member's turns at the place do, else the refusal."""
-        ...
-
-    async def list_skills(self, cursor: str | None = None, *, listed: int = 0) -> SkillListing:
-        """One page of the app's skills, from the start or from ``cursor``.
-
-        A page that breaks a rule is an ``UnusableAnswer`` whose ``entry`` is the index, counting
-        the ``listed`` entries of the pages before, of the entry that did.
-        """
-        ...
-
-    async def get_skill(self, uri: str) -> Skill:
-        """The skill whose ``SKILL.md`` is at ``uri``, once the file proves to be what the app's
-        entry promised; raises ``SkillRefused`` for a file that is not."""
-        ...
 
 
 class _UnknownResource(Exception):  # noqa: N818
@@ -418,9 +267,21 @@ class _McpMemberSession:
                 self._kept = declared
         return declared
 
-    async def invoke(self, name: str, arguments: JsonObject) -> ToolOutcome:
-        result = await self._called(name, arguments)
-        return ToolOutcome(text_of(result), result.is_error, picture_of(result))
+    @overload
+    async def invoke(
+        self, name: str, arguments: JsonObject, *, meta: None = ...
+    ) -> ToolOutcome: ...
+
+    @overload
+    async def invoke(
+        self, name: str, arguments: JsonObject, *, meta: CallMeta
+    ) -> Relayed[ToolOutcome] | RelayedCallRefusal: ...
+
+    async def invoke(
+        self, name: str, arguments: JsonObject, *, meta: CallMeta | None = None
+    ) -> ToolOutcome | Relayed[ToolOutcome] | RelayedCallRefusal:
+        result = await self._called(name, arguments, meta=meta)
+        return answer_to(result, outcome_of, relayed=meta is not None)
 
     async def accept(
         self, arguments: AcceptInvitationArguments
@@ -443,6 +304,32 @@ class _McpMemberSession:
             return decline_refusal_of(text_of(result))
         return Delivery.SENT
 
+    @overload
+    async def speak(
+        self,
+        place: PlaceRef,
+        sentence: str,
+        style: str | None = ...,
+        interrupted: str | None = ...,
+        *,
+        keeps_queue: bool = ...,
+        told_changes: int | None = ...,
+        meta: None = ...,
+    ) -> SpeakAnswer | SpeakRefusal: ...
+
+    @overload
+    async def speak(
+        self,
+        place: PlaceRef,
+        sentence: str,
+        style: str | None = ...,
+        interrupted: str | None = ...,
+        *,
+        keeps_queue: bool = ...,
+        told_changes: int | None = ...,
+        meta: CallMeta,
+    ) -> Relayed[SpeakAnswer | SpeakRefusal] | RelayedCallRefusal: ...
+
     async def speak(
         self,
         place: PlaceRef,
@@ -452,7 +339,8 @@ class _McpMemberSession:
         *,
         keeps_queue: bool = False,
         told_changes: int | None = None,
-    ) -> SpeakAnswer | SpeakRefusal:
+        meta: CallMeta | None = None,
+    ) -> SpeakAnswer | SpeakRefusal | Relayed[SpeakAnswer | SpeakRefusal] | RelayedCallRefusal:
         require_the_hold_the_sentence_answers(
             interrupted=interrupted, keeps_queue=keeps_queue, told_changes=told_changes
         )
@@ -468,9 +356,33 @@ class _McpMemberSession:
         if told_changes is not None:
             arguments["told_changes"] = told_changes
         result = await self._called_declared(
-            SPEAK_TOOL, arguments, optional=SPEAK_OPTIONAL, lists=keeps_queue
+            SPEAK_TOOL, arguments, optional=SPEAK_OPTIONAL, lists=keeps_queue, meta=meta
         )
-        return speak_answer_of(result)
+        return answer_to(result, speak_answer_of, relayed=meta is not None)
+
+    @overload
+    async def continue_speaking(
+        self,
+        place: PlaceRef,
+        interrupted: str,
+        *,
+        finish: bool = ...,
+        told_changes: int | None = ...,
+        meta: None = ...,
+    ) -> ContinueSpeakingRefusal | Literal[Delivery.NOT_SERVED] | None: ...
+
+    @overload
+    async def continue_speaking(
+        self,
+        place: PlaceRef,
+        interrupted: str,
+        *,
+        finish: bool = ...,
+        told_changes: int | None = ...,
+        meta: CallMeta,
+    ) -> (
+        Relayed[ContinueSpeakingRefusal | None] | RelayedCallRefusal | Literal[Delivery.NOT_SERVED]
+    ): ...
 
     async def continue_speaking(
         self,
@@ -479,7 +391,14 @@ class _McpMemberSession:
         *,
         finish: bool = False,
         told_changes: int | None = None,
-    ) -> ContinueSpeakingRefusal | Literal[Delivery.NOT_SERVED] | None:
+        meta: CallMeta | None = None,
+    ) -> (
+        ContinueSpeakingRefusal
+        | Literal[Delivery.NOT_SERVED]
+        | None
+        | Relayed[ContinueSpeakingRefusal | None]
+        | RelayedCallRefusal
+    ):
         if finish and not declares(
             (await self._declared_parameters()).get(CONTINUE_SPEAKING_TOOL), "finish"
         ):
@@ -488,8 +407,9 @@ class _McpMemberSession:
             CONTINUE_SPEAKING_TOOL,
             naming_hold(place, interrupted, finish=finish, told_changes=told_changes),
             optional=DECISION_OPTIONAL,
+            meta=meta,
         )
-        return refusal_in(ContinueSpeakingRefused, result).refused if result.is_error else None
+        return answer_to(result, continue_speaking_answer_of, relayed=meta is not None)
 
     async def stop_speaking(
         self, place: PlaceRef, interrupted: str, *, told_changes: int | None = None
@@ -534,9 +454,16 @@ class _McpMemberSession:
         )
         return read_skill(self.url, entry, content.encode())
 
-    async def _called(self, name: str, arguments: JsonObject) -> CallToolResult:
+    async def _called(
+        self, name: str, arguments: JsonObject, *, meta: CallMeta | None = None
+    ) -> CallToolResult:
         result = await self._asked(
-            self.session.call_tool(name, arguments, allow_input_required=True)
+            self.session.call_tool(
+                name,
+                arguments,
+                meta=None if meta is None else call_meta_in_request(meta.model_dump(mode="json")),
+                allow_input_required=True,
+            )
         )
         if not isinstance(result, CallToolResult):
             raise UnusableAnswer(INVALID_ANSWER_CODE)
@@ -549,7 +476,13 @@ class _McpMemberSession:
         return {tool.name: tool.parameters for tool in await self.declared_tools()}
 
     async def _called_declared(
-        self, name: str, arguments: JsonObject, *, optional: frozenset[str], lists: bool = False
+        self,
+        name: str,
+        arguments: JsonObject,
+        *,
+        optional: frozenset[str],
+        lists: bool = False,
+        meta: CallMeta | None = None,
     ) -> CallToolResult:
         """``_called`` without the ``optional`` arguments its tool's declared schema does not name.
 
@@ -559,15 +492,15 @@ class _McpMemberSession:
         since the turn lists beside them. An argument left out is reported once per session.
         """
         if optional.isdisjoint(arguments):
-            return await self._called(name, arguments)
+            return await self._called(name, arguments, meta=meta)
         declared = await self._declared_parameters() if lists else self._declared_arguments
         schema = (declared or {}).get(name)
         if schema is None:
-            return await self._called(name, arguments)
+            return await self._called(name, arguments, meta=meta)
         sent, left_out = split_undeclared(arguments, schema, optional)
         for argument in left_out:
             self._report_left_out(ArgumentLeftOut(name, argument))
-        return await self._called(name, sent)
+        return await self._called(name, sent, meta=meta)
 
     def _report_left_out(self, left_out: ArgumentLeftOut) -> None:
         if left_out not in self._left_out:

@@ -33,7 +33,7 @@ from mcp_types import (
 )
 from pydantic import BaseModel
 
-from agents.mcp_server import McpPersonFront, OfferedTools, PersonTool, ResourceChanges
+from agents.mcp_server import Caller, McpPersonFront, OfferedTools, PersonTool, ResourceChanges
 from agents.mcp_wire import MCP_ENDPOINT_PATH
 from agents.member import STANDING_URI
 from agents.tools import Principal
@@ -288,15 +288,22 @@ class ScriptedGate:
     changes: ResourceChanges | None = None
     """What the real front listens through; none leaves it without ``subscriptions/listen``."""
     offered_tools: OfferedTools | None = None
+    agent_account: bool = False
+    """Whether the real front's host counts the caller as an agent account; false models a host
+    that resolves a bare ``Principal``."""
 
     def __post_init__(self) -> None:
         self.front = McpPersonFront(
             self.tools,
-            resolve_person=lambda scope: Principal(iss=ISSUER, sub=scope[_SUBJECT_KEY]),
+            resolve_person=self._resolved,
             resources=self.app,
             changes=self.changes,
             offered_tools=self.offered_tools,
         )
+
+    def _resolved(self, scope: dict[str, Any]) -> Principal | Caller:
+        principal = Principal(iss=ISSUER, sub=scope[_SUBJECT_KEY])
+        return Caller(principal, agent_account=True) if self.agent_account else principal
 
     def let_in(self, bearer: str, subject: str) -> None:
         self.bearers[bearer] = subject

@@ -11,8 +11,9 @@ import pytest
 from mcp import MCPError
 from mcp_types import CallToolResult
 
+from agents.mcp_client.results import call_meta_in_request
 from agents.mcp_server import McpPersonFront, PersonRequest, PersonTool
-from agents.mcp_wire import CALL_META_KEY, PROTOCOL_VERSION
+from agents.mcp_wire import PROTOCOL_VERSION
 from agents.tools import Principal, ToolDeclaration, ToolEffect, ToolFacts, ToolOutcome
 from agents.turn import JsonObject
 from tests.support.mcp_server_support import (
@@ -106,7 +107,7 @@ def post(front: McpPersonFront, body: bytes, *extra: tuple[bytes, bytes], **opti
 
 
 def _request_meta(call_meta: dict[str, Any] | None) -> dict[str, Any] | None:
-    return None if call_meta is None else {CALL_META_KEY: call_meta}
+    return None if call_meta is None else call_meta_in_request(call_meta)
 
 
 async def call_tool(

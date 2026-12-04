@@ -137,3 +137,18 @@ reason = "The guard that refuses a relayed call before the handler and marks it 
 path = "src/agents/mcp_server/person.py"
 item = "overnightworks/personas#487"
 reason = "PersonRequest.call and the guard's plumbing; personas#487's runner sends the meta, and board's gates read not_held."
+
+[[code]]
+path = "src/agents/mcp_client/results.py"
+item = "overnightworks/personas#487"
+reason = "Relayed, answer_to's relayed reading and call_meta_in_request; personas#487 slice 8's runner reads each relayed call's answer, guarded mark and refusal."
+
+[[code]]
+path = "src/agents/mcp_client/session.py"
+item = "overnightworks/personas#487"
+reason = "The meta= forms of invoke, speak and continue_speaking; personas#487 slice 8's runner relays its calls with their people sets. The forms without meta are frozen predecessors and leave with #1252."
+
+[[code]]
+path = "src/agents/mcp_client/member_session.py"
+item = "overnightworks/personas#487"
+reason = "The meta= overloads of MemberSession.invoke, speak and continue_speaking; personas#487 slice 8's runner calls them. The overloads without meta are frozen predecessors and leave with #1252."

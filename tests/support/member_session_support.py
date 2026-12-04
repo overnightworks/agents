@@ -26,6 +26,7 @@ from agents.member import (
     SPEAK_TOOL,
     STANDING_URI,
     AcceptInvitationArguments,
+    CallMeta,
     FigureRef,
     MemberStanding,
     PlaceEntry,
@@ -42,6 +43,7 @@ from agents.tools import (
     ToolOutcome,
     tool_parameters,
 )
+from tests.support.mcp_person_support import declared_with
 from tests.support.mcp_server_support import MemberApp, a_member, a_standing
 from tests.support.scripted_gate import GateReply, ScriptedGate
 
@@ -119,7 +121,9 @@ class MemberTools:
     them, by path: ``looks[].room`` is the ``room`` of each entry of ``looks``. ``withheld`` is the
     tools the app does not serve. ``facts`` is the facts each named tool declares; ``outcomes`` is
     the answer to each next call of a tool, in order, where the tool does not answer success;
-    ``calls`` is each call as the wire carried it.
+    ``calls`` is each call as the wire carried it, and ``relayed`` the ``CallMeta`` each call
+    brought its handler, in the same order. ``app_tools`` is the facts of each tool the app serves
+    beside the member's, which take the arguments their facts name.
     """
 
     undeclared: frozenset[str] = frozenset()
@@ -127,11 +131,14 @@ class MemberTools:
     outcomes: dict[str, list[ToolOutcome]] = field(default_factory=dict[str, list[ToolOutcome]])
     calls: list[tuple[str, JsonObject]] = field(default_factory=list[tuple[str, JsonObject]])
     facts: dict[str, ToolFacts] = field(default_factory=dict[str, ToolFacts])
+    relayed: list[CallMeta | None] = field(default_factory=list[CallMeta | None])
+    app_tools: dict[str, ToolFacts] = field(default_factory=dict[str, ToolFacts])
 
     def served(self) -> list[PersonTool]:
+        names = [*MEMBER_TOOL_ARGUMENTS, *self.app_tools]
         return [
             PersonTool(self._declaration(name), self._handler(name))
-            for name in MEMBER_TOOL_ARGUMENTS
+            for name in names
             if name not in self.withheld
         ]
 
@@ -139,6 +146,8 @@ class MemberTools:
         return [arguments for tool, arguments in self.calls if tool == name]
 
     def _declaration(self, name: str) -> ToolDeclaration:
+        if name in self.app_tools:
+            return declared_with(name, ToolEffect.SIDE_EFFECTING, self.app_tools[name])
         parameters = tool_parameters(MEMBER_TOOL_ARGUMENTS[name])
         properties = parameters.get("properties", {})
         assert isinstance(properties, dict)
@@ -157,8 +166,9 @@ class MemberTools:
         )
 
     def _handler(self, name: str) -> Any:
-        async def answers(_request: PersonRequest, arguments: JsonObject) -> ToolOutcome:
+        async def answers(request: PersonRequest, arguments: JsonObject) -> ToolOutcome:
             self.calls.append((name, arguments))
+            self.relayed.append(request.call)
             if self.outcomes.get(name):
                 return self.outcomes[name].pop(0)
             if name == SPEAK_TOOL:

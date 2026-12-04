@@ -99,9 +99,10 @@ flowchart TB
 - The **`mcp-client` extra** adds `anyio`, `httpx2`, logline and the official MCP SDK for
   `agents.mcp_client`, what a runner sends an app's endpoint: `open_member_session`, one SDK
   session on `http_client`'s policy whose `MemberSession` reads the member's standing, places and
-  views, lists and invokes the app's tools, listens for the wakes of a resource or of the tools,
-  makes the member tool calls with their refusal parsers, reads the app's skills, and folds what
-  goes wrong into the failures of `member_outcomes`. It leaves out an optional argument the app's
+  views, lists and invokes the app's tools, relays a call with the people it was told and its
+  sets and reads back whether the front compared it or why it refused, listens for the wakes of a
+  resource or of the tools, makes the member tool calls with their refusal parsers, reads the
+  app's skills, and folds what goes wrong into the failures of `member_outcomes`. It leaves out an optional argument the app's
   tool does not declare and reports it through the host's callback. The session writes no log line
   and decides nothing; the URL, the bearer source and the transport come from the host. It and
   `agents.mcp_server` import each other nowhere.
