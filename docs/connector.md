@@ -1978,10 +1978,9 @@ Proved by `tests/test_member.py` (among them
   reply=True)` and, after the second, `reply_ended`. A choice that plays waits in the floor while a
   person of the talk-over speaks (`choice_waits`); the app calls `play_choice()` in the same
   synchronous step as the event that made `choice_may_play` true, carries out its steps and then
-  calls `answer_goes_on`. It
-  reports `voice_went_on(key)` for a person already speaking at a waiting choice whose voice lasts
-  its bound after it; a fresh speaker's first `hear_partial` comes before any `voice_went_on` of
-  theirs, and voids the choice. A choice told too few `worded_changes` is
+  calls `answer_goes_on`. It reports `voice_went_on(key)` for a person already speaking at a waiting
+  choice whose voice lasts its bound after it; a fresh speaker's first `hear_partial` comes before
+  any `voice_went_on` of theirs, and voids the choice. A choice told too few `worded_changes` is
   `Stale`. A finished line says whether it ends the person's utterance
   (`hear_finished(..., ends_utterance=...)`): a line of an earlier utterance while a later one of
   the person stands passes false, counts its words and leaves the later one in the talk-over. A
@@ -1994,10 +1993,9 @@ Proved by `tests/test_member.py` (among them
   reports, never from the time.
 - It enters each sentence into `agents.floor`'s order once it is rendered (a written one at its
   `speak`), keeps its text, sound and answer, carries out each step the floor returns, and answers
-  each at its turn with `Spoken` when it starts to play or `Written`
-  ([HEARING-14, 17](hearing.md)). Every sentence enters with `reply=False` except the named
-  `speak`'s; one that named no hold waits even when it ends while a choice waits
-  ([HEARING-81](hearing.md)).
+  each at its turn with `Spoken` when it starts to play or `Written` ([HEARING-14, 17](hearing.md)).
+  Every sentence enters with `reply=False` except the named `speak`'s; one that named no hold waits
+  even when it ends while a choice waits ([HEARING-81](hearing.md)).
 - It bounds a sentence's length and refuses with these codes. When an end or a pause takes the
   member it takes the floor's drop from `Floor.stop(None, place)`, whose `Drop.waiting` also holds
   the sentences behind a `keeps_queue` reply, and answers each `not_active`; it never walks
