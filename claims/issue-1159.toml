@@ -3,6 +3,6 @@ agent = "Claude 4e84f090-6dae-49a0-b50a-f70dc6175ed4"
 role = "builder"
 base = "4f226907f5a61d45b4db858badcb6231db671ddb"
 branch = "claude/issue-1159-interrupted-place-required"
-scope = ["docs/connector.md", "docs/hearing.md", "scripts/member-tool-wire.json", "src/agents/member_speaking.py", "tests/test_member_speaking.py", "tests/test_member_wire_evolution.py"]
+scope = ["docs/connector.md", "docs/hearing.md", "scripts/member-tool-wire.json", "src/agents/member_speaking.py", "src/agents/voice/conversation.py", "tests/support/member_wire.py", "tests/test_member_speaking.py", "tests/test_member_wire_evolution.py"]
 opened_commit = "748e0239fd22ba629c485e6c3c576f974010f636"
 whole_reason = "One record field made required, with the generated wire, the two documents that state it and the tests that pin its optionality."
