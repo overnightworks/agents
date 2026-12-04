@@ -151,24 +151,20 @@ async def test_a_call_with_meta_brings_its_people_sets_to_the_handler(
 
 
 @pytest.mark.parametrize("action", EVERY_CALL)
-async def test_a_call_the_front_compared_answers_guarded(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, action: Relaying
+@pytest.mark.parametrize(
+    ("window", "guarded"),
+    [
+        pytest.param(a_window(present=(ADA, THE_AGENT)), True, id="the front compared the call"),
+        pytest.param(a_window(), False, id="the front could not compare, no present stated"),
+    ],
+)
+async def test_a_call_answers_guarded_when_the_front_compared_it(
+    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, action: Relaying, guarded: bool
 ) -> None:
     async with opened(gate, bearer) as session:
         answered = await action.send(session, place, META)
 
-    assert answered == Relayed(action.answer, guarded=True)
-
-
-@pytest.mark.parametrize("action", EVERY_CALL)
-@pytest.mark.parametrize("window", [a_window()], ids=["a window that states no present"])
-async def test_a_call_the_front_could_not_compare_answers_unguarded(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, action: Relaying
-) -> None:
-    async with opened(gate, bearer) as session:
-        answered = await action.send(session, place, META)
-
-    assert answered == Relayed(action.answer, guarded=False)
+    assert answered == Relayed(action.answer, guarded=guarded)
 
 
 @pytest.mark.parametrize(
