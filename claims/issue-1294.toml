@@ -3,6 +3,6 @@ agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
 role = "builder"
 base = "ae9bfe270e51fc7b77b815e46a8bc99e94b90b4f"
 branch = "claude/issue-1294-keep-issuer"
-scope = ["docs/connector.md", "scripts/member-tool-wire.json", "src/agents/mcp_server/call_guard.py", "src/agents/member_party.py", "tests/test_mcp_server_call_guard.py"]
+scope = ["docs/connector.md", "scripts/member-tool-wire.json", "src/agents/mcp_server/call_guard.py", "src/agents/member_party.py", "tests/test_mcp_server_call_guard.py", "tests/test_member.py"]
 opened_commit = "99c82d0c51b1637642f40512a11bea722dc7c96f"
 whole_reason = "The refusal's one owner, the guard that answers it, the generated wire that carries it, the document that rules it and its test change together."
