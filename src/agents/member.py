@@ -300,7 +300,7 @@ class AcceptInvitationArguments(StrictModel):
     default. The app shows the first look it can; ``figure`` is read only while ``looks`` is
     absent. The app passes the ``voices`` unchanged and in order to its speech service, which
     picks the voice. ``keep_days`` is how many days the agent's runner keeps what it remembers of
-    its stay, at most ``LARGEST_KEEP_DAYS``, the largest keep period an app's store can hold; the
+    its stay, at most 2147483647 days, the largest keep period an app's store can hold; the
     app shows it at the place, and an absent one says the runner names none."""
 
     place: PlaceRef

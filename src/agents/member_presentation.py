@@ -71,9 +71,10 @@ def _is_empty(value: dict[FigureGesture, HttpsFileRef]) -> bool:
 
 
 class FigureRef(HttpsFileRef):
-    """Where an agent's 3D figure is (see ``HttpsFileRef``) and, optionally, its own clips: for a
-    gesture of figure's base set, the file that replaces figure's neutral clip on this figure
-    only. A gesture has at most one clip, and ``gestures`` is left out of the JSON when empty."""
+    """Where an agent's 3D figure is (a file reference: ``url`` and ``sha256``) and, optionally,
+    its own clips: for a gesture of figure's base set, the file that replaces figure's neutral
+    clip on this figure only. A gesture has at most one clip, and ``gestures`` is left out of the
+    JSON when empty."""
 
     gestures: dict[Annotated[FigureGesture, Field(strict=False)], HttpsFileRef] = Field(
         default_factory=dict[FigureGesture, HttpsFileRef], exclude_if=_is_empty
@@ -110,10 +111,11 @@ same rule ``AcceptInvitationArguments.voices`` applies."""
 
 
 class FigureLook(FigureRef):
-    """A look of the agent that is its 3D figure: the fields of ``FigureRef`` and ``kind``, the
-    ``figure`` tag that tells the look from a ``VideoLook``, and, optionally, ``room``, the agent's
-    own room, which an app hands to figure to draw behind the figure; left out of the JSON when
-    unset. ``FigureRef``, so the old ``figure``, carries no room. A figure look plays gestures."""
+    """A look of the agent that is its 3D figure: the figure's ``url`` and ``sha256`` (and its
+    ``gestures``) and ``kind``, the ``figure`` tag that tells the look from a video look, and,
+    optionally, ``room``, the agent's own room, which an app hands to figure to draw behind the
+    figure; left out of the JSON when unset. The ``figure`` argument carries no room. A figure
+    look plays gestures."""
 
     kind: Literal["figure"]
     room: HttpsFileRef | None = Field(default=None, exclude_if=is_none)

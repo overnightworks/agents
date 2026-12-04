@@ -858,7 +858,7 @@
     "accept_invitation": {
       "arguments": {
         "additionalProperties": false,
-        "description": "The arguments of ``accept_invitation``: the place and the invitation's id and epoch, and\noptionally the agent's ``looks``, first choice first, its ``figure`` and its ``voices``, the\nnames of the voices it would speak with, first choice first; an absent one means the app's own\ndefault. The app shows the first look it can; ``figure`` is read only while ``looks`` is\nabsent. The app passes the ``voices`` unchanged and in order to its speech service, which\npicks the voice. ``keep_days`` is how many days the agent's runner keeps what it remembers of\nits stay, at most ``LARGEST_KEEP_DAYS``, the largest keep period an app's store can hold; the\napp shows it at the place, and an absent one says the runner names none.",
+        "description": "The arguments of ``accept_invitation``: the place and the invitation's id and epoch, and\noptionally the agent's ``looks``, first choice first, its ``figure`` and its ``voices``, the\nnames of the voices it would speak with, first choice first; an absent one means the app's own\ndefault. The app shows the first look it can; ``figure`` is read only while ``looks`` is\nabsent. The app passes the ``voices`` unchanged and in order to its speech service, which\npicks the voice. ``keep_days`` is how many days the agent's runner keeps what it remembers of\nits stay, at most 2147483647 days, the largest keep period an app's store can hold; the\napp shows it at the place, and an absent one says the runner names none.",
         "properties": {
           "epoch": {
             "minimum": 0,
@@ -868,7 +868,7 @@
             "anyOf": [
               {
                 "additionalProperties": false,
-                "description": "Where an agent's 3D figure is (see ``HttpsFileRef``) and, optionally, its own clips: for a\ngesture of figure's base set, the file that replaces figure's neutral clip on this figure\nonly. A gesture has at most one clip, and ``gestures`` is left out of the JSON when empty.",
+                "description": "Where an agent's 3D figure is (a file reference: ``url`` and ``sha256``) and, optionally,\nits own clips: for a gesture of figure's base set, the file that replaces figure's neutral\nclip on this figure only. A gesture has at most one clip, and ``gestures`` is left out of the\nJSON when empty.",
                 "properties": {
                   "gestures": {
                     "additionalProperties": {
@@ -942,7 +942,7 @@
                   "oneOf": [
                     {
                       "additionalProperties": false,
-                      "description": "A look of the agent that is its 3D figure: the fields of ``FigureRef`` and ``kind``, the\n``figure`` tag that tells the look from a ``VideoLook``, and, optionally, ``room``, the agent's\nown room, which an app hands to figure to draw behind the figure; left out of the JSON when\nunset. ``FigureRef``, so the old ``figure``, carries no room. A figure look plays gestures.",
+                      "description": "A look of the agent that is its 3D figure: the figure's ``url`` and ``sha256`` (and its\n``gestures``) and ``kind``, the ``figure`` tag that tells the look from a video look, and,\noptionally, ``room``, the agent's own room, which an app hands to figure to draw behind the\nfigure; left out of the JSON when unset. The ``figure`` argument carries no room. A figure\nlook plays gestures.",
                       "properties": {
                         "gestures": {
                           "additionalProperties": {
