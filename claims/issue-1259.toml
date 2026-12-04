@@ -1,0 +1,7 @@
+claim_id = "3b976234178e4450821a31815e0b446f"
+agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
+role = "builder"
+base = "4eb6e52addeed49254ff5e0b57153a12e85b4452"
+branch = "claude/issue-1259-heard-to-empty"
+scope = ["docs/hearing.md"]
+opened_commit = "c9e3153a8003f7331a5570f3191438f7a08da5c2"
