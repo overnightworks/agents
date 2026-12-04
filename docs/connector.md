@@ -1338,11 +1338,10 @@ its connection and waits to resume) or `ELSEWHERE` (present, but not on exactly 
 without a seat (`CallOutcome`: `no_answer`, `busy`, `owner_away`, `not_everyone_agreed`); its entry keeps the epoch and
 holds no invitation. `InviteRefusal` and `CallOutcome` are this module's own words: an app maps
 them onto its own refusal tokens. How long an app keeps an `Ended` for its page is the app's.
-`CallFacts.present_admission` and `AcceptFacts.present_admission` carry the `Admission` of everyone
-present (`shares_with_agents`), which `agents.calling` re-exports; `None` is an app that has not
+`CallFacts.present_admission` and `AcceptFacts.present_admission` carry the `Admission` (re-exported by
+`agents.calling`) of everyone present (`shares_with_agents`); `None` is an app that has not
 adopted it and keeps the decisions without it. `offer` follows `invite`'s order, so the agent stays
-on its row with the refusal. The
-control's tokens are `ControlRefusal` and `ControlOutcome`: `control_refusal` maps both
+on its row with the refusal. The control's tokens are `ControlRefusal` and `ControlOutcome`: `control_refusal` maps both
 `not_everyone_agreed` values onto `not-everyone-agreed` and both `no_sharing_list` values onto
 `try-again`, and `control_outcome` maps `CallOutcome.NOT_EVERYONE_AGREED` onto `not-everyone-agreed`
 (CALLING-24). Proved by `tests/test_calling.py` and `tests/test_calling_control.py`.
