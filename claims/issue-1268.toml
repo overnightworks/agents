@@ -1,7 +1,0 @@
-claim_id = "4440242c2ecb490e9d29029411d6aa79"
-agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
-role = "builder"
-base = "1f03c02a67da6c92e570d9cef5839e1d0bdd8ab0"
-branch = "claude/issue-1268-dependabot-fleet-reading"
-scope = [".github/dependabot.yml"]
-opened_commit = "78ee8403dc74d9967a8d5de1b7ff64c5e51923cd"
