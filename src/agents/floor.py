@@ -451,9 +451,9 @@ class Floor[Said]:
             hold.id = hold_id
 
     def decision_opens(self) -> ToldTalkOver:
-        """A hold decision opens: what is written from now on is the reply, and one left by an
-        earlier decision is gone. It is told the count of worded changes and the partials that
-        stand, and a choice of it carries that count as ``told_changes``."""
+        """A hold decision opens: what is entered from now on as the reply is the reply, and one
+        left by an earlier decision is gone. It is told the count of worded changes and the
+        partials that stand, and a choice of it carries that count as ``told_changes``."""
         self._reply.clear()
         self._deciding = True
         return self._talk.told()

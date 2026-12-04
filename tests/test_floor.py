@@ -104,11 +104,11 @@ def test_later_reply_sentences_of_a_short_line_stay_ahead_of_the_waiting_ones_un
     member.answer_goes_on()
     member.sentence_ended()
     assert member.next_start() is None
-    member.enter(THIRD, reply=False)
+    member.enter(THIRD, reply=True)
     assert member.next_start() == Start(THIRD)
     member.sentence_ended()
     assert member.next_start() is None
-    member.enter(later, reply=False)
+    member.enter(later, reply=True)
     assert member.next_start() == Start(later)
     member.sentence_ended()
     member.reply_ended()
