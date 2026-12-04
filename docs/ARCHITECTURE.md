@@ -117,6 +117,7 @@ flowchart TB
   renewed them; `MemberLeases` (`mcp_server.leases`) runs the lapse
   service. `agents.mcp_server` does not re-export `RedisPlaceStore`, so an app without
   `ResourceChanges` or `MemberLeases` never loads tandem. `docs/connector.md` owns the contract.
+  `InMemoryPlaceStore` is both ports for a host's tests.
 - The **`voice` extra** adds `syntok` and logline's `unit_trace` for `agents.voice`: the voice loop
   (`voice.loop.run_voice_loop`) on the `AgentBackend` port, its ports `VoiceOut` and `WakeRule`,
   the reply markers and sentence release (`voice.reply`), the running conversation

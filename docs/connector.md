@@ -1434,13 +1434,21 @@ pod of the app; `RedisPlaceStore(redis, *, key_prefix)`, imported from
 `agents.mcp_server.redis_place_store` and installed with the `redis` extra, is the implementation
 of an app that runs more than one pod, and is the `LeaseRecord` of [the lease](#the-lease) too.
 `InMemoryPlaceStore()`, exported by `agents.mcp_server`, is the one a host's tests give
-`ResourceChanges`: every `ResourceChanges` handed the same instance is a pod of one app, it keeps
-its signals, its listen record and its subscriptions in the object, and it reads time off the
-running loop, so a virtual clock moves a stream's deadline. Built with
+`ResourceChanges` and `MemberLeases`: every one handed the same instance is a pod of one app, it
+keeps its signals, its listen record, its leases and its subscriptions in the object, and it reads
+time from `clock`, a constructor option that is the running loop's time by default, so a virtual
+clock moves a stream's deadline and a lease's expiry. Built with
 `confirms_subscription=False`, it confirms no subscription until `resubscribe()` is called, which
 also confirms every subscription again as after a reconnect; `fail_subscriptions(failure)` ends them for good, and
-`hold_signals()` until `release_signals()` keeps them from handling a signal or a turn. It imports
-no store library. `changed` and
+`hold_signals()` until `release_signals()` keeps them from handling a signal or a turn. Its leases
+follow [the lease](#the-lease) with no timer: a lapse reaches `serve_lapses` only when
+`lapse_due()` runs, a renewal replaces a lapsed lease, or `end_lease` ends one, and
+`next_lapse_at()` answers the earliest time a lapse is due (a lapse whose handler raised comes back
+after a retry span), or `None`, so a host's scheduler steps its clock there and calls `lapse_due()`.
+`unsettle_roster()` makes `live()` unsettled, and `state()` answer `holds=True` with no generation
+for a principal without a lease, for `LEASE_SECONDS`, and `lose_leases()` drops every lease and its
+facts without a lapse, after which a principal holds with no generation for `LEASE_SECONDS`.
+Per-call failures stay in a host's own subclass. It imports no store library. `changed` and
 `tools_changed` publish an address, never content, and every pod's front, the publishing one
 included, delivers it to its open streams, which read the app's own truth; a listening turn carries
 its direction as well, and the store holds the listen record that
@@ -1622,7 +1630,7 @@ allow. A stream that honored only `toolsListChanged` counts for no URI in `liste
 **The lease.** Every call a member makes is an admitted call, each opening of a stream included,
 and the app renews the member's lease on each with `await leases.renew(principal, facts)`, where
 `leases` is a `MemberLeases(store, lease_ended=...)` (exported by `agents.mcp_server`, `store` a
-`LeaseRecord` such as `RedisPlaceStore`). `renew` is async, so an app calls it from an async site, an
+`LeaseRecord` such as `RedisPlaceStore`, or `InMemoryPlaceStore` in a host's tests). `renew` is async, so an app calls it from an async site, an
 ASGI wrapper around the front, never from the synchronous `resolve_person`. A runner that calls
 again within `LEASE_SECONDS` keeps its lease. The lease says nothing about listening: a call from an
 agent that listens nowhere renews it too. The listen is the offer rule only; a request to call an
@@ -1668,6 +1676,12 @@ and is never restarted: an exception that is no failure of the store ends it wit
 cells of `tests/e2e`: a lease renewed on one pod still holds, with its
 generation, on another after the first was killed, and its lapse reaches `lease_ended` once with that
 generation.
+
+`await store.end_lease(principal, generation)`, on `InMemoryPlaceStore` and on `RedisPlaceStore`
+and on no other port, ends the lease now when `generation` is the running one, deletes the member's
+facts, hands the lapse over once and answers `True`; any other generation changes nothing and
+answers `False`. No production code ends a lease: it is for a host's two-process test, which takes
+the generation from `renew`.
 
 **What each app owns:** its places and who stands where, and acting on a lapse fenced by its
 generation, and reconciling after a Redis restart where `holds` is false.

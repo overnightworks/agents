@@ -18,11 +18,12 @@ from agents.mcp_server.place_store import (
 from agents.member import LEASE_SECONDS, MemberFacts
 from agents.turn import Principal
 from tests.support.log_lines import LogLines, log_lines
-from tests.support.mcp_server_support import a_member, a_member_facts
-from tests.support.place_store_support import LeaseRecordFake
+from tests.support.mcp_server_support import a_member, a_member_facts, settled
+from tests.support.place_store_support import PlaceStoreFake
 from tests.support.virtual_time import in_virtual_time
 
 _PAST_THE_LEASE = LEASE_SECONDS + 2
+_PAST_THE_RETRY = 10
 
 log_lines = log_lines
 
@@ -40,14 +41,21 @@ class LapseLog:
             raise self.raises
 
 
+async def lapse_after(record: PlaceStoreFake, seconds: float) -> None:
+    """Lets ``seconds`` pass and the store hand over what lapsed, as a host's scheduler does."""
+    await asyncio.sleep(seconds)
+    record.lapse_due()
+    await settled()
+
+
 @pytest.fixture
 def alice() -> Principal:
     return a_member("alice")
 
 
 @pytest.fixture
-def record() -> LeaseRecordFake:
-    return LeaseRecordFake()
+def record() -> PlaceStoreFake:
+    return PlaceStoreFake()
 
 
 @pytest.fixture
@@ -56,7 +64,7 @@ def lapses() -> LapseLog:
 
 
 @pytest.fixture
-def leases(record: LeaseRecordFake, lapses: LapseLog) -> MemberLeases:
+def leases(record: PlaceStoreFake, lapses: LapseLog) -> MemberLeases:
     return MemberLeases(record, lease_ended=lapses)
 
 
@@ -112,12 +120,12 @@ def test_a_lapsed_lease_keeps_no_facts(leases: MemberLeases, alice: Principal) -
 )
 def test_a_failing_store_raises_place_store_error_from_each_call(
     leases: MemberLeases,
-    record: LeaseRecordFake,
+    record: PlaceStoreFake,
     alice: Principal,
     log_lines: LogLines,
     read: Callable[[MemberLeases, Principal], Awaitable[object]],
 ) -> None:
-    record.failure = PlaceStoreError("the store did not answer")
+    record.lease_failure = PlaceStoreError("the store did not answer")
     lease_call = read(leases, alice)
 
     with pytest.raises(PlaceStoreError):
@@ -127,12 +135,12 @@ def test_a_failing_store_raises_place_store_error_from_each_call(
 
 
 def test_a_lapse_reaches_lease_ended_with_the_principal_and_the_generation_it_lapsed_with(
-    leases: MemberLeases, lapses: LapseLog, alice: Principal
+    leases: MemberLeases, record: PlaceStoreFake, lapses: LapseLog, alice: Principal
 ) -> None:
     async def scenario() -> str:
         async with leases.running():
             renewal = await leases.renew(alice, a_member_facts())
-            await asyncio.sleep(_PAST_THE_LEASE)
+            await lapse_after(record, _PAST_THE_LEASE)
             return renewal.generation
 
     generation = in_virtual_time(scenario())
@@ -141,24 +149,24 @@ def test_a_lapse_reaches_lease_ended_with_the_principal_and_the_generation_it_la
 
 
 def test_a_lease_ended_that_raises_reaches_the_store_and_is_not_swallowed(
-    leases: MemberLeases, record: LeaseRecordFake, lapses: LapseLog, alice: Principal
+    leases: MemberLeases, record: PlaceStoreFake, lapses: LapseLog, alice: Principal
 ) -> None:
     lapses.raises = RuntimeError("the host failed")
 
     async def scenario() -> None:
         async with leases.running():
             await leases.renew(alice, a_member_facts())
-            await asyncio.sleep(_PAST_THE_LEASE)
+            await lapse_after(record, _PAST_THE_LEASE)
+            await lapse_after(record, _PAST_THE_RETRY)
 
     in_virtual_time(scenario())
 
-    assert record.handler_failures
-    assert all(failure is lapses.raises for failure in record.handler_failures)
+    assert len(lapses.received) > 1
     assert record.serve_call_count == 1
 
 
 def test_an_unexpected_end_of_the_lapse_service_writes_one_error_line_and_is_not_restarted(
-    leases: MemberLeases, record: LeaseRecordFake, log_lines: LogLines
+    leases: MemberLeases, record: PlaceStoreFake, log_lines: LogLines
 ) -> None:
     record.serve_failures = [RuntimeError("the secret detail")]
 
@@ -189,12 +197,12 @@ def test_only_a_renewal_that_started_a_lease_writes_an_opened_line_with_the_sub(
 
 
 def test_a_lapse_writes_a_lapsed_line_with_the_sub_and_never_the_generation(
-    leases: MemberLeases, alice: Principal, log_lines: LogLines
+    leases: MemberLeases, record: PlaceStoreFake, alice: Principal, log_lines: LogLines
 ) -> None:
     async def scenario() -> str:
         async with leases.running():
             renewal = await leases.renew(alice, a_member_facts())
-            await asyncio.sleep(_PAST_THE_LEASE)
+            await lapse_after(record, _PAST_THE_LEASE)
             return renewal.generation
 
     generation = in_virtual_time(scenario())
@@ -204,7 +212,7 @@ def test_a_lapse_writes_a_lapsed_line_with_the_sub_and_never_the_generation(
 
 
 def test_leaving_running_cancels_the_lapse_service_and_waits_for_it(
-    leases: MemberLeases, record: LeaseRecordFake
+    leases: MemberLeases, record: PlaceStoreFake
 ) -> None:
     async def scenario() -> tuple[bool, bool, int]:
         async with leases.running():

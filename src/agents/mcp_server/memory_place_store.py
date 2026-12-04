@@ -1,24 +1,30 @@
 """The place store in memory, for a host's tests.
 
 ``InMemoryPlaceStore`` is what every pod of an app shares: a ``ResourceChanges`` of each pod takes
-the same instance, as the pods of a Redis app take the same server. Time is the running loop's, so
-a virtual clock moves a stream's deadline. It imports no store library.
+the same instance, as the pods of a Redis app take the same server. Time is read from the clock the
+store was given, by default the running loop's, so a virtual clock moves a stream's deadline and a
+lease's expiry. It imports no store library.
 """
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncGenerator, Callable, Collection
+from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Mapping
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import timedelta
 from typing import Final, NoReturn
+from uuid import uuid4
 
 from agents.mcp_server.place_store import (
+    LeaseRenewal,
+    LeaseRoster,
+    LeaseStanding,
     ListeningTurn,
     PlaceSignal,
     PlaceStoreError,
 )
+from agents.member import LEASE_SECONDS, MemberFacts
 from agents.turn import Principal
 
 type _Event = PlaceSignal | ListeningTurn
@@ -29,6 +35,7 @@ class _Resync:
 
 
 _RESYNC: Final = _Resync()
+_LAPSE_RETRY_AFTER: Final = 5.0
 
 type _Inbound = _Event | _Resync | Exception
 
@@ -38,6 +45,24 @@ class _StreamRecord:
     principal: Principal
     uris: frozenset[str]
     due: float
+
+
+@dataclass
+class _Lease:
+    generation: str
+    due: float
+    facts: MemberFacts
+
+
+@dataclass
+class _Lapse:
+    principal: Principal
+    generation: str
+    due: float
+
+
+def _loop_time() -> float:
+    return asyncio.get_running_loop().time()
 
 
 @dataclass
@@ -59,12 +84,29 @@ class InMemoryPlaceStore:
     asks for. ``hold_signals`` keeps every subscription from handling signals and turns until
     ``release_signals``, as a slow network does.
 
+    It is also the ``LeaseRecord`` of the same app, under the protocol's contract, and keeps no
+    timer: a lease expires when ``clock`` reads past its due time, ``clock`` being the running
+    loop's time unless given. A lapse reaches ``serve_lapses`` only when ``lapse_due`` runs, a
+    renewal replaces a lapsed lease, or ``end_lease`` ends one; a host's scheduler steps its clock
+    to ``next_lapse_at()``, the earliest time a lapse is due, a retry after a handler raised
+    included, and calls ``lapse_due()`` there. ``unsettle_roster`` makes ``live`` unsettled for one
+    lease span, and ``lose_leases`` drops every lease and its facts without a lapse, after which a
+    principal reads as holding without a generation for one lease span, as after a lost store.
+    ``end_lease`` is for a host's tests; no production code ends a lease.
+
     The port's calls are async and this store waits for nothing in most of them, so those carry
     ``NOSONAR(S7503)``.
     """
 
-    def __init__(self, *, confirms_subscription: bool = True) -> None:
+    def __init__(
+        self, *, confirms_subscription: bool = True, clock: Callable[[], float] = _loop_time
+    ) -> None:
         self._confirms_subscription = confirms_subscription
+        self._now = clock
+        self._leases: dict[Principal, _Lease] = {}
+        self._lapses: list[_Lapse] = []
+        self._settles_at = float("-inf")
+        self._lapse_wake = asyncio.Event()
         self._streams: dict[str, _StreamRecord] = {}
         self._followers: list[_Follower] = []
         self._released = asyncio.Event()
@@ -116,7 +158,7 @@ class InMemoryPlaceStore:
         if stream in self._streams:
             return frozenset()
         turned = frozenset(uri for uri in uris if principal not in self._listeners(uri))
-        due = asyncio.get_running_loop().time() + holds_for.total_seconds()
+        due = self._now() + holds_for.total_seconds()
         self._streams[stream] = _StreamRecord(principal, frozenset(uris), due)
         for uri in sorted(turned):
             self._broadcast(ListeningTurn(principal, uri, listens=True))
@@ -124,7 +166,7 @@ class InMemoryPlaceStore:
 
     async def ended(self, stream: str, holds_for: timedelta) -> None:  # NOSONAR(S7503)
         record = self._streams.get(stream)
-        shortened = asyncio.get_running_loop().time() + holds_for.total_seconds()
+        shortened = self._now() + holds_for.total_seconds()
         if record is not None and record.due > shortened:
             record.due = shortened
 
@@ -142,6 +184,71 @@ class InMemoryPlaceStore:
             for turn in self._lapse_round():
                 lapsed(turn)
 
+    async def renew(  # NOSONAR(S7503)
+        self, principal: Principal, facts: MemberFacts
+    ) -> LeaseRenewal:
+        self._queue_expired()
+        held = self._running(principal)
+        generation = uuid4().hex if held is None else held.generation
+        self._leases[principal] = _Lease(generation, self._now() + LEASE_SECONDS, facts)
+        return LeaseRenewal(started=held is None, generation=generation)
+
+    async def facts(  # NOSONAR(S7503)
+        self, principals: Collection[Principal]
+    ) -> Mapping[Principal, MemberFacts]:
+        running = {principal: self._running(principal) for principal in principals}
+        return {principal: held.facts for principal, held in running.items() if held is not None}
+
+    async def state(self, principal: Principal) -> LeaseStanding:  # NOSONAR(S7503)
+        held = self._running(principal)
+        if held is None:
+            return LeaseStanding(holds=self._unsettled(), generation=None)
+        return LeaseStanding(holds=True, generation=held.generation)
+
+    async def live(self) -> LeaseRoster:  # NOSONAR(S7503)
+        holders = frozenset(p for p in self._leases if self._running(p) is not None)
+        return LeaseRoster(holders=holders, settled=not self._unsettled())
+
+    async def serve_lapses(self, handle: Callable[[Principal, str], Awaitable[None]]) -> NoReturn:
+        while True:
+            lapse = self._take_due_lapse()
+            if lapse is None:
+                self._lapse_wake.clear()
+                await self._lapse_wake.wait()
+            else:
+                await self._hand_over(lapse, handle)
+
+    async def end_lease(self, principal: Principal, generation: str) -> bool:  # NOSONAR(S7503)
+        """Ends the principal's lease now and hands its lapse over once, when ``generation`` is the
+        running one, and answers whether it did; any other generation changes nothing."""
+        held = self._running(principal)
+        if held is None or held.generation != generation:
+            return False
+        del self._leases[principal]
+        self._lapses.append(_Lapse(principal, generation, self._now()))
+        self._lapse_wake.set()
+        return True
+
+    def lapse_due(self) -> None:
+        """Hands every lapse due at the clock's reading to the callers serving."""
+        self._queue_expired()
+        self._lapse_wake.set()
+
+    def next_lapse_at(self) -> float | None:
+        """The earliest time a lapse is due on the clock, or ``None`` when no lease runs and no
+        lapse waits; a time already past means ``lapse_due`` has a lapse to hand over."""
+        due = [lease.due for lease in self._leases.values()]
+        due.extend(lapse.due for lapse in self._lapses)
+        return min(due, default=None)
+
+    def unsettle_roster(self) -> None:
+        self._settles_at = self._now() + LEASE_SECONDS
+
+    def lose_leases(self) -> None:
+        self._leases.clear()
+        self._lapses.clear()
+        self.unsettle_roster()
+
     def resubscribe(self) -> None:
         for follower in self._followers:
             follower.inbox.put_nowait(_RESYNC)
@@ -156,9 +263,47 @@ class InMemoryPlaceStore:
     def release_signals(self) -> None:
         self._released.set()
 
+    def _running(self, principal: Principal) -> _Lease | None:
+        held = self._leases.get(principal)
+        return held if held is not None and held.due > self._now() else None
+
+    def _unsettled(self) -> bool:
+        return self._now() < self._settles_at
+
+    def _queue_expired(self) -> None:
+        expired = [
+            (principal, lease)
+            for principal, lease in self._leases.items()
+            if lease.due <= self._now()
+        ]
+        for principal, lease in expired:
+            del self._leases[principal]
+            self._lapses.append(_Lapse(principal, lease.generation, lease.due))
+            self._lapse_wake.set()
+
+    def _take_due_lapse(self) -> _Lapse | None:
+        for lapse in self._lapses:
+            if lapse.due <= self._now():
+                self._lapses.remove(lapse)
+                return lapse
+        return None
+
+    async def _hand_over(
+        self, lapse: _Lapse, handle: Callable[[Principal, str], Awaitable[None]]
+    ) -> None:
+        handed = False
+        try:
+            with suppress(Exception):
+                await handle(lapse.principal, lapse.generation)
+                handed = True
+        finally:
+            if not handed:
+                lapse.due = self._now() + _LAPSE_RETRY_AFTER
+                self._lapses.append(lapse)
+
     def _lapse_round(self) -> list[ListeningTurn]:
         """One round of ``serve_stream_lapses``; a test double overrides it to fail the round."""
-        now = asyncio.get_running_loop().time()
+        now = self._now()
         turns: list[ListeningTurn] = []
         for stream in [name for name, record in self._streams.items() if record.due <= now]:
             record = self._streams.pop(stream)
