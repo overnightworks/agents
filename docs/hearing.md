@@ -401,8 +401,9 @@ app proves it.
 - HEARING-143: (A) Causes of a seat playing none of the sentence (HEARING-141) include: muted, seated
   after the sentence started, or its playback refused (autoplay) or failed before it started.
 
-- HEARING-144: (A) When no seat played any of the sentence, `heard_to` is 0, not absent: the app can
-  tell that nobody heard a word, and the sentence's audience is empty (HEARING-34).
+- HEARING-144: (A) When no seat played any of the sentence, `heard_to` is 0, word marks or not:
+  nobody heard a word and its audience is empty (HEARING-34). A seat that played and did not report
+  keeps it absent (HEARING-141).
 
 - HEARING-145: (A) A seat that played part of the sentence, a mute partway included, counts toward
   `heard_to` with the position where it stopped hearing; a seat that cannot report that position
