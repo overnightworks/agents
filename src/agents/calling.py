@@ -46,6 +46,7 @@ __all__ = [
     "AcceptFacts",
     "AcceptRefused",
     "Accepted",
+    "Admission",
     "BookEntry",
     "CallFacts",
     "CallOutcome",

@@ -1338,10 +1338,10 @@ its connection and waits to resume) or `ELSEWHERE` (present, but not on exactly 
 without a seat (`CallOutcome`: `no_answer`, `busy`, `owner_away`, `not_everyone_agreed`); its entry keeps the epoch and
 holds no invitation. `InviteRefusal` and `CallOutcome` are this module's own words: an app maps
 them onto its own refusal tokens. How long an app keeps an `Ended` for its page is the app's.
-`CallFacts.present_admission` and `AcceptFacts.present_admission` carry the `Admission` of everyone
-present (`shares_with_agents`); `None` is an app that has not adopted it and keeps the decisions
-without it. `offer` follows `invite`'s order, so the agent stays on its row with the refusal. The
-control's tokens are `ControlRefusal` and `ControlOutcome`: `control_refusal` maps both
+`CallFacts.present_admission` and `AcceptFacts.present_admission` carry the `Admission` (re-exported by
+`agents.calling`) of everyone present (`shares_with_agents`); `None` is an app that has not
+adopted it and keeps the decisions without it. `offer` follows `invite`'s order, so the agent stays
+on its row with the refusal. The control's tokens are `ControlRefusal` and `ControlOutcome`: `control_refusal` maps both
 `not_everyone_agreed` values onto `not-everyone-agreed` and both `no_sharing_list` values onto
 `try-again`, and `control_outcome` maps `CallOutcome.NOT_EVERYONE_AGREED` onto `not-everyone-agreed`
 (CALLING-24). Proved by `tests/test_calling.py` and `tests/test_calling_control.py`.
@@ -1366,7 +1366,9 @@ version, after which the app holds no list; keys it does not know are ignored.
   a person's no.
 - `is_public(sharing, people, now)` is true only for a valid list in which every person of an
   item's wide set, which holds persons only, has the issuer and a `sub` in both `agents` and
-  `public`. `agent_accounts` makes nobody yes or public.
+  `public`; an empty wide set is public, and `people=None` is never public: an app stores the
+  sets of `PersonRequest.call` with the item, or `None` for a call without `CallMeta`.
+  `agent_accounts` makes nobody yes or public.
 
 `Admission` is no truth value: `bool()` raises `TypeError`, so a caller compares with
 `is Admission.ADMITTED`. The app knows a realm agent at its place from how it seated it, never

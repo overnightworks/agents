@@ -9,6 +9,7 @@ from typing import Literal
 
 import pytest
 
+from agents import calling
 from agents.calling import (
     Accepted,
     AcceptFacts,
@@ -167,6 +168,11 @@ def test_the_facts_accept_every_admission_and_none(
     facts: Callable[..., CallFacts | AcceptFacts], admission: Admission | None
 ) -> None:
     assert facts(present_admission=admission).present_admission is admission
+
+
+def test_a_host_names_the_admission_of_the_facts_from_agents_calling() -> None:
+    assert "Admission" in calling.__all__
+    assert calling.Admission is Admission
 
 
 @pytest.mark.parametrize("inviter", ["person-1", "person-2"])
