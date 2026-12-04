@@ -23,6 +23,8 @@ from agents.member import (
 )
 from agents.tools import ToolOutcome
 
+_WINDOW_CARRIES_PRESENT = "the window carries present"
+
 
 class PlaceScenarios:
     """The scenarios a host's tests run against its own MCP endpoint, as a runner reaches it.
@@ -75,7 +77,7 @@ class PlaceScenarios:
                 joiner = place_host.seat_person(place)
                 wakes.of_window(place)
                 joined = member.window(place)
-                joined_present = _required(joined.present, "the window carries present")
+                joined_present = _required(joined.present, _WINDOW_CARRIES_PRESENT)
                 _expect(agent in joined_present, "present keeps the member after the join")
                 _expect(joiner in joined_present, "present holds the joiner after the join")
                 earlier = [entry for entry in joined.entries if entry.seq in written_seqs]
@@ -93,7 +95,7 @@ class PlaceScenarios:
 
                 place_host.unseat_person(place, joiner)
                 wakes.of_window(place)
-                left_present = _required(member.window(place).present, "the window carries present")
+                left_present = _required(member.window(place).present, _WINDOW_CARRIES_PRESENT)
                 _expect(joiner not in left_present, "present drops the person after the leave")
                 _expect(agent in left_present, "present keeps the member after the leave")
 
@@ -155,7 +157,7 @@ class PlaceScenarios:
                 entry.present, "the entry written during the cut carries its present"
             )
             _expect(cut in present, "an entry's present keeps the party whose delivery is cut")
-            window_present = _required(member.window(place).present, "the window carries present")
+            window_present = _required(member.window(place).present, _WINDOW_CARRIES_PRESENT)
             _expect(
                 cut in window_present, "the window's present keeps the party whose delivery is cut"
             )
@@ -199,7 +201,7 @@ class PlaceScenarios:
                 _expect(not parties.present, "an answer that shows nobody tells an empty present")
                 _expect(not parties.audience, "an answer that shows nobody tells an empty audience")
                 return
-            window_present = _required(member.window(place).present, "the window carries present")
+            window_present = _required(member.window(place).present, _WINDOW_CARRIES_PRESENT)
             _expect(
                 set(parties.present) == set(window_present),
                 "a showing answer's present is the window's present",
