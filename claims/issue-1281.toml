@@ -1,0 +1,8 @@
+claim_id = "9ee0ea5f1a8d4c1ca244c8a1ef3637e2"
+agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
+role = "builder"
+base = "f78686f51480c5759b8e68b1cf10e9d94c756de4"
+branch = "claude/issue-1281-a-person-s-finished-line-counts-its-word"
+scope = [".aco/ahead-of-caller.toml", "docs/connector.md", "src/agents/floor.py", "src/agents/talk_over.py", "src/agents/voice/loop.py", "tests/test_floor.py", "tests/test_floor_waiting_choice.py"]
+opened_commit = "fd9ae21dd67b683374f433c72e6534e07bb7d0e8"
+whole_reason = "The owner of the talk-over, its caller in the library, the floor's public call and the document that names it change together."
