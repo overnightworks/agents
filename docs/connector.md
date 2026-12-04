@@ -270,9 +270,10 @@ A declaration is refused when its facts name a place or filled argument its sche
 publishes. Proved by `tests/test_tools_facts.py`.
 
 `closed_arguments(parameters)` and `is_closed(declaration)` are the one reading of which arguments
-carry no free content. An argument is closed when its schema is an enumeration, a boolean or an
-integer bounded on both sides and it holds at most `CLOSED_VALUES_MAX` (256) values, so it carries
-at most 8 bits. The place argument and the filled arguments count as closed. A tool is closed when
+carry no free content. An argument is closed when its schema is an enumeration, a single `const`, a
+boolean or an integer bounded on both sides, or an `anyOf` of exactly one of these and a null
+schema (an optional bounded argument), and it holds at most `CLOSED_VALUES_MAX` (256) values, null
+included, so it carries at most 8 bits. The place argument and the filled arguments count as closed. A tool is closed when
 its facts say that it neither keeps nor publishes, its root schema forbids every argument it does
 not declare (`additionalProperties: false`, no `patternProperties`, no `$ref`) and every declared
 argument is closed. A tool without facts has stated neither, so it is not closed. A declared
