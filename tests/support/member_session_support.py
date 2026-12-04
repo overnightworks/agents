@@ -43,9 +43,9 @@ from agents.tools import (
     ToolOutcome,
     tool_parameters,
 )
+from tests.support.mcp_person_support import declared_with
 from tests.support.mcp_server_support import MemberApp, a_member, a_standing
 from tests.support.scripted_gate import GateReply, ScriptedGate
-from tests.support.tool_facts import STRING_ARGUMENT, an_object_schema
 
 SUBJECT = "agent-subject"
 LIMIT_SECONDS = 10
@@ -123,7 +123,7 @@ class MemberTools:
     the answer to each next call of a tool, in order, where the tool does not answer success;
     ``calls`` is each call as the wire carried it, and ``relayed`` the ``CallMeta`` each call
     brought its handler, in the same order. ``app_tools`` is the facts of each tool the app serves
-    beside the member's, which takes the one argument its facts name as the place.
+    beside the member's, which take the arguments their facts name.
     """
 
     undeclared: frozenset[str] = frozenset()
@@ -147,7 +147,7 @@ class MemberTools:
 
     def _declaration(self, name: str) -> ToolDeclaration:
         if name in self.app_tools:
-            return self._app_declaration(name, self.app_tools[name])
+            return declared_with(name, ToolEffect.SIDE_EFFECTING, self.app_tools[name])
         parameters = tool_parameters(MEMBER_TOOL_ARGUMENTS[name])
         properties = parameters.get("properties", {})
         assert isinstance(properties, dict)
@@ -163,17 +163,6 @@ class MemberTools:
             parameters=parameters,
             effect=ToolEffect.SIDE_EFFECTING,
             facts=self.facts.get(name),
-        )
-
-    @staticmethod
-    def _app_declaration(name: str, facts: ToolFacts) -> ToolDeclaration:
-        place = {} if facts.place_argument is None else {facts.place_argument: STRING_ARGUMENT}
-        return ToolDeclaration(
-            name=name,
-            description=f"The app tool {name}.",
-            parameters=an_object_schema(**place),
-            effect=ToolEffect.SIDE_EFFECTING,
-            facts=facts,
         )
 
     def _handler(self, name: str) -> Any:
