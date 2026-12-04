@@ -31,6 +31,9 @@ CALL_META_KEY: Final = TOOL_META_PREFIX + "call"
 GUARDED_META_KEY: Final = TOOL_META_PREFIX + "guarded"
 """The result ``_meta`` key the person front sets to true when it compared a window's ``present``
 with the call's ``told_present`` and let the call through."""
+ANSWER_PARTIES_META_KEY: Final = TOOL_META_PREFIX + "answer_parties"
+"""The result ``_meta`` key under which the person front returns the ``AnswerParties`` an app told
+of its answer to a relayed call."""
 
 
 def _object_without_duplicate_members(members: list[tuple[str, Any]]) -> dict[str, Any]:

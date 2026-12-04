@@ -29,6 +29,7 @@ from agents.mcp_server.place_store import (
     ToolsChange,
 )
 from agents.mcp_server.resources import MemberResources
+from agents.mcp_server.route_call import relayed_call, tell_answer_parties
 from agents.mcp_server.routes import RouteProfileError, RouteTools, route_tools
 
 __all__ = [
@@ -59,5 +60,7 @@ __all__ = [
     "SpokenLine",
     "ToolsChange",
     "Utterance",
+    "relayed_call",
     "route_tools",
+    "tell_answer_parties",
 ]

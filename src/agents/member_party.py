@@ -5,7 +5,9 @@ own agent are two parties with one principal. The records carry parties as optio
 (``PARTY_FIELDS``); an app serves them only to a caller that is an agent account of the realm, and
 ``without_parties`` is the one projection that takes them out. ``CallMeta`` is the other direction:
 the people a runner says a relayed call concerns, which the person front checks before the app's
-handler runs. This module is base: a runner reads the records without the ``mcp-server`` extra.
+handler runs. ``AnswerParties`` is the way back: who received an answer and who was present, which
+the app tells and the front returns on the relayed call alone. This module is base: a runner reads
+the records without the ``mcp-server`` extra.
 """
 
 from __future__ import annotations
@@ -13,9 +15,9 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from enum import StrEnum
 from itertools import pairwise
-from typing import Annotated, Final, cast
+from typing import Annotated, Final, Self, cast
 
-from pydantic import BaseModel, Field, ValidationInfo, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
 from agents.turn import Principal, StrictModel, is_none
 
@@ -131,6 +133,26 @@ class CallMeta(StrictModel):
         if set(concerned or ()) & set(listeners):
             raise ValueError("no one listens and is concerned")
         return concerned
+
+
+class AnswerParties(StrictModel):
+    """Who an app's answer to a relayed call shows it to, in the result's ``_meta`` under
+    ``ANSWER_PARTIES_META_KEY``.
+
+    ``audience`` is whom the app gave the answer to and ``present`` who was present with them: for
+    an answer that shows a stored item its narrow and its wide set, for a place's state whom the app
+    shows it to and the window's ``present``. ``audience`` lies within ``present``, no party
+    appears twice and every party names one issuer. Empty sets are sets: an answer that shows no
+    person tells them, and only an answer without the record is unknown to the runner.
+    """
+
+    audience: Parties
+    present: Parties
+
+    @model_validator(mode="after")
+    def _keep_the_party_rules(self) -> Self:
+        refuse_unsound_parties(audience=self.audience, present=self.present)
+        return self
 
 
 def _refuse_unsound_people(people: tuple[Principal, ...], others: list[Principal]) -> None:

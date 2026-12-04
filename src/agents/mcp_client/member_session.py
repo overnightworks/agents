@@ -110,9 +110,10 @@ class MemberSession(Protocol):
         self, name: str, arguments: JsonObject, *, meta: CallMeta
     ) -> Relayed[ToolOutcome] | RelayedCallRefusal:
         """The call relayed with the people it was told and its sets: the outcome of the tool
-        with whether the front compared the call, or the front's refusal, before the app's handler
-        ran. A refusal of the tool itself stays its outcome inside ``Relayed``; a ``guarded`` mark
-        that is not true is an ``UnusableAnswer``."""
+        with whether the front compared the call and the ``parties`` the app told of its answer, or
+        the front's refusal, before the app's handler ran. A refusal of the tool itself stays its
+        outcome inside ``Relayed``; a ``guarded`` mark that is not true, or ``parties`` that break
+        the party rules, is an ``UnusableAnswer``."""
         ...
 
     async def accept(

@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 
 import pytest
@@ -16,7 +17,7 @@ from mcp_types import INTERNAL_ERROR, INVALID_PARAMS, CallToolResult, TextConten
 from agents.mcp_server import Caller, McpPersonFront, PersonTool
 from agents.mcp_server.call_guard import CALL_META_REFUSED_TEXT
 from agents.mcp_server.route_call import relayed_call
-from agents.mcp_wire import GUARDED_META_KEY
+from agents.mcp_wire import ANSWER_PARTIES_META_KEY, GUARDED_META_KEY
 from agents.member import (
     ACCEPT_INVITATION_TOOL,
     CONTINUE_SPEAKING_TOOL,
@@ -26,6 +27,7 @@ from agents.member import (
     SET_TURN_STATE_TOOL,
     SPEAK_TOOL,
     STOP_SPEAKING_TOOL,
+    AnswerParties,
     CallMeta,
     PlaceRef,
     PlaceWindow,
@@ -42,11 +44,14 @@ from tests.support.mcp_server_support import (
     drive,
     http_scope,
 )
+from tests.support.member_session_support import MemberTools
 from tests.support.member_wire import (
     ADA,
     BOB,
     THE_MEMBER,
     accept_wire,
+    answer_parties,
+    answer_parties_wire,
     call_meta_wire,
     continue_wire,
     decline_wire,
@@ -64,11 +69,14 @@ THE_PLACE = {"kind": "room", "id": "r-1"}
 THE_PLACE_URI = place_window_uri(PlaceRef(kind="room", id="r-1"))
 THE_CALLER = Principal(iss=THE_MEMBER["principal"]["iss"], sub=THE_MEMBER["principal"]["sub"])
 AT_THE_PLACE = {"place_argument": "table", "place_kind": "room"}
+READS_STORED = facts_of(ToolKind.READS_STORED)
 KEEPING = facts_of(ToolKind.AT_PLACE, keeps=True, **AT_THE_PLACE)
 NOT_KEEPING = facts_of(ToolKind.AT_PLACE, **AT_THE_PLACE)
 FROM_ARGUMENTS_KEEPING = facts_of(keeps=True)
 ENTERS = facts_of(ToolKind.ENTERS_PLACE, **AT_THE_PLACE)
 THE_TABLE = {"table": "r-1"}
+TOLD = answer_parties()
+TOLD_NOBODY = AnswerParties(audience=(), present=())
 
 
 def window_of(*present: dict[str, Any]) -> PlaceWindow:
@@ -123,6 +131,10 @@ def refusal_of(result: CallToolResult) -> RelayedCallRefusal:
 
 def guarded(result: CallToolResult) -> object:
     return (result.meta or {}).get(GUARDED_META_KEY)
+
+
+def parties_of(result: CallToolResult) -> object:
+    return (result.meta or {}).get(ANSWER_PARTIES_META_KEY)
 
 
 @pytest.mark.parametrize(
@@ -456,3 +468,89 @@ def test_a_tool_at_a_place_that_could_never_be_guarded_is_refused_at_constructio
 
     with pytest.raises(ValueError, match="keep_note"):
         McpPersonFront(tools, resolve_person=lambda _scope: THE_CALLER, resources=resources)
+
+
+ANSWER = ToolOutcome("{}", is_error=False)
+FAILURE = ToolOutcome("the store is full", is_error=True)
+
+
+@pytest.mark.parametrize(
+    ("facts", "arguments", "told", "outcome", "wire"),
+    [
+        pytest.param(NOT_KEEPING, THE_TABLE, TOLD, ANSWER, answer_parties_wire(), id="at a place"),
+        pytest.param(
+            NOT_KEEPING, THE_TABLE, TOLD, FAILURE, answer_parties_wire(), id="an error at a place"
+        ),
+        pytest.param(READS_STORED, {}, TOLD, ANSWER, answer_parties_wire(), id="a stored read"),
+        pytest.param(
+            READS_STORED, {}, TOLD, FAILURE, answer_parties_wire(), id="an error of a stored read"
+        ),
+        pytest.param(
+            READS_STORED,
+            {},
+            TOLD_NOBODY,
+            ANSWER,
+            {"audience": [], "present": []},
+            id="an answer that shows no person tells empty sets",
+        ),
+    ],
+)
+def test_a_relayed_call_answers_the_parties_its_handler_told_keep_18(
+    facts: ToolFacts,
+    arguments: dict[str, Any],
+    told: AnswerParties,
+    outcome: ToolOutcome,
+    wire: dict[str, Any],
+) -> None:
+    """KEEP-18: the sets go back in the result's meta whatever the result; empty sets are sets."""
+    tools = MemberTools(
+        app_tools={"look": facts}, told={"look": told}, outcomes={"look": [outcome]}
+    )
+
+    result = call(front_of(*tools.served()), "look", arguments, call_meta_wire())
+
+    assert result.is_error is outcome.is_error
+    assert parties_of(result) == wire
+
+
+def test_a_handler_that_told_parties_and_raised_answers_none_keep_18() -> None:
+    """KEEP-18: the answer the front writes in place of a failed handler's carries no parties."""
+    tools = MemberTools(app_tools={"look": NOT_KEEPING}, told={"look": TOLD})
+    [look] = [tool for tool in tools.served() if tool.declaration.name == "look"]
+
+    async def tells_then_raises(request: Any, arguments: Any) -> ToolOutcome:
+        await look.handler(request, arguments)
+        raise RuntimeError("the store is down")
+
+    front = front_of(replace(look, handler=tells_then_raises))
+
+    result = call(front, "look", THE_TABLE, call_meta_wire())
+
+    assert result.is_error
+    assert parties_of(result) is None
+
+
+@pytest.mark.parametrize(
+    ("tool", "facts", "arguments", "meta"),
+    [
+        pytest.param("look", NOT_KEEPING, THE_TABLE, None, id="a call without a meta"),
+        pytest.param("enter", ENTERS, THE_TABLE, call_meta_wire(), id="a tool that takes no meta"),
+        pytest.param(
+            STOP_SPEAKING_TOOL,
+            None,
+            stop_wire(),
+            call_meta_wire(),
+            id="a member tool that takes none",
+        ),
+    ],
+)
+def test_a_call_that_is_no_relayed_call_answers_no_parties_though_its_handler_told_them_keep_19(
+    tool: str, facts: ToolFacts | None, arguments: dict[str, Any], meta: dict[str, Any] | None
+) -> None:
+    """KEEP-19: the handler's telling changes nothing where no meta passed the guard."""
+    tools = MemberTools(app_tools={} if facts is None else {tool: facts}, told={tool: TOLD})
+
+    result = call(front_of(*tools.served()), tool, arguments, meta)
+
+    assert not result.is_error
+    assert parties_of(result) is None

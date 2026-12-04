@@ -1,5 +1,80 @@
 {
   "relayed_call": {
+    "AnswerParties": {
+      "$defs": {
+        "Parties": {
+          "items": {
+            "$ref": "#/$defs/Party"
+          },
+          "type": "array"
+        },
+        "Party": {
+          "additionalProperties": false,
+          "description": "One party of a record, by the principal the app's gate verified.",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/PartyKind"
+            },
+            "principal": {
+              "$ref": "#/$defs/Principal"
+            }
+          },
+          "required": [
+            "principal",
+            "kind"
+          ],
+          "title": "Party",
+          "type": "object"
+        },
+        "PartyKind": {
+          "description": "Whether a party acts as a ``person`` or as an ``agent``.",
+          "enum": [
+            "person",
+            "agent"
+          ],
+          "title": "PartyKind",
+          "type": "string"
+        },
+        "Principal": {
+          "additionalProperties": false,
+          "description": "The verified caller exactly as the app bound it: no bound, no normalization.",
+          "properties": {
+            "iss": {
+              "minLength": 1,
+              "title": "Iss",
+              "type": "string"
+            },
+            "sub": {
+              "minLength": 1,
+              "title": "Sub",
+              "type": "string"
+            }
+          },
+          "required": [
+            "iss",
+            "sub"
+          ],
+          "title": "Principal",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Who an app's answer to a relayed call shows it to, in the result's ``_meta`` under\n``ANSWER_PARTIES_META_KEY``.\n\n``audience`` is whom the app gave the answer to and ``present`` who was present with them: for\nan answer that shows a stored item its narrow and its wide set, for a place's state whom the app\nshows it to and the window's ``present``. ``audience`` lies within ``present``, no party\nappears twice and every party names one issuer. Empty sets are sets: an answer that shows no\nperson tells them, and only an answer without the record is unknown to the runner.",
+      "properties": {
+        "audience": {
+          "$ref": "#/$defs/Parties"
+        },
+        "present": {
+          "$ref": "#/$defs/Parties"
+        }
+      },
+      "required": [
+        "audience",
+        "present"
+      ],
+      "title": "AnswerParties",
+      "type": "object"
+    },
     "CallMeta": {
       "$defs": {
         "Parties": {

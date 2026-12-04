@@ -15,13 +15,15 @@ from agents.mcp_server.route_call import (
     RouteTarget,
     call_route,
     relayed_call,
+    tell_answer_parties,
+    told_answer_parties,
     with_relayed_call,
 )
 from agents.member import CallMeta
 from agents.tools import ToolOutcome
 from agents.turn import MAX_EVENT_BYTES
 from tests.support.log_lines import LogLines, log_lines
-from tests.support.member_wire import call_meta_wire
+from tests.support.member_wire import answer_parties, call_meta_wire
 
 log_lines = log_lines
 
@@ -444,3 +446,57 @@ def test_an_outside_request_can_set_no_relayed_call_keep_13(echo_app: FastAPI) -
     reached = TestClient(echo_app).get("/listeners", headers=forged, params=forged)
 
     assert reached.json() == {"told": None}
+
+
+TELLS_TARGET = RouteTarget("GET", "/tells", path=frozenset(), query=(), body=None)
+TOLD = answer_parties()
+
+
+@pytest.fixture
+def telling_app() -> FastAPI:
+    app = FastAPI()
+
+    @app.get("/tells")
+    async def tells(request: Request) -> dict[str, str]:
+        tell_answer_parties(request.scope, TOLD)
+        return {"shown": "the item"}
+
+    @app.get("/silent")
+    async def silent() -> dict[str, str]:
+        return {"shown": "the item"}
+
+    return app
+
+
+def test_a_marked_route_tells_its_answers_parties_through_the_relayed_call_keep_18(
+    telling_app: FastAPI,
+) -> None:
+    """KEEP-18: the sets a route tells reach the front that carried the call."""
+    outer = with_relayed_call(outer_scope(), A_CALL)
+
+    outcome = asyncio.run(call_route(telling_app, outer, TELLS_TARGET, {}))
+
+    assert json.loads(outcome.content) == {"shown": "the item"}
+    assert told_answer_parties(outer) == TOLD
+
+
+def test_an_outside_request_to_the_same_route_answers_unchanged_and_tells_nothing_keep_19(
+    telling_app: FastAPI,
+) -> None:
+    """KEEP-19: the browser's request to the route reads the answer it would without the call."""
+    client = TestClient(telling_app)
+
+    telling, silent = client.get("/tells"), client.get("/silent")
+
+    assert (telling.status_code, telling.content) == (silent.status_code, silent.content)
+    assert telling.headers == silent.headers
+
+
+def test_telling_parties_in_a_scope_without_a_relayed_call_changes_nothing_keep_19() -> None:
+    """KEEP-19: a call without a meta has no cell, so nothing is told and nothing is added."""
+    scope = outer_scope()
+    before = dict(scope)
+
+    tell_answer_parties(scope, TOLD)
+
+    assert (scope, told_answer_parties(scope)) == (before, None)
