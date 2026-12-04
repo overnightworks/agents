@@ -36,7 +36,7 @@ JOIN: Scenario = (
 NOT_WOKEN = "was not woken for the window"
 STAYS: Scenario = PlaceScenarios.test_two_stays_have_two_generations_hearing_37
 RECORD: Scenario = (
-    PlaceScenarios.test_a_relayed_entry_carries_by_audience_present_and_origin_hearing_34_35_147
+    PlaceScenarios.test_a_relayed_entry_carries_by_audience_present_and_origin_hearing_18_34_35_147
 )
 CUT: Scenario = (
     PlaceScenarios.test_a_cut_seat_stays_present_and_in_the_view_but_not_in_a_line_hearing_34_35_146

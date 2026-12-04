@@ -9,29 +9,28 @@ from pathlib import Path
 
 import pytest
 from pydantic import SecretStr
-from starlette.testclient import TestClient
 
 from agents.conformance import PortalSession, open_portal_session
 from agents.mcp_client import ToolsWake
 from agents.mcp_server import McpPersonFront, ResourceChanges
-from agents.mcp_wire import MCP_ENDPOINT_PATH
 from agents.member import STANDING_URI
 from agents.skills import SkillFile
 from agents.tools import Principal
 from tests.support import member_session_support
 from tests.support.mcp_server_support import (
+    HOST_MCP_URL,
     MemberApp,
     ToolOffer,
     a_member,
     a_person_tool,
     an_empty_record,
     served_app,
+    serving,
 )
 from tests.support.skill_support import a_skill_file
 
 changes = member_session_support.changes
 
-ORIGIN = "http://host.test"
 WAKE_BOUND_SECONDS = 2
 NO_WAKE_BOUND_SECONDS = 0.2
 TOKEN = SecretStr("a-token")
@@ -48,11 +47,11 @@ def a_session_on(
 ) -> Iterator[PortalSession]:
     app = served_app(front)
     with (
-        TestClient(app, base_url=ORIGIN) as client,
+        serving(app) as portal,
         open_portal_session(
             app,
-            client.portal,
-            f"{ORIGIN}{MCP_ENDPOINT_PATH}",
+            portal,
+            HOST_MCP_URL,
             lambda: TOKEN,
             wake_within_seconds=within_seconds,
         ) as session,

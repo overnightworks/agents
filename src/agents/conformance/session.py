@@ -83,10 +83,8 @@ class PortalWakes:
             return await anext(self.stream)
 
     async def _window_wake(self, uri: str) -> None:
-        with anyio.fail_after(self.within_seconds):
-            wake = await anext(self.stream)
-            while wake != ResourceWake(uri):
-                wake = await anext(self.stream)
+        while await self._next_wake() != ResourceWake(uri):
+            pass
 
 
 @dataclass(frozen=True)

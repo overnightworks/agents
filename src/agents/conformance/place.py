@@ -67,39 +67,35 @@ class PlaceScenarios:
         with self._session(place_host) as member:
             member.accept(place)
             call = place_host.call_at_place(place)
-            known = {entry.seq for entry in member.window(place).entries}
-            _call_succeeds(member, call)
-            written = [
-                entry.seq for entry in member.window(place).entries if entry.seq not in known
-            ]
-            assert written, "the call writes an entry"  # noqa: S101 - pytest reports it
+            written = _entries_written_by(member, place, lambda _read: _call_succeeds(member, call))
+            _expect(bool(written), "the call writes an entry")
+            written_seqs = {entry.seq for entry in written}
 
             with member.listening() as wakes:
                 joiner = place_host.seat_person(place)
                 wakes.of_window(place)
                 joined = member.window(place)
-                assert joined.present is not None, "the window carries present"  # noqa: S101 - pytest reports it
-                assert agent in joined.present, "present keeps the member after the join"  # noqa: S101 - pytest reports it
-                assert joiner in joined.present, "present holds the joiner after the join"  # noqa: S101 - pytest reports it
-                earlier = [entry for entry in joined.entries if entry.seq in written]
-                assert earlier, "the entry written before the join is still in the window"  # noqa: S101 - pytest reports it
+                joined_present = _required(joined.present, "the window carries present")
+                _expect(agent in joined_present, "present keeps the member after the join")
+                _expect(joiner in joined_present, "present holds the joiner after the join")
+                earlier = [entry for entry in joined.entries if entry.seq in written_seqs]
+                _expect(bool(earlier), "the entry written before the join is still in the window")
                 stamped = all(
                     entry.audience is not None and entry.present is not None for entry in earlier
                 )
-                assert stamped, "an entry carries its audience and its present"  # noqa: S101 - pytest reports it
+                _expect(stamped, "an entry carries its audience and its present")
                 listed = [
                     party
                     for entry in earlier
                     for party in (*(entry.audience or ()), *(entry.present or ()))
                 ]
-                assert joiner not in listed, "an earlier entry leaves the joiner out"  # noqa: S101 - pytest reports it
+                _expect(joiner not in listed, "an earlier entry leaves the joiner out")
 
                 place_host.unseat_person(place, joiner)
                 wakes.of_window(place)
-                left = member.window(place)
-                assert left.present is not None, "the window carries present"  # noqa: S101 - pytest reports it
-                assert joiner not in left.present, "present drops the person after the leave"  # noqa: S101 - pytest reports it
-                assert agent in left.present, "present keeps the member after the leave"  # noqa: S101 - pytest reports it
+                left_present = _required(member.window(place).present, "the window carries present")
+                _expect(joiner not in left_present, "present drops the person after the leave")
+                _expect(agent in left_present, "present keeps the member after the leave")
 
     def test_two_stays_have_two_generations_hearing_37(self, place_host: PlaceHost) -> None:
         """HEARING-37: the window's ``generation`` of a stay differs from that of the stay before
@@ -112,9 +108,9 @@ class PlaceScenarios:
                 member.accept(place)
                 generations.append(member.window(place).generation)
                 place_host.send_agent_away(place)
-        assert len(set(generations)) == 2, "two stays have two window generations"  # noqa: S101 - pytest reports it
+        _expect(len(set(generations)) == 2, "two stays have two window generations")
 
-    def test_a_relayed_entry_carries_by_audience_present_and_origin_hearing_34_35_147(
+    def test_a_relayed_entry_carries_by_audience_present_and_origin_hearing_18_34_35_147(
         self, place_host: PlaceHost
     ) -> None:
         """HEARING-18, HEARING-34, HEARING-35, HEARING-147: the entry that a relayed call of the
@@ -306,13 +302,24 @@ def _passed(answered: Relayed[ToolOutcome] | RelayedCallRefusal) -> Relayed[Tool
     return answered
 
 
+def _entries_written_by(
+    member: PortalSession, place: PlaceRef, act: Callable[[PlaceWindow], object]
+) -> list[PlaceEntry]:
+    """The entries that ``act`` writes; it is given the window read just before."""
+    before = member.window(place)
+    known = {entry.seq for entry in before.entries}
+    act(before)
+    return [entry for entry in member.window(place).entries if entry.seq not in known]
+
+
 def _entry_a_relayed_call_writes(
     member: PortalSession, place: PlaceRef, call: AtPlaceCall
 ) -> PlaceEntry:
     """The one entry the call writes, relayed as told from the latest read of the window."""
-    before = member.window(place)
-    known = {entry.seq for entry in before.entries}
-    _passed(member.relay(call.name, call.arguments, _told_by(before)))
-    written = [entry for entry in member.window(place).entries if entry.seq not in known]
+    written = _entries_written_by(
+        member,
+        place,
+        lambda before: _passed(member.relay(call.name, call.arguments, _told_by(before))),
+    )
     _expect(len(written) == 1, "the relayed call writes one entry")
     return written[0]

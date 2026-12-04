@@ -16,7 +16,6 @@ from enum import StrEnum
 
 from anyio.from_thread import BlockingPortal
 from pydantic import SecretStr
-from starlette.testclient import TestClient
 
 from agents.conformance import AtPlaceCall
 from agents.mcp_server import (
@@ -26,7 +25,7 @@ from agents.mcp_server import (
     ResourceChanges,
     tell_answer_parties,
 )
-from agents.mcp_wire import MCP_ENDPOINT_PATH, AsgiApp
+from agents.mcp_wire import AsgiApp
 from agents.member import (
     ACCEPT_INVITATION_TOOL,
     STANDING_URI,
@@ -42,10 +41,12 @@ from agents.member import (
 )
 from agents.tools import JsonObject, Principal, ToolKind, ToolOutcome
 from tests.support.mcp_server_support import (
+    HOST_MCP_URL,
     MemberApp,
     a_member,
     a_standing,
     served_app,
+    serving,
     view_uri,
     window_uri,
 )
@@ -53,7 +54,6 @@ from tests.support.member_session_support import SUBJECT, MemberTools, a_bearer_
 from tests.support.scripted_gate import ScriptedGate
 from tests.support.tool_facts import facts_of
 
-ORIGIN = "http://host.test"
 AT_PLACE_TOOL = "mark"
 KIND = "call"
 
@@ -121,8 +121,8 @@ class ExampleHost:
 
     @contextmanager
     def serving(self) -> Iterator[ExampleHost]:
-        with TestClient(self._app, base_url=ORIGIN) as client:
-            self._portal = client.portal
+        with serving(self._app) as portal:
+            self._portal = portal
             yield self
 
     @property
@@ -136,7 +136,7 @@ class ExampleHost:
 
     @property
     def url(self) -> str:
-        return f"{ORIGIN}{MCP_ENDPOINT_PATH}"
+        return HOST_MCP_URL
 
     @property
     def agent(self) -> Principal:
