@@ -743,7 +743,8 @@ because the front reads that absence as `not_held` (KEEP-5).
 skill is one directory named for the skill that holds one `SKILL.md`; a second file beside it, a
 name other than the directory's and front matter that is not JSON (a YAML date or alias) are
 refused with a `SkillFileError` naming the file and the field. `metadata.tools` names the tools the
-skill uses, and `allowed-tools` is kept in the front matter and ignored
+skill uses, `metadata.load: on-request` marks them as loaded on request (see
+[Reading an app's skills](#reading-an-apps-skills)), and `allowed-tools` is kept in the front matter and ignored
 (`test_an_apps_skill_directory_loads_as_the_entry_its_front_lists_and_the_bytes_it_serves`); the
 refusals are proved by `test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field`.
 The front declares
@@ -1026,6 +1027,15 @@ spaces (`Skill.tools`, `()` when absent); an empty name, a repeat or a gap fails
 (`test_a_verified_file_becomes_a_skill_keyed_on_the_label_and_uri_with_its_tools`, and the
 `tools-` rows of the entry test). The runner reads them only as a selection, intersected with
 that app's `tools/list` of the moment, so a name the app no longer serves loads nothing.
+
+**When its tools load.** `metadata.load` takes the one value `on-request`: the skill's tools stay
+unloaded at the join and the model loads them when the description says so. Absent, its tools load
+at the join. Any other value fails the entry like a malformed `metadata.tools`, and an app's
+`load_skill` raises `SkillFileError` naming the file and `metadata.load`. The parsed entry, the
+listing's entries and the `Skill` carry it as `SkillLoad` (`AT_JOIN` or `ON_REQUEST`), never the
+string (`test_a_skills_load_is_read_from_its_metadata_by_the_app_and_the_listing_and_the_runner`,
+and the `load-` rows of the entry test); the runner decides what loading is, the app only marks
+which skills wait.
 
 **The implicit skill.** An app whose discover answer declares no skills extension still has one
 skill, `implicit_skill(server, url, instructions, tools, description)`: the app's instructions as

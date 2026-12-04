@@ -48,6 +48,8 @@ SKILL_FILE_NAME: Final = "SKILL.md"
 SKILL_MEDIA_TYPE: Final = "text/markdown"
 TOOLS_METADATA_KEY: Final = "tools"
 """The ``metadata`` key a skill lists the tools it uses under, separated by single spaces."""
+LOAD_METADATA_KEY: Final = "load"
+"""The ``metadata`` key a skill says when its tools load under; its one value is ``on-request``."""
 
 _SKILL_SCHEME: Final = "skill"
 _DIGEST_PREFIX: Final = "sha256:"
@@ -80,6 +82,13 @@ def skill_digest(content: bytes) -> str:
     return f"{_DIGEST_PREFIX}{hashlib.sha256(content).hexdigest()}"
 
 
+class SkillLoad(StrEnum):
+    """When a skill's tools load: at the join of the app, or when the model asks for them."""
+
+    AT_JOIN = "at-join"
+    ON_REQUEST = "on-request"
+
+
 class _Record(BaseModel):
     model_config = ConfigDict(frozen=True, extra="ignore")
 
@@ -105,6 +114,11 @@ class SkillFrontmatter(_Record):
         listed = (self.metadata or {}).get(TOOLS_METADATA_KEY)
         return () if listed is None else tuple(listed.split(" "))
 
+    @property
+    def load(self) -> SkillLoad:
+        listed = (self.metadata or {}).get(LOAD_METADATA_KEY)
+        return SkillLoad.AT_JOIN if listed is None else _load_named(listed)
+
     @model_validator(mode="after")
     def _refuse_malformed_optional_fields(self) -> Self:
         for field in ("compatibility", "metadata"):
@@ -115,7 +129,14 @@ class SkillFrontmatter(_Record):
             raise ValueError("metadata.tools must be tool names separated by single spaces")
         if len(set(tools)) != len(tools):
             raise ValueError("metadata.tools names a tool twice")
+        _ = self.load
         return self
+
+
+def _load_named(listed: str) -> SkillLoad:
+    if listed != SkillLoad.ON_REQUEST:
+        raise ValueError(f"metadata.load must be {SkillLoad.ON_REQUEST.value}, or left out")
+    return SkillLoad.ON_REQUEST
 
 
 class SkillEntry(_Record):
@@ -150,6 +171,10 @@ class SkillEntry(_Record):
     @property
     def tools(self) -> tuple[str, ...]:
         return self._frontmatter_view.tools
+
+    @property
+    def load(self) -> SkillLoad:
+        return self._frontmatter_view.load
 
     @cached_property
     def _frontmatter_view(self) -> SkillFrontmatter:
@@ -196,6 +221,7 @@ class Skill(_Record):
     description: SkillDescription
     body: str
     tools: tuple[str, ...]
+    load: SkillLoad = SkillLoad.AT_JOIN
 
 
 class SkillRefusal(StrEnum):
@@ -233,6 +259,7 @@ def read_skill(server: str, entry: SkillEntry, content: bytes) -> Skill:
         description=entry.description,
         body=_body_of_matching_file(entry, content),
         tools=entry.tools,
+        load=entry.load,
     )
 
 

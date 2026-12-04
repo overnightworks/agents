@@ -14,6 +14,7 @@ from agents.skills import (
     SkillFrontmatter,
     SkillIdentity,
     SkillListing,
+    SkillLoad,
     SkillRefusal,
     SkillRefused,
     SkillsGetParams,
@@ -287,6 +288,14 @@ _OTHER_ROW: JsonValue = [
         pytest.param(
             a_skill_entry(frontmatter={"metadata": {"tools": "a a"}}), id="tools-repeated"
         ),
+        pytest.param(a_skill_entry(frontmatter={"metadata": {"load": ""}}), id="load-empty"),
+        pytest.param(
+            a_skill_entry(frontmatter={"metadata": {"load": "at-join"}}),
+            id="load-the-default-named",
+        ),
+        pytest.param(
+            a_skill_entry(frontmatter={"metadata": {"load": "On-Request"}}), id="load-other-case"
+        ),
         pytest.param(a_skill_entry(digest="sha256:" + "A" * 64), id="digest-uppercase"),
         pytest.param(a_skill_entry(digest="sha256:abc"), id="digest-short"),
         pytest.param(a_skill_entry(size=-1), id="size-negative"),
@@ -441,6 +450,41 @@ def test_an_apps_skill_directory_loads_as_the_entry_its_front_lists_and_the_byte
     assert loaded.entry.frontmatter["allowed-tools"] == "Bash"
 
 
+@pytest.mark.parametrize(
+    ("front_matter", "load"),
+    [
+        pytest.param("name: notes-help\ndescription: d", SkillLoad.AT_JOIN, id="absent"),
+        pytest.param(
+            "name: notes-help\ndescription: d\nmetadata:\n  tools: lookup",
+            SkillLoad.AT_JOIN,
+            id="metadata-without-load",
+        ),
+        pytest.param(
+            "name: notes-help\ndescription: d\nmetadata:\n  load: on-request",
+            SkillLoad.ON_REQUEST,
+            id="on-request",
+        ),
+    ],
+)
+def test_a_skills_load_is_read_from_its_metadata_by_the_app_and_the_listing_and_the_runner(
+    tmp_path: Path, front_matter: str, load: SkillLoad
+) -> None:
+    served = load_skill(
+        a_skill_directory(tmp_path, content=skill_markdown(front_matter=front_matter))
+    )
+
+    listed = SkillListing.model_validate({"skills": [served.entry.model_dump(mode="json")]})
+
+    assert served.entry.load == listed.skills[0].load == load
+    assert read_skill(SERVER, served.entry, served.content).load == load
+
+
+def test_the_implicit_skill_loads_its_tools_at_the_join() -> None:
+    skill = implicit_skill(SERVER, "https://notes.example.org/mcp", None, ["lookup"], "d")
+
+    assert skill.load == SkillLoad.AT_JOIN
+
+
 def test_a_directory_without_a_skill_file_is_refused_naming_the_file(tmp_path: Path) -> None:
     (tmp_path / "notes-help").mkdir()
 
@@ -559,6 +603,13 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             ),
             "metadata.tools",
             id="repeated-tool",
+        ),
+        pytest.param(
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nmetadata:\n  load: eager"
+            ),
+            "metadata.load",
+            id="unknown-load",
         ),
     ],
 )
