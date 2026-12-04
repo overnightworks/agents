@@ -156,4 +156,4 @@ reason = "PlaceScenarios and InProcessTransport; hopin#1235 runs the suite as it
 [[code]]
 path = "src/agents/conformance"
 item = "overnightworks/skat#965"
-reason = "PlaceScenarios and InProcessTransport; skat#965 runs the suite as its must-pass proof and deletes InProcessApp and _Streamed for the transport."
+reason = "PlaceScenarios, InProcessTransport and open_portal_session; skat#965 runs the suite as its must-pass proof, deletes InProcessApp and _Streamed for the transport, and MemberClient, MemberCalls and MemberEvents for the session."

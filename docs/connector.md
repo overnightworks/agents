@@ -948,8 +948,20 @@ class TestPlaceConformance(PlaceScenarios): ...
   app's whole ASGI app, the URL its gate accepts, an agent account with a token, and the blocking
   portal whose loop runs the app's lifespan, on the asyncio backend. Its other members move the
   place as the people would: open a place, invite and send the agent away, seat and unseat a person,
-  and prepare a call of an `at_place` tool. Each member's docstring states the host's duty. A
-  subclass raises `wake_within_seconds`, the bound on a wake the host owes the member.
+  cut the delivery to a seated party, seat the opener's own agent and prepare a call of an
+  `at_place` tool, which declares whether its answer shows the place's state (`shows_place`).
+  Each member's docstring states the host's duty. A subclass raises `wake_within_seconds`, the
+  bound on a wake the host owes the member.
+- **The relayed call's meta.** The suite tells each relayed call from its latest read of the
+  window, as a runner does: `told_present` is that read's `present`, `listeners` are the people in
+  it and `concerned` is empty. A relayed call passes when the front answers it with a `Relayed`,
+  whatever its tool's outcome inside.
+- **The member session.** `open_portal_session(app, portal, url, bearer, *,
+  wake_within_seconds)` yields the `PortalSession` the scenarios use: the member client driven from
+  the test's thread, with `accept`, `window`, `view`, `invoke`, `relay`, `list_skills`,
+  `get_skill` and `listening()`, whose `PortalWakes` wait for a window or the next wake, a tools
+  notice included. A host's other member tests open it too, with their own bearers and no place
+  port.
 - **Why the scenarios are synchronous.** A host serves its app in a test client whose portal runs
   the lifespan, so its stores, its front's `running()` and its place subscriptions live on that
   loop, and its person moves are synchronous calls. The suite runs its member sessions on that
@@ -963,11 +975,24 @@ class TestPlaceConformance(PlaceScenarios): ...
   the opener, the agent and the parties the host's preparation seats, so it asks no more than the
   host's place admits.
 - **What the suite cannot see.** A path the port does not model, so a host that stamps right on the
-  paths the suite drives and wrong elsewhere passes, and intent.
+  paths the suite drives and wrong elsewhere passes, and intent. The transport does not name an app
+  that ends before it starts a response.
 
-`PlaceScenarios` proves that a join and a leave move the window's `present` and wake the member,
-that an entry written before a join lists the joiner in neither `audience` nor `present`
-(HEARING-34 to HEARING-36), and that two stays have two window `generation`s (HEARING-37).
+`PlaceScenarios` proves:
+
+- that a join and a leave move the window's `present` and wake the member, and that an entry
+  written before a join lists the joiner in neither `audience` nor `present` (HEARING-34 to
+  HEARING-36);
+- that two stays have two window `generation`s (HEARING-37);
+- that the entry a relayed call wrote carries `by`, `audience`, `present` and its `origin`
+  (HEARING-34, HEARING-35, HEARING-147);
+- that a seat whose delivery is cut stays in the window's `present` and the view's `audience` and
+  is left out of a line's `audience` (HEARING-34, HEARING-35, HEARING-146);
+- that a call told before a join is refused `audience_changed`, and that the answer to the call told
+  after it tells the parties its call declares (HEARING-36, HEARING-149);
+- that only the realm's agent accounts read the party fields and relay a call (HEARING-148).
+
+A host proves the `shows_place` branch its own call has; the other branch is a gap on its item.
 
 ## Reading an app's skills
 
@@ -1294,10 +1319,11 @@ These fields carry parties, all optional and left out of the JSON while unset:
 
 The records refuse parties that break one of three rules: `by` is within `audience` and `audience`
 within `present`, no party appears twice in a list, and every party of a record names one issuer.
-How an app fills them is [HEARING-34 to HEARING-36](hearing.md); the window's `generation` of a
-stay is [HEARING-37](hearing.md). Proved by `tests/test_member_party.py`.
+How an app fills them is [HEARING-34 to HEARING-36, HEARING-146 and HEARING-147](hearing.md); the
+window's `generation` of a stay is [HEARING-37](hearing.md). Proved by `tests/test_member_party.py`.
 
-Only a caller that is an agent account of the realm reads them. `without_parties(record)` is the
+Only a caller that is an agent account of the realm reads them ([HEARING-148](hearing.md)).
+`without_parties(record)` is the
 one projection that sets every party field and `origin` to none at any depth, a nested
 `PartialSpeech` included, and returns the same record type; the person front runs it on every
 resource a caller reads that is not an agent account, a bare `Principal` included, so a person's
@@ -1423,7 +1449,7 @@ rules below are the library's; each app rule lands with the app's own scenario.
   `test_telling_parties_in_a_scope_without_a_relayed_call_changes_nothing_keep_19`.
 
 `AnswerParties` keeps the party rules: `audience` within `present`, no party twice and one issuer;
-empty sets are valid.
+empty sets are valid. What an `at_place` answer tells is [HEARING-149](hearing.md).
 
 The refusals are `RelayedCallRefused(refused)` as JSON in an `is_error` result, with the codes of
 `RelayedCallRefusal`. A party that joins after the guard's window read and before the handler

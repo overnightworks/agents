@@ -92,6 +92,15 @@ async def gate(app: MemberApp, caplog: pytest.LogCaptureFixture) -> AsyncIterato
 
 
 @pytest.fixture
+async def gate_of_tools(
+    app: MemberApp, tools: MemberTools, caplog: pytest.LogCaptureFixture
+) -> AsyncIterator[ScriptedGate]:
+    """The app served with the member tools a module's ``tools`` fixture declares."""
+    async with served(app, caplog, tools=tools.served()) as gate:
+        yield gate
+
+
+@pytest.fixture
 def changes() -> ResourceChanges:
     return ResourceChanges(InMemoryPlaceStore())
 

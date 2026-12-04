@@ -2,8 +2,6 @@
 
 [clones]
 
-[spec_citations]
-
 [test_twins]
 "tests/scripts/test_member_tool_wire_diff.py" = { twins = 1 }
 "tests/support/gateway_turn_support.py" = { helpers = 1 }
@@ -12,9 +10,9 @@
 "tests/test_backend_gateway.py" = { helpers = 1 }
 "tests/test_backend_gateway_pictures.py" = { helpers = 1 }
 "tests/test_backend_gateway_stream.py" = { helpers = 1 }
-"tests/test_mcp_client_member_calls.py" = { helpers = 2 }
-"tests/test_mcp_client_member_tools_notice.py" = { helpers = 2 }
-"tests/test_mcp_client_tools.py" = { helpers = 2 }
+"tests/test_mcp_client_member_calls.py" = { helpers = 1 }
+"tests/test_mcp_client_member_tools_notice.py" = { helpers = 1 }
+"tests/test_mcp_client_tools.py" = { helpers = 1 }
 "tests/test_mcp_server_listen_view.py" = { helpers = 1 }
 "tests/test_mcp_server_offered_tools.py" = { helpers = 1 }
 "tests/test_mcp_server_person.py" = { helpers = 2 }

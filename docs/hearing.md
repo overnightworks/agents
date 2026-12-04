@@ -721,10 +721,10 @@ Ruled by the operator.
 Ruled by the operator.
 
 An app that gives the member the party fields of its records
-([connector.md](connector.md#the-party-fields)) states them by these rules; a member that is no
-agent account of the realm is given none of them. A host proves this section's rules by running
-`agents.conformance`'s `PlaceScenarios` ([connector.md](connector.md#the-host-suite)), whose
-scenarios cite the rules they prove.
+([connector.md](connector.md#the-party-fields)) states them by these rules (HEARING-148 for who
+is given them). A host proves this section's rules by running `agents.conformance`'s
+`PlaceScenarios` ([connector.md](connector.md#the-host-suite)), whose scenarios cite the rules they
+prove.
 
 - HEARING-34: (A) A line's `audience` lists the parties the app has positive evidence reached, as
   the sound or the text arrived at their seat; it is never filled from who was merely at the place,
@@ -750,6 +750,22 @@ scenarios cite the rules they prove.
   random token or reads it from a durable count, never from a count kept in memory, since a restart
   would repeat it. Inside a stay the window's `generation` may still change where it does today, at
   a new run of `seq`. The lease's generation is another fact and is no part of this rule.
+
+- HEARING-146: (A) A view's `audience` lists whom the app shows the place's state to now or on their
+  return, every seat included, one waiting to resume after a dropped connection too. A delivery
+  never narrows it (HEARING-34).
+
+- HEARING-147: (A) A line that a relayed call of the member produced, once the guard passed it,
+  carries `origin`: that member as an agent party, the verified caller, never a party named by the
+  call's arguments or meta.
+
+- HEARING-148: (L+A) A member that is no agent account of the realm is given no party field of a
+  record, `origin` included, and its relayed call is refused (KEEP-7). The gate counts exactly the
+  realm's agent group as agent accounts.
+
+- HEARING-149: (A) The answer to a passed relayed call of an `at_place` tool tells its
+  `AnswerParties` (KEEP-18), never none: the window's `present` and whom the app shows the place's
+  state to (HEARING-146), or empty sets when it shows neither.
 
 ## What an app supplies
 

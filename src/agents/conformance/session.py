@@ -1,29 +1,45 @@
-"""The suite's member session: a runner's session on the host's blocking portal, driven
-synchronously."""
+"""A runner's member session on a host's blocking portal, driven synchronously.
+
+A host's scenarios and its other member tests open it with ``open_portal_session``: the app, its
+portal, the URL its gate accepts and a bearer the gate lets in, with no place port.
+"""
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, AsyncIterator, Generator
+from collections.abc import AsyncGenerator, AsyncIterator, Callable, Generator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 
 import anyio
 from anyio.from_thread import BlockingPortal
+from pydantic import SecretStr
 
-from agents.conformance.host import AtPlaceCall, PlaceHost
 from agents.conformance.transport import InProcessTransport
-from agents.mcp_client import MemberSession, MemberWake, ResourceWake, open_member_session
-from agents.member import AcceptInvitationArguments, PlaceRef, PlaceWindow, place_window_uri
+from agents.mcp_client import MemberSession, MemberWake, Relayed, ResourceWake, open_member_session
+from agents.mcp_wire import AsgiApp
+from agents.member import (
+    AcceptInvitationArguments,
+    CallMeta,
+    PlaceRef,
+    PlaceView,
+    PlaceWindow,
+    RelayedCallRefusal,
+    place_window_uri,
+)
+from agents.skills import Skill, SkillListing
+from agents.tools import JsonObject, ToolOutcome
 
 
 @asynccontextmanager
-async def _opened(host: PlaceHost) -> AsyncGenerator[MemberSession]:
+async def _opened(
+    app: AsgiApp, url: str, bearer: Callable[[], SecretStr]
+) -> AsyncGenerator[MemberSession]:
     """The member session, whose failure the body raises leaves as itself: the task group would
     wrap it in an ``ExceptionGroup``, so it is raised once the group has ended."""
     failure: Exception | None = None
     async with anyio.create_task_group() as tasks:
         async with open_member_session(
-            host.url, host.agent_bearer, transport=InProcessTransport(host.app, tasks)
+            url, bearer, transport=InProcessTransport(app, tasks)
         ) as session:
             try:
                 yield session
@@ -35,8 +51,8 @@ async def _opened(host: PlaceHost) -> AsyncGenerator[MemberSession]:
 
 
 @dataclass(frozen=True)
-class Wakes:
-    """The wakes of an open listen."""
+class PortalWakes:
+    """The wakes of an open listen, each awaited for at most ``within_seconds``."""
 
     portal: BlockingPortal
     stream: AsyncIterator[MemberWake]
@@ -52,6 +68,20 @@ class Wakes:
                 f"the member's listen was not woken for the window within {self.within_seconds}s"
             ) from None
 
+    def next_wake(self) -> MemberWake:
+        """The next wake, a tools notice as a ``ToolsWake`` included, so a host filters it or waits
+        for it; fails when none is within the bound."""
+        try:
+            return self.portal.call(self._next_wake)
+        except TimeoutError:
+            raise AssertionError(
+                f"the member's listen was not woken within {self.within_seconds}s"
+            ) from None
+
+    async def _next_wake(self) -> MemberWake:
+        with anyio.fail_after(self.within_seconds):
+            return await anext(self.stream)
+
     async def _window_wake(self, uri: str) -> None:
         with anyio.fail_after(self.within_seconds):
             wake = await anext(self.stream)
@@ -60,8 +90,10 @@ class Wakes:
 
 
 @dataclass(frozen=True)
-class SuiteSession:
-    """A member session whose every call returns to the test's thread."""
+class PortalSession:
+    """A member session whose every call returns to the test's thread. It asserts that the
+    standing holds one invitation to accept, that a place it reads is shown and that a view the
+    standing lists is readable; every other outcome is the scenario's to assert."""
 
     portal: BlockingPortal
     session: MemberSession
@@ -74,13 +106,30 @@ class SuiteSession:
     def window(self, place: PlaceRef) -> PlaceWindow:
         return self.portal.call(self._window, place)
 
-    def call(self, call: AtPlaceCall) -> None:
-        self.portal.call(self._call, call)
+    def view(self, place: PlaceRef) -> PlaceView | None:
+        """The place's view, or none when the standing lists none for it."""
+        return self.portal.call(self._view, place)
+
+    def invoke(self, name: str, arguments: JsonObject) -> ToolOutcome:
+        return self.portal.call(self._invoke, name, arguments)
+
+    def relay(
+        self, name: str, arguments: JsonObject, meta: CallMeta
+    ) -> Relayed[ToolOutcome] | RelayedCallRefusal:
+        """The call as a runner relays it: with its meta, answered by the app or refused by its
+        front."""
+        return self.portal.call(self._relay, name, arguments, meta)
+
+    def list_skills(self, cursor: str | None = None, *, listed: int = 0) -> SkillListing:
+        return self.portal.call(self._list_skills, cursor, listed)
+
+    def get_skill(self, uri: str) -> Skill:
+        return self.portal.call(self.session.get_skill, uri)
 
     @contextmanager
-    def listening(self) -> Generator[Wakes]:
+    def listening(self) -> Generator[PortalWakes]:
         with self.portal.wrap_async_context_manager(self.session.listen()) as wakes:
-            yield Wakes(self.portal, wakes, self.wake_within_seconds)
+            yield PortalWakes(self.portal, wakes, self.wake_within_seconds)
 
     async def _accept(self, place: PlaceRef) -> None:
         standing = await self.session.read_standing()
@@ -102,13 +151,38 @@ class SuiteSession:
         assert window is not None, "the app shows the member the place's window"  # noqa: S101 - pytest reports it
         return window
 
-    async def _call(self, call: AtPlaceCall) -> None:
-        outcome = await self.session.invoke(call.name, call.arguments)
-        assert not outcome.is_error, f"the at_place call succeeds: {outcome.content}"  # noqa: S101 - pytest reports it
+    async def _view(self, place: PlaceRef) -> PlaceView | None:
+        standing = await self.session.read_standing()
+        if not any(held.place == place and held.serves_view for held in standing.standings):
+            return None
+        view = await self.session.read_view(place)
+        assert view is not None, "the app shows the member the view its standing lists"  # noqa: S101 - pytest reports it
+        return view
+
+    async def _invoke(self, name: str, arguments: JsonObject) -> ToolOutcome:
+        return await self.session.invoke(name, arguments)
+
+    async def _relay(
+        self, name: str, arguments: JsonObject, meta: CallMeta
+    ) -> Relayed[ToolOutcome] | RelayedCallRefusal:
+        return await self.session.invoke(name, arguments, meta=meta)
+
+    async def _list_skills(self, cursor: str | None, listed: int) -> SkillListing:
+        return await self.session.list_skills(cursor, listed=listed)
 
 
 @contextmanager
-def member_session(host: PlaceHost, wake_within_seconds: float) -> Generator[SuiteSession]:
-    """The host's agent account, listening and calling as a runner does."""
-    with host.portal.wrap_async_context_manager(_opened(host)) as session:
-        yield SuiteSession(host.portal, session, wake_within_seconds)
+def open_portal_session(
+    app: AsgiApp,
+    portal: BlockingPortal,
+    url: str,
+    bearer: Callable[[], SecretStr],
+    *,
+    wake_within_seconds: float,
+) -> Generator[PortalSession]:
+    """A member session at the host's endpoint as the bearer's account, on the host's portal.
+
+    ``wake_within_seconds`` bounds each wait of its listen.
+    """
+    with portal.wrap_async_context_manager(_opened(app, url, bearer)) as session:
+        yield PortalSession(portal, session, wake_within_seconds)

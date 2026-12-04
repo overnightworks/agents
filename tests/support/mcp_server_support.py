@@ -103,12 +103,17 @@ def resolve_member(scope: dict[str, Any]) -> Principal:
     return a_member(headers[b"x-sub"].decode(), headers[b"x-iss"].decode())
 
 
-def a_standing(place_id: str, state: StandingState) -> Standing:
+def a_standing(place_id: str, state: StandingState, *, serves_view: bool = False) -> Standing:
     invitation = None
     if state is StandingState.INVITED:
         expires_at = datetime(2026, 11, 8, 12, tzinfo=UTC)
         invitation = Invitation(id=f"invitation-{place_id}", epoch=0, expires_at=expires_at)
-    return Standing(place=PlaceRef(kind="call", id=place_id), state=state, invitation=invitation)
+    return Standing(
+        place=PlaceRef(kind="call", id=place_id),
+        state=state,
+        invitation=invitation,
+        serves_view=serves_view,
+    )
 
 
 def a_person_tool() -> PersonTool:

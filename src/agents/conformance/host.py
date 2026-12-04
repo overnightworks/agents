@@ -16,10 +16,15 @@ from agents.tools import JsonObject, Principal
 
 @dataclass(frozen=True)
 class AtPlaceCall:
-    """A call of one of the host's ``at_place`` tools that writes an entry at the place."""
+    """A call of one of the host's ``at_place`` tools that writes one entry at the place.
+
+    ``shows_place`` says whether the call's answer shows the place's state; the host declares the
+    branch its own call has and proves it (HEARING-149).
+    """
 
     name: str
     arguments: JsonObject
+    shows_place: bool
 
 
 class PlaceHost(Protocol):
@@ -32,7 +37,7 @@ class PlaceHost(Protocol):
 
     A scenario seats at most the parties the host's place admits: beside the opener, the agent and
     the parties ``call_at_place`` seats in its preparation, it adds one party of its own through
-    ``seat_person``.
+    ``seat_person``, or through ``seat_own_agent`` the opener's own agent.
     """
 
     @property
@@ -90,8 +95,28 @@ class PlaceHost(Protocol):
         """The party leaves the place. This is a leave and not a lost connection."""
         ...
 
+    def cut_delivery(self, place: PlaceRef) -> Party:
+        """Drops the connection of a party other than ``agent`` that keeps its place while the
+        connection is gone, without a leave, and returns that party.
+
+        The host picks the party: on some hosts only a seated party keeps its place when its
+        connection drops. The party's seat waits to resume, so it stays in the window's ``present``
+        and in the view's ``audience``, and what the app writes while the connection is gone
+        leaves it out of the line's ``audience`` (HEARING-34, HEARING-35, HEARING-146).
+        """
+        ...
+
+    def seat_own_agent(self, place: PlaceRef) -> SecretStr:
+        """Seats the opening person's own agent at the place and returns its token: the gate
+        accepts it as that person's principal, and it is no agent account of the realm.
+
+        A scenario calls it before ``call_at_place``, so that a host whose offer follows seat state
+        counts the own agent among the place's parties.
+        """
+        ...
+
     def call_at_place(self, place: PlaceRef) -> AtPlaceCall:
-        """Brings the place into a state in which a call of an ``at_place`` tool writes an entry,
+        """Brings the place into a state in which a call of an ``at_place`` tool writes one entry,
         and returns that call.
 
         What the preparation needs (a dealt table, a turn) is the host's to arrange. The parties it

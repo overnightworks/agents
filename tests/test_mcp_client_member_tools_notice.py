@@ -16,14 +16,12 @@ from agents.member import (
 )
 from agents.member_outcomes import ArgumentLeftOut
 from tests.support import member_session_support
-from tests.support.mcp_server_support import MemberApp
 from tests.support.member_session_support import (
     LIMIT_SECONDS,
     MemberTools,
     a_figure,
     accepting,
     opened,
-    served,
 )
 from tests.support.scripted_gate import (
     LIST_TOOLS,
@@ -39,18 +37,13 @@ pytestmark = pytest.mark.anyio
 anyio_backend = member_session_support.anyio_backend
 app = member_session_support.app
 bearer = member_session_support.bearer
+gate = member_session_support.gate_of_tools
 place = member_session_support.place
 
 
 @pytest.fixture
 def tools(request: pytest.FixtureRequest) -> MemberTools:
     return MemberTools(**getattr(request, "param", {}))
-
-
-@pytest.fixture
-async def gate(app: MemberApp, tools: MemberTools, caplog: pytest.LogCaptureFixture) -> Any:
-    async with served(app, caplog, tools=tools.served()) as gate:
-        yield gate
 
 
 @pytest.mark.parametrize(

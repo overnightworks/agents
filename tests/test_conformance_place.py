@@ -35,6 +35,20 @@ JOIN: Scenario = (
 )
 NOT_WOKEN = "was not woken for the window"
 STAYS: Scenario = PlaceScenarios.test_two_stays_have_two_generations_hearing_37
+RECORD: Scenario = (
+    PlaceScenarios.test_a_relayed_entry_carries_by_audience_present_and_origin_hearing_34_35_147
+)
+CUT: Scenario = (
+    PlaceScenarios.test_a_cut_seat_stays_present_and_in_the_view_but_not_in_a_line_hearing_34_35_146
+)
+GUARD: Scenario = (
+    PlaceScenarios.test_a_join_refuses_a_stale_call_and_the_answer_tells_its_parties_hearing_36_149
+)
+NO_ACCOUNT: Scenario = (
+    PlaceScenarios.test_a_caller_that_is_no_agent_account_reads_no_party_field_hearing_148
+)
+ACCOUNT: Scenario = PlaceScenarios.test_an_agent_account_reads_every_party_field_hearing_148
+CUT_PARTY = "the party whose delivery is cut"
 
 
 @pytest.mark.parametrize(
@@ -90,6 +104,78 @@ STAYS: Scenario = PlaceScenarios.test_two_stays_have_two_generations_hearing_37
             "two stays have two window generations",
             id=Variant.SECOND_STAY_REPEATS_THE_GENERATION,
         ),
+        pytest.param(
+            RECORD,
+            Variant.ENTRY_WITHOUT_BY,
+            "carries by",
+            id=Variant.ENTRY_WITHOUT_BY,
+        ),
+        pytest.param(
+            RECORD,
+            Variant.RELAYED_ENTRY_WITHOUT_ORIGIN,
+            "names the member as its origin",
+            id=Variant.RELAYED_ENTRY_WITHOUT_ORIGIN,
+        ),
+        pytest.param(
+            CUT,
+            Variant.CUT_PARTY_IN_THE_ENTRYS_AUDIENCE,
+            f"audience leaves out {CUT_PARTY}",
+            id=Variant.CUT_PARTY_IN_THE_ENTRYS_AUDIENCE,
+        ),
+        pytest.param(
+            CUT,
+            Variant.CUT_PARTY_LEAVES_PRESENT,
+            f"present keeps {CUT_PARTY}",
+            id=Variant.CUT_PARTY_LEAVES_PRESENT,
+        ),
+        pytest.param(
+            CUT,
+            Variant.VIEW_DROPS_THE_CUT_SEAT,
+            f"view's audience keeps {CUT_PARTY}",
+            id=Variant.VIEW_DROPS_THE_CUT_SEAT,
+        ),
+        pytest.param(
+            GUARD,
+            Variant.JOIN_LEAVES_PRESENT_UNCHANGED,
+            "refused audience_changed",
+            id="join_leaves_the_guard_passing_hearing_36",
+        ),
+        pytest.param(
+            GUARD,
+            Variant.ANSWER_TELLS_NO_PARTIES,
+            "tells its parties",
+            id=Variant.ANSWER_TELLS_NO_PARTIES,
+        ),
+        pytest.param(
+            GUARD,
+            Variant.SHOWING_ANSWER_PRESENT_NOT_THE_WINDOWS,
+            "present is the window's present",
+            id=Variant.SHOWING_ANSWER_PRESENT_NOT_THE_WINDOWS,
+        ),
+        pytest.param(
+            GUARD,
+            Variant.SHOWING_ANSWER_AUDIENCE_NOT_THE_VIEWS,
+            "audience is the view's audience",
+            id=Variant.SHOWING_ANSWER_AUDIENCE_NOT_THE_VIEWS,
+        ),
+        pytest.param(
+            GUARD,
+            Variant.ANSWER_SHOWING_NOBODY_TELLS_PARTIES,
+            "shows nobody tells an empty present",
+            id=Variant.ANSWER_SHOWING_NOBODY_TELLS_PARTIES,
+        ),
+        pytest.param(
+            NO_ACCOUNT,
+            Variant.OWN_AGENT_COUNTED_AS_AGENT_ACCOUNT,
+            "reads the window without present",
+            id=Variant.OWN_AGENT_COUNTED_AS_AGENT_ACCOUNT,
+        ),
+        pytest.param(
+            ACCOUNT,
+            Variant.AGENT_ACCOUNT_NOT_COUNTED,
+            "front lets the relayed call through",
+            id=Variant.AGENT_ACCOUNT_NOT_COUNTED,
+        ),
     ],
 )
 def test_each_place_scenario_fails_against_a_host_that_breaks_its_rule(
@@ -99,3 +185,18 @@ def test_each_place_scenario_fails_against_a_host_that_breaks_its_rule(
     scenarios.wake_within_seconds = WAKE_BOUND_SECONDS
     with ExampleHost(broken).serving() as host, pytest.raises(AssertionError, match=failure):
         scenario(scenarios, host)
+
+
+@pytest.mark.parametrize(
+    "other_host",
+    [
+        pytest.param(Variant.ANSWER_SHOWS_NOBODY, id="the call's answer shows nobody"),
+        pytest.param(Variant.SERVES_NO_VIEW, id="the place serves no view"),
+    ],
+)
+def test_the_scenarios_pass_on_a_host_whose_call_or_place_has_the_other_branch(
+    other_host: Variant,
+) -> None:
+    for scenario in (GUARD, CUT):
+        with ExampleHost(other_host).serving() as host:
+            scenario(PlaceScenarios(), host)
