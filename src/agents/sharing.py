@@ -116,7 +116,11 @@ def is_public(
     set is public on a valid list; ``None`` means the item's people are unknown (its call carried
     no sets) and is never public."""
     valid = _valid_list(sharing, now)
-    return people is not None and valid is not None and all(
-        each.iss == valid.issuer and each.sub in valid.agents and each.sub in valid.public
-        for each in people
+    return (
+        people is not None
+        and valid is not None
+        and all(
+            each.iss == valid.issuer and each.sub in valid.agents and each.sub in valid.public
+            for each in people
+        )
     )
