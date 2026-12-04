@@ -1366,7 +1366,8 @@ version, after which the app holds no list; keys it does not know are ignored.
   a person's no.
 - `is_public(sharing, people, now)` is true only for a valid list in which every person of an
   item's wide set, which holds persons only, has the issuer and a `sub` in both `agents` and
-  `public`. `agent_accounts` makes nobody yes or public.
+  `public`; an empty wide set is public, and `people=None` is never public: an app stores the
+  sets of `PersonRequest.call` with the item, or `None` for a call without `CallMeta`. `agent_accounts` makes nobody yes or public.
 
 `Admission` is no truth value: `bool()` raises `TypeError`, so a caller compares with
 `is Admission.ADMITTED`. The app knows a realm agent at its place from how it seated it, never

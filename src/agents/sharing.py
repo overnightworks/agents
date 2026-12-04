@@ -108,11 +108,15 @@ def shares_with_agents(
     return Admission.ADMITTED if known_yes else Admission.NOT_KNOWN_YES
 
 
-def is_public(sharing: SharingList | None, people: Collection[Principal], now: datetime) -> bool:
+def is_public(
+    sharing: SharingList | None, people: Collection[Principal] | None, now: datetime
+) -> bool:
     """Whether an item is public: the list is valid and every person in its wide set, which holds
-    persons only, has the list's issuer and a sub in both ``agents`` and ``public``."""
+    persons only, has the list's issuer and a sub in both ``agents`` and ``public``. An empty wide
+    set is public on a valid list; ``None`` means the item's people are unknown (its call carried
+    no sets) and is never public."""
     valid = _valid_list(sharing, now)
-    return valid is not None and all(
+    return people is not None and valid is not None and all(
         each.iss == valid.issuer and each.sub in valid.agents and each.sub in valid.public
         for each in people
     )
