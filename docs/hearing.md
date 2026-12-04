@@ -316,7 +316,7 @@ app proves it.
 
 ## Holding and going on
 
-- HEARING-30: (L+A) A member's state and its hold follow HEARING-69 to HEARING-138.
+- HEARING-30: (L+A) A member's state and its hold follow HEARING-69 to HEARING-139.
 
 - HEARING-69: (L+A) A member at a place is in exactly one state: Speaking (a sentence plays, or one
   waits).
