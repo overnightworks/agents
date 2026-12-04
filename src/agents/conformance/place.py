@@ -167,7 +167,7 @@ class PlaceScenarios:
                     "the view's audience keeps the party whose delivery is cut",
                 )
 
-    def test_a_stale_join_is_refused_and_the_answer_names_parties_hearing_36_149_153_154(
+    def test_a_join_refuses_a_stale_call_then_names_its_parties_hearing_36_149_153_154(
         self, place_host: PlaceHost
     ) -> None:
         """HEARING-36, HEARING-149, HEARING-153, HEARING-154: a call told from the window before a
