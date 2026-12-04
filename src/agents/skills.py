@@ -221,7 +221,7 @@ class Skill(_Record):
     description: SkillDescription
     body: str
     tools: tuple[str, ...]
-    load: SkillLoad = SkillLoad.AT_JOIN
+    load: SkillLoad
 
 
 class SkillRefusal(StrEnum):
@@ -332,6 +332,7 @@ def implicit_skill(
         description=description,
         body=instructions or "",
         tools=tuple(tools),
+        load=SkillLoad.AT_JOIN,
     )
 
 
