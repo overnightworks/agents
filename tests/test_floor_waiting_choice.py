@@ -27,6 +27,7 @@ from tests.support.floor_support import (
     FIRST,
     HOLD,
     SECOND,
+    held_while_rendering,
     held_while_speaking,
     lasts,
     new_floor,
@@ -65,7 +66,7 @@ def _decides(member: Floor[str], choice: HoldChoice, reply: str | None) -> ToldT
     told = member.decision_opens()
     assert member.end_hold(choice, told_changes=told.changes) == (Wait(),)
     if reply is not None:
-        member.enter(reply)
+        member.enter(reply, reply=True)
     return told
 
 
@@ -111,7 +112,7 @@ def test_the_wires_speak_enters_its_sentence_as_the_reply_of_the_choice_that_wai
 ) -> None:
     member = held_while_speaking(SECOND)
     assert member.end_hold(choice) == (Wait(),)
-    member.enter(REPLY)
+    member.enter(REPLY, reply=True)
     member.utterance_ended("ann")
 
     assert member.play_choice() == steps
@@ -489,7 +490,7 @@ def test_a_second_choice_for_the_hold_replaces_the_waiting_one(
 
     assert member.end_hold(second, told_changes=told.changes) == (Wait(),)
     if second_reply is not None:
-        member.enter(second_reply)
+        member.enter(second_reply, reply=True)
     member.utterance_ended("ann")
 
     assert member.play_choice() == steps
@@ -523,12 +524,12 @@ def test_a_stop_while_a_choice_waits_voids_it_and_drops_the_reply_with_the_queue
 def test_a_new_decision_drops_the_reply_left_by_a_stale_one() -> None:
     member = held_while_speaking(SECOND)
     told = member.decision_opens()
-    member.enter("Alt.")
+    member.enter("Alt.", reply=True)
     member.hear_partial("ann", "Moment doch noch")
     assert member.end_hold(HoldEnding.ANSWERED, told_changes=told.changes) == Stale()
 
     told = member.decision_opens()
-    member.enter("Neu.")
+    member.enter("Neu.", reply=True)
     member.end_hold(HoldEnding.ANSWERED, told_changes=told.changes)
     member.utterance_ended("ann")
     member.play_choice()
@@ -555,7 +556,7 @@ def test_a_person_whose_new_voice_lasts_the_bound_after_the_choice_played_holds_
     member.utterance_ended("ann")
     member.play_choice()
     assert member.answer_goes_on() is False
-    member.enter(REPLY)
+    member.enter(REPLY, reply=True)
 
     assert lasts(member, "ann", "noch mehr") is True
 
@@ -584,3 +585,106 @@ def test_a_voice_below_the_bound_holds_nothing_when_a_waiting_choice_plays() -> 
 
     assert member.answer_goes_on() is False
     assert member.holding is False
+
+
+def test_a_person_whose_turn_began_below_the_bound_holds_again_with_a_new_id_once_it_lasts() -> (
+    None
+):
+    member = held_while_speaking(SECOND)
+    assert member.end_hold(HoldEnding.CONTINUED) == (Wait(),)
+    member.utterance_began("ben")
+    member.utterance_ended("ann")
+    assert member.play_choice() == (PlayOn(FIRST),)
+    assert member.answer_goes_on() is False
+    assert member.holding is False
+
+    assert member.hear_partial("ben", "Eine Frage") is True
+
+    assert (member.holding, member.hold_id) == (True, None)
+
+
+def test_a_sentence_without_the_id_entered_while_a_continue_waits_plays_after_the_held_rest() -> (
+    None
+):
+    member, ticket = held_while_rendering()
+    assert member.continue_speaking(HOLD) == (Wait(),)
+    assert member.render_ended(ticket) is None
+    member.enter(SECOND, reply=False)
+    member.utterance_ended("ann")
+
+    assert member.play_choice() == (PlayOn(FIRST),)
+    member.answer_goes_on()
+
+    assert member.waiting == (SECOND,)
+
+
+def test_a_sentence_without_the_id_entered_while_a_short_line_waits_follows_the_line() -> None:
+    member, ticket = held_while_rendering()
+    assert member.end_hold(HoldEnding.SAID_THEN_CONTINUED) == (Wait(),)
+    member.enter(REPLY, reply=True)
+    assert member.render_ended(ticket) is None
+    member.enter(SECOND, reply=False)
+    member.utterance_ended("ann")
+
+    assert member.play_choice() == (Drop(FIRST, (), CUT),)
+    member.answer_goes_on()
+    assert member.next_start() == Start(REPLY)
+    member.sentence_ended()
+    assert member.next_start() is None
+    member.reply_ended()
+    assert member.next_start() == Start(SECOND)
+
+
+@pytest.mark.parametrize(
+    ("choice", "reply", "steps"),
+    [
+        pytest.param(
+            HoldEnding.ANSWERED, REPLY, (Drop(FIRST, (SECOND,), CUT),), id="a speak answers"
+        ),
+        pytest.param(
+            HoldEnding.FINISHED,
+            None,
+            (Drop(None, (SECOND,), None), PlayOn(FIRST)),
+            id="a finish drops the queue",
+        ),
+    ],
+)
+def test_a_sentence_without_the_id_entered_while_a_choice_waits_is_named_in_the_drop(
+    choice: HoldChoice, reply: str | None, steps: tuple[object, ...]
+) -> None:
+    member, ticket = held_while_rendering()
+    assert member.end_hold(choice) == (Wait(),)
+    if reply is not None:
+        member.enter(reply, reply=True)
+    assert member.render_ended(ticket) is None
+    member.enter(SECOND, reply=False)
+    member.utterance_ended("ann")
+
+    assert member.play_choice() == steps
+
+
+def _a_new_voice_voids_the_choice(member: Floor[str]) -> None:
+    assert lasts(member, "ben", "Eine Frage") is True
+
+
+def _a_later_continue_replaces_the_choice(member: Floor[str]) -> None:
+    assert member.end_hold(HoldEnding.CONTINUED) == (Wait(),)
+
+
+@pytest.mark.parametrize(
+    "the_choice_goes",
+    [_a_new_voice_voids_the_choice, _a_later_continue_replaces_the_choice],
+    ids=["a new voice voids it", "a later choice replaces it"],
+)
+def test_a_sentence_without_the_id_entered_while_a_choice_waits_stays_waiting_when_the_choice_goes(
+    the_choice_goes: Callable[[Floor[str]], None],
+) -> None:
+    member, ticket = held_while_rendering()
+    assert member.end_hold(HoldEnding.ANSWERED) == (Wait(),)
+    member.enter(REPLY, reply=True)
+    assert member.render_ended(ticket) is None
+    member.enter(SECOND, reply=False)
+
+    the_choice_goes(member)
+
+    assert member.waiting == (SECOND,)

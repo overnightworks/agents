@@ -298,8 +298,9 @@ class Floor[Said]:
         for a named hold, ``NOT_INTERRUPTED`` when it no longer stands and ``STALE`` when the
         sentence's ``told_changes`` is below ``worded_changes``. Otherwise the consumer calls
         ``end_hold(ANSWERED)``, or ``end_hold(SAID_THEN_CONTINUED)`` when the sentence keeps the
-        queue, and ``answer_goes_on`` when it named one and the choice plays, then ``enter`` and,
-        after the second, ``reply_ended``, or enters nothing."""
+        queue, and ``answer_goes_on`` when it named one and the choice plays, then ``enter`` with
+        ``reply=True`` and, after the second, ``reply_ended``, or enters nothing. A render that
+        named no hold enters with ``reply=False``, also while a choice waits."""
         if ticket not in self._tickets:
             return SpeakRefusal.STOPPED
         self._tickets.remove(ticket)
@@ -417,9 +418,11 @@ class Floor[Said]:
         self._note_words()
         return repeats
 
-    def enter(self, sentence: Said) -> None:
-        """A sentence is written and joins the waiting ones, or the reply while a hold decides."""
-        (self._reply if self._deciding else self._waiting).append(sentence)
+    def enter(self, sentence: Said, *, reply: bool) -> None:
+        """A sentence is written. As the hold decision's ``reply`` it joins the reply while a
+        decision is open and its choice not yet applied; every other sentence, one whose render
+        named no hold included, joins the waiting ones (HEARING-81)."""
+        (self._reply if reply and self._deciding else self._waiting).append(sentence)
 
     def next_start(self) -> Start[Said] | Wait | None:
         """The next sentence to start: ``Start``, ``Wait`` while a hold stands and a sentence
@@ -509,9 +512,9 @@ class Floor[Said]:
         ``told_changes`` is below ``worded_changes``; ``None`` means the decision was not told.
 
         A choice that plays something while a person of the talk-over speaks waits: the answer is
-        ``(Wait(),)``, nothing is applied and the sentences entered meanwhile are its reply. A
-        later choice that plays replaces the waiting one, whose reply's sentences go; a stopping
-        one acts at once and voids it. The consumer takes a waiting choice's steps with
+        ``(Wait(),)``, nothing is applied and the sentences entered meanwhile as its reply are its
+        reply. A later choice that plays replaces the waiting one, whose reply's sentences go; a
+        stopping one acts at once and voids it. The consumer takes a waiting choice's steps with
         ``play_choice``. The hold itself ends only with ``answer_goes_on`` or the answer's end.
         """
         if self._is_stale(told_changes):
@@ -522,7 +525,7 @@ class Floor[Said]:
             self._reply.clear()
         if self._talk.talk_over_speaks:
             self._choice = _WaitingChoice(choice, set(self._talk.speaking))
-            self._deciding = True  # the wire's speak enters its sentence after this call
+            self._deciding = True  # the wire's speak enters its reply after this call
             return (Wait(),)
         return self._ending(choice)
 
@@ -622,7 +625,8 @@ class Floor[Said]:
 
     @property
     def waiting(self) -> tuple[Said, ...]:
-        """The sentences written and not started, in written order."""
+        """The sentences that start next, in written order; those behind a ``keeps_queue`` reply
+        join them when the reply ends."""
         return tuple(self._waiting)
 
     @property

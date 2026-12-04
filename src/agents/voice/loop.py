@@ -588,7 +588,7 @@ class _VoiceLoop[Audio]:
             return
         stage.decide(HoldEnding.ANSWERED)
         for sentence in reading.sentences:
-            self._floor.enter(sentence)
+            self._floor.enter(sentence, reply=stage.holding)
         self._signal()
 
     async def _play(self, stage: _Stage) -> None:
