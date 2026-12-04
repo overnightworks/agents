@@ -1070,7 +1070,11 @@ object, carried untouched and never read by the library (a value that is no JSON
 refused); `revision`, an integer from 0, changes whenever the place moves on for this member, that
 is whenever what the member may do or must act on changes, while parts of `state` that say only who
 is present may change without it; `awaits_you` says the place waits for this member to act, and the
-app decides it from the state at that revision, so one revision has one `awaits_you`. The view is
+app decides it from the state at that revision, so one revision has one `awaits_you`. A place may
+rest its view while it wants nothing from the member: revision 0, `state` an empty object,
+`awaits_you` false and no `traceparent`; what others do meanwhile reaches the member only as lines
+of the window, and when the place asks for the member again, the revision moves to a value other
+than 0 that the place never served before. The view is
 the resource `place_view_uri(place)`, the place's window URI with the segment `view` after it;
 `place_ref_from_view_uri(uri)` returns the `PlaceRef` for that canonical spelling only and `None`
 for anything else. A `Standing` carries `serves_view`, false unless set and then left out of its

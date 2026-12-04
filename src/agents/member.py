@@ -644,6 +644,9 @@ class PlaceView(StrictModel):
     ``state`` is the app's document, carried untouched and never read here. ``revision`` changes
     whenever the place moves on for this member, that is whenever what the member may do or must
     act on changes; parts of ``state`` that say only who is present may change without it.
+    A place may rest its view while it wants nothing from the member, at revision 0 with an empty
+    ``state``, ``awaits_you`` false and no ``traceparent``; when it asks again the revision moves to
+    a value other than 0 that it never served before.
     ``awaits_you`` says the place waits for this member to act; the app decides it from the state
     at that revision, so one revision has one ``awaits_you``. ``traceparent`` is the trace the
     revision moved in, which a runner continues in the turn it wakes. ``audience`` is whom the app
