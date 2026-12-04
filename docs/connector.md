@@ -1542,6 +1542,8 @@ after startup, the front writes `place_subscription.failed`, ends its open liste
 every request with 503 until the pod restarts. So does a lapse service that ends on an exception
 that is no failure of the store: the front writes `listen_lapse_service.stopped` and turns dead,
 because a pod that lapses nothing would answer yes for streams that are gone.
+A host that serves a `ResourceChanges` answers its liveness probe as failed while `dead` is true,
+so that its platform restarts the pod.
 Proved by `tests/test_mcp_server_place_wake.py`, `tests/test_mcp_server_memory_place_store.py`, `tests/test_mcp_server_redis_place_store.py` and
 the tests of `tests/e2e`, which `scripts/run_redis_tests.sh` runs.
 
