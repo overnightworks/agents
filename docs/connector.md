@@ -1410,7 +1410,8 @@ follow [the lease](#the-lease) with no timer: a lapse reaches `serve_lapses` onl
 `lapse_due()` runs, a renewal replaces a lapsed lease, or `end_lease` ends one, and
 `next_lapse_at()` answers the earliest time a lapse is due (a lapse whose handler raised comes back
 after a retry span), or `None`, so a host's scheduler steps its clock there and calls `lapse_due()`.
-`unsettle_roster()` makes `live()` unsettled, and `state()` answer `holds=True` with no generation for a principal without a lease, for `LEASE_SECONDS`, and `lose_leases()` drops every
+`unsettle_roster()` makes `live()` unsettled, and `state()` answer `holds=True` with no generation for a principal without a lease,
+for `LEASE_SECONDS`, and `lose_leases()` drops every
 lease and its facts without a lapse, after which a principal holds with no generation for
 `LEASE_SECONDS`. Per-call failures stay in a host's own subclass. It imports no store library. `changed` and
 `tools_changed` publish an address, never content, and every pod's front, the publishing one
