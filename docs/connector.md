@@ -871,8 +871,10 @@ for its owner alone names its owner as listener. `told_present` is the place's `
 caller's latest read of its window.
 
 The client sends the meta wherever the runner passes it and checks no capability of the front. A
-front whose host resolves a bare `Principal` refuses every call that carries a meta
-`not_an_agent_account`, so each host resolves a `Caller` before a runner sends it a `CallMeta`.
+front whose host resolves a bare `Principal` refuses `not_an_agent_account` every call it guards,
+so each host resolves a `Caller` before a runner sends it a `CallMeta`; a tool the front leaves
+alone ([KEEP-11](#keeping-from-a-relayed-call)) answers `Relayed(answer, guarded=False)` on such a
+host too.
 
 **What leaves a session.** A `CallFailure` (`StatusFailure`, `Unreachable` or `UnusableAnswer` of
 `agents.member_outcomes`), `asyncio.CancelledError`, a defect, and anyio's late-answer errors
