@@ -1,0 +1,7 @@
+claim_id = "49dc3ad407fa448090295dfb38b5ea67"
+agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
+role = "builder"
+base = "a2e0ff294707f0e4594f8c9712bb13bf781822e2"
+branch = "claude/issue-1223-resting-view"
+scope = ["docs/connector.md", "src/agents/member.py", "tests/test_member_wire_evolution.py"]
+opened_commit = "f8f797539da1a6118f8e10166c80119fc9904cb8"
