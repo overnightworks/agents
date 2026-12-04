@@ -179,8 +179,7 @@ def told_hold(
     ``"sentence"`` (``"unknown"``); ``Heard`` holds the three words. Between sentences it tells
     none of these. ``"unsaid"`` lists the sentences written and not started, and ``"talked_over"``,
     when ``talked_over`` is not empty, what people are still saying, each as ``"name"`` and
-    ``"text"``. ``HOLD_RULES`` explains the keys to the model; a runner whose app states no place
-    passes ``hold_place(its playing sentence, None)``.
+    ``"text"``. ``HOLD_RULES`` explains the keys to the model.
     """
     told: JsonObject = {}
     if place.sentence is not None:
