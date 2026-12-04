@@ -69,7 +69,7 @@ jobs:
         run: uv run --locked --no-sync pyright
 
       - name: Tests
-        run: uv run --locked --no-sync pytest -n auto --cov --cov-report= --cov-fail-under=0
+        run: uv run --locked --no-sync coverage run -m pytest -n auto
 
       - name: Two pods on a real Redis
         run: scripts/run_redis_tests.sh --cov --cov-append --cov-report=xml:coverage.xml --cov-report=term-missing:skip-covered
