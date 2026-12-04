@@ -1,7 +1,0 @@
-claim_id = "e104d423584b46efa5c6aee80bf96892"
-agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
-role = "builder"
-base = "ae9bfe270e51fc7b77b815e46a8bc99e94b90b4f"
-branch = "docs/floor-end-text"
-scope = ["docs/connector.md", "src/agents/floor.py", "tests/test_floor_waiting_choice.py"]
-opened_commit = "6741b76d2507fac9acac250ab4b354a6ad7cd275"
