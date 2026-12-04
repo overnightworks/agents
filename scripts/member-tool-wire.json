@@ -1126,7 +1126,7 @@
     "continue_speaking": {
       "arguments": {
         "additionalProperties": false,
-        "description": "The arguments of ``continue_speaking``: the place and the hold (``PlaceWindow.interrupted``)\nwhose held sentence goes on. With ``finish``, only the held sentence's rest plays and the queue\nis dropped, each dropped ``speak`` answering ``stopped``; absent while false, the queue plays\ntoo. ``told_changes`` is the ``Interrupted.worded_changes`` the runner's decision was told;\nabsent, the app does not check it.",
+        "description": "The arguments of ``continue_speaking``: the place and the hold (the window's ``interrupted``)\nwhose held sentence goes on. With ``finish``, only the held sentence's rest plays and the queue\nis dropped, each dropped ``speak`` answering ``stopped``; absent while false, the queue plays\ntoo. ``told_changes`` is the hold's ``worded_changes`` the runner's decision was told;\nabsent, the app does not check it.",
         "properties": {
           "finish": {
             "default": false,
@@ -1251,7 +1251,7 @@
             "type": "object"
           },
           "reason": {
-            "description": "Why the runner declines an invitation: ``busy`` when the runner is at its own limit of how\nmany places it is in at once; not ``AcceptInvitationRefusal.BUSY``, which is the app's full\nplace.",
+            "description": "Why the runner declines an invitation: ``busy`` when the runner is at its own limit of how\nmany places it is in at once; not the app's full place, which the app\nrefuses as ``busy`` too.",
             "enum": [
               "busy"
             ],
@@ -1523,7 +1523,7 @@
     "speak": {
       "arguments": {
         "additionalProperties": false,
-        "description": "The arguments of ``speak``: the place and one sentence, whose length the app bounds, and\noptionally the ``language`` of that sentence, the ``style`` it should sound in, which the app\npasses on unchanged, and the ``mood`` the agent's figure shows while it speaks; an absent one\nmeans the app's own default, and an app that draws no figure ignores the ``mood``.\n``interrupted`` names the hold (``PlaceWindow.interrupted``) the sentence answers instead of\nthe held rest; without it, a held member refuses the sentence. ``keeps_queue``, valid only with\n``interrupted``, makes the sentence a short own line: it takes the head of the queue and the\nqueued sentences stay behind it, none of them answering ``stopped``; absent while false, the\nsentence replaces the queue. An app that does not declare it leaves the queue to ``stopped``.\n``told_changes``, valid only with ``interrupted``, is the ``Interrupted.worded_changes`` the\nrunner's decision was told; absent, the app does not check it.",
+        "description": "The arguments of ``speak``: the place and one sentence, whose length the app bounds, and\noptionally the ``language`` of that sentence, the ``style`` it should sound in, which the app\npasses on unchanged, and the ``mood`` the agent's figure shows while it speaks; an absent one\nmeans the app's own default, and an app that draws no figure ignores the ``mood``.\n``interrupted`` names the hold (the window's ``interrupted``) the sentence answers instead of\nthe held rest; without it, a held member refuses the sentence. ``keeps_queue``, valid only with\n``interrupted``, makes the sentence a short own line: it takes the head of the queue and the\nqueued sentences stay behind it, none of them answering ``stopped``; absent while false, the\nsentence replaces the queue. An app that does not declare it leaves the queue to ``stopped``.\n``told_changes``, valid only with ``interrupted``, is the hold's ``worded_changes`` the\nrunner's decision was told; absent, the app does not check it.",
         "properties": {
           "interrupted": {
             "anyOf": [
@@ -1694,7 +1694,7 @@
     "stop_speaking": {
       "arguments": {
         "additionalProperties": false,
-        "description": "The arguments of ``stop_speaking``: the place whose sentence and queue of the member are\ncut, and optionally ``interrupted``, the hold (``PlaceWindow.interrupted``) the stop ends; one\nthat does not stand is refused. ``told_changes`` is the ``Interrupted.worded_changes`` the\nrunner's decision was told; absent, the app does not check it.",
+        "description": "The arguments of ``stop_speaking``: the place whose sentence and queue of the member are\ncut, and optionally ``interrupted``, the hold (the window's ``interrupted``) the stop ends; one\nthat does not stand is refused. ``told_changes`` is the hold's ``worded_changes`` the\nrunner's decision was told; absent, the app does not check it.",
         "properties": {
           "interrupted": {
             "anyOf": [
