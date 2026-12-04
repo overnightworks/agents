@@ -702,7 +702,9 @@ app proves it.
 
 An app that gives the member the party fields of its records
 ([connector.md](connector.md#the-party-fields)) states them by these rules; a member that is no
-agent account of the realm is given none of them.
+agent account of the realm is given none of them. A host proves this section's rules by running
+`agents.conformance`'s `PlaceScenarios` ([connector.md](connector.md#the-host-suite)), whose
+scenarios cite the rules they prove.
 
 - HEARING-34: (A) A line's `audience` lists the parties the app has positive evidence reached, as
   the sound or the text arrived at their seat; it is never filled from who was merely at the place,

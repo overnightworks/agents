@@ -88,22 +88,22 @@ class SuiteSession:
             for held in standing.standings
             if held.place == place and held.invitation is not None
         ]
-        assert len(invitations) == 1, "the standing holds one invitation to the place"
+        assert len(invitations) == 1, "the standing holds one invitation to the place"  # noqa: S101 - pytest reports it
         refusal = await self.session.accept(
             AcceptInvitationArguments(
                 place=place, invitation=invitations[0].id, epoch=invitations[0].epoch
             )
         )
-        assert refusal is None, f"the app refuses the accept: {refusal}"
+        assert refusal is None, f"the app accepts the invitation: {refusal}"  # noqa: S101 - pytest reports it
 
     async def _window(self, place: PlaceRef) -> PlaceWindow:
         window = await self.session.read_place(place)
-        assert window is not None, "the app shows the member the place's window"
+        assert window is not None, "the app shows the member the place's window"  # noqa: S101 - pytest reports it
         return window
 
     async def _call(self, call: AtPlaceCall) -> None:
         outcome = await self.session.invoke(call.name, call.arguments)
-        assert not outcome.is_error, f"the at_place call fails: {outcome.content}"
+        assert not outcome.is_error, f"the at_place call succeeds: {outcome.content}"  # noqa: S101 - pytest reports it
 
 
 @contextmanager

@@ -42,34 +42,34 @@ class PlaceScenarios:
             written = [
                 entry.seq for entry in member.window(place).entries if entry.seq not in known
             ]
-            assert written, "the call writes an entry"
+            assert written, "the call writes an entry"  # noqa: S101 - pytest reports it
 
             with member.listening() as wakes:
                 joiner = place_host.seat_person(place)
                 wakes.of_window(place)
                 joined = member.window(place)
-                assert joined.present is not None, "the window carries present"
-                assert agent in joined.present and joiner in joined.present, (
-                    "present holds the member and the joiner after the join"
-                )
+                assert joined.present is not None, "the window carries present"  # noqa: S101 - pytest reports it
+                assert agent in joined.present, "present keeps the member after the join"  # noqa: S101 - pytest reports it
+                assert joiner in joined.present, "present holds the joiner after the join"  # noqa: S101 - pytest reports it
                 earlier = [entry for entry in joined.entries if entry.seq in written]
-                assert earlier, "the entry written before the join is still in the window"
-                assert all(
+                assert earlier, "the entry written before the join is still in the window"  # noqa: S101 - pytest reports it
+                stamped = all(
                     entry.audience is not None and entry.present is not None for entry in earlier
-                ), "an entry carries its audience and its present"
+                )
+                assert stamped, "an entry carries its audience and its present"  # noqa: S101 - pytest reports it
                 listed = [
                     party
                     for entry in earlier
                     for party in (*(entry.audience or ()), *(entry.present or ()))
                 ]
-                assert joiner not in listed, "an entry written before the join lists the joiner"
+                assert joiner not in listed, "an earlier entry leaves the joiner out"  # noqa: S101 - pytest reports it
 
                 place_host.unseat_person(place, joiner)
                 wakes.of_window(place)
                 left = member.window(place)
-                assert left.present is not None, "the window carries present"
-                assert joiner not in left.present, "present holds the person after the leave"
-                assert agent in left.present, "present lost the member after the leave"
+                assert left.present is not None, "the window carries present"  # noqa: S101 - pytest reports it
+                assert joiner not in left.present, "present drops the person after the leave"  # noqa: S101 - pytest reports it
+                assert agent in left.present, "present keeps the member after the leave"  # noqa: S101 - pytest reports it
 
     def test_two_stays_have_two_generations_hearing_37(self, place_host: PlaceHost) -> None:
         """HEARING-37: the window's ``generation`` of a stay differs from that of the stay before
@@ -82,4 +82,4 @@ class PlaceScenarios:
                 member.accept(place)
                 generations.append(member.window(place).generation)
                 place_host.send_agent_away(place)
-        assert len(set(generations)) == 2, "two stays share a window generation"
+        assert len(set(generations)) == 2, "two stays have two window generations"  # noqa: S101 - pytest reports it

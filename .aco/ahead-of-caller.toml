@@ -147,3 +147,13 @@ reason = "The meta= overloads of MemberSession.invoke, speak and continue_speaki
 path = "src/agents/mcp_server/route_call.py"
 item = "overnightworks/hopin#1235"
 reason = "tell_answer_parties; hopin#1235's marked routes tell the parties of an answer that shows a place or stored items, as do skat#965's and songmaker#3645's read-back of kept items."
+
+[[code]]
+path = "src/agents/conformance"
+item = "overnightworks/hopin#1235"
+reason = "PlaceScenarios and InProcessTransport; hopin#1235 runs the suite as its must-pass proof and moves OpenListen's carry onto the transport."
+
+[[code]]
+path = "src/agents/conformance"
+item = "overnightworks/skat#965"
+reason = "PlaceScenarios and InProcessTransport; skat#965 runs the suite as its must-pass proof and deletes InProcessApp and _Streamed for the transport."
