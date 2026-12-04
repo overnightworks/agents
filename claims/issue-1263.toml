@@ -1,0 +1,7 @@
+claim_id = "2d6e2b9b3b0d4661a7fae3823fb2257d"
+agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
+role = "builder"
+base = "343927e306a55640545c1cc187ee1006318d60ba"
+branch = "claude/issue-1263-nullable-closed"
+scope = ["docs/connector.md", "src/agents/tools.py", "tests/test_tools_facts.py"]
+opened_commit = "11359987ce770f546d52c7e4ceec2fa8798e41cd"
