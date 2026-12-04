@@ -65,6 +65,8 @@ CLOSED_VALUES_MAX: Final = 256
 """The most values a closed argument holds, so it carries at most 8 bits: the smallest power of two
 that holds a 32-card deck and a bid bounded from 18 to 264."""
 _BOOLEAN_VALUES: Final = 2
+_NULLABLE_ALTERNATIVES: Final = 2
+_NULL_SCHEMA: Final = {"type": "null"}
 
 
 class ToolEffect(StrEnum):
@@ -203,16 +205,30 @@ def _integer_values(schema: JsonObject) -> int | None:
     return max(min(high) - max(low) + 1, 0)
 
 
-def _value_count(schema: JsonValue) -> int | None:
-    """How many values an enumeration, a boolean or a doubly bounded integer allows."""
-    if not isinstance(schema, dict):
-        return None
+def _plain_value_count(schema: JsonObject) -> int | None:
     enumeration = schema.get("enum")
     if isinstance(enumeration, list):
         return len(enumeration)
+    if "const" in schema:
+        return 1
     if schema.get("type") == "boolean":
         return _BOOLEAN_VALUES
     return _integer_values(schema)
+
+
+def _value_count(schema: JsonValue) -> int | None:
+    """How many values an enumeration, a single const, a boolean or a doubly bounded integer
+    allows, plus the null of an ``anyOf`` that pairs exactly one of them with a null schema."""
+    if not isinstance(schema, dict):
+        return None
+    alternatives = schema.get("anyOf")
+    if isinstance(alternatives, list) and len(alternatives) == _NULLABLE_ALTERNATIVES:
+        counted = [each for each in alternatives if each != _NULL_SCHEMA]
+        if len(counted) == 1 and isinstance(counted[0], dict):
+            count = _plain_value_count(counted[0])
+            return None if count is None else count + 1
+        return None
+    return _plain_value_count(schema)
 
 
 def _is_closed_schema(schema: JsonValue) -> bool:
@@ -221,8 +237,10 @@ def _is_closed_schema(schema: JsonValue) -> bool:
 
 
 def closed_arguments(parameters: JsonObject) -> frozenset[str]:
-    """The arguments whose every declared schema is closed: an enumeration, a boolean or an integer
-    bounded on both sides, holding at most ``CLOSED_VALUES_MAX`` values."""
+    """The arguments whose every declared schema is closed: an enumeration, a single const, a
+    boolean or an integer bounded on both sides, or one of these made nullable by an ``anyOf`` with
+    a null schema, whose null counts as a value. A closed schema holds at most
+    ``CLOSED_VALUES_MAX`` values."""
     return frozenset(
         name
         for name, schemas in declared_arguments(parameters).items()

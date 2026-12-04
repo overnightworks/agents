@@ -40,6 +40,10 @@ def argument_of(schema: Any) -> dict[str, Any]:
     return an_object_schema(argument=schema)
 
 
+def nullable(schema: dict[str, Any]) -> dict[str, Any]:
+    return {"anyOf": [schema, {"type": "null"}]}
+
+
 def alternatives(keyword: str, *branches: dict[str, Any]) -> dict[str, Any]:
     return {"type": "object", "additionalProperties": False, keyword: list(branches)}
 
@@ -155,6 +159,61 @@ def test_facts_may_name_an_argument_declared_in_an_alternative(keyword: str) -> 
             set(),
             False,
             id="an enum over the bound",
+        ),
+        pytest.param(
+            argument_of(nullable(an_enum_of(CLOSED_VALUES_MAX - 1))),
+            facts_of(),
+            {"argument"},
+            True,
+            id="a nullable enum within the bound counting null",
+        ),
+        pytest.param(
+            argument_of(nullable(an_enum_of(CLOSED_VALUES_MAX))),
+            facts_of(),
+            set(),
+            False,
+            id="a nullable enum over the bound counting null",
+        ),
+        pytest.param(
+            argument_of(nullable(A_FLAG)), facts_of(), {"argument"}, True, id="a nullable boolean"
+        ),
+        pytest.param(
+            argument_of(nullable(bounded(1, 8))),
+            facts_of(),
+            {"argument"},
+            True,
+            id="a nullable bounded integer",
+        ),
+        pytest.param(
+            argument_of(nullable(STRING_ARGUMENT)),
+            facts_of(),
+            set(),
+            False,
+            id="a nullable free string",
+        ),
+        pytest.param(
+            argument_of({"anyOf": [an_enum_of(2), A_FLAG]}),
+            facts_of(),
+            set(),
+            False,
+            id="a union of two closed schemas without null",
+        ),
+        pytest.param(
+            argument_of({"anyOf": [an_enum_of(2), A_FLAG, {"type": "null"}]}),
+            facts_of(),
+            set(),
+            False,
+            id="a union of two closed schemas and null",
+        ),
+        pytest.param(
+            argument_of({"const": "only"}), facts_of(), {"argument"}, True, id="a single const"
+        ),
+        pytest.param(
+            argument_of(nullable({"const": "only"})),
+            facts_of(),
+            {"argument"},
+            True,
+            id="a nullable single const",
         ),
         pytest.param(argument_of(STRING_ARGUMENT), facts_of(), set(), False, id="a free string"),
         pytest.param(
