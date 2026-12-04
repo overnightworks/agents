@@ -1,0 +1,7 @@
+claim_id = "11a3d5f0a3d14d7295e5569f483bc9ca"
+agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
+role = "builder"
+base = "4eb6e52addeed49254ff5e0b57153a12e85b4452"
+branch = "docs/readme-tandem-range"
+scope = ["README.md"]
+opened_commit = "5fcb09e5bcd0c812ffaac6b03eb4559438d93cf6"
