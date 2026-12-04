@@ -221,7 +221,10 @@ def test_a_window_that_is_not_there_and_one_a_party_joined_are_refused_apart_kee
 def test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_3_6_8_9(
     person: Person, meta: dict[str, Any] | None, window: PlaceWindow, compared: bool
 ) -> None:
-    """KEEP-3, KEEP-6, KEEP-8 and KEEP-9: an empty set and a leave pass; a compare is marked."""
+    """KEEP-3, KEEP-6, KEEP-8 and KEEP-9: an empty set and a leave pass; a compare is marked.
+
+    A meta that names no one names no issuer, so the KEEP-20 check lets it through.
+    """
     result = call(keeping_front(person, window=window), "keep_note", THE_TABLE, meta)
 
     assert not result.is_error
@@ -314,29 +317,55 @@ ANOTHER_ISSUERS_PEOPLE = call_meta_wire(
 
 
 @pytest.mark.parametrize(
-    ("tool", "arguments", "meta"),
+    ("tool", "arguments", "facts", "meta"),
     [
-        pytest.param("keep_note", THE_TABLE, ANOTHER_ISSUERS_PEOPLE, id="a keeping app tool"),
+        pytest.param(
+            "keep_note", THE_TABLE, KEEPING, ANOTHER_ISSUERS_PEOPLE, id="a keeping app tool"
+        ),
         pytest.param(
             "keep_note",
             THE_TABLE,
+            KEEPING,
             lacking("listeners", "concerned")
             | {"told_present": ANOTHER_ISSUERS_PEOPLE["told_present"]},
             id="a keeping app tool with no set, before people_missing",
         ),
         pytest.param(
+            "keep_note",
+            THE_TABLE,
+            KEEPING,
+            call_meta_wire(
+                told_present=[], listeners=[principal_wire("ada", ANOTHER_REALM)], concerned=[]
+            ),
+            id="a keeping app tool whose only other-issuer person listens",
+        ),
+        pytest.param(
+            "keep_note",
+            THE_TABLE,
+            KEEPING,
+            call_meta_wire(
+                told_present=[], listeners=[], concerned=[principal_wire("bob", ANOTHER_REALM)]
+            ),
+            id="a keeping app tool whose only other-issuer person is concerned",
+        ),
+        pytest.param(
             SPEAK_TOOL,
             speak_wire(),
+            None,
             ANOTHER_ISSUERS_PEOPLE | {"listeners": [], "concerned": []},
             id="speak with only told_present of another issuer",
         ),
     ],
 )
 def test_a_call_whose_meta_names_another_issuer_is_refused_and_the_handler_never_runs_keep_20(
-    person: Person, tool: str, arguments: dict[str, Any], meta: dict[str, Any]
+    person: Person,
+    tool: str,
+    arguments: dict[str, Any],
+    facts: ToolFacts | None,
+    meta: dict[str, Any],
 ) -> None:
     """KEEP-20: the meta's issuer is the caller's, whatever the tool, before the window is read."""
-    front = front_of(person.tool(tool, facts=KEEPING if tool == "keep_note" else None))
+    front = front_of(person.tool(tool, facts=facts))
 
     result = call(front, tool, arguments, meta)
 
