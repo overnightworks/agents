@@ -1,0 +1,7 @@
+claim_id = "7d6522cd3bad4f6c905de44db532e6f6"
+agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
+role = "builder"
+base = "6812c8167687c92af48b1449dd285649f211020f"
+branch = "fix/ahead-skat-948"
+scope = [".aco/ahead-of-caller.toml"]
+opened_commit = "68a19062d615f7c4a75b5ced9e0a30a3381c13d6"
