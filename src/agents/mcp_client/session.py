@@ -309,12 +309,12 @@ class _McpMemberSession:
         self,
         place: PlaceRef,
         sentence: str,
-        style: str | None = None,
-        interrupted: str | None = None,
+        style: str | None = ...,
+        interrupted: str | None = ...,
         *,
-        keeps_queue: bool = False,
-        told_changes: int | None = None,
-        meta: None = None,
+        keeps_queue: bool = ...,
+        told_changes: int | None = ...,
+        meta: None = ...,
     ) -> SpeakAnswer | SpeakRefusal: ...
 
     @overload
@@ -322,11 +322,11 @@ class _McpMemberSession:
         self,
         place: PlaceRef,
         sentence: str,
-        style: str | None = None,
-        interrupted: str | None = None,
+        style: str | None = ...,
+        interrupted: str | None = ...,
         *,
-        keeps_queue: bool = False,
-        told_changes: int | None = None,
+        keeps_queue: bool = ...,
+        told_changes: int | None = ...,
         meta: CallMeta,
     ) -> Relayed[SpeakAnswer | SpeakRefusal] | RelayedCallRefusal: ...
 
