@@ -1733,8 +1733,8 @@ the count its decision was told as `told_changes`. The `id` is the app's and nev
 `generation`. `place` says where the hold stopped the member: `in_sentence`, with the `sentence` and
 `heard_to`, the code points every seat heard to a word's end (0 when not every seat heard a word,
 absent when the app cannot tell, never estimated from time), or `between_sentences`, when no
-sentence that answered `Spoken` was playing or the playing one played to its end. An app on a release
-before the place leaves it absent. `interrupted` stands exactly while the member is held and leaves in
+sentence that answered `Spoken` was playing or the playing one played to its end. Every hold states
+its `place`. `interrupted` stands exactly while the member is held and leaves in
 the same change that ends the hold. Nothing ends it by itself but a hold through whose talk-over no
 word was heard (below), and no timer runs; the runner decides, and without a decision nothing the
 member held or sends is said, but the held rest and the queue of a hold that goes on by itself, so a
@@ -1795,12 +1795,11 @@ refuses a `speak` with `interrupted`, so a runner sends it only once its app has
 are runners-first: an app states `worded_changes` only in the change that declares `told_changes`
 on its three tools, and only once every runner it serves has adopted this release. A runner of an
 older release names no `told_changes`, so its choice is never stale, and it cannot read
-`worded_changes`. Runners take each release first; then apps fill `place`, drop the line of a sentence that not every seat
-heard a word of, and declare what they add later. An app drops that line only in the same change in
-which it starts to state `place` on its holds, and only once every runner it serves has adopted this
-release; a runner whose app states no place builds `hold_place(its playing sentence, None)` and
-tells the decision the whole sentence. An absent `place` makes a runner tell the hold as it was
-without it. An app sets `wordless` and goes on by itself only once every runner it serves has
+`worded_changes`. Runners take each release first; then apps drop the line of a sentence that not
+every seat heard a word of, and declare what they add later. An app drops that line only once every
+runner it serves has adopted this release. A runner takes the release that requires `place` on every
+hold only once every app it serves states `place`; an app that cannot tell how far its sentence
+played sends `hold_place(sentence, None)`. An app sets `wordless` and goes on by itself only once every runner it serves has
 adopted this release: a runner of an older release ignores `wordless` and `went_on` and decides a
 hold whose record has gone, and that decision would race the app's going on by itself. An app that
 declares its tools from `ContinueSpeakingArguments` and `SpeakArguments` serves `finish` and
@@ -2079,8 +2078,7 @@ heard since, a finished line of the interjection among them, and the hold line, 
 tells where the sound stopped: `"heard": "part"` with `"said"` (what every listener heard) and
 `"rest"`, `"heard": "none"` with the whole sentence as `"rest"`, or, when the app cannot tell,
 `"heard": "unknown"` with the whole `"sentence"`; between sentences it has no sentence keys. Its
-`"unsaid"` lists the sentences written and not started. A runner whose app states no place builds
-`hold_place(its playing sentence, None)`. The wait for the held turn is bounded by its `maxDurationSeconds`; a person whose
+`"unsaid"` lists the sentences written and not started. The wait for the held turn is bounded by its `maxDurationSeconds`; a person whose
 question the speech service splits into two finals wakes the agent on the first and holds it on
 the second before anything has played, so the first model call is spent for nothing and the
 decision waits for the whole first reply. Both costs are among those the app's own latency measurement reads. Only the first opening read in the decision's reply decides:

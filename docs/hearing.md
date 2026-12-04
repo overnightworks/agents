@@ -223,7 +223,7 @@ app proves it.
   that speaker ends; the other speakers' partials stay. The record goes with its last partial, and at
   once when the member or the place ends; the next record has a new `id`. While the agent is silent,
   no record arises. When the record arises while the agent is Speaking, the agent is Stopping at once
-  and Held once the sound has stopped (HEARING-30). A choice that plays starts only once no
+  and Held once the sound has stopped, with its `place` (HEARING-30). A choice that plays starts only once no
   person of the hold's talk-over speaks (HEARING-31); a person who begins after it played and whose
   voice lasts the bound holds the agent again, with a new `id`. A partial can therefore go with no line after it,
   and a runner treats a partial as provisional. A person's turn that began before the agent has a
@@ -286,7 +286,8 @@ app proves it.
     failure ended while Stopping enters as at a voice failure while held. The `id` is the app's and
     never repeats within the window's `generation`. From that change `interrupted` carries `wordless`
     while no word of the hold's talk-over has been heard (below).
-  - `place` says where the hold stopped the member, and stays as it was while the hold stands:
+  - `place` is stated on every hold. It says where the hold stopped the member, and stays as it was
+    while the hold stands:
     - `in_sentence`, with the `sentence` that answered `Spoken` and that the hold stopped before its
       end, and `heard_to`: the code points every seat heard, to a word's end, read from the word marks
       against the smallest position a seat reports. It is 0 when not every seat heard a word, and
@@ -294,7 +295,6 @@ app proves it.
       It is never estimated from time.
     - `between_sentences`, when no sentence that answered `Spoken` was playing, or the playing one
       played to its end. A sentence still rendering counts as waiting.
-    - An app on a release before the place leaves it absent.
   - `interrupted` stands exactly while the member is Held. It leaves the window in the same change
     that ends the hold: a `continue_speaking` or a `speak` with the hold's id once it plays (HEARING-31), a
     `stop_speaking`, the member's or the place's end, the member's pause (HEARING-9), or the hold's going on by itself

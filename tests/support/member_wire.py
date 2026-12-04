@@ -11,7 +11,7 @@ from logline.trace import current_trace_id
 from pydantic import BaseModel, ValidationError
 
 from agents.figure_vocabulary import FigureFraming, FigureGesture
-from agents.member import PlaceWindow
+from agents.member import Interrupted, PlaceWindow, hold_place
 
 
 @dataclass(frozen=True)
@@ -135,7 +135,11 @@ def speak_wire(**fields: Any) -> dict[str, Any]:
 
 
 def interrupted_wire(**fields: Any) -> dict[str, Any]:
-    return {"id": "h-1"} | fields
+    return {"id": "h-1", "place": {"at": "between_sentences"}} | fields
+
+
+def a_hold(**fields: Any) -> Interrupted:
+    return Interrupted(**({"id": "h-1", "place": hold_place(None, None)} | fields))
 
 
 def stop_wire(**fields: Any) -> dict[str, Any]:

@@ -359,18 +359,19 @@ class Interrupted(StrictModel):
     decision. ``id`` is the app's, never repeats within the window's ``generation`` and stays
     fixed while the hold stands; ``continue_speaking``, ``stop_speaking`` and ``speak`` name it.
     The hold ends at one of them, or at the member's or the place's end. ``place`` says where
-    the hold stopped the member and stays as it was while the hold stands; it is absent while
-    the app states none. ``wordless`` is true from the change that adds the hold while no word
-    (``has_words``) of its talk-over has been heard; the app then owns the hold's end and ends it
-    by itself (``PlaceWindow.went_on``), and a runner starts no decision for it. It leaves in
-    the change in which the first word is heard, and never returns for this ``id``; it is
-    absent while false. ``worded_changes`` counts the partials and lines of the talk-over's people
+    the hold stopped the member and stays as it was while the hold stands; every hold states it,
+    and an app that cannot tell how far its sentence played states that (``hold_place``).
+    ``wordless`` is true from the change that adds the hold while no word (``has_words``) of its
+    talk-over has been heard; the app then owns the hold's end and ends it by itself
+    (``PlaceWindow.went_on``), and a runner starts no decision for it. It leaves in the change in
+    which the first word is heard, and never returns for this ``id``; it is absent while false.
+    ``worded_changes`` counts the partials and lines of the talk-over's people
     whose words (``words_of``) differ from what that person was last heard to say; it states the
     count from the change in which the first word is heard, only rises, and is absent while the
     app states none. A choice names the count its decision was told as ``told_changes``."""
 
     id: NonEmptyUnicodeText
-    place: HoldPlace | None = Field(default=None, exclude_if=is_none)
+    place: HoldPlace
     wordless: bool = Field(default=False, exclude_if=is_false)
     worded_changes: ChangeCount | None = Field(default=None, exclude_if=is_none)
 
