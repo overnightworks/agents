@@ -304,6 +304,7 @@ def test_a_line_of_an_earlier_utterance_answers_what_was_told_of_it_and_the_late
     member.hear_partial("ann", "Und dann")
 
     assert member.hear_finished("ann", "Moment doch.", ends_utterance=False) is True
+    assert member.hear_finished("ann", "Moment doch.", ends_utterance=False) is False
     assert member.decision_opens().speech == (PartialSpeech(name="ann", text="Und dann"),)
 
 
