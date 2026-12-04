@@ -8,17 +8,19 @@ from typing import Any
 import pytest
 
 from agents.member import PlaceEntry, PlaceView, PlaceWindow
-from agents.member_party import Party, PartyKind
+from agents.member_party import CallMeta, Party, PartyKind
 from agents.member_speaking import PartialSpeech
 from tests.support.member_wire import (
     ADA,
     BOB,
     PARTY_KEYS,
     THE_MEMBER,
+    call_meta_wire,
     entry,
     is_refused,
     party_stamp,
     party_wire,
+    principal_wire,
     stamped_view_wire,
     stamped_window_wire,
 )
@@ -131,3 +133,64 @@ def test_a_party_names_a_principal_and_whether_it_is_a_person_or_an_agent() -> N
 
 def test_a_party_of_another_kind_is_refused() -> None:
     assert is_refused(Party, ADA | {"kind": "robot"})
+
+
+ADA_ID = principal_wire("ada")
+BOB_ID = principal_wire("bob")
+ELSEWHERE_ID = principal_wire("ada", iss="https://elsewhere.test")
+
+
+@pytest.mark.parametrize(
+    "wire",
+    [
+        pytest.param(call_meta_wire(listeners=[ADA_ID, ADA_ID]), id="a listener twice"),
+        pytest.param(call_meta_wire(concerned=[BOB_ID, BOB_ID]), id="a concerned person twice"),
+        pytest.param(
+            call_meta_wire(concerned=[ADA_ID]), id="a person who listens and is concerned"
+        ),
+        pytest.param(call_meta_wire(told_present=[ADA, ADA]), id="a party told twice"),
+        pytest.param(
+            call_meta_wire(told_present=[ADA, party_wire("eve", iss="https://elsewhere.test")]),
+            id="two issuers among the parties told",
+        ),
+        pytest.param(call_meta_wire(listeners=[ELSEWHERE_ID]), id="a listener of another issuer"),
+        pytest.param(
+            call_meta_wire(concerned=[principal_wire("bob", iss="https://elsewhere.test")]),
+            id="a concerned person of another issuer",
+        ),
+        pytest.param(
+            {key: value for key, value in call_meta_wire().items() if key != "told_present"},
+            id="no party told",
+        ),
+        pytest.param(call_meta_wire(origin=ADA), id="an origin the server knows"),
+    ],
+)
+def test_a_call_meta_that_breaks_its_rules_is_refused_keep_1(wire: dict[str, Any]) -> None:
+    """KEEP-1: the sets of a relayed call are disjoint, hold no one twice and name one issuer."""
+    assert is_refused(CallMeta, wire)
+
+
+@pytest.mark.parametrize(
+    "wire",
+    [
+        pytest.param(call_meta_wire(), id="every set given"),
+        pytest.param(call_meta_wire(listeners=[], concerned=[]), id="both sets empty"),
+        pytest.param(
+            {key: value for key, value in call_meta_wire().items() if key != "listeners"},
+            id="no listeners given",
+        ),
+        pytest.param(
+            {key: value for key, value in call_meta_wire().items() if key != "concerned"},
+            id="no concerned given",
+        ),
+        pytest.param(
+            call_meta_wire(told_present=[ADA, party_wire("ada", "agent")]),
+            id="a person and her agent told",
+        ),
+    ],
+)
+def test_a_call_meta_that_keeps_its_rules_reads_back_unchanged_keep_1(wire: dict[str, Any]) -> None:
+    """KEEP-1: an empty set is a set; only an absent one is missing."""
+    read = CallMeta.model_validate_json(json.dumps(wire))
+
+    assert json.loads(read.model_dump_json()) == wire

@@ -8,12 +8,20 @@ import pytest
 from fastapi import FastAPI, Request
 from logline import current_traceparent, unit_trace
 from pydantic import BaseModel
+from starlette.testclient import TestClient
 
 from agents.mcp_server.asgi import AsgiApp
-from agents.mcp_server.route_call import RouteTarget, call_route
+from agents.mcp_server.route_call import (
+    RouteTarget,
+    call_route,
+    relayed_call,
+    with_relayed_call,
+)
+from agents.member import CallMeta
 from agents.tools import ToolOutcome
 from agents.turn import MAX_EVENT_BYTES
 from tests.support.log_lines import LogLines, log_lines
+from tests.support.member_wire import call_meta_wire
 
 log_lines = log_lines
 
@@ -96,6 +104,11 @@ def echo_app() -> FastAPI:
             "headers": dict(request.headers),
             "body_length": len(await request.body()),
         }
+
+    @app.get("/listeners")
+    async def listeners(request: Request) -> dict[str, Any]:
+        call = relayed_call(request.scope)
+        return {"told": None if call is None else [p.principal.sub for p in call.told_present]}
 
     return app
 
@@ -397,3 +410,37 @@ def test_receive_gives_the_body_once_then_blocks_until_the_response_is_complete(
     assert seen["first"]["more_body"] is False
     assert seen["blocked_before_response"]
     assert seen["second"] == {"type": "http.disconnect"}
+
+
+LISTENERS_TARGET = RouteTarget("GET", "/listeners", path=frozenset(), query=(), body=None)
+A_CALL = CallMeta.model_validate_json(json.dumps(call_meta_wire()))
+
+
+def test_a_marked_route_reads_the_calls_meta_from_the_scope_it_is_called_with_keep_13(
+    echo_app: FastAPI,
+) -> None:
+    """KEEP-13: the call the front carried in the scope reaches the host's own route."""
+    outer = with_relayed_call(outer_scope(), A_CALL)
+
+    outcome = asyncio.run(call_route(echo_app, outer, LISTENERS_TARGET, {}))
+
+    assert json.loads(outcome.content) == {"told": ["ada", "member-1"]}
+
+
+def test_a_marked_route_reads_none_from_the_scope_of_a_call_without_a_meta_keep_13(
+    echo_app: FastAPI,
+) -> None:
+    """KEEP-13: a call without a meta is no relayed call."""
+    outcome = run(echo_app, LISTENERS_TARGET, {})
+
+    assert json.loads(outcome.content) == {"told": None}
+
+
+def test_an_outside_request_can_set_no_relayed_call_keep_13(echo_app: FastAPI) -> None:
+    """KEEP-13: what a client sends, its headers and query included, never reaches the scope key."""
+    meta = json.dumps(call_meta_wire())
+    forged = {"x-relayed-call": meta, "x-agents-relayed-call": meta, "relayed_call": meta}
+
+    reached = TestClient(echo_app).get("/listeners", headers=forged, params=forged)
+
+    assert reached.json() == {"told": None}

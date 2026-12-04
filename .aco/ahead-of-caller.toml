@@ -122,3 +122,18 @@ reason = "CallFacts.present_admission, AcceptFacts.present_admission, the refusa
 path = "src/agents/calling.py"
 item = "overnightworks/skat#948"
 reason = "CallFacts.present_admission, AcceptFacts.present_admission, the refusals NOT_EVERYONE_AGREED and NO_SHARING_LIST and the not-everyone-agreed token; skat#948 passes the admission and maps the refusals."
+
+[[code]]
+path = "src/agents/member_party.py"
+item = "overnightworks/personas#487"
+reason = "CallMeta, RelayedCallRefusal and RelayedCallRefused; personas#487's runner fills a keeping call's told_present, listeners and concerned and reads the refusals."
+
+[[code]]
+path = "src/agents/mcp_server/call_guard.py"
+item = "overnightworks/personas#487"
+reason = "The guard that refuses a relayed call before the handler and marks it guarded; personas#487's runner sends the meta it judges."
+
+[[code]]
+path = "src/agents/mcp_server/person.py"
+item = "overnightworks/personas#487"
+reason = "PersonRequest.call and the guard's plumbing; personas#487's runner sends the meta, and board's gates read not_held."

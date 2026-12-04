@@ -1,9 +1,10 @@
 """Generates ``scripts/member-tool-wire.json``: the member wire a person front declares.
 
 Each tool lists the JSON schema of its arguments record and of every answer record it may return;
-``resources`` holds the schema of each record a member resource carries, by the record's name,
-all from ``agents.member``. The output is deterministic, so CI regenerates it and requires an empty
-diff, and the release note compares it with the previous release's file.
+``resources`` holds the schema of each record a member resource carries, by the record's name, and
+``relayed_call`` that of the meta a relayed call sends and of the refusal the front answers it
+with, all from ``agents.member``. The output is deterministic, so CI regenerates it and requires an
+empty diff, and the release note compares it with the previous release's file.
 """
 
 from __future__ import annotations
@@ -12,7 +13,13 @@ import json
 from pathlib import Path
 from typing import Final
 
-from agents.member import MEMBER_RESOURCE_RECORDS, MEMBER_TOOL_ARGUMENTS, MEMBER_TOOL_RESULTS
+from agents.member import (
+    MEMBER_RESOURCE_RECORDS,
+    MEMBER_TOOL_ARGUMENTS,
+    MEMBER_TOOL_RESULTS,
+    CallMeta,
+    RelayedCallRefused,
+)
 from agents.tools import tool_parameters
 
 ROOT: Final = Path(__file__).resolve().parent.parent
@@ -29,7 +36,15 @@ def render() -> str:
         for name, arguments in MEMBER_TOOL_ARGUMENTS.items()
     }
     resources = {record.__name__: record.model_json_schema() for record in MEMBER_RESOURCE_RECORDS}
-    document = {"version": SHAPE_VERSION, "tools": tools, "resources": resources}
+    relayed_call = {
+        record.__name__: record.model_json_schema() for record in (CallMeta, RelayedCallRefused)
+    }
+    document = {
+        "version": SHAPE_VERSION,
+        "tools": tools,
+        "resources": resources,
+        "relayed_call": relayed_call,
+    }
     return json.dumps(document, indent=2, sort_keys=True) + "\n"
 
 
