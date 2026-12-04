@@ -391,7 +391,8 @@ app proves it.
 - HEARING-94: (L+A) It is never estimated from time.
 
 - HEARING-141: (A) A seat that plays none of the sentence, muted or seated after it started, is outside
-  its audience: it reports no position and does not count toward `heard_to`.
+  its audience and does not count toward `heard_to`; a seat that plays and does not report within the
+  bound still makes it absent (HEARING-93).
 
 - HEARING-142: (A) `heard_to` comes from playback positions against word marks only: reading the
   sentence in a chat or transcript is not hearing it.
