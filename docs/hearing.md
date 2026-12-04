@@ -195,96 +195,98 @@ app proves it.
 
 ## Being talked over
 
-- HEARING-21: (L+A) When a person's voice at a place has lasted the app's bound (the speech
+- HEARING-21: (L+A) The talked-over record follows HEARING-38 to HEARING-68.
+
+- HEARING-38: (L+A) When a person's voice at a place has lasted the app's bound (the speech
   service's event for a lasting voice, about 0.4 s), and `allows` admits the agent to hear that
-  person at that moment,
+  person at that moment.
 
-- HEARING-38: (L+A) and a sentence of the agent plays or waits then, or the agent is Stopping or
-  Held (HEARING-30, HEARING-68 to 69),
+- HEARING-39: (L+A) and a sentence of the agent plays or waits then, or the agent is Stopping or
+  Held (HEARING-30, HEARING-70 to 71),
 
-- HEARING-39: (L+A) the app sets the window's `talked_over` record: its `id`, `playing` and a
+- HEARING-40: (L+A) the app sets the window's `talked_over` record: its `id`, `playing` and a
   `PartialSpeech(name, text)` for that person, whose `text` may still be empty.
 
-- HEARING-40: (L+A) A voice that ends before the bound creates no record and reaches the member only
+- HEARING-41: (L+A) A voice that ends before the bound creates no record and reaches the member only
   as its line.
 
-- HEARING-41: (L+A) `playing` is true only while a sentence of the member plays at that moment, and
+- HEARING-42: (L+A) `playing` is true only while a sentence of the member plays at that moment, and
   stays true through Stopping;
 
-- HEARING-42: (L+A) it is false while one only waits or the member is Held, and turns false in the
+- HEARING-43: (L+A) it is false while one only waits or the member is Held, and turns false in the
   change that adds `interrupted`.
 
-- HEARING-43: (L+A) The `id` is the app's, never repeats within the window's `generation` and stays
+- HEARING-44: (L+A) The `id` is the app's, never repeats within the window's `generation` and stays
   fixed from the record's appearance to its removal;
 
-- HEARING-44: (L+A) a second person who starts speaking meanwhile adds a partial under the same
+- HEARING-45: (L+A) a second person who starts speaking meanwhile adds a partial under the same
   `id`, and `speech` keeps the order in which they started.
 
-- HEARING-45: (L+A) A runner names in each choice the `Interrupted.worded_changes` its decision was
+- HEARING-46: (L+A) A runner names in each choice the `Interrupted.worded_changes` its decision was
   told (`told_changes`); the app refuses a choice told fewer changes than it counted, `stale`, and
   the runner decides again with what was said since.
 
-- HEARING-46: (L+A) A later choice for the same `id` replaces a waiting one.
+- HEARING-47: (L+A) A later choice for the same `id` replaces a waiting one.
 
-- HEARING-47: (L+A) A stop the runner sends for no decision names no `told_changes`.
+- HEARING-48: (L+A) A stop the runner sends for no decision names no `told_changes`.
 
-- HEARING-48: (L+A) The app updates the partials as the words come and `playing` as the agent's
+- HEARING-49: (L+A) The app updates the partials as the words come and `playing` as the agent's
   sentences end and start:
 
-- HEARING-49: (L+A) `playing` stays false while the agent is Held, returns to true when a new
+- HEARING-50: (L+A) `playing` stays false while the agent is Held, returns to true when a new
   sentence of the member starts while the record stands, and the `id` stays the same.
 
-- HEARING-50: (L+A) A sentence that plays is not in the window yet:
+- HEARING-51: (L+A) A sentence that plays is not in the window yet:
 
-- HEARING-51: (L+A) when it ends or is cut without a hold, its line enters in the same window change
+- HEARING-52: (L+A) when it ends or is cut without a hold, its line enters in the same window change
   in which `playing` turns false, or `playing` stays true when the member's next sentence starts at
   once.
 
-- HEARING-52: (L+A) When `playing` turns false because the member is held, the line of a sentence
-  the hold stopped before its end does not enter yet; it enters per HEARING-104 to 105.
+- HEARING-53: (L+A) When `playing` turns false because the member is held, the line of a sentence
+  the hold stopped before its end does not enter yet; it enters per HEARING-106 to 107.
 
-- HEARING-53: (L+A) A sentence that played to its end while Stopping enters its line in that change.
+- HEARING-54: (L+A) A sentence that played to its end while Stopping enters its line in that change.
 
-- HEARING-54: (L+A) It signals each update per HEARING-11.
+- HEARING-55: (L+A) It signals each update per HEARING-11.
 
-- HEARING-55: (L+A) A person's finished line replaces that person's partial in the same window
+- HEARING-56: (L+A) A person's finished line replaces that person's partial in the same window
   change, so one read never shows both.
 
-- HEARING-56: (L+A) A person's partial goes when that person's turn ends, also a turn that heard no
+- HEARING-57: (L+A) A person's partial goes when that person's turn ends, also a turn that heard no
   words,
 
-- HEARING-57: (L+A) when a switch-off stops the agent hearing that person (and does not return for
+- HEARING-58: (L+A) when a switch-off stops the agent hearing that person (and does not return for
   that utterance) and when that speaker ends; the other speakers' partials stay.
 
-- HEARING-58: (L+A) The record goes with its last partial, and at once when the member or the place
+- HEARING-59: (L+A) The record goes with its last partial, and at once when the member or the place
   ends; the next record has a new `id`.
 
-- HEARING-59: (L+A) While the agent is silent, no record arises.
+- HEARING-60: (L+A) While the agent is silent, no record arises.
 
-- HEARING-60: (L+A) When the record arises while the agent is Speaking, the agent is Stopping at
-  once and Held once the sound has stopped (HEARING-70, HEARING-75, HEARING-83).
+- HEARING-61: (L+A) When the record arises while the agent is Speaking, the agent is Stopping at
+  once and Held once the sound has stopped (HEARING-72, HEARING-77, HEARING-85).
 
-- HEARING-61: (L+A) A choice that plays starts only once no person of the hold's talk-over speaks
+- HEARING-62: (L+A) A choice that plays starts only once no person of the hold's talk-over speaks
   (HEARING-31); a person who begins after it played and whose voice lasts the bound holds the agent
   again, with a new `id`.
 
-- HEARING-62: (L+A) A partial can therefore go with no line after it, and a runner treats a partial
+- HEARING-63: (L+A) A partial can therefore go with no line after it, and a runner treats a partial
   as provisional.
 
-- HEARING-63: (L+A) A person's turn that began before the agent has a sentence that plays or waits,
+- HEARING-64: (L+A) A person's turn that began before the agent has a sentence that plays or waits,
   or is Stopping or Held, creates no record; the app judges this by the turn's speech start.
 
-- HEARING-64: (L+A) `agents.floor` decides who talks over the member, from each person's turn and
+- HEARING-65: (L+A) `agents.floor` decides who talks over the member, from each person's turn and
   the span in which a sentence plays, waits or renders, proved by
 
-- HEARING-65: (L+A) `test_a_lasting_voice_holds_a_member_that_plays_waits_or_renders`,
+- HEARING-66: (L+A) `test_a_lasting_voice_holds_a_member_that_plays_waits_or_renders`,
   `test_a_turn_that_began_before_the_span_never_holds`,
   `test_a_person_still_speaking_across_a_close_and_a_new_opening_does_not_hold`,
 
-- HEARING-66: (L+A) `test_a_person_who_starts_after_the_choice_played_holds_again_with_a_new_id` and
+- HEARING-67: (L+A) `test_a_person_who_starts_after_the_choice_played_holds_again_with_a_new_id` and
   `test_a_person_whose_new_voice_lasts_the_bound_after_the_choice_played_holds_again`;
 
-- HEARING-67: (L+A) the app proves its bound, its partials and the window's record.
+- HEARING-68: (L+A) the app proves its bound, its partials and the window's record.
 
 - HEARING-22: (L+A) `stop_speaking(place, interrupted)` cuts the agent's playing sentence in every
   seat and drops its whole queue there, and answers `StoppedSpeaking(cut)` with the text of the cut
@@ -310,205 +312,207 @@ app proves it.
 
 ## Holding and going on
 
-- HEARING-30: (L+A) A member at a place is in exactly one state: Speaking (a sentence plays, or one
-  waits),
+- HEARING-30: (L+A) A member's state and its hold follow HEARING-69 to HEARING-138.
 
-- HEARING-68: (L+A) Stopping (HEARING-21 held the member while it was Speaking; the playing sentence
+- HEARING-69: (L+A) A member at a place is in exactly one state: Speaking (a sentence plays, or one
+  waits).
+
+- HEARING-70: (L+A) Stopping (HEARING-21 held the member while it was Speaking; the playing sentence
   runs to its stop),
 
-- HEARING-69: (L+A) Held(id, place) (nothing plays; the held sentence and the queue wait, either
+- HEARING-71: (L+A) Held(id, place) (nothing plays; the held sentence and the queue wait, either
   possibly empty) or Silent (nothing plays and nothing waits), a sentence still rendering counting
   as waiting.
 
-- HEARING-70: (L+A) The hold arises when HEARING-21 holds the member while it is Speaking: the
+- HEARING-72: (L+A) The hold arises when HEARING-21 holds the member while it is Speaking: the
   member is Stopping at once, and from then no sentence of it starts.
 
-- HEARING-71: (L+A) The playing sentence plays to its end when less than the app's bound (about 1 s)
+- HEARING-73: (L+A) The playing sentence plays to its end when less than the app's bound (about 1 s)
   of it remains,
 
-- HEARING-72: (L+A) the remainder read from the speech service's word marks or, for a sentence
+- HEARING-74: (L+A) the remainder read from the speech service's word marks or, for a sentence
   without word marks, from its finished stream;
 
-- HEARING-73: (L+A) otherwise it stops at its next word end, read from those marks, or at once for a
+- HEARING-75: (L+A) otherwise it stops at its next word end, read from those marks, or at once for a
   sentence without word marks.
 
-- HEARING-74: (L+A) Until its marks or its finished stream have arrived, the remainder is unknown,
+- HEARING-76: (L+A) Until its marks or its finished stream have arrived, the remainder is unknown,
   and the sentence stops as when more than the bound remains.
 
-- HEARING-75: (L+A) Stopping ends once the sound has stopped in every seat, for any reason, a voice
+- HEARING-77: (L+A) Stopping ends once the sound has stopped in every seat, for any reason, a voice
   failure included, or once the app's bound for the seats' reports has passed.
 
-- HEARING-76: (L+A) When nothing plays as the hold arises, it ends in the same change.
+- HEARING-78: (L+A) When nothing plays as the hold arises, it ends in the same change.
 
-- HEARING-77: (L+A) The record may go meanwhile; the hold still arises.
+- HEARING-79: (L+A) The record may go meanwhile; the hold still arises.
 
-- HEARING-78: (L+A) While Stopping, `interrupted` is absent and the tools answer as in Speaking.
+- HEARING-80: (L+A) While Stopping, `interrupted` is absent and the tools answer as in Speaking.
 
-- HEARING-79: (L+A) A `speak` without id queues and is held with the queue.
+- HEARING-81: (L+A) A `speak` without id queues and is held with the queue.
 
-- HEARING-80: (L+A) `stop_speaking` without id cuts the sentence at once, drops the queue and leaves
+- HEARING-82: (L+A) `stop_speaking` without id cuts the sentence at once, drops the queue and leaves
   the member Silent, so no hold arises.
 
-- HEARING-81: (L+A) Any id is refused `not_interrupted`.
+- HEARING-83: (L+A) Any id is refused `not_interrupted`.
 
-- HEARING-82: (L+A) The member's, the place's or the window's generation's end and the member's
+- HEARING-84: (L+A) The member's, the place's or the window's generation's end and the member's
   pause act as in Speaking.
 
-- HEARING-83: (L+A) When Stopping ends, the member is Held, also when the sentence played to its end
+- HEARING-85: (L+A) When Stopping ends, the member is Held, also when the sentence played to its end
   and nothing waits.
 
-- HEARING-84: (L+A) The window gains `interrupted: Interrupted(id, place)` and `playing` turns false
+- HEARING-86: (L+A) The window gains `interrupted: Interrupted(id, place)` and `playing` turns false
   in one change.
 
-- HEARING-85: (L+A) In that change a sentence that played to its end enters its line, and one that a
+- HEARING-87: (L+A) In that change a sentence that played to its end enters its line, and one that a
   voice failure ended while Stopping enters as at a voice failure while held.
 
-- HEARING-86: (L+A) The `id` is the app's and never repeats within the window's `generation`.
+- HEARING-88: (L+A) The `id` is the app's and never repeats within the window's `generation`.
 
-- HEARING-87: (L+A) From that change `interrupted` carries `wordless` while no word of the hold's
+- HEARING-89: (L+A) From that change `interrupted` carries `wordless` while no word of the hold's
   talk-over has been heard (below).
 
-- HEARING-88: (L+A) `place` says where the hold stopped the member, and stays as it was while the
+- HEARING-90: (L+A) `place` says where the hold stopped the member, and stays as it was while the
   hold stands:
 
-- HEARING-89: (L+A) `in_sentence`, with the `sentence` that answered `Spoken` and that the hold
+- HEARING-91: (L+A) `in_sentence`, with the `sentence` that answered `Spoken` and that the hold
   stopped before its end,
 
-- HEARING-90: (L+A) and `heard_to`: the code points every seat heard, to a word's end, read from the
+- HEARING-92: (L+A) and `heard_to`: the code points every seat heard, to a word's end, read from the
   word marks against the smallest position a seat reports.
 
-- HEARING-91: (L+A) It is 0 when not every seat heard a word, and absent when the app cannot tell
+- HEARING-93: (L+A) It is 0 when not every seat heard a word, and absent when the app cannot tell
   (no word marks, or a seat that did not report within the bound).
 
-- HEARING-92: (L+A) It is never estimated from time.
+- HEARING-94: (L+A) It is never estimated from time.
 
-- HEARING-93: (L+A) `between_sentences`, when no sentence that answered `Spoken` was playing, or the
+- HEARING-95: (L+A) `between_sentences`, when no sentence that answered `Spoken` was playing, or the
   playing one played to its end.
 
-- HEARING-94: (L+A) A sentence still rendering counts as waiting.
+- HEARING-96: (L+A) A sentence still rendering counts as waiting.
 
-- HEARING-95: (L+A) An app on a release before the place leaves it absent.
+- HEARING-97: (L+A) An app on a release before the place leaves it absent.
 
-- HEARING-96: (L+A) `interrupted` stands exactly while the member is Held.
+- HEARING-98: (L+A) `interrupted` stands exactly while the member is Held.
 
-- HEARING-97: (L+A) It leaves the window in the same change that ends the hold: a
+- HEARING-99: (L+A) It leaves the window in the same change that ends the hold: a
   `continue_speaking` or a `speak` with the hold's id once it plays (HEARING-31),
 
-- HEARING-98: (L+A) a `stop_speaking`, the member's or the place's end, the member's pause
+- HEARING-100: (L+A) a `stop_speaking`, the member's or the place's end, the member's pause
   (HEARING-9), or the hold's going on by itself (below).
 
-- HEARING-99: (L+A) A new window's generation carries none.
+- HEARING-101: (L+A) A new window's generation carries none.
 
-- HEARING-100: (L+A) Nothing leaves Held by itself but a hold through whose talk-over no word was
+- HEARING-102: (L+A) Nothing leaves Held by itself but a hold through whose talk-over no word was
   heard (below), and no timer runs.
 
-- HEARING-101: (L+A) Without the agent's decision, nothing it held or sends is said, but the held
+- HEARING-103: (L+A) Without the agent's decision, nothing it held or sends is said, but the held
   rest and the queue of a hold that goes on by itself (below): a `speak` without the id is refused
   `held` at once.
 
-- HEARING-102: (L+A) A `speak` refused for any reason (its own arguments, `not_active`) leaves the
+- HEARING-104: (L+A) A `speak` refused for any reason (its own arguments, `not_active`) leaves the
   hold and its rest as they were.
 
-- HEARING-103: (L+A) The held rest is dropped for good only at a stop, at a `speak` with the id, at
+- HEARING-105: (L+A) The held rest is dropped for good only at a stop, at a `speak` with the id, at
   the member's pause (HEARING-9), or at the member's, the place's or the window's generation's end.
 
-- HEARING-104: (L+A) A held sentence with `heard_to` above 0 enters with `cut` and
+- HEARING-106: (L+A) A held sentence with `heard_to` above 0 enters with `cut` and
   `sentence[:heard_to]`, or whole when the place states no `heard_to`.
 
-- HEARING-105: (L+A) One with `heard_to` 0, or one that had not started, enters no window.
+- HEARING-107: (L+A) One with `heard_to` 0, or one that had not started, enters no window.
 
-- HEARING-106: (L+A) A voice failure while held does not end the hold: the held sentence enters as
+- HEARING-108: (L+A) A voice failure while held does not end the hold: the held sentence enters as
   above, and the hold and `interrupted` stay over the queue.
 
-- HEARING-107: (L+A) A later `continue_speaking`, or the hold's going on by itself, plays the queue.
+- HEARING-109: (L+A) A later `continue_speaking`, or the hold's going on by itself, plays the queue.
 
-- HEARING-108: (L+A) A hold through whose talk-over no word was heard goes on by itself:
+- HEARING-110: (L+A) A hold through whose talk-over no word was heard goes on by itself:
 
-- HEARING-109: (L+A) The hold's talk-over is every person of a `talked_over` record that stands
+- HEARING-111: (L+A) The hold's talk-over is every person of a `talked_over` record that stands
   while the member is Stopping or Held in that hold, a record that arises while it is held included.
 
-- HEARING-110: (L+A) A word is a letter or a digit (`has_words`).
+- HEARING-112: (L+A) A word is a letter or a digit (`has_words`).
 
-- HEARING-111: (L+A) It counts in a partial of such a person and in a line such a person says while
+- HEARING-113: (L+A) It counts in a partial of such a person and in a line such a person says while
   the hold stands,
 
-- HEARING-112: (L+A) also after their partial went; a line that replaces the last partial (so the
+- HEARING-114: (L+A) also after their partial went; a line that replaces the last partial (so the
   record goes in the same change) counts in that change, before the end below is checked.
 
-- HEARING-113: (L+A) `wordless` stands from the change that adds `interrupted` while no word of the
+- HEARING-115: (L+A) `wordless` stands from the change that adds `interrupted` while no word of the
   talk-over has been heard.
 
-- HEARING-114: (L+A) It leaves in the change in which the first word is heard, whereupon a runner
+- HEARING-116: (L+A) It leaves in the change in which the first word is heard, whereupon a runner
   decides as for any hold; `interrupted` and its `place` stay, and `wordless` never returns for that
   `id`.
 
-- HEARING-115: (L+A) A hold whose first word came while Stopping never carries it.
+- HEARING-117: (L+A) A hold whose first word came while Stopping never carries it.
 
-- HEARING-116: (L+A) From the change in which the first word of the talk-over is heard,
+- HEARING-118: (L+A) From the change in which the first word of the talk-over is heard,
   `interrupted` carries `worded_changes`: `agents.floor`'s count of the talk-over people's partials
   and lines whose words (`words_of`) differ from what that person was last heard to say.
 
-- HEARING-117: (L+A) It only rises.
+- HEARING-119: (L+A) It only rises.
 
-- HEARING-118: (L+A) While `wordless` stands, the app owns the hold's end and a runner starts no
+- HEARING-120: (L+A) While `wordless` stands, the app owns the hold's end and a runner starts no
   decision for it.
 
-- HEARING-119: (L+A) A `continue_speaking`, a `stop_speaking` or a `speak` with the id that comes
+- HEARING-121: (L+A) A `continue_speaking`, a `stop_speaking` or a `speak` with the id that comes
   anyway acts as in Held; a `speak` without the id is refused `held`.
 
-- HEARING-120: (L+A) The end: while `wordless` stands, once no `talked_over` record stands and no
+- HEARING-122: (L+A) The end: while `wordless` stands, once no `talked_over` record stands and no
   person the member hears is speaking (judged by those people's turns),
 
-- HEARING-121: (L+A) the app ends the hold as `continue_speaking` does (HEARING-31), in a change
+- HEARING-123: (L+A) the app ends the hold as `continue_speaking` does (HEARING-31), in a change
   after the one that added `interrupted`:
 
-- HEARING-122: (L+A) `interrupted` leaves, `went_on: WentOn(id)` arises with the hold's `id`, and
+- HEARING-124: (L+A) `interrupted` leaves, `went_on: WentOn(id)` arises with the hold's `id`, and
   the held rest plays from its place, faded back in, then the queue.
 
-- HEARING-123: (L+A) A hold whose record went while Stopping is Held with `wordless` for at least
+- HEARING-125: (L+A) A hold whose record went while Stopping is Held with `wordless` for at least
   one change and goes on in the next.
 
-- HEARING-124: (L+A) The member's pause, its or the place's end and a new window's generation end
+- HEARING-126: (L+A) The member's pause, its or the place's end and a new window's generation end
   such a hold as any hold, with no `went_on`.
 
-- HEARING-125: (L+A) A voice that lasts the bound afterwards holds the member again, with a new `id`
+- HEARING-127: (L+A) A voice that lasts the bound afterwards holds the member again, with a new `id`
   (HEARING-21).
 
-- HEARING-126: (L+A) `went_on` names the latest hold of the window's generation that went on by
+- HEARING-128: (L+A) `went_on` names the latest hold of the window's generation that went on by
   itself.
 
-- HEARING-127: (L+A) It arises in the change that ends that hold and stays until a later one
+- HEARING-129: (L+A) It arises in the change that ends that hold and stays until a later one
   replaces it; a new window's generation carries none.
 
-- HEARING-128: (L+A) It is a window field, not a line: lines are what people and the agent said
+- HEARING-130: (L+A) It is a window field, not a line: lines are what people and the agent said
   (HEARING-6, HEARING-16).
 
-- HEARING-129: (L+A) A runner tells its next round once per window's generation and `id`
+- HEARING-131: (L+A) A runner tells its next round once per window's generation and `id`
   (`told_went_on`) and never sends that `id`.
 
-- HEARING-130: (L+A) A new window's generation ends a hold as a stop without id does.
+- HEARING-132: (L+A) A new window's generation ends a hold as a stop without id does.
 
-- HEARING-131: (L+A) `stop_speaking` with the standing id ends the hold with Silent and answers
+- HEARING-133: (L+A) `stop_speaking` with the standing id ends the hold with Silent and answers
   `StoppedSpeaking(cut)` when the held sentence's cut line entered, else `DroppedSpeaking`; without
   an id it does the same in Held.
 
-- HEARING-132: (L+A) A `speak` with the standing id enters the held sentence's cut line under the
+- HEARING-134: (L+A) A `speak` with the standing id enters the held sentence's cut line under the
   same condition, answers the queued `speak`s `stopped`, ends the hold and plays as HEARING-14 says;
 
-- HEARING-133: (L+A) the runner reads the cut text from that line, since the `speak` answer carries
+- HEARING-135: (L+A) the runner reads the cut text from that line, since the `speak` answer carries
   none.
 
-- HEARING-134: (L+A) A `speak`, `stop_speaking` or `continue_speaking` with any other id is refused
+- HEARING-136: (L+A) A `speak`, `stop_speaking` or `continue_speaking` with any other id is refused
   `not_interrupted`, in every state; a stale id changes nothing.
 
-- HEARING-135: (L+A) `agents.floor` decides these states and what each tool answers in them, proved
+- HEARING-137: (L+A) `agents.floor` decides these states and what each tool answers in them, proved
   by `test_while_stopping_no_id_stands_an_id_less_sentence_waits_and_any_id_is_refused`,
   `test_a_hold_with_nothing_playing_is_held_at_once_and_the_report_gives_the_id`,
   `test_a_speak_naming_another_id_is_refused_in_every_state_and_changes_nothing`,
   `test_a_hold_is_wordless_from_held_until_the_first_word_and_never_again` and
   `test_a_wordless_hold_may_go_on_once_nobody_speaks_and_went_on_names_it`.
 
-- HEARING-136: (L+A) The app proves the sound it stops, the place it reports and its window.
+- HEARING-138: (L+A) The app proves the sound it stops, the place it reports and its window.
 
 - HEARING-31: (L+A) `continue_speaking(place, interrupted)` with the standing id is the agent's
   choice to go on, and with `finish` its choice to finish only the held sentence (HEARING-33).
