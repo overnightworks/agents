@@ -9,7 +9,6 @@ import pytest
 from pydantic import Field, ValidationError
 
 from agents.member import (
-    Interrupted,
     MemberResourceRecord,
     MemberStanding,
     PlaceRef,
@@ -20,16 +19,16 @@ from agents.member import (
     member_resource_from_json,
 )
 from agents.turn import StrictModel
-from tests.support.member_wire import entry, talked_window_wire
+from tests.support.member_wire import a_hold, entry, interrupted_wire, talked_window_wire
 
 PLACE = {"kind": "room", "id": "r-1"}
 INVITATION = {"id": "i-1", "epoch": 3, "expires_at": "2026-11-08T12:00:00Z"}
 PARENT = {"app": "https://app.example/mcp", "place": {"kind": "room", "id": "p-9"}}
 STANDING = {"place": PLACE, "state": "invited", "invitation": INVITATION, "parent": PARENT}
 STANDINGS = {"standings": [STANDING]}
-WINDOW = talked_window_wire(interrupted={"id": "h-1"}, voice_state="available")
+WINDOW = talked_window_wire(interrupted=interrupted_wire(), voice_state="available")
 A_PLACE = {"at": "in_sentence", "sentence": "Guten Tag.", "heard_to": 5}
-PLACED_WINDOW = talked_window_wire(interrupted={"id": "h-1", "place": A_PLACE})
+PLACED_WINDOW = talked_window_wire(interrupted=interrupted_wire(place=A_PLACE))
 WENT_ON_WINDOW = talked_window_wire(went_on={"id": "h-0"})
 VIEW = {"revision": 2, "awaits_you": True, "state": {"items": [1, {"open": True}]}}
 
@@ -129,10 +128,11 @@ class WindowOfAnOlderRelease(PlaceWindow):
     interrupted: OlderInterrupted | None = None
 
 
-def test_a_hold_without_a_place_reads_as_one_the_app_states_none_for() -> None:
-    window = member_resource_from_json(PlaceWindow, json.dumps(WINDOW))
+def test_an_interrupted_without_a_place_is_refused() -> None:
+    unplaced = json.dumps(talked_window_wire(interrupted={"id": "h-1"}))
 
-    assert window.interrupted == Interrupted(id="h-1")
+    with pytest.raises(ValidationError):
+        member_resource_from_json(PlaceWindow, unplaced)
 
 
 @pytest.mark.parametrize(
@@ -141,7 +141,7 @@ def test_a_hold_without_a_place_reads_as_one_the_app_states_none_for() -> None:
         pytest.param(json.dumps(PLACED_WINDOW), id="place of a hold"),
         pytest.param(
             member_resource_from_json(PlaceWindow, json.dumps(talked_window_wire()))
-            .model_copy(update={"interrupted": Interrupted(id="h-1", wordless=True)})
+            .model_copy(update={"interrupted": a_hold(wordless=True)})
             .model_dump_json(),
             id="hold without words",
         ),

@@ -439,7 +439,7 @@
         },
         "Interrupted": {
           "additionalProperties": false,
-          "description": "The member is held: a person talked over it, and nothing of the member plays until its\ndecision. ``id`` is the app's, never repeats within the window's ``generation`` and stays\nfixed while the hold stands; ``continue_speaking``, ``stop_speaking`` and ``speak`` name it.\nThe hold ends at one of them, or at the member's or the place's end. ``place`` says where\nthe hold stopped the member and stays as it was while the hold stands; it is absent while\nthe app states none. ``wordless`` is true from the change that adds the hold while no word\n(``has_words``) of its talk-over has been heard; the app then owns the hold's end and ends it\nby itself (``PlaceWindow.went_on``), and a runner starts no decision for it. It leaves in\nthe change in which the first word is heard, and never returns for this ``id``; it is\nabsent while false. ``worded_changes`` counts the partials and lines of the talk-over's people\nwhose words (``words_of``) differ from what that person was last heard to say; it states the\ncount from the change in which the first word is heard, only rises, and is absent while the\napp states none. A choice names the count its decision was told as ``told_changes``.",
+          "description": "The member is held: a person talked over it, and nothing of the member plays until its\ndecision. ``id`` is the app's, never repeats within the window's ``generation`` and stays\nfixed while the hold stands; ``continue_speaking``, ``stop_speaking`` and ``speak`` name it.\nThe hold ends at one of them, or at the member's or the place's end. ``place`` says where\nthe hold stopped the member and stays as it was while the hold stands; every hold states it,\nand an app that cannot tell how far its sentence played states that (``hold_place``).\n``wordless`` is true from the change that adds the hold while no word (``has_words``) of its\ntalk-over has been heard; the app then owns the hold's end and ends it by itself\n(``PlaceWindow.went_on``), and a runner starts no decision for it. It leaves in the change in\nwhich the first word is heard, and never returns for this ``id``; it is absent while false.\n``worded_changes`` counts the partials and lines of the talk-over's people\nwhose words (``words_of``) differ from what that person was last heard to say; it states the\ncount from the change in which the first word is heard, only rises, and is absent while the\napp states none. A choice names the count its decision was told as ``told_changes``.",
           "properties": {
             "id": {
               "minLength": 1,
@@ -447,15 +447,7 @@
               "type": "string"
             },
             "place": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/HoldPlace"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "default": null
+              "$ref": "#/$defs/HoldPlace"
             },
             "worded_changes": {
               "anyOf": [
@@ -477,7 +469,8 @@
             }
           },
           "required": [
-            "id"
+            "id",
+            "place"
           ],
           "title": "Interrupted",
           "type": "object"

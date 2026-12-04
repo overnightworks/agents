@@ -35,6 +35,7 @@ from agents.member import (
 )
 from agents.member_speaking import words_of
 from tests.support.member_wire import (
+    a_hold,
     continue_wire,
     entry,
     interrupted_wire,
@@ -290,7 +291,7 @@ def test_a_window_reads_its_hold_back_from_its_json_unchanged() -> None:
         )
     )
 
-    assert window.interrupted == Interrupted(id="h-1")
+    assert window.interrupted == a_hold()
     assert json.loads(window.model_dump_json())["interrupted"] == interrupted_wire()
     assert PlaceWindow.model_validate_json(window.model_dump_json()) == window
 
@@ -331,11 +332,11 @@ def test_a_hold_that_went_through_no_word_reads_back_wordless_and_one_that_did_n
     )
     worded = window_from(talked_window_wire(interrupted=interrupted_wire(wordless=False)))
 
-    assert wordless.interrupted == Interrupted(id="h-1", wordless=True)
+    assert wordless.interrupted == a_hold(wordless=True)
     assert json.loads(wordless.model_dump_json())["interrupted"] == interrupted_wire(wordless=True)
-    assert Interrupted(id="h-1").wordless is False
+    assert a_hold().wordless is False
     assert "wordless" not in json.loads(worded.model_dump_json())["interrupted"]
-    assert "wordless" not in json.loads(Interrupted(id="h-1").model_dump_json())
+    assert "wordless" not in json.loads(a_hold().model_dump_json())
 
 
 def test_a_window_reads_the_hold_that_went_on_back_from_its_json_unchanged() -> None:
@@ -497,13 +498,6 @@ def test_a_window_reads_the_place_of_its_hold_back_from_its_json_unchanged() -> 
         id="h-1", place=HoldPlace(at=HoldPoint.IN_SENTENCE, sentence=A_SENTENCE, heard_to=5)
     )
     assert json.loads(window.model_dump_json())["interrupted"] == interrupted_wire(place=place)
-
-
-def test_a_hold_without_a_place_dumps_without_the_key() -> None:
-    assert Interrupted(id="h-1").place is None
-    assert Interrupted(id="h-1").model_dump_json() == json.dumps(
-        interrupted_wire(), separators=(",", ":")
-    )
 
 
 def test_a_window_without_a_hold_dumps_without_the_key() -> None:
@@ -726,7 +720,7 @@ def test_an_entry_with_a_malformed_cut_mark_is_refused(cut: object) -> None:
 
 
 def test_worded_changes_and_told_changes_are_absent_while_unset() -> None:
-    assert "worded_changes" not in json.loads(Interrupted(id="h-1").model_dump_json())
+    assert "worded_changes" not in json.loads(a_hold().model_dump_json())
     assert "told_changes" not in json.loads(
         ContinueSpeakingArguments.model_validate_json(json.dumps(continue_wire())).model_dump_json()
     )
