@@ -18,6 +18,7 @@ from agents.skills import (
     SkillFile,
     SkillIdentity,
     SkillListing,
+    SkillLoad,
     load_skill,
     skill_uri,
 )
@@ -249,6 +250,7 @@ def test_the_reader_lists_then_reads_each_skill_the_real_front_serves(
         description=SKILL_DESCRIPTION,
         body="Read the notes first.",
         tools=(_SERVED_TOOL,),
+        load=SkillLoad.AT_JOIN,
     )
     assert (skills[1].name, skills[1].body) == ("other-help", "Lies zuerst: ä")
 
