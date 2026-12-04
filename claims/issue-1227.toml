@@ -1,0 +1,8 @@
+claim_id = "17bfc784adb449f39f6e5315737d48b9"
+agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
+role = "builder"
+base = "ff2c6a6715a6e0692097d38e64ae83012c05e009"
+branch = "claude/issue-1227-schema-names-tokens"
+scope = ["scripts/member-tool-wire.json", "src/agents/member.py", "src/agents/member_speaking.py", "tests/test_tools_parameters.py"]
+opened_commit = "2e274e4ee66bd8b3ce4328cde8f3eb96fba1495d"
+whole_reason = "One defect class in one generated schema surface: the docstrings, the generated wire file and the check that keeps it fixed."
