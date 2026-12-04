@@ -1,0 +1,7 @@
+claim_id = "e6b082df0d9a42538c794fcef26804ea"
+agent = "Claude 4e84f090-6dae-49a0-b50a-f70dc6175ed4"
+role = "builder"
+base = "2f7dfa38a290da2b925e6c26d50048f1c0c7f42d"
+branch = "claude/issue-1250-stopping-ends-whole"
+scope = ["docs/hearing.md", "src/agents/floor.py", "tests/test_floor.py"]
+opened_commit = "1434f23ba5339106f881f06f2f478a630a1bf283"
