@@ -1,0 +1,8 @@
+claim_id = "278fdf33cb4446b8b3bccb8b275e9385"
+agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
+role = "builder"
+base = "ae9bfe270e51fc7b77b815e46a8bc99e94b90b4f"
+branch = "claude/issue-1295-floor-reply"
+scope = [".aco/ahead-of-caller.toml", "docs/connector.md", "src/agents/floor.py", "src/agents/voice/loop.py", "tests/support/floor_support.py", "tests/test_floor.py", "tests/test_floor_waiting_choice.py"]
+opened_commit = "51434ce253fbf6e7e6f4ae56733f9bbc948975ff"
+whole_reason = "The floor's public call, its one caller in the library, the document that names it and their tests change together."
