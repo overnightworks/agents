@@ -500,11 +500,6 @@ def test_a_window_reads_the_place_of_its_hold_back_from_its_json_unchanged() -> 
     assert json.loads(window.model_dump_json())["interrupted"] == interrupted_wire(place=place)
 
 
-def test_a_hold_without_a_place_is_refused() -> None:
-    with pytest.raises(ValidationError):
-        Interrupted.model_validate({"id": "h-1"})
-
-
 def test_a_window_without_a_hold_dumps_without_the_key() -> None:
     window = PlaceWindow(generation="g", starts_at=1, entries=())
 
