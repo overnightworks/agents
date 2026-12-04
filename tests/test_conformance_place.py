@@ -43,6 +43,7 @@ STAYS: Scenario = PlaceScenarios.test_two_stays_have_two_generations_hearing_37
             JOIN, Variant.JOIN_LEAVES_PRESENT_UNCHANGED, id=Variant.JOIN_LEAVES_PRESENT_UNCHANGED
         ),
         pytest.param(JOIN, Variant.JOIN_DOES_NOT_WAKE, id=Variant.JOIN_DOES_NOT_WAKE),
+        pytest.param(JOIN, Variant.LEAVE_DOES_NOT_WAKE, id=Variant.LEAVE_DOES_NOT_WAKE),
         pytest.param(JOIN, Variant.LEAVE_KEEPS_PRESENT, id=Variant.LEAVE_KEEPS_PRESENT),
         pytest.param(
             JOIN, Variant.EARLIER_ENTRY_LISTS_THE_JOINER, id=Variant.EARLIER_ENTRY_LISTS_THE_JOINER

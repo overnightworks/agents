@@ -54,6 +54,7 @@ class Variant(StrEnum):
 
     JOIN_LEAVES_PRESENT_UNCHANGED = "join_leaves_present_unchanged_hearing_36"
     JOIN_DOES_NOT_WAKE = "join_does_not_wake_hearing_36"
+    LEAVE_DOES_NOT_WAKE = "leave_does_not_wake_hearing_36"
     LEAVE_KEEPS_PRESENT = "leave_keeps_present_hearing_35"
     EARLIER_ENTRY_LISTS_THE_JOINER = "earlier_entry_lists_the_joiner_hearing_35"
     SECOND_STAY_REPEATS_THE_GENERATION = "second_stay_repeats_the_generation_hearing_37"
@@ -135,7 +136,8 @@ class ExampleHost:
         if Variant.LEAVE_KEEPS_PRESENT not in self._variants:
             self._seated = [seated for seated in self._seated if seated != party]
         self._show()
-        self.portal.call(self._signal, window_uri(place.id))
+        if Variant.LEAVE_DOES_NOT_WAKE not in self._variants:
+            self.portal.call(self._signal, window_uri(place.id))
 
     def call_at_place(self, place: PlaceRef) -> AtPlaceCall:
         return AtPlaceCall(AT_PLACE_TOOL, {"place": place.id})
