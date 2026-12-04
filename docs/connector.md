@@ -985,7 +985,7 @@ class TestPlaceConformance(PlaceScenarios): ...
   HEARING-36);
 - that two stays have two window `generation`s (HEARING-37);
 - that the entry a relayed call wrote carries `by`, `audience`, `present` and its `origin`
-  (HEARING-34, HEARING-35, HEARING-147);
+  (HEARING-34, HEARING-35, HEARING-147, HEARING-155);
 - that a seat whose delivery is cut stays in the window's `present` and the view's `audience` and
   is left out of a line's `audience` (HEARING-34, HEARING-35, HEARING-146, HEARING-150);
 - that a call told before a join is refused `audience_changed`, and that the answer to the call told
