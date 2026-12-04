@@ -27,6 +27,7 @@ from agents.member import (
     PlaceRef,
     PlaceWindow,
     RelayedCallRefusal,
+    RelayedCallRefused,
     SpeakRefusal,
     SpeakRefused,
     Spoken,
@@ -224,35 +225,41 @@ async def test_a_refusal_of_the_front_is_a_value_and_the_handler_never_runs(
 
 
 @pytest.mark.parametrize(
-    ("action", "tool", "refused", "member_answer"),
+    ("action", "own_error", "member_answer"),
     [
         pytest.param(
             SPEAKING,
-            SPEAK_TOOL,
-            SpeakRefused(refused=SpeakRefusal.HELD),
+            ToolOutcome(SpeakRefused(refused=SpeakRefusal.HELD).model_dump_json(), is_error=True),
             SpeakRefusal.HELD,
             id="speak",
         ),
         pytest.param(
             CONTINUING,
-            CONTINUE_SPEAKING_TOOL,
-            ContinueSpeakingRefused(refused=ContinueSpeakingRefusal.STALE),
+            ToolOutcome(
+                ContinueSpeakingRefused(refused=ContinueSpeakingRefusal.STALE).model_dump_json(),
+                is_error=True,
+            ),
             ContinueSpeakingRefusal.STALE,
             id="continue_speaking",
         ),
+        pytest.param(
+            INVOKING,
+            ToolOutcome("the note is too long", is_error=True),
+            ToolOutcome("the note is too long", is_error=True),
+            id="invoke",
+        ),
     ],
 )
-async def test_a_refusal_of_the_tool_under_a_meta_stays_its_own_inside_the_answer(
+async def test_an_error_of_the_tool_under_a_meta_stays_its_own_inside_the_answer(
     gate: ScriptedGate,
     bearer: SecretStr,
     place: PlaceRef,
     tools: MemberTools,
     action: Relaying,
-    tool: str,
-    refused: SpeakRefused | ContinueSpeakingRefused,
-    member_answer: SpeakRefusal | ContinueSpeakingRefusal,
+    own_error: ToolOutcome,
+    member_answer: object,
 ) -> None:
-    tools.outcomes[tool] = [ToolOutcome(refused.model_dump_json(), is_error=True)]
+    tools.outcomes[action.tool] = [own_error]
 
     async with opened(gate, bearer) as session:
         answered = await action.send(session, place, META)
@@ -260,16 +267,98 @@ async def test_a_refusal_of_the_tool_under_a_meta_stays_its_own_inside_the_answe
     assert answered == Relayed(member_answer, guarded=True)
 
 
-async def test_an_app_tools_own_error_under_a_meta_stays_its_outcome_inside_the_answer(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, tools: MemberTools
+REFUSAL_SHAPED = RelayedCallRefused(refused=RelayedCallRefusal.NOT_HELD).model_dump_json()
+
+
+@pytest.mark.parametrize(
+    ("meta", "is_error"),
+    [
+        pytest.param(None, True, id="an error body to a call without a meta"),
+        pytest.param(META, False, id="a success body to a call with a meta"),
+    ],
+)
+async def test_a_body_shaped_like_the_fronts_refusal_is_the_tools_own_outcome(
+    gate: ScriptedGate,
+    bearer: SecretStr,
+    place: PlaceRef,
+    tools: MemberTools,
+    meta: CallMeta | None,
+    is_error: bool,
 ) -> None:
-    failed = ToolOutcome("the note is too long", is_error=True)
-    tools.outcomes[KEEP_NOTE] = [failed]
+    outcome = ToolOutcome(REFUSAL_SHAPED, is_error=is_error)
+    tools.outcomes[KEEP_NOTE] = [outcome]
 
     async with opened(gate, bearer) as session:
-        answered = await INVOKING.send(session, place, META)
+        answered = await INVOKING.send(session, place, meta)
 
-    assert answered == Relayed(failed, guarded=True)
+    assert answered == (outcome if meta is None else Relayed(outcome, guarded=True))
+
+
+async def test_an_error_body_shaped_like_the_fronts_refusal_is_no_refusal_of_a_call_without_a_meta(
+    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, tools: MemberTools
+) -> None:
+    tools.outcomes[SPEAK_TOOL] = [ToolOutcome(REFUSAL_SHAPED, is_error=True)]
+
+    async with opened(gate, bearer) as session:
+        with pytest.raises(UnusableAnswer) as failure:
+            await SPEAKING.send(session, place, None)
+
+    assert failure.value.code == INVALID_ANSWER_CODE
+
+
+async def continuing_after_the_tools_were_listed(
+    session: MemberSession, place: PlaceRef, meta: CallMeta | None
+) -> object:
+    await session.declared_tools()
+    return await session.continue_speaking(place, "hold-1", told_changes=1, meta=meta)
+
+
+OPTIONAL_ARGUMENT_CALLS = [
+    pytest.param(
+        Relaying(
+            SPEAK_TOOL,
+            lambda session, place, meta: session.speak(
+                place, "A sentence.", interrupted="hold-1", told_changes=1, meta=meta
+            ),
+            Spoken(spoken=True),
+        ),
+        id="speak told the changes, no tool list asked for",
+    ),
+    pytest.param(
+        Relaying(
+            SPEAK_TOOL,
+            lambda session, place, meta: session.speak(
+                place, "A sentence.", interrupted="hold-1", keeps_queue=True, meta=meta
+            ),
+            Spoken(spoken=True),
+        ),
+        id="speak keeping the queue, the tool list asked for",
+    ),
+    pytest.param(
+        Relaying(
+            CONTINUE_SPEAKING_TOOL,
+            lambda session, place, meta: session.continue_speaking(
+                place, "hold-1", told_changes=1, meta=meta
+            ),
+            None,
+        ),
+        id="continue_speaking told the changes, no tool list asked for",
+    ),
+    pytest.param(
+        Relaying(CONTINUE_SPEAKING_TOOL, continuing_after_the_tools_were_listed, None),
+        id="continue_speaking told the changes, the tool list already read",
+    ),
+]
+
+
+@pytest.mark.parametrize("action", OPTIONAL_ARGUMENT_CALLS)
+async def test_a_call_with_an_optional_argument_brings_its_meta_to_the_handler(
+    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, tools: MemberTools, action: Relaying
+) -> None:
+    async with opened(gate, bearer) as session:
+        answered = await action.send(session, place, META)
+
+    assert (answered, tools.relayed) == (Relayed(action.answer, guarded=True), [META])
 
 
 @pytest.mark.parametrize("action", EVERY_CALL)
