@@ -199,6 +199,20 @@ def test_facts_may_name_an_argument_declared_in_an_alternative(keyword: str) -> 
             id="a union of two closed schemas without null",
         ),
         pytest.param(
+            argument_of({**an_enum_of(2), "anyOf": [STRING_ARGUMENT, A_FLAG]}),
+            facts_of(),
+            {"argument"},
+            True,
+            id="an enum beside a union that is no nullable pair stays closed",
+        ),
+        pytest.param(
+            argument_of({**bounded(1, 8), "anyOf": [STRING_ARGUMENT, A_FLAG]}),
+            facts_of(),
+            {"argument"},
+            True,
+            id="a bounded integer beside a union that is no nullable pair stays closed",
+        ),
+        pytest.param(
             argument_of({"anyOf": [an_enum_of(2), A_FLAG, {"type": "null"}]}),
             facts_of(),
             set(),

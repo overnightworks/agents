@@ -66,7 +66,7 @@ CLOSED_VALUES_MAX: Final = 256
 that holds a 32-card deck and a bid bounded from 18 to 264."""
 _BOOLEAN_VALUES: Final = 2
 _NULLABLE_ALTERNATIVES: Final = 2
-_NULL_SCHEMA: Final = {"type": "null"}
+_NULL_TYPE: Final = "null"
 
 
 class ToolEffect(StrEnum):
@@ -223,11 +223,10 @@ def _value_count(schema: JsonValue) -> int | None:
         return None
     alternatives = schema.get("anyOf")
     if isinstance(alternatives, list) and len(alternatives) == _NULLABLE_ALTERNATIVES:
-        counted = [each for each in alternatives if each != _NULL_SCHEMA]
+        counted = [each for each in alternatives if each != {"type": _NULL_TYPE}]
         if len(counted) == 1 and isinstance(counted[0], dict):
             count = _plain_value_count(counted[0])
             return None if count is None else count + 1
-        return None
     return _plain_value_count(schema)
 
 
