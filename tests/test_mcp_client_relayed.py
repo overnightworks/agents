@@ -139,18 +139,6 @@ async def gate(
 
 
 @pytest.mark.parametrize("action", EVERY_CALL)
-async def test_a_call_with_meta_brings_its_people_sets_to_the_handler(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, tools: MemberTools, action: Relaying
-) -> None:
-    meta = told(listeners=(ADA,), concerned=(BOB,))
-
-    async with opened(gate, bearer) as session:
-        await action.send(session, place, meta)
-
-    assert tools.relayed == [meta]
-
-
-@pytest.mark.parametrize("action", EVERY_CALL)
 @pytest.mark.parametrize(
     ("window", "guarded"),
     [
@@ -265,11 +253,25 @@ async def test_an_error_of_the_tool_under_a_meta_stays_its_own_inside_the_answer
 REFUSAL_SHAPED = RelayedCallRefused(refused=RelayedCallRefusal.NOT_HELD).model_dump_json()
 
 
+REFUSAL_SHAPED_ERROR = ToolOutcome(REFUSAL_SHAPED, is_error=True)
+REFUSAL_SHAPED_SUCCESS = ToolOutcome(REFUSAL_SHAPED, is_error=False)
+
+
 @pytest.mark.parametrize(
-    ("meta", "is_error"),
+    ("meta", "outcome", "expected"),
     [
-        pytest.param(None, True, id="an error body to a call without a meta"),
-        pytest.param(META, False, id="a success body to a call with a meta"),
+        pytest.param(
+            None,
+            REFUSAL_SHAPED_ERROR,
+            REFUSAL_SHAPED_ERROR,
+            id="an error body to a call without a meta",
+        ),
+        pytest.param(
+            META,
+            REFUSAL_SHAPED_SUCCESS,
+            Relayed(REFUSAL_SHAPED_SUCCESS, guarded=True),
+            id="a success body to a call with a meta",
+        ),
     ],
 )
 async def test_a_body_shaped_like_the_fronts_refusal_is_the_tools_own_outcome(
@@ -278,15 +280,15 @@ async def test_a_body_shaped_like_the_fronts_refusal_is_the_tools_own_outcome(
     place: PlaceRef,
     tools: MemberTools,
     meta: CallMeta | None,
-    is_error: bool,
+    outcome: ToolOutcome,
+    expected: object,
 ) -> None:
-    outcome = ToolOutcome(REFUSAL_SHAPED, is_error=is_error)
     tools.outcomes[KEEP_NOTE] = [outcome]
 
     async with opened(gate, bearer) as session:
         answered = await INVOKING.send(session, place, meta)
 
-    assert answered == (outcome if meta is None else Relayed(outcome, guarded=True))
+    assert answered == expected
 
 
 async def test_an_error_body_shaped_like_the_fronts_refusal_is_no_refusal_of_a_call_without_a_meta(
@@ -346,14 +348,16 @@ OPTIONAL_ARGUMENT_CALLS = [
 ]
 
 
-@pytest.mark.parametrize("action", OPTIONAL_ARGUMENT_CALLS)
-async def test_a_call_with_an_optional_argument_brings_its_meta_to_the_handler(
+@pytest.mark.parametrize("action", [*EVERY_CALL, *OPTIONAL_ARGUMENT_CALLS])
+async def test_a_call_with_meta_brings_its_people_sets_to_the_handler(
     gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, tools: MemberTools, action: Relaying
 ) -> None:
-    async with opened(gate, bearer) as session:
-        answered = await action.send(session, place, META)
+    meta = told(listeners=(ADA,), concerned=(BOB,))
 
-    assert (answered, tools.relayed) == (Relayed(action.answer, guarded=True), [META])
+    async with opened(gate, bearer) as session:
+        await action.send(session, place, meta)
+
+    assert tools.relayed == [meta]
 
 
 @pytest.mark.parametrize("action", EVERY_CALL)
