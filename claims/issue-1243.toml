@@ -1,7 +1,0 @@
-claim_id = "9967595e40b7465580a49461f0a0575b"
-agent = "Claude 4e84f090-6dae-49a0-b50a-f70dc6175ed4"
-role = "builder"
-base = "4f226907f5a61d45b4db858badcb6231db671ddb"
-branch = "claude/issue-1243-calling-exports-admission"
-scope = ["docs/connector.md", "src/agents/calling.py", "tests/test_calling.py"]
-opened_commit = "dd9b8369428461adf68dd76f96e757e56528745f"
