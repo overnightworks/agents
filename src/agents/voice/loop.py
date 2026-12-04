@@ -331,7 +331,10 @@ class _VoiceLoop[Audio]:
             self._stopping = None
 
     def _hear_line(self, line: PlaceEntry) -> None:
-        told_already = not line.own and self._floor.hear_finished(line.name, line.text)
+        # A line comes before the change that drops its utterance's partial: it ends the utterance.
+        told_already = not line.own and self._floor.hear_finished(
+            line.name, line.text, ends_utterance=True
+        )
         if is_echo(line, self._latest_answer()):
             self._conversation.skip(line)
             self._report(EchoDropped(line.text))

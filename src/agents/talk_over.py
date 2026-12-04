@@ -73,7 +73,7 @@ class TalkOver:
         self._told.pop(key, None)
 
     def in_utterance(self, key: str) -> bool:
-        """The key's utterance began and neither its line nor its end came since."""
+        """The key's utterance began and neither its line that ends it nor its end came since."""
         return key in self._began_in_span
 
     def is_talker(self, key: str) -> bool:
@@ -92,17 +92,23 @@ class TalkOver:
             self._hears(key, words_of(text))
         return began_in_span
 
-    def finished(self, key: str, text: str) -> bool:
-        """A finished line of ``key`` ends their utterance as a talk-over; its words count when
-        ``key`` is a person of the talk-over. Whether the line repeats the words a decision was
-        told of ``key``."""
-        self._began_in_span.pop(key, None)
-        self._standing.pop(key, None)
+    def finished(self, key: str, text: str, *, ends_utterance: bool) -> bool:
+        """A finished line of ``key``: its words count when ``key`` is a person of the talk-over.
+        Whether it repeats the words a decision was told of ``key``, which it then takes. With
+        ``ends_utterance`` it also ends ``key``'s utterance as a talk-over: the span flag, the
+        standing partial and the told words go. Without, a later utterance of ``key`` stays with
+        its partial and the words told of it. No line ends ``key``'s speaking: ``utterance_ended``
+        does."""
         words = words_of(text)
-        told = self._told.pop(key, None)
+        repeats = bool(words) and words == self._told.get(key)
+        if ends_utterance:
+            self._began_in_span.pop(key, None)
+            self._standing.pop(key, None)
+        if ends_utterance or repeats:
+            self._told.pop(key, None)
         if key in self._talkers:
             self._hears(key, words)
-        return bool(words) and words == told
+        return repeats
 
     def _hears(self, key: str, words: tuple[str, ...]) -> None:
         if words and words != self._heard.get(key):
@@ -111,7 +117,8 @@ class TalkOver:
 
     def told(self) -> ToldTalkOver:
         """What a decision is told: the count and the standing partials with words, which a line
-        of theirs may repeat until their utterance ends, without a change."""
+        of theirs may repeat until their utterance ends, without a change. A line that repeats the
+        words told of a person takes them."""
         speech = tuple(
             PartialSpeech(name=key, text=text)
             for key, text in self._standing.items()
