@@ -128,6 +128,7 @@ def test_a_negative_count_of_unnamed_participants_is_refused() -> None:
 @pytest.mark.parametrize(
     ("people", "public"),
     [
+        pytest.param([], True, id="an empty wide set"),
         pytest.param(["ada"], True, id="a person who said yes and public"),
         pytest.param(["ada", "bob"], True, id="every person said yes and public"),
         pytest.param(["ada", "eve"], False, id="one person never chose"),
@@ -161,10 +162,6 @@ def test_no_valid_list_makes_nothing_public_calling_59(list_in_hand: SharingList
 
 def test_an_item_with_unknown_people_is_not_public_on_a_valid_list_calling_59() -> None:
     assert is_public(sharing_list(), None, now()) is False
-
-
-def test_an_item_with_an_empty_wide_set_is_public_on_a_valid_list_calling_59() -> None:
-    assert is_public(sharing_list(), (), now()) is True
 
 
 def test_an_item_of_a_foreign_issuers_person_is_not_public_calling_59() -> None:

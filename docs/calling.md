@@ -183,11 +183,12 @@ reads it ([connector.md](connector.md#the-sharing-module)). A person unset count
 
 - CALLING-58: (A) The app refuses the entering tool of a realm agent where such a person sits.
 
-- CALLING-59: (L+A) An item is public only while `agents.sharing.is_public` holds over its wide set:
-  every person said yes and public. An empty set is public; `None` (no `CallMeta`) never is.
+- CALLING-59: (L+A) An item is public only while `agents.sharing.is_public` holds over its wide set,
+  persons only: every person it stands at said yes and switched public on. An empty wide set is
+  public; an app stores the sets of `PersonRequest.call` with the item, or `None` for a call
+  without `CallMeta`, and `None` is never public.
   Proved by `test_an_item_is_public_only_when_every_person_is_yes_and_public_calling_59`,
   `test_an_item_with_unknown_people_is_not_public_on_a_valid_list_calling_59`,
-  `test_an_item_with_an_empty_wide_set_is_public_on_a_valid_list_calling_59`,
   `test_no_valid_list_makes_nothing_public_calling_59` and
   `test_an_item_of_a_foreign_issuers_person_is_not_public_calling_59`.
 
