@@ -1929,7 +1929,10 @@ Proved by `tests/test_member.py` (among them
   reports `voice_went_on(key)` for a person already speaking at a waiting choice whose voice lasts
   its bound after it; a fresh speaker's first `hear_partial` comes before any `voice_went_on` of
   theirs, and voids the choice. A choice told too few `worded_changes` is
-  `Stale`. It holds a member
+  `Stale`. A finished line says whether it ends the person's utterance
+  (`hear_finished(..., ends_utterance=...)`): a line of an earlier utterance while a later one of
+  the person stands passes false, counts its words and leaves the later one in the talk-over. A
+  person speaks until `utterance_ended`, whatever lines they had. It holds a member
   talked over for the bound at once, as Stopping and then Held, stops the playing sentence at its next
   word end or lets it finish under the bound, reports where the sound stopped with the hold's id
   (`sound_stopped_at`), writes `interrupted` with its `place` exactly while it is held, and continues
@@ -2157,8 +2160,9 @@ is a newer talk-over. The agent's own voice is the app's to keep out, by echo ca
 loop does not test partials for echoes, so an echo the app lets through holds the answer once per
 sentence that plays.
 
-The talk-over ends once every utterance in it has ended (a person's finished line, or a change
-without that person). A talk-over none of whose people's partials and lines held a word (`has_words`,
+The talk-over ends once nobody of it speaks. A person's finished line ends their utterance and
+their next partial begins a new one; they speak, and a choice that plays waits, until a change
+without them. A talk-over none of whose people's partials and lines held a word (`has_words`,
 also after a person's partial went) opens no decision: once the sound has stopped and the newest
 `PartialsChanged` is empty, the loop reports `HoldEnded(went_on)` and goes on with what the hold
 holds, with no wait for the held turn's reading, and the next decision opens over the line

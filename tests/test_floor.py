@@ -608,19 +608,34 @@ def test_went_on_stays_until_a_later_hold_goes_on() -> None:
 
 def test_a_line_of_the_talk_over_counts_before_the_turns_end_is_judged() -> None:
     member = _wordless()
-    member.hear_finished("ann", "Warte")
+    member.hear_finished("ann", "Warte", ends_utterance=True)
     assert member.nobody_speaks is False
     member.utterance_ended("ann")
     assert (member.wordless, member.may_go_on) == (False, False)
     assert member.nobody_speaks is True
-    member.hear_finished("zoe", "Hallo")
+    member.hear_finished("zoe", "Hallo", ends_utterance=True)
     assert member.nobody_speaks is True
+
+
+def test_a_line_of_an_earlier_utterance_counts_its_words_and_leaves_the_later_one_standing() -> (
+    None
+):
+    member = _wordless()
+    member.utterance_began("ann")
+    member.hear_partial("ann", "")
+
+    member.hear_finished("ann", "Warte mal", ends_utterance=False)
+    assert (member.wordless, member.worded_changes) == (False, 1)
+
+    member.hear_partial("ann", "Und noch")
+    assert member.worded_changes == 2
+    assert member.decision_opens().speech == (partial("ann", "Und noch"),)
 
 
 def test_a_line_after_the_persons_turn_ended_still_counts() -> None:
     member = _wordless()
     member.utterance_ended("ann")
-    member.hear_finished("ann", "Warte")
+    member.hear_finished("ann", "Warte", ends_utterance=True)
     assert member.wordless is False
 
 
@@ -630,7 +645,7 @@ def test_a_line_of_a_person_never_in_the_talk_over_neither_counts_nor_blocks_the
     playing(member)
     assert lasts(member, "ann", "")
     member.sound_stopped_at(place_in(), HOLD)
-    member.hear_finished("ben", "Warte")
+    member.hear_finished("ben", "Warte", ends_utterance=True)
     member.utterance_ended("ben")
     member.utterance_ended("ann")
     assert member.may_go_on is True
@@ -748,7 +763,7 @@ def test_a_name_the_snapshot_lists_again_after_its_line_begins_anew_during_the_a
     member.enter(FIRST)
     member.next_start()
     assert member.hear_partials((partial("ann", "Ja"),)) is False
-    member.hear_finished("ann", "Ja.")
+    member.hear_finished("ann", "Ja.", ends_utterance=True)
     assert member.hear_partials((partial("ann", "Moment"),)) is True
 
 
@@ -759,5 +774,5 @@ def test_a_name_the_snapshot_lists_again_outside_an_answer_holds_nothing() -> No
     member.next_start()
     member.hear_partials((partial("ann", "Ja"),))
     member.answer_ends()
-    member.hear_finished("ann", "Ja.")
+    member.hear_finished("ann", "Ja.", ends_utterance=True)
     assert member.hear_partials((partial("ann", "Moment"),)) is False

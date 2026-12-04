@@ -44,14 +44,15 @@ voice whose turn began during the span lasts the bound. A key first heard throug
 with no begin before it began before: it holds nothing. A wordless hold may go on by itself once
 nobody speaks.
 
-The talk-over: a person's utterance runs from its begin to its end; one that began during the span
-is part of a talk-over, one that began before never is, however long it goes on. The consumer gives
-a person's partial only once their voice has lasted its bound, so a shorter voice never reaches
-this module. The talk-over's people stay the hold's for its life. Whether a talk-over held a word
-is judged by person: from their first partial until the hold ends, a partial or a finished line
-of a person of the talk-over whose words (``words_of``) are not empty counts, also after their
-partial went. ``worded_changes`` counts each partial or line whose words differ from what that
-person was last heard to say.
+The talk-over: a person's utterance runs from its begin to its end, which is ``utterance_ended`` or
+a finished line the consumer says ends it; a line of an earlier utterance counts its words and ends
+nothing. An utterance that began during the span is part of a talk-over, one that began before never
+is, however long it goes on. The consumer gives a person's partial only once their voice has lasted
+its bound, so a shorter voice never reaches this module. The talk-over's people stay the hold's for
+its life. Whether a talk-over held a word is judged by person: from their first partial until the
+hold ends, a partial or a finished line of a person of the talk-over whose words (``words_of``) are
+not empty counts, also after their partial went. ``worded_changes`` counts each partial or line
+whose words differ from what that person was last heard to say.
 """
 
 from __future__ import annotations
@@ -407,10 +408,12 @@ class Floor[Said]:
         """A heard word ends a wordless hold."""
         self._wordless = self._wordless and not self._talk.worded
 
-    def hear_finished(self, key: str, text: str) -> bool:
-        """A person's finished line; whether it repeats the words a hold decision was told of them,
-        which the decision has answered."""
-        repeats = self._talk.finished(key, text)
+    def hear_finished(self, key: str, text: str, *, ends_utterance: bool) -> bool:
+        """A person's finished line, whose words count for the talk-over; whether it repeats the
+        words a hold decision was told of them, which the decision has answered. ``ends_utterance``
+        says whether it ends the person's current utterance: a line of an earlier utterance, while
+        a later one of theirs stands, ends nothing. The person speaks until ``utterance_ended``."""
+        repeats = self._talk.finished(key, text, ends_utterance=ends_utterance)
         self._note_words()
         return repeats
 

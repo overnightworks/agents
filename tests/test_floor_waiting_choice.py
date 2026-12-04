@@ -152,10 +152,10 @@ def test_a_stopping_choice_never_waits_and_voids_a_waiting_one() -> None:
 
 def test_a_finished_line_whose_partial_still_stands_keeps_the_choice_waiting() -> None:
     member = held_while_speaking(SECOND)
-    member.hear_finished("ann", "Moment, wie meinst du das?")
+    member.hear_finished("ann", "Moment, wie meinst du das?", ends_utterance=True)
     _decides(member, HoldEnding.CONTINUED, None)
 
-    member.hear_finished("ann", "Moment, wie meinst du das?")
+    member.hear_finished("ann", "Moment, wie meinst du das?", ends_utterance=True)
     assert member.choice_may_play is False
 
     member.utterance_ended("ann")
@@ -277,15 +277,44 @@ def test_in_a_snapshot_changed_words_of_a_person_speaking_at_the_choice_void_it(
     assert member.choice_waits is not voids
 
 
-def test_a_finished_line_never_voids_a_waiting_choice() -> None:
+@pytest.mark.parametrize(
+    "ends_utterance",
+    [
+        pytest.param(True, id="a line that ends the utterance"),
+        pytest.param(False, id="a line of an earlier utterance"),
+    ],
+)
+def test_a_finished_line_never_voids_a_waiting_choice(ends_utterance: bool) -> None:
     member = held_while_speaking(SECOND)
     _decides(member, HoldEnding.CONTINUED, None)
 
-    member.hear_finished("ann", "Moment, noch etwas ganz anderes.")
+    member.hear_finished("ann", "Moment, noch etwas ganz anderes.", ends_utterance=ends_utterance)
     assert member.choice_waits is True
 
     member.utterance_ended("ann")
     assert member.play_choice() == (PlayOn(FIRST),)
+
+
+def test_a_line_of_an_earlier_utterance_answers_what_was_told_of_it_and_the_later_stays_told() -> (
+    None
+):
+    member = held_while_speaking(SECOND, text="Moment doch")
+    member.decision_opens()
+    member.utterance_began("ann")
+    member.hear_partial("ann", "Und dann")
+
+    assert member.hear_finished("ann", "Moment doch.", ends_utterance=False) is True
+    assert member.decision_opens().speech == (PartialSpeech(name="ann", text="Und dann"),)
+
+
+def test_a_line_of_an_earlier_utterance_leaves_the_words_told_of_the_later_for_its_line() -> None:
+    member = held_while_speaking(SECOND)
+    member.utterance_began("ann")
+    member.hear_partial("ann", "Und dann")
+    member.decision_opens()
+
+    assert member.hear_finished("ann", "Moment doch.", ends_utterance=False) is False
+    assert member.hear_finished("ann", "Und dann.", ends_utterance=True) is True
 
 
 def _continue(member: Floor[str], told_changes: int | None) -> object:
@@ -373,10 +402,10 @@ def test_worded_changes_count_a_line_with_new_words_and_not_one_that_repeats_its
     lasts(member, "ann", "Moment doch")
     assert member.worded_changes == 1
 
-    member.hear_finished("ann", "Moment doch.")
+    member.hear_finished("ann", "Moment doch.", ends_utterance=True)
     assert member.worded_changes == 1
 
-    member.hear_finished("ann", "Moment doch, wie meinst du das?")
+    member.hear_finished("ann", "Moment doch, wie meinst du das?", ends_utterance=True)
     assert member.worded_changes == 2
 
 
@@ -392,7 +421,7 @@ def test_worded_changes_never_fall_when_a_hold_ends() -> None:
 def test_a_person_never_of_the_talk_over_adds_no_change() -> None:
     member = playing(new_floor(), FIRST)
     member.utterance_began("ben")
-    member.hear_finished("ben", "Eine Frage")
+    member.hear_finished("ben", "Eine Frage", ends_utterance=True)
 
     assert member.worded_changes == 0
 
@@ -419,7 +448,7 @@ def test_a_line_tells_whether_it_repeats_what_the_decision_was_told(
     member = held_while_speaking(SECOND, text="Moment doch")
     member.decision_opens()
 
-    assert member.hear_finished("ann", line) is repeats
+    assert member.hear_finished("ann", line, ends_utterance=True) is repeats
     assert member.worded_changes == (1 if repeats else 2)
 
 
