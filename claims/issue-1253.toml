@@ -1,0 +1,8 @@
+claim_id = "25ef4d4d40464e28934e60eee1b59f5d"
+agent = "Claude 4e84f090-6dae-49a0-b50a-f70dc6175ed4"
+role = "builder"
+base = "f0e8ef97bdc1971e4c99904c38f557e9a867b159"
+branch = "claude/issue-1253-the-member-client-relays-its-calls-with"
+scope = [".aco/ahead-of-caller.toml", "docs/ARCHITECTURE.md", "docs/connector.md", "src/agents/mcp_client/__init__.py", "src/agents/mcp_client/member_session.py", "src/agents/mcp_client/results.py", "src/agents/mcp_client/session.py", "tests/support/mcp_person_support.py", "tests/support/member_session_support.py", "tests/support/scripted_gate.py", "tests/test_mcp_client_relayed.py"]
+opened_commit = "f1e5502ac7eedbdfc3967fc5ac035214b8209d77"
+whole_reason = "One public client capability: the meta overloads, their answer type and the builders and docs that state and prove them; splitting would ship a half contract."
