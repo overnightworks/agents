@@ -264,7 +264,8 @@ app proves it.
 - HEARING-60: (L+A) While the agent is silent, no record arises.
 
 - HEARING-61: (L+A) When the record arises while the agent is Speaking, the agent is Stopping at
-  once and Held once the sound has stopped (HEARING-72, HEARING-77, HEARING-85).
+  once and Held once the sound has stopped, with its `place` (HEARING-72, HEARING-77, HEARING-85,
+  HEARING-90).
 
 - HEARING-62: (L+A) A choice that plays starts only once no person of the hold's talk-over speaks
   (HEARING-31); a person who begins after it played and whose voice lasts the bound holds the agent
