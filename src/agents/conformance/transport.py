@@ -65,7 +65,7 @@ class InProcessTransport(httpx2.AsyncBaseTransport):
 
         async def send(message: Message) -> None:
             with suppress(anyio.BrokenResourceError):
-                sender.send_nowait(message)
+                await sender.send(message)
                 if message["type"] == "http.response.body" and not message.get("more_body", False):
                     sender.close()
 
