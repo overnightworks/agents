@@ -442,3 +442,33 @@ source_modules =
     agents
 forbidden_modules =
     redis
+
+# The host suite is opt-in: a host imports it in its own tests, nothing in agents imports it, and
+# pytest stays out of every other module, so the base needs neither.
+[importlinter:contract:only-the-conformance-suite-imports-pytest]
+name = only agents.conformance imports pytest
+type = protected
+protected_modules =
+    pytest
+allowed_importers =
+    agents.conformance
+    agents.conformance.*
+
+[importlinter:contract:nothing-in-agents-imports-the-conformance-suite]
+name = no agents module outside the suite imports agents.conformance
+type = protected
+protected_modules =
+    agents.conformance
+    agents.conformance.*
+allowed_importers =
+    agents.conformance
+    agents.conformance.*
+
+# The suite drives a host as a runner does: through the member client, never the server half.
+[importlinter:contract:the-conformance-suite-imports-no-mcp-server]
+name = agents.conformance imports no agents.mcp_server
+type = forbidden
+source_modules =
+    agents.conformance
+forbidden_modules =
+    agents.mcp_server
