@@ -130,7 +130,7 @@ class PlaceScenarios:
                 entry.origin == agent, "the entry the call wrote names the member as its origin"
             )
 
-    def test_a_cut_seat_stays_present_and_in_the_view_but_not_in_a_line_hearing_34_35_146_150(
+    def test_a_cut_seat_stays_present_and_in_the_view_not_in_a_line_hearing_34_35_146_150(
         self, place_host: PlaceHost
     ) -> None:
         """HEARING-34, HEARING-35, HEARING-146, HEARING-150: while a party's delivery is cut, the
@@ -167,7 +167,7 @@ class PlaceScenarios:
                     "the view's audience keeps the party whose delivery is cut",
                 )
 
-    def test_a_join_refuses_a_stale_call_and_the_answer_tells_its_parties_hearing_36_149_153_154(
+    def test_a_stale_join_is_refused_and_the_answer_names_parties_hearing_36_149_153_154(
         self, place_host: PlaceHost
     ) -> None:
         """HEARING-36, HEARING-149, HEARING-153, HEARING-154: a call told from the window before a
