@@ -271,11 +271,15 @@ class InMemoryPlaceStore:
         return self._now() < self._settles_at
 
     def _queue_expired(self) -> None:
-        for principal, lease in list(self._leases.items()):
-            if lease.due <= self._now():
-                del self._leases[principal]
-                self._lapses.append(_Lapse(principal, lease.generation, lease.due))
-                self._lapse_wake.set()
+        expired = [
+            (principal, lease)
+            for principal, lease in self._leases.items()
+            if lease.due <= self._now()
+        ]
+        for principal, lease in expired:
+            del self._leases[principal]
+            self._lapses.append(_Lapse(principal, lease.generation, lease.due))
+            self._lapse_wake.set()
 
     def _take_due_lapse(self) -> _Lapse | None:
         for lapse in self._lapses:
