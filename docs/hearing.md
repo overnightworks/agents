@@ -517,7 +517,7 @@ app proves it.
 - HEARING-138: (L+A) The app proves the sound it stops, the place it reports and its window.
 
 - HEARING-139: (L+A) A sentence that played to its end while the member was Stopping enters its line whole
-  in the change that ends Stopping, however it ends; no stop cuts a line of it.
+  in the change that ends Stopping, however Stopping ends; no stop cuts a line of it.
 
 - HEARING-31: (L+A) `continue_speaking(place, interrupted)` with the standing id is the agent's
   choice to go on, and with `finish` its choice to finish only the held sentence (HEARING-33).
