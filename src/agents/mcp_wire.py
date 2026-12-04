@@ -23,8 +23,14 @@ MCP_ENDPOINT_PATH: Final = "/mcp"
 PROTOCOL_VERSION_HEADER: Final = "MCP-Protocol-Version"
 PROTOCOL_VERSION: Final = "2026-07-28"
 TOOL_META_PREFIX: Final = "io.github.overnightworks.agents/"
-"""The reverse-DNS prefix of every ``_meta`` key the library writes on a listed tool."""
+"""The reverse-DNS prefix of every ``_meta`` key the library reads or writes on a tool, a call or
+a result."""
 TOOL_FACTS_META_KEY: Final = TOOL_META_PREFIX + "facts"
+CALL_META_KEY: Final = TOOL_META_PREFIX + "call"
+"""The request ``_meta`` key under which a runner sends a relayed call's ``CallMeta``."""
+GUARDED_META_KEY: Final = TOOL_META_PREFIX + "guarded"
+"""The result ``_meta`` key the person front sets to true when it compared a window's ``present``
+with the call's ``told_present`` and let the call through."""
 
 
 def _object_without_duplicate_members(members: list[tuple[str, Any]]) -> dict[str, Any]:

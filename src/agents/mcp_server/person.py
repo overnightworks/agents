@@ -24,7 +24,7 @@ import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Mapping, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import partial
 from http import HTTPStatus
@@ -82,6 +82,12 @@ from agents.mcp_server.asgi import (
     write,
     write_stream,
 )
+from agents.mcp_server.call_guard import (
+    Guarded,
+    declares_keeping_tool,
+    guard_call,
+    refuse_unguardable_tools,
+)
 from agents.mcp_server.listen import ResourceChanges, on_subscriptions_listen
 from agents.mcp_server.resources import (
     MemberResources,
@@ -90,7 +96,7 @@ from agents.mcp_server.resources import (
     read_answer,
     unknown_resource_answer,
 )
-from agents.mcp_server.route_call import ARGUMENTS_REFUSED_TEXT
+from agents.mcp_server.route_call import ARGUMENTS_REFUSED_TEXT, with_relayed_call
 from agents.mcp_server.skills import (
     ServedSkills,
     SkillsGetRequestParams,
@@ -103,13 +109,19 @@ from agents.mcp_server.skills import (
     skills_list_answer,
 )
 from agents.mcp_wire import (
+    GUARDED_META_KEY,
     JSON_MEDIA_TYPE,
     PROTOCOL_VERSION,
     TOOL_FACTS_META_KEY,
     carries_signature_of,
     read_strict_json,
 )
-from agents.member import LISTEN_BOUND_SECONDS, MEMBER_TOOL_ARGUMENTS, member_arguments
+from agents.member import (
+    LISTEN_BOUND_SECONDS,
+    MEMBER_TOOL_ARGUMENTS,
+    CallMeta,
+    member_arguments,
+)
 from agents.skills import SKILLS_EXTENSION, SKILLS_GET_METHOD, SKILLS_LIST_METHOD, SkillFile
 from agents.tools import ToolDeclaration, ToolEffect, ToolOutcome
 from agents.turn import (
@@ -159,12 +171,15 @@ _TOOL_ARGUMENTS: Final[TypeAdapter[JsonObject]] = TypeAdapter(JsonObject)
 
 @dataclass(frozen=True)
 class PersonRequest:
-    """What a handler knows of its request: the person, the scope to replay the call from, and
-    whether the caller is an agent account of the realm."""
+    """What a handler knows of its request: the person, the scope to replay the call from,
+    whether the caller is an agent account of the realm and, for a tool the guard concerns, the
+    ``CallMeta`` the call carried once the guard passed it. The scope carries the same meta for
+    a marked route (``relayed_call``)."""
 
     principal: Principal
     scope: Scope
     agent_account: bool = False
+    call: CallMeta | None = None
 
 
 type PersonToolHandler = Callable[[PersonRequest, JsonObject], Awaitable[ToolOutcome]]
@@ -206,7 +221,7 @@ class _WritableOutcome(StrictModel):
     image: ToolImage | None
 
 
-def _written(outcome: ToolOutcome) -> CallToolResult:
+def _written(outcome: ToolOutcome, *, guarded: bool = False) -> CallToolResult:
     writable = _WritableOutcome.model_validate(
         {"content": outcome.content, "is_error": outcome.is_error, "image": outcome.image}
     )
@@ -216,7 +231,10 @@ def _written(outcome: ToolOutcome) -> CallToolResult:
     if writable.image is not None:
         data = written_base64(writable.image.content)
         blocks.append({"type": "image", "data": data, "mimeType": TOOL_IMAGE_MEDIA_TYPE})
-    return CallToolResult.model_validate({"content": blocks, "isError": writable.is_error})
+    result: dict[str, object] = {"content": blocks, "isError": writable.is_error}
+    if guarded:
+        result["_meta"] = {GUARDED_META_KEY: True}
+    return CallToolResult.model_validate(result)
 
 
 def _refusal(scope: Scope) -> HttpAnswer | None:
@@ -324,8 +342,13 @@ class McpPersonFront:
             name: _listed(tool.declaration) for name, tool in self._tools.items()
         }
         self._listing = ListToolsResult(tools=list(self._tool_listings.values()))
+        refuse_unguardable_tools(
+            [tool.declaration for tool in tools], reads_windows=resources is not None
+        )
+        self._demands_agent_account = declares_keeping_tool([tool.declaration for tool in tools])
         self._offered_tools = offered_tools
         self._changes = changes
+        self._resources = resources
         self._resolve_person = resolve_person
         self._server = self._sdk_server(
             resources, serve_skills(skills, self._tools), announces_tools=announces_tools
@@ -409,6 +432,10 @@ class McpPersonFront:
             await write(send, HttpAnswer(HTTPStatus.SERVICE_UNAVAILABLE, None, b""))
             return
         answered = self._resolve_person(scope)
+        if self._demands_agent_account and not isinstance(answered, Caller):
+            raise TypeError(
+                "a front with a keeping tool needs a Caller that says its agent account"
+            )
         caller = answered if isinstance(answered, Caller) else Caller(answered)
         # A host without a type checker can return anything from its callback.
         if not isinstance(caller.principal, Principal):  # pyright: ignore[reportUnnecessaryIsInstance]
@@ -513,30 +540,48 @@ class McpPersonFront:
             arguments = _TOOL_ARGUMENTS.validate_python(params.arguments or {})
         except ValidationError:
             return ErrorData(code=INVALID_PARAMS, message=_INVALID_ARGUMENTS_TEXT)
-        return await self._called(tool, arguments)
+        return await self._called(tool, arguments, params.meta)
 
-    @staticmethod
-    async def _called(tool: PersonTool, arguments: JsonObject) -> CallToolResult:
+    async def _called(
+        self, tool: PersonTool, arguments: JsonObject, meta: Mapping[str, object] | None
+    ) -> CallToolResult | ErrorData:
         """The tool's result; every failure answers one fixed text and never raises into the SDK."""
         try:
             async with StepTimer("tool_call.ended", _LOG, tool_name=tool.declaration.name) as step:
                 step.handled()
+                request = _CURRENT_REQUEST.get()
                 model = MEMBER_TOOL_ARGUMENTS.get(tool.declaration.name)
+                member = None
                 if model is not None:
                     try:
-                        member_arguments(model, arguments)
+                        member = member_arguments(model, arguments)
                     except ValidationError as error:
                         step.refuse(ToolRefusal.TOOL_ERROR)
                         return _written(
                             ToolOutcome(_arguments_refused_text(model, error), is_error=True)
                         )
-                outcome = await tool.handler(_CURRENT_REQUEST.get(), arguments)
+                verdict = await guard_call(
+                    tool.declaration,
+                    arguments,
+                    member,
+                    meta,
+                    principal=request.principal,
+                    agent_account=request.agent_account,
+                    resources=self._resources,
+                )
+                if not isinstance(verdict, Guarded):
+                    step.refuse(ToolRefusal.TOOL_ERROR)
+                    return verdict if isinstance(verdict, ErrorData) else _written(verdict)
+                if verdict.call is not None:
+                    scope = with_relayed_call(request.scope, verdict.call)
+                    request = replace(request, scope=scope, call=verdict.call)
+                outcome = await tool.handler(request, arguments)
                 if not is_within_event_bound(outcome.content, outcome.image):
                     step.refuse(ToolRefusal.RESULT_TOO_LARGE)
                     outcome = ToolOutcome(_RESULT_TOO_LARGE_TEXT, is_error=True)
                 elif outcome.is_error:
                     step.refuse(ToolRefusal.TOOL_ERROR)
-                return _written(outcome)
+                return _written(outcome, guarded=verdict.compared)
         except Exception:  # the timer wrote the line; only the class name is ever logged
             return _written(ToolOutcome(_HANDLER_FAILED_TEXT, is_error=True))
 

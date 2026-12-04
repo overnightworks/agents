@@ -157,6 +157,12 @@ the skills extension and answers `skills/list`, `skills/get` and each skill's `S
 `resources/read`; the app loads the skills with `load_skill` and passes them at construction; they
 are the same for every member.
 
+Before an app's handler runs, `mcp_server.call_guard` decides every refusal of a relayed call: it
+reads the call's `CallMeta`, the caller's window of the place and the tool's facts, and refuses a
+keeping call that lacks its people, a place the caller no longer holds and a party that joined
+since. The front only plumbs the verdict, so the app never sees a call the guard refused; the
+guard reads the app's truth through the `MemberResources` port and nothing else.
+
 Every answer of the front is buffered, so a bearer reflected into it can be withheld whole. The
 one streaming path is `subscriptions/listen`, per verified principal: a change published through
 the place store reaches every pod's subscription, which wakes that principal's open streams. A

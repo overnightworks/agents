@@ -95,16 +95,18 @@ differ, and the release refuses a wheel whose member differs from the committed 
 
 `scripts/member-tool-wire.json` is the member-tool wire a person front declares: for each tool of
 `MEMBER_TOOL_ARGUMENTS`, the schema of its arguments and of each answer record in
-`MEMBER_TOOL_RESULTS`, refusals included, and under `resources` the schema of each record a member
-resource carries, listed in `MEMBER_RESOURCE_RECORDS`. `scripts/generate_member_tool_wire.py` writes
+`MEMBER_TOOL_RESULTS`, refusals included, under `resources` the schema of each record a member
+resource carries, listed in `MEMBER_RESOURCE_RECORDS`, and under `relayed_call` the schema of
+`CallMeta` and of `RelayedCallRefused`. `scripts/generate_member_tool_wire.py` writes
 it and CI fails when it and the code differ. Every release note ends with a `**Member-tool wire:**`
 line, made from the previous release's snapshot by `scripts/member_tool_wire_diff.py`, so a runner
 that serves an app reads it there. It says `unchanged`, or names in this order: `changed:` the
 tools added, removed or whose arguments or answers differ in anything but a `title` or
-`description` keyword (a gained optional property included), and after `resources:` the resource
-records whose schema differs in anything else; `descriptions only:` the tools that differ in those
+`description` keyword (a gained optional property included), after `resources:` the resource
+records whose schema differs in anything else, and after `relayed call:` the same of the
+`relayed_call` records; `descriptions only:` the tools that differ in those
 prose keywords alone, which reach the model but never change what a runner sends or accepts; and
-`fields added:` the resource records that only gained optional fields. The first part that is
+`fields added:` the resource and `relayed_call` records that only gained optional fields. The first part that is
 present follows the label in lower case, each later one starts upper case (`descriptions only:` or
 `Descriptions only:`, `fields added:` or `Fields added:`) and ends with a period, so a runner's
 check matches the labels without regard to case. A name under `descriptions only:` changes no
@@ -713,8 +715,9 @@ a `Caller` whose `agent_account` is not a bool. Proved by
 
 A tool is `PersonTool(declaration, handler)`; the handler is
 `PersonToolHandler = Callable[[PersonRequest, JsonObject], Awaitable[ToolOutcome]]`, and
-`PersonRequest(principal, scope, agent_account)` carries the resolved `Principal`, the request's
-ASGI scope and whether the caller is an agent account; the scope holds the bearer, `Host` and client address a handler replays. A name given twice raises
+`PersonRequest(principal, scope, agent_account, call)` carries the resolved `Principal`, the request's
+ASGI scope, whether the caller is an agent account and, for a call the guard passed, its
+`CallMeta` ([keeping from a relayed call](#keeping-from-a-relayed-call)); the scope holds the bearer, `Host` and client address a handler replays. A name given twice raises
 `ValueError` at construction. Proved by `test_a_call_hands_the_handler_the_resolved_person_and_the_request_scope`,
 `test_concurrent_calls_each_get_the_person_and_the_scope_of_their_own_request` and
 `test_two_tools_of_one_name_are_refused_at_construction`. An outcome answers one `text` content
@@ -728,7 +731,9 @@ large`, as the gateway backend does. Proved by
 `test_an_image_result_over_the_event_bound_is_replaced_by_a_fixed_error`.
 
 Resources and subscriptions, the standard's way for an agent to learn what changed, are one
-more port and one more object on the front: see [the standard path](#the-standard-path).
+more port and one more object on the front: see [the standard path](#the-standard-path). An app
+serves no place window to a member who holds no seat at the place (an invited member is none),
+because the front reads that absence as `not_held` (KEEP-5).
 
 **Skills.** `McpPersonFront(..., skills=[...])` serves the app's own skills, each a `SkillFile` from
 `load_skill(directory)` (`agents.skills`), so an agent can read the app's rules when it arrives. A
@@ -975,7 +980,9 @@ and the records of the tools `SPEAK_TOOL`, `STOP_SPEAKING_TOOL` and `CONTINUE_SP
 (`StopSpeakingArguments(place, interrupted)`, `DroppedSpeaking`, `StopSpeakingAnswer`,
 `ContinueSpeakingArguments(place, interrupted)`, `ContinuedSpeaking`, `ContinueSpeakingRefused`
 with its `ContinueSpeakingRefusal`), and of being talked over and held (`TalkedOver`,
-`Interrupted`, `HoldPlace`) ([hearing and speaking](#hearing-and-speaking)). `spoken` is true for a line said aloud and
+`Interrupted`, `HoldPlace`) ([hearing and speaking](#hearing-and-speaking)), and `CallMeta(told_present, listeners,
+concerned)` with `RelayedCallRefused(refused)` and its `RelayedCallRefusal` for a relayed call
+([keeping from a relayed call](#keeping-from-a-relayed-call)). `spoken` is true for a line said aloud and
 heard, false for a written one; every dumped entry carries it, and an entry without it reads as
 written. `cut` is true only on a spoken line whose sentence was cut before its end, and a line that
 is not cut dumps without the key. `act` is true only on a written line that says what someone did
@@ -1199,6 +1206,109 @@ own agent never learns the account ids of the people it hears. Proved by
 
 How a person calls an agent to a place and sends it away is the same in every app:
 [calling.md](calling.md).
+
+## Keeping from a relayed call
+
+A runner relays a call of its agent to an app's tool, and the call may keep what the turn's words
+or a model request drew from people. The person front decides, before the app's handler runs,
+whether such a call may go on; the app never sees a call it refused. A person's own agent sends no
+meta and its calls run as always. The meta names neither the place nor the origin: the front takes
+the place from the call's arguments, and the origin is the verified caller as an agent party. The
+rules below are the library's; each app rule lands with the app's own scenario.
+
+- KEEP-1: (L) A runner sends a relayed call's `CallMeta` in its `_meta` under `CALL_META_KEY`:
+  `told_present`, and `listeners` and `concerned` as stable person ids. The sets are disjoint, hold
+  no one twice and share one issuer.
+  Proved by `test_a_call_meta_that_breaks_its_rules_is_refused_keep_1` and
+  `test_a_call_meta_that_keeps_its_rules_reads_back_unchanged_keep_1`.
+
+- KEEP-2: (L) A meta that breaks KEEP-1 answers `-32602` with a fixed text that names only the
+  declared fields that failed, never an id, an undeclared key or a validator's words.
+  Proved by `test_a_meta_that_breaks_its_rules_is_invalid_params_naming_only_the_field_keep_2`.
+
+- KEEP-3: (L) A keeping call whose meta lacks `listeners` or `concerned` is refused
+  `people_missing`. An empty set is a set: only an absent one is missing.
+  Proved by `test_a_relayed_keeping_call_is_refused_and_the_handler_never_runs_keep_3_5_6_7` and
+  `test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_3_6_8_9`.
+
+- KEEP-4: (L) A tool keeps when its facts say `keeps`; the guard reads no facts for a member tool,
+  so a member tool keeps nothing. A call that does not keep needs neither set.
+  Proved by `test_a_call_that_does_not_keep_needs_neither_set_and_a_placeless_one_is_not_marked_keep_4_9`
+  and `test_a_member_tool_keeps_nothing_and_needs_neither_set_keep_4`.
+
+- KEEP-5: (L) A call is refused `not_held` when the app's window read of the place, as the caller,
+  is `None`: the caller holds no seat there. It is `SetTurnStateRefusal`'s `not_held` and differs
+  from `audience_changed`.
+  Proved by `test_a_relayed_keeping_call_is_refused_and_the_handler_never_runs_keep_3_5_6_7` and
+  `test_a_window_that_is_not_there_and_one_a_party_joined_are_refused_apart_keep_5_6`.
+
+- KEEP-6: (L) A call is refused `audience_changed` when the window's `present` holds a party
+  outside `told_present`. A party that left refuses nothing, since `present` errs only wide.
+  Proved by `test_a_relayed_keeping_call_is_refused_and_the_handler_never_runs_keep_3_5_6_7`,
+  `test_a_window_that_is_not_there_and_one_a_party_joined_are_refused_apart_keep_5_6` and
+  `test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_3_6_8_9`.
+
+- KEEP-7: (L) A meta counts only from an agent account (`Caller.agent_account`); from any other
+  caller the call is refused `not_an_agent_account`. A call without a meta is judged by none of
+  these rules, whoever sends it.
+  Proved by `test_a_relayed_keeping_call_is_refused_and_the_handler_never_runs_keep_3_5_6_7` and
+  `test_a_keeping_call_without_a_meta_runs_for_any_caller_keep_7`.
+
+- KEEP-8: (L) A call that passed after the guard compared the window's `present` with
+  `told_present` answers with `_meta` `GUARDED_META_KEY` true, whatever its result.
+  Proved by `test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_3_6_8_9`
+  and `test_a_compared_call_is_marked_whatever_its_result_keep_8`.
+
+- KEEP-9: (L) A window without `present`, a call without a meta, a tool with no place and `speak`
+  on a front without `resources` pass without the mark.
+  Proved by `test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_3_6_8_9`,
+  `test_speak_on_a_front_without_resources_passes_unmarked_keep_9` and
+  `test_a_call_that_does_not_keep_needs_neither_set_and_a_placeless_one_is_not_marked_keep_4_9`.
+
+- KEEP-10: (L) `speak` and `continue_speaking` take their place from their own arguments and are
+  guarded with no facts declared. An app's tool that is no `enters_place` tool takes it from its
+  facts' `place_argument` and `place_kind`.
+  Proved by `test_speak_and_continue_speaking_are_guarded_with_no_facts_declared_keep_10`.
+
+- KEEP-11: (L) A tool without facts, an `enters_place` tool and the member tools `stop_speaking`,
+  `accept_invitation`, `decline_invitation`, `set_turn_state`, `gesture` and `set_framing` are
+  never refused or marked and hand the app no call.
+  Proved by `test_a_tool_that_takes_no_meta_is_never_refused_or_guarded_keep_11`.
+
+- KEEP-12: (L) A call that passes reaches the app's handler as `PersonRequest.call`, the
+  `CallMeta` with its person ids.
+  Proved by `test_the_sets_a_call_carries_reach_the_handler_as_stable_person_ids_keep_12`.
+
+- KEEP-13: (L) A marked route reads the call's meta from its scope with `relayed_call(scope)`; the
+  inner scope carries it, and a request from outside, whose scope a server builds from the
+  connection, holds none.
+  Proved by `test_a_marked_route_reads_the_calls_meta_from_the_scope_it_is_called_with_keep_13`,
+  `test_a_marked_route_reads_none_from_the_scope_of_a_call_without_a_meta_keep_13` and
+  `test_an_outside_request_can_set_no_relayed_call_keep_13`.
+
+- KEEP-14: (L) A window read that raises, or answers a record that is no window, gives the
+  failed-resource answer `-32603`; the handler does not run and only the exception's type is logged.
+  Proved by `test_a_window_that_cannot_be_read_fails_closed_and_the_handler_never_runs_keep_14`.
+
+- KEEP-15: (L) A missing or malformed place argument of a call that carries a meta answers
+  `-32602`, and the handler does not run.
+  Proved by `test_a_bad_place_argument_with_a_meta_is_invalid_params_keep_15`.
+
+- KEEP-16: (L) A front with a keeping app tool needs a `Caller` from `resolve_person`: a bare
+  `Principal` raises `TypeError` at the first request, a host defect.
+  Proved by `test_a_bare_principal_with_a_keeping_tool_declared_raises_at_the_first_call_keep_16`
+  and `test_a_bare_principal_is_served_while_no_keeping_tool_is_declared_keep_16`.
+
+- KEEP-17: (L) An app's tool whose facts name a `place_argument` and that is no `enters_place` tool
+  is refused with `ValueError` at construction when the front has no `resources` to read its
+  window or its facts name no `place_kind`.
+  Proved by `test_a_tool_at_a_place_that_could_never_be_guarded_is_refused_at_construction_keep_17`.
+
+The refusals are `RelayedCallRefused(refused)` as JSON in an `is_error` result, with the codes of
+`RelayedCallRefusal`. A party that joins after the guard's window read and before the handler
+writes is not caught; the race waits for usage evidence. `scripts/member-tool-wire.json` holds the
+schemas of `CallMeta` and `RelayedCallRefused` under `relayed_call`; both are additive, and a
+runner that sends no meta sees no change.
 
 ## The calling module
 
@@ -1844,7 +1954,8 @@ percent-encoded as UTF-8; nothing decodes either again
 (`test_path_values_keep_the_decoded_path_apart_from_the_encoded_raw_path`). An absent or `null`
 query value is omitted, the empty string is sent as `name=`, a string as itself and any other
 scalar as its JSON text (`test_query_values_reach_the_route_as_sent`). The inner scope holds only
-`type`, `asgi`, `http_version`, `scheme`, `server`, `client` and `root_path` from the outer one,
+`type`, `asgi`, `http_version`, `scheme`, `server`, `client` and `root_path` from the outer one
+and, for a call the guard passed with a `CallMeta`, the key `relayed_call(scope)` reads (KEEP-13),
 plus the call's own method, path, `raw_path`, query and headers: `Authorization`, `Host`, every
 `X-Forwarded-For` line, `X-Forwarded-Proto`, and the generated `Content-Length` (and
 `Content-Type: application/json` with a body). It carries no cookie, `Origin`,

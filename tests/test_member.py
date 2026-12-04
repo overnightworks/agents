@@ -27,6 +27,8 @@ from agents.member import (
     PlaceRef,
     PlaceView,
     PlaceWindow,
+    RelayedCallRefusal,
+    RelayedCallRefused,
     SetTurnStateArguments,
     SetTurnStateRefusal,
     SetTurnStateRefused,
@@ -375,6 +377,12 @@ REFUSALS = [
         DeclineInvitationRefusal,
         ("stale_invitation",),
         id="decline-invitation",
+    ),
+    pytest.param(
+        RelayedCallRefused,
+        RelayedCallRefusal,
+        ("people_missing", "audience_changed", "not_held", "not_an_agent_account"),
+        id="relayed-call",
     ),
 ]
 

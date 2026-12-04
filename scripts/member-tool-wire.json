@@ -1,4 +1,134 @@
 {
+  "relayed_call": {
+    "CallMeta": {
+      "$defs": {
+        "Parties": {
+          "items": {
+            "$ref": "#/$defs/Party"
+          },
+          "type": "array"
+        },
+        "Party": {
+          "additionalProperties": false,
+          "description": "One party of a record, by the principal the app's gate verified.",
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/PartyKind"
+            },
+            "principal": {
+              "$ref": "#/$defs/Principal"
+            }
+          },
+          "required": [
+            "principal",
+            "kind"
+          ],
+          "title": "Party",
+          "type": "object"
+        },
+        "PartyKind": {
+          "description": "Whether a party acts as a ``person`` or as an ``agent``.",
+          "enum": [
+            "person",
+            "agent"
+          ],
+          "title": "PartyKind",
+          "type": "string"
+        },
+        "Principal": {
+          "additionalProperties": false,
+          "description": "The verified caller exactly as the app bound it: no bound, no normalization.",
+          "properties": {
+            "iss": {
+              "minLength": 1,
+              "title": "Iss",
+              "type": "string"
+            },
+            "sub": {
+              "minLength": 1,
+              "title": "Sub",
+              "type": "string"
+            }
+          },
+          "required": [
+            "iss",
+            "sub"
+          ],
+          "title": "Principal",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "description": "What a runner says of one relayed call, in the call's ``_meta`` under ``CALL_META_KEY``.\n\n``told_present`` is who the runner believed was at the place: the app's window shows a\nparty outside it when someone joined since. ``listeners`` are the people the turn's words\nreached and ``concerned`` every other person the model request that produced the call drew\non, both by the stable person ids platform's people erasure names; a keeping call carries\nboth, and an empty set is a set, so only an absent one is missing. The sets are disjoint and\nhold no one twice, and every party and person of the meta names one issuer. The place comes\nfrom the call's arguments and the origin from the verified caller: the meta names neither.",
+      "properties": {
+        "concerned": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Principal"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Concerned"
+        },
+        "listeners": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Principal"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Listeners"
+        },
+        "told_present": {
+          "$ref": "#/$defs/Parties"
+        }
+      },
+      "required": [
+        "told_present"
+      ],
+      "title": "CallMeta",
+      "type": "object"
+    },
+    "RelayedCallRefused": {
+      "$defs": {
+        "RelayedCallRefusal": {
+          "description": "Why the person front refuses a relayed call before the app's handler runs: ``people_missing``\nwhen a keeping call lacks its ``listeners`` or its ``concerned``; ``audience_changed`` when\nthe place's window shows a party outside the call's ``told_present``; ``not_held`` when the\ncaller's window read of the place is ``None``, as for ``SetTurnStateRefusal.NOT_HELD``;\n``not_an_agent_account`` when a caller that is no agent account sent the meta.",
+          "enum": [
+            "people_missing",
+            "audience_changed",
+            "not_held",
+            "not_an_agent_account"
+          ],
+          "title": "RelayedCallRefusal",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "description": "What the person front answers on a refusal of a relayed call, as JSON in an ``is_error``\nresult.",
+      "properties": {
+        "refused": {
+          "$ref": "#/$defs/RelayedCallRefusal"
+        }
+      },
+      "required": [
+        "refused"
+      ],
+      "title": "RelayedCallRefused",
+      "type": "object"
+    }
+  },
   "resources": {
     "MemberStanding": {
       "$defs": {

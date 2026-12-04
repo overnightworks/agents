@@ -47,13 +47,27 @@ def talked_over_wire(**fields: Any) -> dict[str, Any]:
 PARTY_KEYS = frozenset({"by", "audience", "present", "origin"})
 
 
+def principal_wire(sub: str, iss: str = "https://realm.test") -> dict[str, Any]:
+    return {"iss": iss, "sub": sub}
+
+
 def party_wire(sub: str, kind: str = "person", iss: str = "https://realm.test") -> dict[str, Any]:
-    return {"principal": {"iss": iss, "sub": sub}, "kind": kind}
+    return {"principal": principal_wire(sub, iss), "kind": kind}
 
 
 ADA = party_wire("ada")
 BOB = party_wire("bob")
 THE_MEMBER = party_wire("member-1", "agent")
+
+
+def call_meta_wire(**fields: Any) -> dict[str, Any]:
+    """The meta of a relayed call as a runner sends it: ada and the member were told the place's
+    people, ada listens and bob is the one other person the call concerns."""
+    return {
+        "told_present": [ADA, THE_MEMBER],
+        "listeners": [principal_wire("ada")],
+        "concerned": [principal_wire("bob")],
+    } | fields
 
 
 def party_stamp(**fields: Any) -> dict[str, Any]:
