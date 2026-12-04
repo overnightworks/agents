@@ -1,5 +1,5 @@
 claim_id = "94247c3daca64065a5d31bec97cb0867"
-agent = "Claude 4e84f090-6dae-49a0-b50a-f70dc6175ed4"
+agent = "Claude eadefc47-6cf5-4872-892b-91b8f4f15ecd"
 role = "builder"
 base = "f0e8ef97bdc1971e4c99904c38f557e9a867b159"
 branch = "claude/issue-1255-heard-to-seats"
