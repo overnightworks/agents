@@ -79,6 +79,8 @@ Ruled by the operator.
 
 ## Where hearing ends
 
+Ruled by the operator.
+
 - HEARING-7: (L+A) A member's end (`member_ended`), a speaker's end (`speaker_ended`) and a
   place's end (`place_ended`) each end hearing at once, for an utterance that finishes after it
   included. After a rejoin, only an utterance that began after the new `allow` is heard. The app
@@ -115,6 +117,8 @@ Ruled by the operator.
   `ResourceChanges.changed` once the append is visible to a read.
 
 ## The record's life
+
+Ruled by the operator.
 
 - HEARING-12: (A) The record lives in one process. The app calls it on the front's event loop
   or through `anyio.from_thread.run_sync`; a call from another thread is not safe.
@@ -713,6 +717,8 @@ Ruled by the operator.
   while the voice stays `unavailable`; the next turn to `unavailable` after `available` logs again.
 
 ## Who was there
+
+Ruled by the operator.
 
 An app that gives the member the party fields of its records
 ([connector.md](connector.md#the-party-fields)) states them by these rules; a member that is no
