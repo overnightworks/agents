@@ -459,6 +459,15 @@ def test_a_place_view_reads_back_from_its_json_with_its_state_untouched() -> Non
     assert json.dumps(read.state) == json.dumps(state)
 
 
+def test_a_resting_view_round_trips_the_wire() -> None:
+    resting = PlaceView(revision=0, awaits_you=False, state={})
+
+    read = PlaceView.model_validate_json(resting.model_dump_json())
+
+    assert read == resting
+    assert (read.revision, read.awaits_you, read.state, read.traceparent) == (0, False, {}, None)
+
+
 @pytest.mark.parametrize(
     "fields",
     [
