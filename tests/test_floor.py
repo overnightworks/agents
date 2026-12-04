@@ -505,7 +505,7 @@ def _answer_ended_then_stopped(member: Floor[str]) -> object:
 def test_a_sentence_that_ended_while_stopping_yields_no_cut_line_however_stopping_ends(
     ending: Callable[[Floor[str]], object],
 ) -> None:
-    """HEARING-139: the ended sentence's line enters whole, so no stop cuts a line of it."""
+    """HEARING-139: no stop cuts a line of a sentence that ended while Stopping."""
     member = stopping(FIRST, SECOND)
     member.sentence_ended()
     assert ending(member) == Drop(None, (SECOND,), None)
