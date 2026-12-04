@@ -226,7 +226,8 @@ def _value_count(schema: JsonValue) -> int | None:
         counted = [each for each in alternatives if each != {"type": _NULL_TYPE}]
         if len(counted) == 1 and isinstance(counted[0], dict):
             count = _plain_value_count(counted[0])
-            return None if count is None else count + 1
+            if count is not None:
+                return count + 1
     return _plain_value_count(schema)
 
 

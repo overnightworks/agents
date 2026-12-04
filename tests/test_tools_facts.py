@@ -213,6 +213,13 @@ def test_facts_may_name_an_argument_declared_in_an_alternative(keyword: str) -> 
             id="a bounded integer beside a union that is no nullable pair stays closed",
         ),
         pytest.param(
+            argument_of({**an_enum_of(2), **nullable({"type": "integer"})}),
+            facts_of(),
+            {"argument"},
+            True,
+            id="an enum beside a nullable pair with an open member stays closed",
+        ),
+        pytest.param(
             argument_of({"anyOf": [an_enum_of(2), A_FLAG, {"type": "null"}]}),
             facts_of(),
             set(),
