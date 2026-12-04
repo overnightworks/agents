@@ -99,8 +99,16 @@ def test_untitled_schema_is_public_and_drops_title_and_discriminator_but_keeps_p
     }
 
 
+PYTHON_NAME_PATTERNS = {
+    "dotted member": r"\b[A-Z][A-Za-z]+\.[A-Za-z_]+\b",
+    "record or enum name": r"\b[A-Z][a-z0-9]+[A-Z][A-Za-z0-9]*\b",
+    "constant": r"\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b",
+}
+
+
 @pytest.mark.parametrize("tool", MEMBER_TOOL_ARGUMENTS)
-def test_no_member_tool_argument_schema_names_a_python_member(tool: str) -> None:
+@pytest.mark.parametrize("pattern", PYTHON_NAME_PATTERNS.values(), ids=PYTHON_NAME_PATTERNS)
+def test_no_member_tool_argument_schema_names_a_python_name(tool: str, pattern: str) -> None:
     schema = json.dumps(tool_parameters(MEMBER_TOOL_ARGUMENTS[tool]))
 
-    assert re.findall(r"\b[A-Z][A-Za-z]+\.[A-Za-z_]+\b", schema) == []
+    assert re.findall(pattern, schema) == []
