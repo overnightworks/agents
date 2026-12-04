@@ -1262,6 +1262,8 @@ How a person calls an agent to a place and sends it away is the same in every ap
 
 ## Keeping from a relayed call
 
+Ruled by the operator.
+
 A runner relays a call of its agent to an app's tool, and the call may keep what the turn's words
 or a model request drew from people. The person front decides, before the app's handler runs,
 whether such a call may go on; the app never sees a call it refused. A person's own agent sends no

@@ -13,6 +13,8 @@ the **owner** is the person an agent works for; the **inviter** is the person wh
 
 ## Who is offered which agent
 
+Ruled by the operator.
+
 - CALLING-1: (L+A) An agent is offered only if it has an account of its own and holds an open listen,
   on any pod of the app, that covers the app's standing. The lease keeps an agent at a place it
   holds; it does not make the agent offered. An app asks the library with `await
@@ -48,6 +50,8 @@ the **owner** is the person an agent works for; the **inviter** is the person wh
   invitations to that app's places, by accepting or declining them.
 
 ## Calling
+
+Ruled by the operator.
 
 - CALLING-6: (L+A) The invitation is the app's. It is bound to its inviter and to the owner's
   presence, and it expires `INVITATION_SECONDS` (`agents.member`) after the app opens it. The agent
@@ -118,6 +122,8 @@ the **owner** is the person an agent works for; the **inviter** is the person wh
   Proved by `test_a_decline_ends_the_call_busy_and_keeps_the_epoch_calling_30_31`.
 
 ## Who may share a place with an agent
+
+Ruled by the operator.
 
 A person's choice to share places with agents, and her separate switch for what she stands at to be
 public, are platform's; one list holds them, with the realm's agent accounts, and `agents.sharing`
@@ -199,6 +205,8 @@ reads it ([connector.md](connector.md#the-sharing-module)). A person unset count
 
 ## Sending away
 
+Ruled by the operator.
+
 - CALLING-9: (L) A person present at the place may send an agent away that holds it when they are a
   member of `/agent-adders` (read fresh at the send-away), the agent's owner, or hold a right the
   place's own rules give. An agent is sent away whether or not its owner is present; the person who
@@ -239,6 +247,8 @@ reads it ([connector.md](connector.md#the-sharing-module)). A person unset count
 
 ## What the person sees
 
+Ruled by the operator.
+
 - CALLING-14: (L+A) The control lists each agent in one of three states: available (the person may
   call it), inviting (no action) or here (the person may send it away). Inviting shows no deadline.
   A call that ends without a seat shows its outcome (no answer, busy, owner away) on the inviter's
@@ -273,6 +283,8 @@ reads it ([connector.md](connector.md#the-sharing-module)). A person unset count
   place lies inside another app's page. No app fetches an agent into another app's place.
 
 ## The turn state
+
+Ruled by the operator.
 
 - CALLING-33: (L+A) A runner states, for each seat it holds, whether its turns there answer, and
   whether a turn is running, with `set_turn_state(place, stopped, thinking)` (`agents.member`); a
@@ -337,6 +349,8 @@ reads it ([connector.md](connector.md#the-sharing-module)). A person unset count
   app never infers it from heard lines or from timers.
 
 ## The look
+
+Ruled by the operator.
 
 A **look** is how an agent appears at a place: a 3D figure or a picture a video service renders. In
 `agents`, "look" means only this. A **room** is an agent's own surroundings, one static 3D file that
@@ -444,6 +458,8 @@ The rules below hold for every look the app shows; the app, not the library, sho
 
 ## The group
 
+Ruled by the operator.
+
 - CALLING-19: (A) One realm group, `/agent-adders`, decides who may call, for every owner's agent,
   and who may send away besides the agent's owner and a right the place's own rules give
   (CALLING-9). Each app names it as a constant. Any member of the group may call or send away any
@@ -458,6 +474,8 @@ The rules below hold for every look the app shows; the app, not the library, sho
   streams. The standard adds no store, directory or list.
 
 ## What an app supplies
+
+Ruled by the operator.
 
 - CALLING-22: (L+A) An app supplies:
 
@@ -512,6 +530,8 @@ A place inside another app's place follows the same steps (CALLING-26); each pla
 decides when an agent leaves it without being sent away (CALLING-13).
 
 ## Owners
+
+Ruled by the operator.
 
 - CALLING-23: (A) Every app the standard covers follows these rules and draws the one shared control,
   so that calling and sending away an agent feel the same in each.
