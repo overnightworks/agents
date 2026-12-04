@@ -1359,7 +1359,8 @@ rules below are the library's; each app rule lands with the app's own scenario.
 
 - KEEP-18: (L) A handler or marked route of a relayed call that passed tells
   `AnswerParties(audience, present)` with `tell_answer_parties(scope, ...)`. The front answers it in
-  the result's `_meta` under `ANSWER_PARTIES_META_KEY`, whatever the result.
+  the result's `_meta` under `ANSWER_PARTIES_META_KEY`, whatever the result the handler returned. An answer the front writes in
+  place of a handler that raised carries none.
   Proved by `test_a_relayed_call_answers_the_parties_its_handler_told_keep_18`,
   `test_a_handler_that_told_parties_and_raised_answers_none_keep_18` and
   `test_a_marked_route_tells_its_answers_parties_through_the_relayed_call_keep_18`.
@@ -1371,7 +1372,7 @@ rules below are the library's; each app rule lands with the app's own scenario.
   `test_telling_parties_in_a_scope_without_a_relayed_call_changes_nothing_keep_19`.
 
 `AnswerParties` keeps the party rules: `audience` within `present`, no party twice and one issuer;
-empty sets are valid. A handler that raised answers no parties.
+empty sets are valid.
 
 The refusals are `RelayedCallRefused(refused)` as JSON in an `is_error` result, with the codes of
 `RelayedCallRefusal`. A party that joins after the guard's window read and before the handler
