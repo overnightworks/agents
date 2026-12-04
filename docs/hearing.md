@@ -316,7 +316,7 @@ app proves it.
 
 ## Holding and going on
 
-- HEARING-30: (L+A) A member's state and its hold follow HEARING-69 to HEARING-139.
+- HEARING-30: (L+A) A member's state and its hold follow HEARING-69 to HEARING-139, HEARING-141 and HEARING-142.
 
 - HEARING-69: (L+A) A member at a place is in exactly one state: Speaking (a sentence plays, or one
   waits).
@@ -389,6 +389,12 @@ app proves it.
   (no word marks, or a seat that did not report within the bound).
 
 - HEARING-94: (L+A) It is never estimated from time.
+
+- HEARING-141: (A) A seat that plays none of the sentence, muted or seated after it started, is outside
+  its audience: it reports no position and does not count toward `heard_to`.
+
+- HEARING-142: (A) `heard_to` comes from playback positions against word marks only: reading the
+  sentence in a chat or transcript is not hearing it.
 
 - HEARING-95: (L+A) `between_sentences`, when no sentence that answered `Spoken` was playing, or the
   playing one played to its end.
