@@ -97,7 +97,7 @@ differ, and the release refuses a wheel whose member differs from the committed 
 `MEMBER_TOOL_ARGUMENTS`, the schema of its arguments and of each answer record in
 `MEMBER_TOOL_RESULTS`, refusals included, under `resources` the schema of each record a member
 resource carries, listed in `MEMBER_RESOURCE_RECORDS`, and under `relayed_call` the schema of
-`CallMeta` and of `RelayedCallRefused`. `scripts/generate_member_tool_wire.py` writes
+each record in `RELAYED_CALL_RECORDS` (`CallMeta`, `RelayedCallRefused` and `AnswerParties`). `scripts/generate_member_tool_wire.py` writes
 it and CI fails when it and the code differ. Every release note ends with a `**Member-tool wire:**`
 line, made from the previous release's snapshot by `scripts/member_tool_wire_diff.py`, so a runner
 that serves an app reads it there. It says `unchanged`, or names in this order: `changed:` the
@@ -718,7 +718,9 @@ A tool is `PersonTool(declaration, handler)`; the handler is
 `PersonToolHandler = Callable[[PersonRequest, JsonObject], Awaitable[ToolOutcome]]`, and
 `PersonRequest(principal, scope, agent_account, call)` carries the resolved `Principal`, the request's
 ASGI scope, whether the caller is an agent account and, for a call the guard passed, its
-`CallMeta` ([keeping from a relayed call](#keeping-from-a-relayed-call)); the scope holds the bearer, `Host` and client address a handler replays. A name given twice raises
+`CallMeta` ([keeping from a relayed call](#keeping-from-a-relayed-call)); the scope holds the bearer, `Host` and client address a handler replays.
+A handler tells whom its answer to such a call showed with `tell_answer_parties(request.scope, AnswerParties(audience, present))`
+([KEEP-18](#keeping-from-a-relayed-call)); `agents.mcp_server` exports it with `relayed_call`. A name given twice raises
 `ValueError` at construction. Proved by `test_a_call_hands_the_handler_the_resolved_person_and_the_request_scope`,
 `test_concurrent_calls_each_get_the_person_and_the_scope_of_their_own_request` and
 `test_two_tools_of_one_name_are_refused_at_construction`. An outcome answers one `text` content
@@ -854,7 +856,7 @@ client sends in the call's `_meta` under `CALL_META_KEY`; `accept`, `decline`, `
 `set_turn_state`, `gesture` and `set_framing` take none. A runner that sends one reads
 [the person front's guard](#keeping-from-a-relayed-call) back as values, never as an exception:
 
-- `Relayed(answer, guarded)` holds only an answer the app sent: the `ToolOutcome` of `invoke`, the
+- `Relayed(answer, guarded, parties)` holds only an answer the app sent: the `ToolOutcome` of `invoke`, the
   `SpeakAnswer` or `SpeakRefusal` of `speak`, the `ContinueSpeakingRefusal` or `None` of
   `continue_speaking`. A refusal of the tool itself stays its own inside `Relayed`, and
   `continue_speaking`'s `Delivery.NOT_SERVED`, which sends nothing, stays outside it whatever the
@@ -862,6 +864,16 @@ client sends in the call's `_meta` under `CALL_META_KEY`; `accept`, `decline`, `
   place, and false when it could not (the window states no `present`, the tool acts at no place, or
   the front takes no meta for the tool, [KEEP-11](#keeping-from-a-relayed-call), and the handler
   is handed no call). A mark that is neither absent nor true is `UnusableAnswer(invalid_answer)`.
+  `parties` is the `AnswerParties` the app told of its answer, read from the result's `_meta` under
+  `ANSWER_PARTIES_META_KEY`: `None` when the app told none, which a runner reads as unknown, and
+  `UnusableAnswer(invalid_answer)` when the value breaks the party rules. `audience` is whom the
+  app gave the answer to and `present` who was present with them: for an answer that shows a
+  stored item, its narrow and its wide set (the listener view and the audience of an answer that
+  shows the item read the narrow set alone, and that answer's present is the wide set); for a
+  place's state, whom the app shows that state to and the window's `present`. An app tells its
+  parties on every answer that passed the guard and tells empty sets when the answer shows no
+  person, because a runner reads their absence as unknown; `AnswerParties` accepts empty sets. A
+  call without a meta never reads the key.
 - The front's refusal is a `RelayedCallRefusal`: `people_missing`, `audience_changed`, `not_held`
   or `not_an_agent_account`. The app's handler never ran. An app tool's own error text that is
   exactly such a refusal reads as the front's.
@@ -877,6 +889,13 @@ front whose host resolves a bare `Principal` refuses `not_an_agent_account` ever
 so each host resolves a `Caller` before a runner sends it a `CallMeta`; a tool the front leaves
 alone ([KEEP-11](#keeping-from-a-relayed-call)) answers `Relayed(answer, guarded=False)` on such a
 host too.
+
+At DEBUG the MCP SDK's own client trace logs each request it sends whole, so a relayed call's
+`CallMeta` puts its `listeners` and `concerned` person ids on that trace. Measured with the SDK and
+HTTP library this release pins, the trace holds no answer: the answer's `_meta`, `ANSWER_PARTIES_META_KEY`
+and its sets are in no log record of the client or the served front, while the library's own lines
+and exception texts carry none either. A host's DEBUG logger is its deliberate setting, and the
+library never changes its levels.
 
 **What leaves a session.** A `CallFailure` (`StatusFailure`, `Unreachable` or `UnusableAnswer` of
 `agents.member_outcomes`), `asyncio.CancelledError`, a defect, and anyio's late-answer errors
@@ -1338,12 +1357,29 @@ rules below are the library's; each app rule lands with the app's own scenario.
   window or its facts name no `place_kind`.
   Proved by `test_a_tool_at_a_place_that_could_never_be_guarded_is_refused_at_construction_keep_17`.
 
+- KEEP-18: (L) A handler or marked route of a passed relayed call tells `AnswerParties` with
+  `tell_answer_parties`; the front answers them in the result's `_meta` under
+  `ANSWER_PARTIES_META_KEY`, whatever the result, none after a handler raised.
+  Proved by `test_a_relayed_call_answers_the_parties_its_handler_told_keep_18`,
+  `test_a_handler_that_told_parties_and_raised_answers_none_keep_18` and
+  `test_a_marked_route_tells_its_answers_parties_through_the_relayed_call_keep_18`.
+
+- KEEP-19: (L) A call without a meta, a tool that takes none (KEEP-11) and an outside request to the
+  same marked route carry no parties; there `tell_answer_parties` changes nothing.
+  Proved by `test_a_call_that_is_no_relayed_call_answers_no_parties_though_its_handler_told_them_keep_19`,
+  `test_an_outside_request_to_the_same_route_answers_unchanged_and_tells_nothing_keep_19` and
+  `test_telling_parties_in_a_scope_without_a_relayed_call_changes_nothing_keep_19`.
+
+`AnswerParties` keeps the party rules: `audience` within `present`, no party twice and one issuer;
+empty sets are valid.
+
 The refusals are `RelayedCallRefused(refused)` as JSON in an `is_error` result, with the codes of
 `RelayedCallRefusal`. A party that joins after the guard's window read and before the handler
 writes is not caught; the race waits for usage evidence. `scripts/member-tool-wire.json` holds the
-schemas of `CallMeta` and `RelayedCallRefused` under `relayed_call`; both are additive, and a
-runner that sends no meta sees no change. The member client sends the meta and reads the refusals
-back: [A relayed call](#the-member-client).
+schemas of `CallMeta`, `RelayedCallRefused` and `AnswerParties` under `relayed_call`; all are
+additive, and a runner that sends no meta sees no change. An older runner ignores the new `_meta`
+key. The member client sends the meta and reads the refusals and the parties back:
+[A relayed call](#the-member-client).
 
 ## The calling module
 
@@ -2007,7 +2043,8 @@ percent-encoded as UTF-8; nothing decodes either again
 query value is omitted, the empty string is sent as `name=`, a string as itself and any other
 scalar as its JSON text (`test_query_values_reach_the_route_as_sent`). The inner scope holds only
 `type`, `asgi`, `http_version`, `scheme`, `server`, `client` and `root_path` from the outer one
-and, for a call the guard passed with a `CallMeta`, the key `relayed_call(scope)` reads (KEEP-13),
+and, for a call the guard passed with a `CallMeta`, the key `relayed_call(scope)` reads (KEEP-13)
+and in which the route tells its answer's parties with `tell_answer_parties(scope, ...)` (KEEP-18),
 plus the call's own method, path, `raw_path`, query and headers: `Authorization`, `Host`, every
 `X-Forwarded-For` line, `X-Forwarded-Proto`, and the generated `Content-Length` (and
 `Content-Type: application/json` with a body). It carries no cookie, `Origin`,

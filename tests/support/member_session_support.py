@@ -20,12 +20,14 @@ from agents.mcp_server import (
     PersonRequest,
     PersonTool,
     ResourceChanges,
+    tell_answer_parties,
 )
 from agents.member import (
     MEMBER_TOOL_ARGUMENTS,
     SPEAK_TOOL,
     STANDING_URI,
     AcceptInvitationArguments,
+    AnswerParties,
     CallMeta,
     FigureRef,
     MemberStanding,
@@ -122,7 +124,8 @@ class MemberTools:
     tools the app does not serve. ``facts`` is the facts each named tool declares; ``outcomes`` is
     the answer to each next call of a tool, in order, where the tool does not answer success;
     ``calls`` is each call as the wire carried it, and ``relayed`` the ``CallMeta`` each call
-    brought its handler, in the same order. ``app_tools`` is the facts of each tool the app serves
+    brought its handler, in the same order. ``told`` is the ``AnswerParties`` each named tool's
+    handler tells of its answer. ``app_tools`` is the facts of each tool the app serves
     beside the member's, which take the arguments their facts name.
     """
 
@@ -132,6 +135,7 @@ class MemberTools:
     calls: list[tuple[str, JsonObject]] = field(default_factory=list[tuple[str, JsonObject]])
     facts: dict[str, ToolFacts] = field(default_factory=dict[str, ToolFacts])
     relayed: list[CallMeta | None] = field(default_factory=list[CallMeta | None])
+    told: dict[str, AnswerParties] = field(default_factory=dict[str, AnswerParties])
     app_tools: dict[str, ToolFacts] = field(default_factory=dict[str, ToolFacts])
 
     def served(self) -> list[PersonTool]:
@@ -169,6 +173,8 @@ class MemberTools:
         async def answers(request: PersonRequest, arguments: JsonObject) -> ToolOutcome:
             self.calls.append((name, arguments))
             self.relayed.append(request.call)
+            if name in self.told:
+                tell_answer_parties(request.scope, self.told[name])
             if self.outcomes.get(name):
                 return self.outcomes[name].pop(0)
             if name == SPEAK_TOOL:

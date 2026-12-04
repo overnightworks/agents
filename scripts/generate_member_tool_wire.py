@@ -2,9 +2,10 @@
 
 Each tool lists the JSON schema of its arguments record and of every answer record it may return;
 ``resources`` holds the schema of each record a member resource carries, by the record's name, and
-``relayed_call`` that of the meta a relayed call sends and of the refusal the front answers it
-with, all from ``agents.member``. The output is deterministic, so CI regenerates it and requires an
-empty diff, and the release note compares it with the previous release's file.
+``relayed_call`` that of the meta a relayed call sends, of the refusal the front answers it with and
+of the parties an app tells of its answer, all from ``agents.member``. The output is deterministic,
+so CI regenerates it and requires an empty diff, and the release note compares it with the previous
+release's file.
 """
 
 from __future__ import annotations
@@ -17,8 +18,7 @@ from agents.member import (
     MEMBER_RESOURCE_RECORDS,
     MEMBER_TOOL_ARGUMENTS,
     MEMBER_TOOL_RESULTS,
-    CallMeta,
-    RelayedCallRefused,
+    RELAYED_CALL_RECORDS,
 )
 from agents.tools import tool_parameters
 
@@ -36,9 +36,7 @@ def render() -> str:
         for name, arguments in MEMBER_TOOL_ARGUMENTS.items()
     }
     resources = {record.__name__: record.model_json_schema() for record in MEMBER_RESOURCE_RECORDS}
-    relayed_call = {
-        record.__name__: record.model_json_schema() for record in (CallMeta, RelayedCallRefused)
-    }
+    relayed_call = {record.__name__: record.model_json_schema() for record in RELAYED_CALL_RECORDS}
     document = {
         "version": SHAPE_VERSION,
         "tools": tools,

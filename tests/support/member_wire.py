@@ -11,7 +11,7 @@ from logline.trace import current_trace_id
 from pydantic import BaseModel, ValidationError
 
 from agents.figure_vocabulary import FigureFraming, FigureGesture
-from agents.member import Interrupted, PlaceWindow
+from agents.member import AnswerParties, Interrupted, PlaceWindow
 
 
 @dataclass(frozen=True)
@@ -68,6 +68,16 @@ def call_meta_wire(**fields: Any) -> dict[str, Any]:
         "listeners": [principal_wire("ada")],
         "concerned": [principal_wire("bob")],
     } | fields
+
+
+def answer_parties_wire(**fields: Any) -> dict[str, Any]:
+    """The parties an app tells of an answer: ada received it, and bob was there with her."""
+    return {"audience": [ADA], "present": [ADA, BOB]} | fields
+
+
+def answer_parties() -> AnswerParties:
+    """``answer_parties_wire()`` read as the record."""
+    return AnswerParties.model_validate_json(json.dumps(answer_parties_wire()))
 
 
 def party_stamp(**fields: Any) -> dict[str, Any]:

@@ -96,7 +96,12 @@ from agents.mcp_server.resources import (
     read_answer,
     unknown_resource_answer,
 )
-from agents.mcp_server.route_call import ARGUMENTS_REFUSED_TEXT, with_relayed_call
+from agents.mcp_server.result_writer import written
+from agents.mcp_server.route_call import (
+    ARGUMENTS_REFUSED_TEXT,
+    told_answer_parties,
+    with_relayed_call,
+)
 from agents.mcp_server.skills import (
     ServedSkills,
     SkillsGetRequestParams,
@@ -109,7 +114,6 @@ from agents.mcp_server.skills import (
     skills_list_answer,
 )
 from agents.mcp_wire import (
-    GUARDED_META_KEY,
     JSON_MEDIA_TYPE,
     PROTOCOL_VERSION,
     TOOL_FACTS_META_KEY,
@@ -125,15 +129,11 @@ from agents.member import (
 from agents.skills import SKILLS_EXTENSION, SKILLS_GET_METHOD, SKILLS_LIST_METHOD, SkillFile
 from agents.tools import ToolDeclaration, ToolEffect, ToolOutcome
 from agents.turn import (
-    TOOL_IMAGE_MEDIA_TYPE,
     JsonObject,
     Principal,
-    StrictModel,
-    ToolImage,
     ToolRefusal,
     UnicodeText,
     is_within_event_bound,
-    written_base64,
 )
 
 
@@ -174,7 +174,8 @@ class PersonRequest:
     """What a handler knows of its request: the person, the scope to replay the call from,
     whether the caller is an agent account of the realm and, for a tool the guard concerns, the
     ``CallMeta`` the call carried once the guard passed it. The scope carries the same meta for
-    a marked route (``relayed_call``)."""
+    a marked route (``relayed_call``). A handler or route tells whom its answer showed with
+    ``tell_answer_parties(request.scope, ...)``."""
 
     principal: Principal
     scope: Scope
@@ -211,30 +212,6 @@ def _listed(declaration: ToolDeclaration) -> Tool:
 
 class _UnusableOfferError(Exception):
     """The app's offer is no collection of declared tool names; the message names none."""
-
-
-class _WritableOutcome(StrictModel):
-    """Stricter than the SDK's result model: valid Unicode text and a real boolean."""
-
-    content: UnicodeText
-    is_error: bool
-    image: ToolImage | None
-
-
-def _written(outcome: ToolOutcome, *, guarded: bool = False) -> CallToolResult:
-    writable = _WritableOutcome.model_validate(
-        {"content": outcome.content, "is_error": outcome.is_error, "image": outcome.image}
-    )
-    blocks: list[JsonObject] = []
-    if writable.image is None or writable.content.strip():
-        blocks.append({"type": "text", "text": writable.content})
-    if writable.image is not None:
-        data = written_base64(writable.image.content)
-        blocks.append({"type": "image", "data": data, "mimeType": TOOL_IMAGE_MEDIA_TYPE})
-    result: dict[str, object] = {"content": blocks, "isError": writable.is_error}
-    if guarded:
-        result["_meta"] = {GUARDED_META_KEY: True}
-    return CallToolResult.model_validate(result)
 
 
 def _refusal(scope: Scope) -> HttpAnswer | None:
@@ -535,7 +512,7 @@ class McpPersonFront:
             if isinstance(offer, ErrorData):
                 return offer
             if params.name not in offer:
-                return _written(ToolOutcome(_NOT_OFFERED_TEXT, is_error=True))
+                return written(ToolOutcome(_NOT_OFFERED_TEXT, is_error=True))
         try:
             arguments = _TOOL_ARGUMENTS.validate_python(params.arguments or {})
         except ValidationError:
@@ -557,7 +534,7 @@ class McpPersonFront:
                         member = member_arguments(model, arguments)
                     except ValidationError as error:
                         step.refuse(ToolRefusal.TOOL_ERROR)
-                        return _written(
+                        return written(
                             ToolOutcome(_arguments_refused_text(model, error), is_error=True)
                         )
                 verdict = await guard_call(
@@ -571,7 +548,7 @@ class McpPersonFront:
                 )
                 if not isinstance(verdict, Guarded):
                     step.refuse(ToolRefusal.TOOL_ERROR)
-                    return verdict if isinstance(verdict, ErrorData) else _written(verdict)
+                    return verdict if isinstance(verdict, ErrorData) else written(verdict)
                 if verdict.call is not None:
                     scope = with_relayed_call(request.scope, verdict.call)
                     request = replace(request, scope=scope, call=verdict.call)
@@ -581,9 +558,11 @@ class McpPersonFront:
                     outcome = ToolOutcome(_RESULT_TOO_LARGE_TEXT, is_error=True)
                 elif outcome.is_error:
                     step.refuse(ToolRefusal.TOOL_ERROR)
-                return _written(outcome, guarded=verdict.compared)
+                return written(
+                    outcome, guarded=verdict.compared, parties=told_answer_parties(request.scope)
+                )
         except Exception:  # the timer wrote the line; only the class name is ever logged
-            return _written(ToolOutcome(_HANDLER_FAILED_TEXT, is_error=True))
+            return written(ToolOutcome(_HANDLER_FAILED_TEXT, is_error=True))
 
 
 def _models_in(annotation: object) -> tuple[type[BaseModel], ...]:

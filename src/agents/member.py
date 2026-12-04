@@ -34,6 +34,7 @@ from pydantic import (
 
 from agents.figure_vocabulary import FigureFraming, FigureGesture
 from agents.member_party import (
+    AnswerParties,
     CallMeta,
     Parties,
     Party,
@@ -115,6 +116,7 @@ __all__ = [
     "MEMBER_RESOURCE_RECORDS",
     "MEMBER_TOOL_ARGUMENTS",
     "MEMBER_TOOL_RESULTS",
+    "RELAYED_CALL_RECORDS",
     "SET_FRAMING_TOOL",
     "SET_TURN_STATE_TOOL",
     "SPEAK_TOOL",
@@ -123,6 +125,7 @@ __all__ = [
     "AcceptInvitationArguments",
     "AcceptInvitationRefusal",
     "AcceptInvitationRefused",
+    "AnswerParties",
     "CallMeta",
     "ContinueSpeakingArguments",
     "ContinueSpeakingRefusal",
@@ -673,6 +676,15 @@ MEMBER_RESOURCE_RECORDS: Final[tuple[type[StrictModel], ...]] = get_args(
     MemberResourceRecord.__value__
 )
 """Each of ``MemberResourceRecord``; a record they nest travels inside their schema."""
+
+
+RELAYED_CALL_RECORDS: Final[tuple[type[StrictModel], ...]] = (
+    CallMeta,
+    RelayedCallRefused,
+    AnswerParties,
+)
+"""What a relayed call carries on the wire: the meta a runner sends, the refusal the front answers
+and the parties an app tells of its answer."""
 
 
 def member_resource_from_json[RecordT: MemberResourceRecord](

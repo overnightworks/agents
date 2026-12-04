@@ -3,8 +3,8 @@
 ``app`` is the object the host's server runs, never a router, so the request passes every
 middleware. The inner scope is built from the outer one by an allowlist and carries no cookie,
 no ``Origin`` and no outer admission: the host's gate admits the inner request on its own. The one
-thing it carries on is the ``CallMeta`` the person front checked, which the route reads with
-``relayed_call(scope)``.
+thing it carries on is the call the person front checked, which the route reads with
+``relayed_call(scope)`` and answers its parties through with ``tell_answer_parties(scope, ...)``.
 """
 
 import json
@@ -27,7 +27,7 @@ from agents.mcp_server.asgi import (
     Scope,
     field_values,
 )
-from agents.member import CallMeta
+from agents.member import AnswerParties, CallMeta
 from agents.tools import JsonObject, ToolOutcome
 from agents.turn import MAX_EVENT_BYTES
 
@@ -50,17 +50,48 @@ _UNSAFE_SEGMENTS: Final = frozenset({"", ".", ".."})
 _PLACEHOLDER: Final = re.compile(r"\{([^{}]+)\}")
 
 
+@dataclass
+class _RelayedCall:
+    """One relayed call in its scope: the meta the front checked and the parties the app told."""
+
+    meta: CallMeta
+    told: AnswerParties | None = None
+
+
 def with_relayed_call(scope: Scope, call: CallMeta) -> Scope:
-    """The scope with the relayed call's meta, set only by the person front after its checks."""
-    return {**scope, _RELAYED_CALL_SCOPE_KEY: call}
+    """The scope with the relayed call, set only by the person front after its checks."""
+    return {**scope, _RELAYED_CALL_SCOPE_KEY: _RelayedCall(call)}
+
+
+def _relayed(scope: Scope) -> _RelayedCall | None:
+    """The call a server's scope holds, or ``None``: a request from outside holds no scope key,
+    since a server builds the scope from the connection, never from a client's bytes."""
+    call = scope.get(_RELAYED_CALL_SCOPE_KEY)
+    return call if isinstance(call, _RelayedCall) else None
 
 
 def relayed_call(scope: Scope) -> CallMeta | None:
-    """The relayed call's meta the person front checked, or ``None``. A request from outside holds
-    no scope key, since a server builds the scope from the connection, never from a client's
-    bytes."""
-    call = scope.get(_RELAYED_CALL_SCOPE_KEY)
-    return call if isinstance(call, CallMeta) else None
+    """The relayed call's meta the person front checked, or ``None``."""
+    call = _relayed(scope)
+    return None if call is None else call.meta
+
+
+def tell_answer_parties(scope: Scope, parties: AnswerParties) -> None:
+    """Tells whom the answer of a relayed call showed; the front returns it on that call alone.
+
+    A handler or a marked route tells it on every answer that passed the guard, empty sets for an
+    answer that shows no person, because a runner reads the absence of parties as unknown. In a
+    scope that holds no relayed call (a call without a meta, a tool that takes none, a request from
+    outside) it changes nothing."""
+    call = _relayed(scope)
+    if call is not None:
+        call.told = parties
+
+
+def told_answer_parties(scope: Scope) -> AnswerParties | None:
+    """The parties the handler or route told of its answer, or ``None``."""
+    call = _relayed(scope)
+    return None if call is None else call.told
 
 
 def placeholder_names(template: str) -> frozenset[str]:

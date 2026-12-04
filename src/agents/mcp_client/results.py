@@ -7,6 +7,7 @@ knows is an ``UnusableAnswer`` that carries none of the app's content. A call se
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Final, override
@@ -22,10 +23,16 @@ from mcp_types import (
 )
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from agents.mcp_wire import CALL_META_KEY, GUARDED_META_KEY, TOOL_FACTS_META_KEY
+from agents.mcp_wire import (
+    ANSWER_PARTIES_META_KEY,
+    CALL_META_KEY,
+    GUARDED_META_KEY,
+    TOOL_FACTS_META_KEY,
+)
 from agents.member import (
     AcceptInvitationRefusal,
     AcceptInvitationRefused,
+    AnswerParties,
     ContinueSpeakingRefusal,
     ContinueSpeakingRefused,
     DeclineInvitationRefusal,
@@ -164,11 +171,13 @@ def refusal_in[Refused: BaseModel](refused: type[Refused], result: CallToolResul
 
 @dataclass(frozen=True)
 class Relayed[Reply]:
-    """An answer the app sent to a call that carried a ``CallMeta``, and whether the person front
-    compared the call's ``told_present`` with the people at its place before the app saw it."""
+    """An answer the app sent to a call that carried a ``CallMeta``, whether the person front
+    compared the call's ``told_present`` with the people at its place before the app saw it, and the
+    ``AnswerParties`` the app told of the answer, ``None`` when it told none."""
 
     answer: Reply
     guarded: bool
+    parties: AnswerParties | None = None
 
 
 def call_meta_in_request(call: JsonObject) -> RequestParamsMeta:
@@ -180,7 +189,7 @@ def answer_to[Reply](
     result: CallToolResult, answer_of: Callable[[CallToolResult], Reply], *, relayed: bool
 ) -> Reply | Relayed[Reply] | RelayedCallRefusal:
     """What the call answered: the answer ``answer_of`` reads, or, for a call sent with a meta, the
-    front's refusal or the answer with whether the front compared the call.
+    front's refusal or the answer with whether the front compared the call and the parties told.
 
     The front's refusal is read before the tool's own, from an error body only; a body that is
     neither is the tool's own.
@@ -192,7 +201,7 @@ def answer_to[Reply](
             return RelayedCallRefused.model_validate_json(text_of(result)).refused
         except ValidationError:
             pass
-    return Relayed(answer_of(result), guarded=_guarded(result))
+    return Relayed(answer_of(result), guarded=_guarded(result), parties=_parties(result))
 
 
 def _guarded(result: CallToolResult) -> bool:
@@ -202,3 +211,13 @@ def _guarded(result: CallToolResult) -> bool:
     if meta[GUARDED_META_KEY] is not True:
         raise UnusableAnswer(INVALID_ANSWER_CODE)
     return True
+
+
+def _parties(result: CallToolResult) -> AnswerParties | None:
+    meta = result.meta or {}
+    if ANSWER_PARTIES_META_KEY not in meta:
+        return None
+    try:
+        return AnswerParties.model_validate_json(json.dumps(meta[ANSWER_PARTIES_META_KEY]))
+    except ValidationError:
+        raise UnusableAnswer(INVALID_ANSWER_CODE) from None
