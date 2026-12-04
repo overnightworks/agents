@@ -110,10 +110,10 @@ class PlaceScenarios:
                 place_host.send_agent_away(place)
         _expect(len(set(generations)) == 2, "two stays have two window generations")
 
-    def test_a_relayed_entry_carries_by_audience_present_and_origin_hearing_18_34_35_147(
+    def test_a_relayed_entry_carries_by_audience_present_and_origin_hearing_34_35_147_155(
         self, place_host: PlaceHost
     ) -> None:
-        """HEARING-18, HEARING-34, HEARING-35, HEARING-147: the entry that a relayed call of the
+        """HEARING-34, HEARING-35, HEARING-147, HEARING-155: the entry that a relayed call of the
         member wrote carries ``by``, ``audience`` and ``present`` and names the member as its
         ``origin``. No other entry is judged: whether a line the app writes without a doer carries
         them is left open."""
@@ -130,12 +130,13 @@ class PlaceScenarios:
                 entry.origin == agent, "the entry the call wrote names the member as its origin"
             )
 
-    def test_a_cut_seat_stays_present_and_in_the_view_but_not_in_a_line_hearing_34_35_146(
+    def test_a_cut_seat_stays_present_and_in_the_view_but_not_in_a_line_hearing_34_35_146_150(
         self, place_host: PlaceHost
     ) -> None:
-        """HEARING-34, HEARING-35, HEARING-146: while a party's delivery is cut, the entry a relayed
-        call writes leaves it out of its ``audience`` and keeps it in its ``present``, the window's
-        ``present`` keeps it, and so does the view's ``audience`` where the place serves a view."""
+        """HEARING-34, HEARING-35, HEARING-146, HEARING-150: while a party's delivery is cut, the
+        entry a relayed call writes leaves it out of its ``audience`` and keeps it in its
+        ``present``, the window's ``present`` keeps it, and so does the view's ``audience`` where
+        the place serves a view."""
         place = place_host.open_place()
         place_host.invite_agent(place)
         with self._session(place_host) as member:
@@ -166,15 +167,15 @@ class PlaceScenarios:
                     "the view's audience keeps the party whose delivery is cut",
                 )
 
-    def test_a_join_refuses_a_stale_call_and_the_answer_tells_its_parties_hearing_36_149(
+    def test_a_join_refuses_a_stale_call_and_the_answer_tells_its_parties_hearing_36_149_153_154(
         self, place_host: PlaceHost
     ) -> None:
-        """HEARING-36, HEARING-149: a call told from the window before a join is refused
-        ``audience_changed``, and told from a read after the join it passes guarded and answers its
-        parties. A call whose answer shows the place tells the window's ``present`` and the people
-        the place is shown to, the view's ``audience`` where the place serves a view; any other
-        answer tells empty sets. The mechanism is KEEP-6, KEEP-8 and KEEP-18; this proves that the
-        host's join reaches the window its own guard reads."""
+        """HEARING-36, HEARING-149, HEARING-153, HEARING-154: a call told from the window before a
+        join is refused ``audience_changed``, and told from a read after the join it passes guarded
+        and answers its parties. A call whose answer shows the place tells the window's ``present``
+        and the people the place is shown to, the view's ``audience`` where the place serves a view;
+        any other answer tells empty sets. The mechanism is KEEP-6, KEEP-8 and KEEP-18; this proves
+        that the host's join reaches the window its own guard reads."""
         place = place_host.open_place()
         place_host.invite_agent(place)
         with self._session(place_host) as member:
@@ -212,13 +213,13 @@ class PlaceScenarios:
                     "a showing answer's audience is the view's audience",
                 )
 
-    def test_a_caller_that_is_no_agent_account_reads_no_party_field_hearing_148(
+    def test_a_caller_that_is_no_agent_account_reads_no_party_field_hearing_148_151(
         self, place_host: PlaceHost
     ) -> None:
-        """HEARING-148: the opener's own agent reads the window without ``present`` and its entries
-        without ``by``, ``audience``, ``present`` or ``origin``, and its relayed call is refused
-        ``not_an_agent_account``, though the member's own relayed call wrote an entry. The mechanism
-        is KEEP-7 and ``without_parties``."""
+        """HEARING-148, HEARING-151: the opener's own agent reads the window without ``present`` and
+        its entries without ``by``, ``audience``, ``present`` or ``origin``, and its relayed call is
+        refused ``not_an_agent_account``, though the member's own relayed call wrote an entry. The
+        mechanism is HEARING-152, KEEP-7 and ``without_parties``."""
         place = place_host.open_place()
         own_agent = place_host.seat_own_agent(place)
         place_host.invite_agent(place)
@@ -249,12 +250,12 @@ class PlaceScenarios:
                 f"a caller that is no agent account is refused not_an_agent_account: {refusal}",
             )
 
-    def test_an_agent_account_reads_every_party_field_hearing_148(
+    def test_an_agent_account_reads_every_party_field_hearing_148_151(
         self, place_host: PlaceHost
     ) -> None:
-        """HEARING-148: the realm's agent account reads the window's ``present`` and, on the entry
-        its relayed call wrote, ``by``, ``audience``, ``present`` and ``origin``, while the
-        opener's own agent is seated at the place."""
+        """HEARING-148, HEARING-151: the realm's agent account reads the window's ``present`` and,
+        on the entry its relayed call wrote, ``by``, ``audience``, ``present`` and ``origin``, while
+        the opener's own agent is seated at the place."""
         place = place_host.open_place()
         place_host.seat_own_agent(place)
         place_host.invite_agent(place)

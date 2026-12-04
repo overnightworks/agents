@@ -36,18 +36,14 @@ JOIN: Scenario = (
 NOT_WOKEN = "was not woken for the window"
 STAYS: Scenario = PlaceScenarios.test_two_stays_have_two_generations_hearing_37
 RECORD: Scenario = (
-    PlaceScenarios.test_a_relayed_entry_carries_by_audience_present_and_origin_hearing_18_34_35_147
+    PlaceScenarios.test_a_relayed_entry_carries_by_audience_present_and_origin_hearing_34_35_147_155
 )
-CUT: Scenario = (
-    PlaceScenarios.test_a_cut_seat_stays_present_and_in_the_view_but_not_in_a_line_hearing_34_35_146
-)
-GUARD: Scenario = (
-    PlaceScenarios.test_a_join_refuses_a_stale_call_and_the_answer_tells_its_parties_hearing_36_149
-)
+CUT: Scenario = PlaceScenarios.test_a_cut_seat_stays_present_and_in_the_view_but_not_in_a_line_hearing_34_35_146_150
+GUARD: Scenario = PlaceScenarios.test_a_join_refuses_a_stale_call_and_the_answer_tells_its_parties_hearing_36_149_153_154
 NO_ACCOUNT: Scenario = (
-    PlaceScenarios.test_a_caller_that_is_no_agent_account_reads_no_party_field_hearing_148
+    PlaceScenarios.test_a_caller_that_is_no_agent_account_reads_no_party_field_hearing_148_151
 )
-ACCOUNT: Scenario = PlaceScenarios.test_an_agent_account_reads_every_party_field_hearing_148
+ACCOUNT: Scenario = PlaceScenarios.test_an_agent_account_reads_every_party_field_hearing_148_151
 CUT_PARTY = "the party whose delivery is cut"
 
 

@@ -19,7 +19,7 @@ class AtPlaceCall:
     """A call of one of the host's ``at_place`` tools that writes one entry at the place.
 
     ``shows_place`` says whether the call's answer shows the place's state; the host declares the
-    branch its own call has and proves it (HEARING-149).
+    branch its own call has and proves it (HEARING-149, HEARING-153, HEARING-154).
     """
 
     name: str
@@ -102,7 +102,8 @@ class PlaceHost(Protocol):
         The host picks the party: on some hosts only a seated party keeps its place when its
         connection drops. The party's seat waits to resume, so it stays in the window's ``present``
         and in the view's ``audience``, and what the app writes while the connection is gone
-        leaves it out of the line's ``audience`` (HEARING-34, HEARING-35, HEARING-146).
+        leaves it out of the line's ``audience`` (HEARING-34, HEARING-35, HEARING-146,
+        HEARING-150).
         """
         ...
 

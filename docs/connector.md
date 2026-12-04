@@ -987,10 +987,12 @@ class TestPlaceConformance(PlaceScenarios): ...
 - that the entry a relayed call wrote carries `by`, `audience`, `present` and its `origin`
   (HEARING-34, HEARING-35, HEARING-147);
 - that a seat whose delivery is cut stays in the window's `present` and the view's `audience` and
-  is left out of a line's `audience` (HEARING-34, HEARING-35, HEARING-146);
+  is left out of a line's `audience` (HEARING-34, HEARING-35, HEARING-146, HEARING-150);
 - that a call told before a join is refused `audience_changed`, and that the answer to the call told
-  after it tells the parties its call declares (HEARING-36, HEARING-149);
-- that only the realm's agent accounts read the party fields and relay a call (HEARING-148).
+  after it tells the parties its call declares (HEARING-36, HEARING-149, HEARING-153,
+  HEARING-154);
+- that only the realm's agent accounts read the party fields and relay a call (HEARING-148,
+  HEARING-151).
 
 A host proves the `shows_place` branch its own call has; the other branch is a gap on its item.
 
@@ -1319,10 +1321,11 @@ These fields carry parties, all optional and left out of the JSON while unset:
 
 The records refuse parties that break one of three rules: `by` is within `audience` and `audience`
 within `present`, no party appears twice in a list, and every party of a record names one issuer.
-How an app fills them is [HEARING-34 to HEARING-36, HEARING-146 and HEARING-147](hearing.md); the
-window's `generation` of a stay is [HEARING-37](hearing.md). Proved by `tests/test_member_party.py`.
+How an app fills them is [HEARING-34 to HEARING-36, HEARING-146, HEARING-147 and
+HEARING-150](hearing.md); the window's `generation` of a stay is [HEARING-37](hearing.md). Proved by
+`tests/test_member_party.py`.
 
-Only a caller that is an agent account of the realm reads them ([HEARING-148](hearing.md)).
+Only a caller that is an agent account of the realm reads them ([HEARING-148, HEARING-151 and HEARING-152](hearing.md)).
 `without_parties(record)` is the
 one projection that sets every party field and `origin` to none at any depth, a nested
 `PartialSpeech` included, and returns the same record type; the person front runs it on every
@@ -1449,7 +1452,7 @@ rules below are the library's; each app rule lands with the app's own scenario.
   `test_telling_parties_in_a_scope_without_a_relayed_call_changes_nothing_keep_19`.
 
 `AnswerParties` keeps the party rules: `audience` within `present`, no party twice and one issuer;
-empty sets are valid. What an `at_place` answer tells is [HEARING-149](hearing.md).
+empty sets are valid. What an `at_place` answer tells is [HEARING-149, HEARING-153 and HEARING-154](hearing.md).
 
 The refusals are `RelayedCallRefused(refused)` as JSON in an `is_error` result, with the codes of
 `RelayedCallRefusal`. A party that joins after the guard's window read and before the handler
