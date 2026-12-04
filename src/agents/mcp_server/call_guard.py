@@ -1,12 +1,13 @@
 """What the person front decides about a relayed call before the app's handler runs.
 
 A runner sends a ``CallMeta`` in the call's ``_meta`` under ``CALL_META_KEY``. Only an agent
-account's meta counts. The guard refuses a keeping call that lacks either set of people, and a call
-at a place whose window the caller no longer reads or shows a party the runner did not tell; a
-call it compared and let through is marked ``guarded``. A tool the guard does not concern, one
-without ``ToolFacts`` or that carries no meta, is never refused or marked. The place comes from the
-call's own arguments and the origin from the verified caller: the meta names neither. Every
-decision lives here; the front only plumbs it.
+account's meta counts, and only one that names the caller's own issuer: an app keeps bare subs, and
+another issuer's sub would name a stranger. The guard refuses a keeping call that lacks either set
+of people, and a call at a place whose window the caller no longer reads or shows a party the
+runner did not tell; a call it compared and let through is marked ``guarded``. A tool the guard
+does not concern, one without ``ToolFacts`` or that carries no meta, is never refused or marked. The
+place comes from the call's own arguments and the origin from the verified caller: the meta names
+neither. Every decision lives here; the front only plumbs it.
 """
 
 from __future__ import annotations
@@ -105,6 +106,8 @@ async def guard_call(
         call = member_arguments(CallMeta, _as_object(meta[CALL_META_KEY]))
     except ValidationError as error:
         return _meta_refusal(error)
+    if call.issuer not in (None, principal.iss):
+        return _refused(RelayedCallRefusal.ANOTHER_ISSUER)
     if _keeps(declaration) and (call.listeners is None or call.concerned is None):
         return _refused(RelayedCallRefusal.PEOPLE_MISSING)
     place = _place_of(declaration, arguments, member)

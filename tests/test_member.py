@@ -382,7 +382,13 @@ REFUSALS = [
     pytest.param(
         RelayedCallRefused,
         RelayedCallRefusal,
-        ("people_missing", "audience_changed", "not_held", "not_an_agent_account"),
+        (
+            "people_missing",
+            "audience_changed",
+            "not_held",
+            "not_an_agent_account",
+            "another_issuer",
+        ),
         id="relayed-call",
     ),
 ]

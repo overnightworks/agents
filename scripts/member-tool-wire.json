@@ -179,12 +179,13 @@
     "RelayedCallRefused": {
       "$defs": {
         "RelayedCallRefusal": {
-          "description": "Why the person front refuses a relayed call before the app's handler runs: ``people_missing``\nwhen a keeping call lacks its ``listeners`` or its ``concerned``; ``audience_changed`` when\nthe place's window shows a party outside the call's ``told_present``; ``not_held`` when the\ncaller's window read of the place is ``None``, as for ``SetTurnStateRefusal.NOT_HELD``;\n``not_an_agent_account`` when a caller that is no agent account sent the meta.",
+          "description": "Why the person front refuses a relayed call before the app's handler runs: ``people_missing``\nwhen a keeping call lacks its ``listeners`` or its ``concerned``; ``audience_changed`` when\nthe place's window shows a party outside the call's ``told_present``; ``not_held`` when the\ncaller's window read of the place is ``None``, as for ``SetTurnStateRefusal.NOT_HELD``;\n``not_an_agent_account`` when a caller that is no agent account sent the meta;\n``another_issuer`` when the meta names an issuer other than the caller's.",
           "enum": [
             "people_missing",
             "audience_changed",
             "not_held",
-            "not_an_agent_account"
+            "not_an_agent_account",
+            "another_issuer"
           ],
           "title": "RelayedCallRefusal",
           "type": "string"

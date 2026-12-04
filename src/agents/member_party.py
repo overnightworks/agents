@@ -75,12 +75,14 @@ class RelayedCallRefusal(StrEnum):
     when a keeping call lacks its ``listeners`` or its ``concerned``; ``audience_changed`` when
     the place's window shows a party outside the call's ``told_present``; ``not_held`` when the
     caller's window read of the place is ``None``, as for ``SetTurnStateRefusal.NOT_HELD``;
-    ``not_an_agent_account`` when a caller that is no agent account sent the meta."""
+    ``not_an_agent_account`` when a caller that is no agent account sent the meta;
+    ``another_issuer`` when the meta names an issuer other than the caller's."""
 
     PEOPLE_MISSING = "people_missing"
     AUDIENCE_CHANGED = "audience_changed"
     NOT_HELD = "not_held"
     NOT_AN_AGENT_ACCOUNT = "not_an_agent_account"
+    ANOTHER_ISSUER = "another_issuer"
 
 
 class RelayedCallRefused(StrictModel):
@@ -105,6 +107,14 @@ class CallMeta(StrictModel):
     told_present: Parties
     listeners: tuple[Principal, ...] | None = Field(default=None, exclude_if=is_none)
     concerned: tuple[Principal, ...] | None = Field(default=None, exclude_if=is_none)
+
+    @property
+    def issuer(self) -> str | None:
+        """The one issuer every party and person of the meta names; ``None`` for a meta that names
+        no one."""
+        named = [party.principal for party in self.told_present]
+        named += [*(self.listeners or ()), *(self.concerned or ())]
+        return named[0].iss if named else None
 
     @field_validator("told_present")
     @classmethod

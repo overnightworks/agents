@@ -57,6 +57,7 @@ from tests.support.member_wire import (
     decline_wire,
     framing_wire,
     gesture_wire,
+    party_wire,
     principal_wire,
     speak_wire,
     stop_wire,
@@ -208,6 +209,12 @@ def test_a_window_that_is_not_there_and_one_a_party_joined_are_refused_apart_kee
         pytest.param(call_meta_wire(), A_PARTY_LEFT, True, id="a party left since"),
         pytest.param(call_meta_wire(listeners=[], concerned=[]), HELD, True, id="both sets empty"),
         pytest.param(call_meta_wire(), PRESENT_UNSTATED, False, id="a window without present"),
+        pytest.param(
+            call_meta_wire(told_present=[], listeners=[], concerned=[]),
+            PRESENT_UNSTATED,
+            False,
+            id="a meta that names no one names no issuer",
+        ),
         pytest.param(None, HELD, False, id="a call without a meta"),
     ],
 )
@@ -293,6 +300,49 @@ MEMBER_TOOLS = [
     pytest.param(SPEAK_TOOL, speak_wire(), id="speak"),
     pytest.param(CONTINUE_SPEAKING_TOOL, continue_wire(), id="continue speaking"),
 ]
+
+
+ANOTHER_REALM = "https://another-realm.test"
+ANOTHER_ISSUERS_PEOPLE = call_meta_wire(
+    told_present=[
+        party_wire("ada", iss=ANOTHER_REALM),
+        party_wire("member-1", "agent", iss=ANOTHER_REALM),
+    ],
+    listeners=[principal_wire("ada", ANOTHER_REALM)],
+    concerned=[principal_wire("bob", ANOTHER_REALM)],
+)
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments", "meta"),
+    [
+        pytest.param("keep_note", THE_TABLE, ANOTHER_ISSUERS_PEOPLE, id="a keeping app tool"),
+        pytest.param(
+            "keep_note",
+            THE_TABLE,
+            lacking("listeners", "concerned")
+            | {"told_present": ANOTHER_ISSUERS_PEOPLE["told_present"]},
+            id="a keeping app tool with no set, before people_missing",
+        ),
+        pytest.param(
+            SPEAK_TOOL,
+            speak_wire(),
+            ANOTHER_ISSUERS_PEOPLE | {"listeners": [], "concerned": []},
+            id="speak with only told_present of another issuer",
+        ),
+    ],
+)
+def test_a_call_whose_meta_names_another_issuer_is_refused_and_the_handler_never_runs_keep_20(
+    person: Person, tool: str, arguments: dict[str, Any], meta: dict[str, Any]
+) -> None:
+    """KEEP-20: the meta's issuer is the caller's, whatever the tool, before the window is read."""
+    front = front_of(person.tool(tool, facts=KEEPING if tool == "keep_note" else None))
+
+    result = call(front, tool, arguments, meta)
+
+    assert refusal_of(result) is RelayedCallRefusal.ANOTHER_ISSUER
+    assert guarded(result) is None
+    assert person.calls == []
 
 
 @pytest.mark.parametrize(("tool", "arguments"), MEMBER_TOOLS)
