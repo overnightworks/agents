@@ -378,6 +378,7 @@ async def test_a_guarded_mark_that_is_not_true_is_an_unusable_answer(
         CALL,
         lambda reply: reply.raw_result(
             {
+                "resultType": "complete",
                 "content": [{"type": "text", "text": Spoken(spoken=True).model_dump_json()}],
                 "isError": False,
                 "_meta": {GUARDED_META_KEY: marked},
