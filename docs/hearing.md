@@ -372,8 +372,8 @@ app proves it.
 - HEARING-89: (L+A) From that change `interrupted` carries `wordless` while no word of the hold's
   talk-over has been heard (below).
 
-- HEARING-90: (L+A) `place` says where the hold stopped the member, and stays as it was while the
-  hold stands:
+- HEARING-90: (L+A) Every hold states its `place`: it says where the hold stopped the member, and
+  stays as it was while the hold stands:
 
 - HEARING-91: (L+A) `in_sentence`, with the `sentence` that answered `Spoken` and that the hold
   stopped before its end,
@@ -390,8 +390,6 @@ app proves it.
   playing one played to its end.
 
 - HEARING-96: (L+A) A sentence still rendering counts as waiting.
-
-- HEARING-97: (L+A) An app on a release before the place leaves it absent.
 
 - HEARING-98: (L+A) `interrupted` stands exactly while the member is Held.
 
