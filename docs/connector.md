@@ -951,8 +951,9 @@ class TestPlaceConformance(PlaceScenarios): ...
   seat and unseat a person, cut the delivery to a seated party, seat the opener's own agent and
   prepare a call of an `at_place` tool, which declares whether its answer shows the place's state
   (`shows_place`). Each member's docstring states the host's duty. A subclass raises
-  `wake_within_seconds`, the
-  bound on a wake the host owes the member.
+  `wake_within_seconds`, the bound on a wake the host owes the member. A keeping app's `keep_host`
+  fixture yields a `KeepHost`: through `EndpointHost` the same endpoint, and the people the keeping
+  scenarios tell and erase.
 - **The relayed call's meta.** The suite tells each relayed call from its latest read of the
   window, as a runner does: `told_present` is that read's `present`, `listeners` are the people in
   it and `concerned` is empty. The keeping scenarios tell the opener as the only listener and the
@@ -1012,7 +1013,7 @@ proves, from the dry-run counts alone and never from a read of the item:
   each deletes the item a passed keeping call wrote, for the other holders too, and that a second
   erase of the same subject reads zero (KEEP-21, KEEP-26, KEEP-27, KEEP-28).
 
-What derives from a kept item and a trash are not yet proven.
+`KeepScenarios` proves the item itself; what derives from it and the trash are outside it.
 
 ## Reading an app's skills
 
@@ -1365,8 +1366,9 @@ A runner relays a call of its agent to an app's tool, and the call may keep what
 or a model request drew from people. The person front decides, before the app's handler runs,
 whether such a call may go on; the app never sees a call it refused. A person's own agent sends no
 meta and its calls run as always. The meta names neither the place nor the origin: the front takes
-the place from the call's arguments, and the origin is the verified caller as an agent party. The
-The (L) rules are the library's; an (A) rule is an app's, and `KeepScenarios` proves it.
+the place from the call's arguments, and the origin is the verified caller as an agent party.
+(L) marks a rule of the library and (A) a rule of each keeping app; each rule's Proved by line
+names its proof.
 
 - KEEP-1: (L) A runner sends a relayed call's `CallMeta` in its `_meta` under `CALL_META_KEY`:
   `told_present`, and `listeners` and `concerned` as stable person ids. The sets are disjoint, hold
@@ -1478,17 +1480,17 @@ The (L) rules are the library's; an (A) rule is an app's, and `KeepScenarios` pr
   item the call writes, as the stable person ids the call carried.
   Proved by `test_each_keep_scenario_fails_against_a_host_that_breaks_its_rule` and `KeepScenarios`.
 
-- KEEP-25: (A) An app's tool that keeps declares `keeps`, so that a call of it that lacks either set
-  is refused `people_missing` (KEEP-3) and keeps nothing.
+- KEEP-25: (A) An app's tool whose calls keep an item declares `keeps`, so a relayed call of it whose
+  meta lacks either set is refused `people_missing` (KEEP-3) and keeps nothing.
   Proved by `test_each_keep_scenario_fails_against_a_host_that_breaks_its_rule` and `KeepScenarios`.
 
 - KEEP-26: (A) An app's people erase of a person named in `listeners` or in `concerned` of a call
-  that wrote an item deletes the item and what derives from it, past any trash.
+  that wrote an item deletes the item, past any trash.
   Proved for the item by `test_each_keep_scenario_fails_against_a_host_that_breaks_its_rule` and
   `KeepScenarios`.
 
-- KEEP-27: (A) An app's people erase of an agent's account deletes the items that agent's calls kept
-  and what derives from them, past any trash, whoever listened.
+- KEEP-27: (A) An app's people erase of an agent's account deletes the items that agent's calls kept,
+  past any trash, whoever listened.
   Proved for the items by `test_each_keep_scenario_fails_against_a_host_that_breaks_its_rule` and
   `KeepScenarios`.
 
