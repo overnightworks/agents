@@ -18,12 +18,14 @@ class _Holder(StrEnum):
     BYSTANDER = "the bystander"
     AGENT = "the agent"
 
-    def of(self, keep_host: KeepHost) -> Principal:
-        return {
-            _Holder.OPENER: keep_host.opener,
-            _Holder.BYSTANDER: keep_host.bystander(),
-            _Holder.AGENT: keep_host.agent,
-        }[self]
+
+def _holders(keep_host: KeepHost) -> dict[_Holder, Principal]:
+    """The three holders, each asked of the host once, so that a scenario names one person each."""
+    return {
+        _Holder.OPENER: keep_host.opener,
+        _Holder.BYSTANDER: keep_host.bystander(),
+        _Holder.AGENT: keep_host.agent,
+    }
 
 
 class KeepScenarios(Scenarios):
@@ -44,14 +46,15 @@ class KeepScenarios(Scenarios):
         ``listeners``, is refused ``people_missing`` before the app's handler runs, and the dry runs
         of the opener, the bystander and the agent read what they read before."""
         place = keep_host.seated_place()
-        people = [holder.of(keep_host) for holder in _Holder]
+        holders = _holders(keep_host)
+        people = list(holders.values())
         with self._session(keep_host) as member:
             before = [keep_host.erase(person, dry_run=True) for person in people]
             call = keep_host.keep_call(place)
             told = told_by(
                 member.window(place),
-                listeners=(keep_host.opener,),
-                concerned=(keep_host.bystander(),),
+                listeners=(holders[_Holder.OPENER],),
+                concerned=(holders[_Holder.BYSTANDER],),
             )
             lacking = {
                 "concerned": CallMeta(told_present=told.told_present, listeners=told.listeners),
@@ -94,34 +97,35 @@ class KeepScenarios(Scenarios):
         rise, the real erase of ``erased`` leaves the others' dry runs at their values before the
         keep, and a second erase of ``erased`` reads zero in both lists."""
         place = keep_host.seated_place()
+        holders = _holders(keep_host)
         with self._session(keep_host) as member:
             before = {
-                holder: keep_host.erase(holder.of(keep_host), dry_run=True) for holder in _Holder
+                holder: keep_host.erase(person, dry_run=True) for holder, person in holders.items()
             }
             call = keep_host.keep_call(place)
             meta = told_by(
                 member.window(place),
-                listeners=(keep_host.opener,),
-                concerned=(keep_host.bystander(),),
+                listeners=(holders[_Holder.OPENER],),
+                concerned=(holders[_Holder.BYSTANDER],),
             )
             kept = passed(member.relay(call.name, call.arguments, meta))
             expect(not kept.answer.is_error, f"the keeping call succeeds: {kept.answer.content}")
-        for holder in _Holder:
-            now = keep_host.erase(holder.of(keep_host), dry_run=True)
+        for holder, person in holders.items():
+            now = keep_host.erase(person, dry_run=True)
             expect(
                 now.kinds > before[holder].kinds
                 or now.affects_others > before[holder].affects_others,
                 f"the dry run of {holder} rises after the keep",
             )
-        keep_host.erase(erased.of(keep_host), dry_run=False)
-        for holder in _Holder:
+        keep_host.erase(holders[erased], dry_run=False)
+        for holder, person in holders.items():
             if holder is not erased:
                 expect(
-                    keep_host.erase(holder.of(keep_host), dry_run=True) == before[holder],
+                    keep_host.erase(person, dry_run=True) == before[holder],
                     f"the dry run of {holder} reads what it read before the keep after the erase "
                     f"of {erased}",
                 )
-        again = keep_host.erase(erased.of(keep_host), dry_run=False)
+        again = keep_host.erase(holders[erased], dry_run=False)
         expect(
             again.kinds == 0 and again.affects_others == 0,
             f"a second erase of {erased} reads zero in both lists: {again}",
