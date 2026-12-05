@@ -6,6 +6,7 @@ import base64
 import hashlib
 import hmac
 import re
+from collections import Counter
 from collections.abc import Callable
 from datetime import timedelta
 from itertools import product
@@ -488,18 +489,21 @@ def test_a_refusal_that_is_no_offer_lists_no_row_calling_1_to_4_16(
         InviteRefusal.NO_FREE_SEAT,
     ],
 )
-def test_a_refusal_of_the_owner_or_the_seat_lists_no_row_until_an_outcome_is_told_calling_2_3(
+def test_a_refusal_of_the_owner_or_the_seat_lists_no_row_while_nothing_is_told_calling_2_4(
     refusal: InviteRefusal,
 ) -> None:
     assert control_row(offer_with(refusal), None) is None
 
 
-@pytest.mark.parametrize("answer", [*OfferState, *InviteRefusal])
-@pytest.mark.parametrize("told", [None, ControlOutcome.NO_ANSWER], ids=["nothing told", "told"])
-def test_every_offer_answer_maps_to_a_row_or_none_calling_24(
-    answer: OfferState | InviteRefusal, told: ControlOutcome | None
-) -> None:
-    assert control_row(offer_with(answer), told) in {*ControlRowState, None}
+def test_every_offer_answer_is_classified_by_the_row_tests_exactly_once_calling_24() -> None:
+    classified = [
+        *TOLD_AGAIN_ANSWERS,
+        *NOT_OFFERED_REFUSALS,
+        OfferState.INVITING,
+        OfferState.HERE,
+    ]
+
+    assert Counter(classified) == Counter([*OfferState, *InviteRefusal])
 
 
 def test_the_controls_row_states_have_the_names_of_the_kit_calling_24() -> None:

@@ -28,7 +28,7 @@ Ruled by the operator.
   rule.
   Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5`,
   `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6` and
-  `test_a_refusal_of_the_owner_or_the_seat_lists_no_row_until_an_outcome_is_told_calling_2_3`.
+  `test_a_refusal_of_the_owner_or_the_seat_lists_no_row_while_nothing_is_told_calling_2_4`.
 
 - CALLING-3: (L+A) A person is offered an agent only if they are present at the place and a member of
   the realm group `/agent-adders`. The list rests on the view's membership (CALLING-17); the call
@@ -40,7 +40,7 @@ Ruled by the operator.
   place that has no room for it.
   Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
   `test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14` and
-  `test_a_refusal_of_the_owner_or_the_seat_lists_no_row_until_an_outcome_is_told_calling_2_3`.
+  `test_a_refusal_of_the_owner_or_the_seat_lists_no_row_while_nothing_is_told_calling_2_4`.
 
 - CALLING-5: (L) While an invitation is open, only its inviter sees the agent, as inviting.
   Proved by `test_the_same_inviters_open_invitation_is_returned_unchanged_calling_5`,
