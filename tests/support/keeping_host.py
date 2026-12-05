@@ -77,38 +77,40 @@ class KeepingHost:
         self._variants = frozenset(variants)
         self._resources = MemberApp()
         self._gate = ScriptedGate(self._resources, tools=[self._tool()])
-        self._app = served_app(self._gate.front, self._gate)
-        self._bearer = a_bearer_let_in(self._gate, agent_account=True)
+        self._served = served_app(self._gate.front, self._gate)
+        self._url = HOST_MCP_URL
         self._portal: BlockingPortal | None = None
         self._items: list[_Item] = []
         self._deleted: dict[Principal, int] = {}
         self._place = PlaceRef(kind=KIND, id="place-1")
+        self._agent = a_member(SUBJECT)
 
     @contextmanager
     def serving(self) -> Iterator[KeepingHost]:
-        with serving(self._app) as portal:
+        with serving(self._served) as portal:
             self._portal = portal
             yield self
 
     @property
     def app(self) -> AsgiApp:
-        return self._app
+        return self._served
 
     @property
     def portal(self) -> BlockingPortal:
-        assert self._portal is not None, "the host is serving"
+        if self._portal is None:
+            raise RuntimeError("the host is not serving")
         return self._portal
 
     @property
     def url(self) -> str:
-        return HOST_MCP_URL
+        return self._url
 
     @property
     def agent(self) -> Principal:
-        return a_member(SUBJECT)
+        return self._agent
 
     def agent_bearer(self) -> SecretStr:
-        return self._bearer
+        return a_bearer_let_in(self._gate, agent_account=True)
 
     @property
     def opener(self) -> Principal:
@@ -141,7 +143,10 @@ class KeepingHost:
 
     def _delete(self, person: Principal) -> None:
         held = [item for item in self._items if person in item.holders]
-        if person == self.agent and KeepVariant.ERASE_OF_THE_AGENT_SPARES_THE_ITEMS in self._variants:
+        if (
+            person == self.agent
+            and KeepVariant.ERASE_OF_THE_AGENT_SPARES_THE_ITEMS in self._variants
+        ):
             return
         if person != self.agent and KeepVariant.ERASE_REDACTS_THE_PERSON in self._variants:
             self._items = [item.without(person) for item in self._items]
