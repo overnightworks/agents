@@ -200,7 +200,7 @@ def test_an_invitation_that_is_no_longer_open_counts_as_none_calling_8(
         pytest.param(entry(epoch=4, ended_call=ended_call()), 4, id="a kept ended call"),
     ],
 )
-def test_a_new_invitation_lasts_invitation_seconds_and_replaces_the_ended_call_calling_6_14(
+def test_a_new_invitation_lasts_invitation_seconds_and_keeps_the_epoch_calling_6(
     book: BookEntry | None, epoch: int
 ) -> None:
     expires_at = now() + timedelta(seconds=INVITATION_SECONDS)
@@ -333,7 +333,7 @@ def test_a_stale_accept_changes_nothing_calling_7(
         ),
     ],
 )
-def test_a_refused_accept_ends_the_call_and_the_entry_keeps_it_calling_7(
+def test_a_refused_accept_ends_the_call_with_its_outcome_calling_7(
     facts: AcceptFacts, refusal: AcceptInvitationRefusal, outcome: CallOutcome
 ) -> None:
     book = entry(epoch=3, invitation=open_invitation())
@@ -402,7 +402,7 @@ def test_a_stale_decline_is_refused_calling_30(
     assert check_decline(book, arguments, now=now()) == DeclineInvitationRefusal.STALE_INVITATION
 
 
-def test_a_decline_ends_the_call_busy_and_the_entry_keeps_it_calling_30_31() -> None:
+def test_a_decline_ends_the_call_busy_and_keeps_the_epoch_calling_30_31() -> None:
     book = entry(epoch=3, invitation=open_invitation())
 
     result = check_decline(book, decline(), now=now())
@@ -496,7 +496,7 @@ def test_an_absent_sender_may_not_send_away_whatever_their_titles_calling_9(
         (None, 1),
     ],
 )
-def test_a_send_away_raises_the_epoch_and_drops_the_invitation_and_the_ended_call_calling_10(
+def test_a_send_away_raises_the_epoch_and_drops_the_invitation_calling_10(
     book: BookEntry | None, epoch: int
 ) -> None:
     assert after_send_away(book) == BookEntry(epoch=epoch)
