@@ -50,6 +50,7 @@ from tests.support.calling_facts import (
     call_facts,
     call_with_failing,
     decline,
+    ended_call,
     entry,
     now,
     open_invitation,
@@ -190,7 +191,14 @@ def test_an_invitation_that_is_no_longer_open_counts_as_none_calling_8(
     assert result.invitation.id == "i-new"
 
 
-@pytest.mark.parametrize(("book", "epoch"), [(None, 0), (entry(epoch=4), 4)])
+@pytest.mark.parametrize(
+    ("book", "epoch"),
+    [
+        pytest.param(None, 0, id="no row"),
+        pytest.param(entry(epoch=4), 4, id="no ended call"),
+        pytest.param(entry(epoch=4, ended_call=ended_call()), 4, id="a kept ended call"),
+    ],
+)
 def test_a_new_invitation_lasts_invitation_seconds_and_keeps_the_epoch_calling_6(
     book: BookEntry | None, epoch: int
 ) -> None:
@@ -331,9 +339,12 @@ def test_a_refused_accept_ends_the_call_with_its_outcome_calling_7(
 
     result = check_accept(book, acceptance(), facts, now=now())
 
+    kept = ended_call(outcome=outcome)
     assert result == AcceptRefused(
         refusal=refusal,
-        ended=Ended(entry=entry(epoch=3), inviter="person-1", outcome=outcome, at=now()),
+        ended=Ended(
+            entry=entry(epoch=3, ended_call=kept), inviter="person-1", outcome=outcome, at=now()
+        ),
     )
 
 
@@ -396,7 +407,10 @@ def test_a_decline_ends_the_call_busy_and_keeps_the_epoch_calling_30_31() -> Non
     result = check_decline(book, decline(), now=now())
 
     assert result == Ended(
-        entry=entry(epoch=3), inviter="person-1", outcome=CallOutcome.BUSY, at=now()
+        entry=entry(epoch=3, ended_call=ended_call(outcome=CallOutcome.BUSY)),
+        inviter="person-1",
+        outcome=CallOutcome.BUSY,
+        at=now(),
     )
 
 
@@ -408,7 +422,7 @@ def test_an_invitation_that_is_no_longer_open_ends_with_no_answer_at_its_expiry_
     book = entry(epoch=3, invitation=lapsed)
 
     assert expired(book, now=now()) == Ended(
-        entry=entry(epoch=3),
+        entry=entry(epoch=3, ended_call=ended_call(at=lapsed.expires_at)),
         inviter="person-1",
         outcome=CallOutcome.NO_ANSWER,
         at=lapsed.expires_at,
@@ -416,7 +430,9 @@ def test_an_invitation_that_is_no_longer_open_ends_with_no_answer_at_its_expiry_
 
 
 @pytest.mark.parametrize(
-    "book", [None, entry(), entry(invitation=open_invitation())], ids=["no row", "none", "open"]
+    "book",
+    [None, entry(), entry(invitation=open_invitation()), entry(ended_call=ended_call())],
+    ids=["no row", "none", "open", "already ended"],
 )
 def test_an_open_invitation_or_none_does_not_expire_calling_8(book: BookEntry | None) -> None:
     assert expired(book, now=now()) is None
@@ -426,7 +442,10 @@ def test_an_open_invitation_ends_with_owner_away_when_its_owner_leaves_calling_6
     book = entry(epoch=3, invitation=open_invitation())
 
     assert owner_left(book, now=now()) == Ended(
-        entry=entry(epoch=3), inviter="person-1", outcome=CallOutcome.OWNER_AWAY, at=now()
+        entry=entry(epoch=3, ended_call=ended_call(outcome=CallOutcome.OWNER_AWAY)),
+        inviter="person-1",
+        outcome=CallOutcome.OWNER_AWAY,
+        at=now(),
     )
 
 
@@ -471,6 +490,7 @@ def test_an_absent_sender_may_not_send_away_whatever_their_titles_calling_9(
     ("book", "epoch"),
     [
         (entry(epoch=2, invitation=open_invitation()), 3),
+        (entry(epoch=2, ended_call=ended_call()), 3),
         (entry(epoch=0), 1),
         (None, 1),
     ],
@@ -478,7 +498,7 @@ def test_an_absent_sender_may_not_send_away_whatever_their_titles_calling_9(
 def test_a_send_away_raises_the_epoch_and_drops_the_invitation_calling_10(
     book: BookEntry | None, epoch: int
 ) -> None:
-    assert after_send_away(book) == BookEntry(epoch=epoch, invitation=None)
+    assert after_send_away(book) == BookEntry(epoch=epoch)
 
 
 @pytest.mark.parametrize("held", [StandingState.ACTIVE, StandingState.PAUSED])
@@ -524,7 +544,23 @@ def test_a_standing_carries_serves_view_and_parent_calling_27(
     assert (result.serves_view, result.parent) == (True, parent)
 
 
-def test_a_book_entry_with_an_open_invitation_round_trips_through_json() -> None:
-    book = entry(epoch=2, invitation=open_invitation())
-
+@pytest.mark.parametrize(
+    "book",
+    [
+        pytest.param(entry(epoch=2, invitation=open_invitation()), id="an open invitation"),
+        pytest.param(
+            entry(epoch=2, ended_call=ended_call(outcome=CallOutcome.BUSY)), id="an ended call"
+        ),
+    ],
+)
+def test_a_book_entry_round_trips_through_json_calling_14(book: BookEntry) -> None:
     assert BookEntry.model_validate_json(book.model_dump_json()) == book
+
+
+def test_a_book_entry_stored_without_an_ended_call_reads_none_calling_14() -> None:
+    assert BookEntry.model_validate({"epoch": 2}).ended_call is None
+
+
+def test_a_book_entry_with_an_invitation_and_an_ended_call_is_refused_calling_14() -> None:
+    with pytest.raises(ValueError, match="ended call"):
+        BookEntry(epoch=2, invitation=open_invitation(), ended_call=ended_call())

@@ -52,8 +52,10 @@ __all__ = [
     "CallOutcome",
     "ControlOutcome",
     "ControlRefusal",
+    "ControlRowState",
     "ControlView",
     "Ended",
+    "EndedCall",
     "InviteRefusal",
     "Invited",
     "Offer",
@@ -66,14 +68,17 @@ __all__ = [
     "check_decline",
     "control_outcome",
     "control_refusal",
+    "control_row",
     "control_view",
     "expired",
+    "forget_told",
     "invite",
     "offer",
     "owner_left",
     "row_key",
     "send_away_allowed",
     "standing",
+    "told_outcome",
 ]
 
 
@@ -89,12 +94,39 @@ class OpenInvitation(StrictModel):
     inviter: NonEmptyUnicodeText
 
 
+class CallOutcome(StrEnum):
+    """How a call ended without a seat."""
+
+    NO_ANSWER = "no_answer"
+    BUSY = "busy"
+    OWNER_AWAY = "owner_away"
+    NOT_EVERYONE_AGREED = "not_everyone_agreed"
+
+
+class EndedCall(StrictModel):
+    """A call that ended without a seat, as the entry keeps it: ``inviter`` is the one told
+    ``outcome``, ``at`` is when the call ended."""
+
+    inviter: NonEmptyUnicodeText
+    outcome: CallOutcome
+    at: AwareDatetime
+
+
 class BookEntry(StrictModel):
     """One agent's row at one place, which the app keys and stores. ``epoch`` is the place's
-    removal epoch for that agent; a missing row counts as epoch 0."""
+    removal epoch for that agent; a missing row counts as epoch 0. ``ended_call`` is the call that
+    last ended without a seat, kept until the app forgets it (``forget_told``) or a new call
+    replaces it; an entry holds an invitation or an ended call, never both."""
 
     epoch: int = Field(ge=0)
     invitation: OpenInvitation | None = None
+    ended_call: EndedCall | None = None
+
+    @model_validator(mode="after")
+    def _hold_an_invitation_or_an_ended_call(self) -> BookEntry:
+        if self.invitation is not None and self.ended_call is not None:
+            raise ValueError("an entry holds an invitation or an ended call, never both")
+        return self
 
 
 class OwnerAt(StrEnum):
@@ -156,15 +188,6 @@ class InviteRefusal(StrEnum):
     NO_FREE_SEAT = "no_free_seat"
 
 
-class CallOutcome(StrEnum):
-    """How a call ended without a seat."""
-
-    NO_ANSWER = "no_answer"
-    BUSY = "busy"
-    OWNER_AWAY = "owner_away"
-    NOT_EVERYONE_AGREED = "not_everyone_agreed"
-
-
 class Invited(StrictModel):
     """A call that stands: ``entry`` is the row to store next."""
 
@@ -179,8 +202,8 @@ class Accepted(StrictModel):
 
 
 class Ended(StrictModel):
-    """A call ended without a seat: ``entry`` is the row to store next, with its epoch and no
-    invitation, and ``inviter`` is the one told ``outcome`` at ``at``."""
+    """A call ended without a seat: ``entry`` is the row to store next, with its epoch, no
+    invitation and the call as its ``ended_call`` (equal to ``inviter``, ``outcome`` and ``at``)."""
 
     entry: BookEntry
     inviter: NonEmptyUnicodeText
@@ -257,6 +280,16 @@ class ControlOutcome(StrEnum):
     NOT_EVERYONE_AGREED = "not-everyone-agreed"
 
 
+class ControlRowState(StrEnum):
+    """The states the shared control draws an agent's row in (CALLING-14): ``ENDED`` shows the
+    outcome of the person's last call."""
+
+    AVAILABLE = "available"
+    INVITING = "inviting"
+    HERE = "here"
+    ENDED = "ended"
+
+
 _OWNER_REFUSALS: Final = {
     OwnerAt.ABSENT: InviteRefusal.OWNER_ABSENT,
     OwnerAt.AWAY: InviteRefusal.OWNER_AWAY,
@@ -314,6 +347,26 @@ _CONTROL_OUTCOMES: Final = {
     CallOutcome.OWNER_AWAY: ControlOutcome.OWNER_ABSENT,
     CallOutcome.NOT_EVERYONE_AGREED: ControlOutcome.NOT_EVERYONE_AGREED,
 }
+
+_OFFER_ROWS: Final[dict[OfferState | InviteRefusal, ControlRowState]] = {
+    OfferState.AVAILABLE: ControlRowState.AVAILABLE,
+    OfferState.INVITING: ControlRowState.INVITING,
+    OfferState.HERE: ControlRowState.HERE,
+    InviteRefusal.NOT_EVERYONE_AGREED: ControlRowState.AVAILABLE,
+    InviteRefusal.NO_SHARING_LIST: ControlRowState.AVAILABLE,
+}
+
+_ANSWERS_THAT_SHOW_AN_ENDED_CALL: Final = frozenset(
+    {
+        OfferState.AVAILABLE,
+        InviteRefusal.OWNER_ABSENT,
+        InviteRefusal.OWNER_AWAY,
+        InviteRefusal.OWNER_ELSEWHERE,
+        InviteRefusal.NO_FREE_SEAT,
+        InviteRefusal.NOT_EVERYONE_AGREED,
+        InviteRefusal.NO_SHARING_LIST,
+    }
+)
 
 _ROW_KEY_LABEL: Final = b"agents-agent-row-key\x00"
 _ROW_KEY_BYTES: Final = 16
@@ -435,11 +488,23 @@ def control_view(
     seat_free: bool,
 ) -> ControlView:
     """What the control shows a person (CALLING-17): ``shown`` when any offer lists an agent
-    (answers a state, not a refusal), or the person is present and a member or holds the place's
+    (``control_row`` gives it a row), or the person is present and a member or holds the place's
     right; ``full`` when the place has no free seat, whether or not an agent is offered."""
-    lists_an_agent = any(isinstance(each.answer, OfferState) for each in offers)
+    lists_an_agent = any(control_row(each, None) is not None for each in offers)
     may_call = viewer_present and (viewer_is_member or place_right)
     return ControlView(shown=lists_an_agent or may_call, full=not seat_free)
+
+
+def control_row(offer: Offer, told: ControlOutcome | None) -> ControlRowState | None:
+    """The state an agent's row is drawn in for a person, or ``None`` when the agent is not listed
+    (CALLING-1 to 4, 14, 16, 55). ``told`` is what ``told_outcome`` tells the person. A told outcome
+    shows the row ``ENDED`` where the agent would be called again, or is refused for the owner, the
+    seat or the admission, and yields to ``INVITING`` and ``HERE``. An agent refused for the
+    admission stays listed ``AVAILABLE``, and a press shows the refusal's token; every other refusal
+    lists no row."""
+    if told is not None and offer.answer in _ANSWERS_THAT_SHOW_AN_ENDED_CALL:
+        return ControlRowState.ENDED
+    return _OFFER_ROWS.get(offer.answer)
 
 
 def control_refusal(refusal: InviteRefusal | AcceptInvitationRefusal) -> ControlRefusal:
@@ -464,11 +529,12 @@ def row_key(secret: bytes, principal: str) -> str:
 
 
 def _ended(epoch: int, invitation: OpenInvitation, outcome: CallOutcome, at: datetime) -> Ended:
+    ended_call = EndedCall(inviter=invitation.inviter, outcome=outcome, at=at)
     return Ended(
-        entry=BookEntry(epoch=epoch),
-        inviter=invitation.inviter,
-        outcome=outcome,
-        at=at,
+        entry=BookEntry(epoch=epoch, ended_call=ended_call),
+        inviter=ended_call.inviter,
+        outcome=ended_call.outcome,
+        at=ended_call.at,
     )
 
 
@@ -545,6 +611,53 @@ def owner_left(entry: BookEntry | None, *, now: datetime) -> Ended | None:
     return _ended(_epoch(entry), invitation, CallOutcome.OWNER_AWAY, now)
 
 
+def _lapsed_or_ended(entry: BookEntry | None, now: datetime) -> EndedCall | None:
+    if entry is not None and entry.ended_call is not None:
+        return entry.ended_call
+    lapsed = expired(entry, now=now)
+    return None if lapsed is None else lapsed.entry.ended_call
+
+
+def _require_positive(told_for: timedelta) -> None:
+    if told_for <= timedelta(0):
+        raise ValueError("told_for must be positive")
+
+
+def _told_window_is_over(ended_call: EndedCall, now: datetime, told_for: timedelta) -> bool:
+    return now >= ended_call.at + told_for
+
+
+def told_outcome(
+    entry: BookEntry | None, viewer: str, *, now: datetime, told_for: timedelta
+) -> ControlOutcome | None:
+    """The control's outcome of the entry's ended call (CALLING-14), or of an invitation that
+    lapsed and was not yet written as ended (CALLING-8): exactly when ``viewer`` is its inviter and
+    ``now`` is before ``told_for`` after its end; a clock behind the end tells it too. ``told_for``
+    is how long the app keeps the call, and so the inviter's id, for its page; how long the row
+    shows the outcome is the kit's. It takes no offer: ``control_row`` decides where the outcome
+    shows. A ``told_for`` that is not positive raises ``ValueError``."""
+    _require_positive(told_for)
+    ended_call = _lapsed_or_ended(entry, now)
+    if (
+        ended_call is None
+        or ended_call.inviter != viewer
+        or _told_window_is_over(ended_call, now, told_for)
+    ):
+        return None
+    return control_outcome(ended_call.outcome)
+
+
+def forget_told(entry: BookEntry, *, now: datetime, told_for: timedelta) -> BookEntry:
+    """The entry once its ended call, or its lapsed invitation, was kept ``told_for`` (CALLING-14):
+    the epoch alone, so the inviter's id goes; otherwise the entry itself, so the app writes only
+    what differs. A ``told_for`` that is not positive raises ``ValueError``."""
+    _require_positive(told_for)
+    ended_call = _lapsed_or_ended(entry, now)
+    if ended_call is None or not _told_window_is_over(ended_call, now, told_for):
+        return entry
+    return BookEntry(epoch=entry.epoch)
+
+
 def send_away_allowed(
     *,
     sender_present: bool,
@@ -559,7 +672,8 @@ def send_away_allowed(
 
 
 def after_send_away(entry: BookEntry | None) -> BookEntry:
-    """The row after a send-away (CALLING-10, 12): the epoch raised by one and no invitation."""
+    """The row after a send-away (CALLING-10, 12): the epoch raised by one, no invitation and no
+    ended call."""
     return BookEntry(epoch=_epoch(entry) + 1)
 
 
