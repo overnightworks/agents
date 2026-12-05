@@ -22,25 +22,29 @@ Ruled by the operator.
   of a change from the `listening_changed` and `listening_resynced` callables it passes to
   `ResourceChanges` ([connector.md](connector.md#the-standard-path)).
   Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
-  `test_a_call_is_refused_for_the_one_fact_that_fails_calling_1_to_6`.
+  `test_a_call_is_refused_for_the_one_fact_that_fails_calling_1_to_6` and
+  `test_a_refusal_that_is_no_offer_lists_no_row_calling_1_to_4_16`.
 
 - CALLING-2: (L+A) An agent is offered at a place only while its owner is present there by the app's
   rule.
   Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5`,
   `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6` and
-  `test_a_refusal_of_the_owner_or_the_seat_lists_no_row_while_nothing_is_told_calling_2_4`.
+  `test_a_refusal_of_the_owner_or_the_seat_lists_no_row_while_nothing_is_told_calling_2_4` and
+  `test_a_refusal_that_is_no_offer_lists_no_row_calling_1_to_4_16`.
 
 - CALLING-3: (L+A) A person is offered an agent only if they are present at the place and a member of
   the realm group `/agent-adders`. The list rests on the view's membership (CALLING-17); the call
   reads it fresh (CALLING-21).
   Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
-  `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6`.
+  `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6` and
+  `test_a_refusal_that_is_no_offer_lists_no_row_calling_1_to_4_16`.
 
 - CALLING-4: (L) An agent is not offered at a place where it is invited or already joined, nor at a
   place that has no room for it.
   Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
   `test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14` and
-  `test_a_refusal_of_the_owner_or_the_seat_lists_no_row_while_nothing_is_told_calling_2_4`.
+  `test_a_refusal_of_the_owner_or_the_seat_lists_no_row_while_nothing_is_told_calling_2_4` and
+  `test_a_refusal_that_is_no_offer_lists_no_row_calling_1_to_4_16`.
 
 - CALLING-5: (L) While an invitation is open, only its inviter sees the agent, as inviting.
   Proved by `test_the_same_inviters_open_invitation_is_returned_unchanged_calling_5`,
@@ -83,7 +87,8 @@ Ruled by the operator.
   `test_an_invitation_that_is_no_longer_open_ends_with_no_answer_at_its_expiry_calling_8`,
   `test_an_open_invitation_or_none_does_not_expire_calling_8`,
   `test_an_invitation_that_is_no_longer_open_counts_as_none_calling_8` and
-  `test_an_invitation_that_is_no_longer_open_leaves_the_agent_available_calling_8`.
+  `test_an_invitation_that_is_no_longer_open_leaves_the_agent_available_calling_8` and
+  `test_a_lapsed_invitation_not_yet_written_is_told_as_no_answer_calling_8_14`.
 
 - CALLING-53: (A) The app shows an accept's keep period, with the AI mark, at the place while the
   agent is there, so people know it before they speak. An accept without one says the runner names
@@ -259,7 +264,22 @@ Ruled by the operator.
   answers only a refused press.
   Proved by `test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14`,
   `test_an_offer_is_inviting_with_the_end_of_the_viewers_own_invitation_calling_5_14` and
-  `test_an_outcome_maps_onto_the_controls_outcome_calling_14_24`.
+  `test_an_outcome_maps_onto_the_controls_outcome_calling_14_24`,
+  `test_a_book_entry_round_trips_through_json_calling_14`,
+  `test_a_book_entry_stored_without_an_ended_call_reads_none_calling_14`,
+  `test_a_book_entry_with_an_invitation_and_an_ended_call_is_refused_calling_14`,
+  `test_the_ended_call_is_told_to_its_inviter_as_the_controls_outcome_calling_14`,
+  `test_an_ended_call_is_told_to_nobody_but_its_inviter_calling_14`,
+  `test_an_ended_call_is_told_until_told_for_after_its_end_calling_14`,
+  `test_an_ended_call_is_told_to_a_read_whose_clock_is_behind_its_end_calling_14`,
+  `test_no_ended_call_is_told_calling_14`,
+  `test_a_told_for_that_is_not_positive_is_refused_calling_14`,
+  `test_an_ended_call_kept_long_enough_is_forgotten_and_the_epoch_stays_calling_14`,
+  `test_an_entry_still_told_or_with_no_ended_call_is_forgotten_by_nothing_calling_14`,
+  `test_a_row_takes_the_state_of_an_offer_that_lists_the_agent_calling_14`,
+  `test_a_told_outcome_shows_the_row_ended_calling_14`,
+  `test_a_lapsed_invitation_not_yet_written_is_told_as_no_answer_calling_8_14`,
+  `test_a_told_outcome_yields_to_an_inviting_or_here_row_calling_14_16`.
 
 - CALLING-15: (A) Neither calling nor sending away asks for confirmation or counts down: the tap is
   the act.
@@ -268,7 +288,9 @@ Ruled by the operator.
   To everyone else it shows only at its seat in the place, with the AI mark.
   Proved by `test_a_seated_agent_is_here_for_a_present_viewer_who_may_send_it_away_calling_16`,
   `test_a_seated_agent_is_not_offered_to_a_present_viewer_without_the_title_calling_16` and
-  `test_a_seated_agent_is_not_offered_to_an_absent_viewer_whatever_their_titles_calling_16`.
+  `test_a_seated_agent_is_not_offered_to_an_absent_viewer_whatever_their_titles_calling_16`,
+  `test_a_told_outcome_yields_to_an_inviting_or_here_row_calling_14_16`,
+  `test_a_refusal_that_is_no_offer_lists_no_row_calling_1_to_4_16`.
 
 - CALLING-17: (L+A) The control is shown to a person present at the place who is a member of the group
   (CALLING-19) or holds a send-away right the place's own rules give (CALLING-9), and to any person
@@ -549,4 +571,6 @@ Ruled by the operator.
   landing of its first such place.
   Proved by `test_every_refusal_has_a_control_token_calling_24`,
   `test_every_outcome_has_a_control_token_calling_24` and
-  `test_a_refusal_maps_onto_the_controls_reason_many_to_one_calling_24`.
+  `test_a_refusal_maps_onto_the_controls_reason_many_to_one_calling_24`,
+  `test_every_offer_answer_is_classified_by_the_row_tests_exactly_once_calling_24`,
+  `test_the_controls_row_states_have_the_names_of_the_kit_calling_24`.
