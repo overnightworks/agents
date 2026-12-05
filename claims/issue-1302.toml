@@ -3,6 +3,6 @@ agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
 role = "builder"
 base = "ced7b0799a8be93cd16ecc10529383c94d380477"
 branch = "claude/issue-1302-agents-s-tests-wait-on-a-condition-or-an"
-scope = ["src/agents/mcp_server/redis_place_store.py", "tests/e2e/test_member_leases.py", "tests/support/real_redis_pod.py", "tests/support/real_redis_pods.py"]
+scope = ["src/agents/mcp_server/redis_place_store.py", "tests/e2e/conftest.py", "tests/e2e/test_member_leases.py", "tests/support/real_redis_pod.py", "tests/support/real_redis_pods.py"]
 opened_commit = "941bafbb23dcae73dcb65b839a987d854eb4a93c"
 whole_reason = "The two spans pass from the e2e harness through the pods into the store, and the test that waits on them changes with them."
