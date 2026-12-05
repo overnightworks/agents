@@ -38,6 +38,7 @@ from tests.support.calling_facts import (
     ended_call,
     entry,
     failing_call,
+    failing_fact,
     now,
     open_invitation,
     seated_facts,
@@ -55,13 +56,51 @@ def test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14() -> Non
     assert offer(None, call_facts(), now=now()) == Offer(answer=OfferState.AVAILABLE)
 
 
-def test_an_offer_is_inviting_with_the_end_of_the_viewers_own_invitation_calling_5_14() -> None:
+@pytest.mark.parametrize(
+    "facts",
+    [
+        {},
+        failing_fact(InviteRefusal.NOT_EVERYONE_AGREED),
+        failing_fact(InviteRefusal.NO_SHARING_LIST),
+    ],
+    ids=["no admission refusal", "not everyone agreed", "no sharing list"],
+)
+def test_an_offer_is_inviting_with_the_end_of_the_viewers_own_invitation_calling_5_14(
+    facts: dict[str, object],
+) -> None:
     expires_at = now() + timedelta(seconds=45)
     book = entry(invitation=open_invitation(expires_at=expires_at))
 
-    assert offer(book, call_facts(), now=now()) == Offer(
+    assert offer(book, call_facts(**facts), now=now()) == Offer(
         answer=OfferState.INVITING, ends_at=expires_at
     )
+
+
+ADMISSION_REFUSALS = (InviteRefusal.NOT_EVERYONE_AGREED, InviteRefusal.NO_SHARING_LIST)
+
+
+@pytest.mark.parametrize("admission", ADMISSION_REFUSALS)
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        InviteRefusal.INVITED_BY_ANOTHER,
+        InviteRefusal.ALREADY_THERE,
+        InviteRefusal.NOT_LISTENING,
+        InviteRefusal.OWNER_ABSENT,
+        InviteRefusal.OWNER_AWAY,
+        InviteRefusal.OWNER_ELSEWHERE,
+        InviteRefusal.NO_FREE_SEAT,
+    ],
+)
+def test_an_agent_refused_for_the_admission_is_no_row_where_calling_1_to_5_offer_none_calling_55(
+    admission: InviteRefusal, refusal: InviteRefusal
+) -> None:
+    book, facts = failing_call(admission, refusal)
+
+    result = offer(book, facts, now=now())
+
+    assert result == Offer(answer=refusal)
+    assert control_row(result, None) is None
 
 
 @pytest.mark.parametrize(
@@ -463,9 +502,7 @@ def test_a_told_outcome_yields_to_an_inviting_or_here_row_calling_14_16(
     assert control_row(offer_with(answer), ControlOutcome.BUSY) is ControlRowState(answer.value)
 
 
-@pytest.mark.parametrize(
-    "refusal", [InviteRefusal.NOT_EVERYONE_AGREED, InviteRefusal.NO_SHARING_LIST]
-)
+@pytest.mark.parametrize("refusal", ADMISSION_REFUSALS)
 def test_an_agent_refused_for_the_admission_stays_listed_available_calling_55(
     refusal: InviteRefusal,
 ) -> None:
