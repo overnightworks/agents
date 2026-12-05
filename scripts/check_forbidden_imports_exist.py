@@ -26,6 +26,7 @@ OWN_PACKAGE: Final = "agents"
 # so every contract is held to these spellings.
 UNINSTALLED_PACKAGES: Final = frozenset(
     {
+        "board",
         "gitmirror",
         "hal",
         "hopin",
