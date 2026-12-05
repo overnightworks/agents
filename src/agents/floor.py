@@ -254,7 +254,6 @@ class Floor[Said]:
         self._hold: _Hold | None = None
         self._choice: _WaitingChoice | None = None
         self._wordless = False
-        self._went_on: str | None = None
         self._place = _NOTHING_PLAYS
         self._waiting: list[Said] = []
         self._reply: list[Said] = []
@@ -537,10 +536,7 @@ class Floor[Said]:
         return self._ending(self._choice.choice)
 
     def go_on(self) -> tuple[HoldStep[Said], ...]:
-        """A wordless hold goes on by itself, as ``CONTINUED`` would: the steps of ``WENT_ON``,
-        named by ``went_on`` when the hold has an id."""
-        if self._hold is not None and self._hold.id is not None:
-            self._went_on = self._hold.id
+        """A wordless hold goes on by itself, as ``CONTINUED`` would: the steps of ``WENT_ON``."""
         return self._ending(HoldEnding.WENT_ON)
 
     def reply_ended(self) -> None:
@@ -677,8 +673,3 @@ class Floor[Said]:
     def may_go_on(self) -> bool:
         """The hold is wordless and nobody speaks: it may go on by itself."""
         return self.wordless and self.nobody_speaks
-
-    @property
-    def went_on(self) -> str | None:
-        """The id of the latest hold that went on by itself."""
-        return self._went_on

@@ -583,27 +583,13 @@ def test_a_word_heard_while_stopping_means_the_hold_is_never_wordless() -> None:
     assert member.wordless is False
 
 
-def test_a_wordless_hold_may_go_on_once_nobody_speaks_and_went_on_names_it() -> None:
+def test_a_wordless_hold_may_go_on_once_nobody_speaks() -> None:
     member = _wordless()
     assert member.may_go_on is False
     member.utterance_ended("ann")
     assert member.may_go_on is True
     assert member.go_on() == (PlayOn(FIRST),)
     assert member.answer_goes_on() is False
-    assert member.went_on == HOLD
-
-
-def test_went_on_stays_until_a_later_hold_goes_on() -> None:
-    member = _wordless()
-    member.utterance_ended("ann")
-    member.go_on()
-    member.answer_goes_on()
-    assert lasts(member, "ben") is True
-    member.sound_stopped_at(place_in(), "hold-2")
-    assert member.went_on == HOLD
-    member.utterance_ended("ben")
-    member.go_on()
-    assert member.went_on == "hold-2"
 
 
 def test_a_line_of_the_talk_over_counts_before_the_turns_end_is_judged() -> None:
