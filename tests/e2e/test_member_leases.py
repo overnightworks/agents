@@ -30,11 +30,6 @@ _MARGIN_SECONDS = 3
 _SLACK_SECONDS = 15
 
 
-@pytest.fixture
-def pod_spans() -> Spans:
-    return _SHORT_SPANS
-
-
 def redis_seconds(admin: Redis) -> float:
     seconds, microseconds = admin.time()
     return seconds + microseconds / 1_000_000
@@ -73,6 +68,7 @@ def test_a_lease_renewed_on_a_pod_that_was_killed_still_holds_on_the_other_with_
     assert facts_kept_on(pod_b) == {WRITTEN_MEMBER.sub: WRITTEN_FACTS.model_dump()}
 
 
+@pytest.mark.parametrize("pod_spans", [_SHORT_SPANS], ids=["short_spans"])
 def test_after_its_span_the_lapse_of_a_killed_pods_lease_reaches_the_other_pod_once(
     pods: tuple[Pod, Pod], admin: Redis
 ) -> None:
