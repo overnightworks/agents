@@ -60,6 +60,12 @@ AGENT: Scenario = KeepScenarios.test_an_erase_of_the_agents_account_deletes_the_
             id=KeepVariant.ERASE_REDACTS_THE_PERSON,
         ),
         pytest.param(
+            CONCERNED,
+            KeepVariant.ERASE_REDACTS_THE_PERSON,
+            "the dry run of the opener reads what it read before the keep",
+            id="erase_redacts_the_person_in_concerned_keep_26",
+        ),
+        pytest.param(
             AGENT,
             KeepVariant.ERASE_OF_THE_AGENT_SPARES_THE_ITEMS,
             "the dry run of the opener reads what it read before the keep",
