@@ -612,22 +612,19 @@ def owner_left(entry: BookEntry | None, *, now: datetime) -> Ended | None:
 
 
 def _lapsed_or_ended(entry: BookEntry | None, now: datetime) -> EndedCall | None:
-    if entry is None:
-        return None
-    if entry.ended_call is not None:
+    if entry is not None and entry.ended_call is not None:
         return entry.ended_call
-    if entry.invitation is None or _open_invitation(entry, now) is not None:
-        return None
-    return EndedCall(
-        inviter=entry.invitation.inviter,
-        outcome=CallOutcome.NO_ANSWER,
-        at=entry.invitation.expires_at,
-    )
+    lapsed = expired(entry, now=now)
+    return None if lapsed is None else lapsed.entry.ended_call
 
 
 def _require_positive(told_for: timedelta) -> None:
     if told_for <= timedelta(0):
         raise ValueError("told_for must be positive")
+
+
+def _told_window_is_over(ended_call: EndedCall, now: datetime, told_for: timedelta) -> bool:
+    return now >= ended_call.at + told_for
 
 
 def told_outcome(
@@ -641,7 +638,11 @@ def told_outcome(
     shows. A ``told_for`` that is not positive raises ``ValueError``."""
     _require_positive(told_for)
     ended_call = _lapsed_or_ended(entry, now)
-    if ended_call is None or ended_call.inviter != viewer or now >= ended_call.at + told_for:
+    if (
+        ended_call is None
+        or ended_call.inviter != viewer
+        or _told_window_is_over(ended_call, now, told_for)
+    ):
         return None
     return control_outcome(ended_call.outcome)
 
@@ -652,7 +653,7 @@ def forget_told(entry: BookEntry, *, now: datetime, told_for: timedelta) -> Book
     what differs. A ``told_for`` that is not positive raises ``ValueError``."""
     _require_positive(told_for)
     ended_call = _lapsed_or_ended(entry, now)
-    if ended_call is None or now < ended_call.at + told_for:
+    if ended_call is None or not _told_window_is_over(ended_call, now, told_for):
         return entry
     return BookEntry(epoch=entry.epoch)
 
