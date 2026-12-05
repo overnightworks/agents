@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from redis import Redis
 
-from tests.support.real_redis_pods import POD_A_PASSWORD, POD_A_USER, Pod, as_user, started
+from tests.support.real_redis_pods import POD_A_PASSWORD, POD_A_USER, Pod, Spans, as_user, started
 
 
 @pytest.fixture(scope="session")
@@ -49,11 +49,19 @@ def pod_a_user(admin: Redis) -> Iterator[str]:
 
 
 @pytest.fixture
-def pods(tmp_path: Path, redis_url: str, pod_a_user: str) -> Iterator[tuple[Pod, Pod]]:
+def pod_spans() -> Spans:
+    """The spans the pods' stores run on; a module overrides it to run them shorter."""
+    return Spans()
+
+
+@pytest.fixture
+def pods(
+    tmp_path: Path, redis_url: str, pod_a_user: str, pod_spans: Spans
+) -> Iterator[tuple[Pod, Pod]]:
     """Pod A as its own Redis user, pod B as the default one."""
-    pod_a = started(tmp_path, as_user(redis_url, pod_a_user, POD_A_PASSWORD))
+    pod_a = started(tmp_path, as_user(redis_url, pod_a_user, POD_A_PASSWORD), pod_spans)
     try:
-        pod_b = started(tmp_path, redis_url)
+        pod_b = started(tmp_path, redis_url, pod_spans)
         try:
             yield pod_a, pod_b
         finally:
