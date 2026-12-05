@@ -547,7 +547,7 @@ Ruled by the operator.
   `test_a_hold_with_nothing_playing_is_held_at_once_and_the_report_gives_the_id`,
   `test_a_speak_naming_another_id_is_refused_in_every_state_and_changes_nothing`,
   `test_a_hold_is_wordless_from_held_until_the_first_word_and_never_again` and
-  `test_a_wordless_hold_may_go_on_once_nobody_speaks_and_went_on_names_it`.
+  `test_a_wordless_hold_may_go_on_once_nobody_speaks`.
 
 - HEARING-138: (L+A) The app proves the sound it stops, the place it reports and its window.
 
