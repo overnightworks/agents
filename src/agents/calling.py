@@ -428,6 +428,20 @@ def _refusal(facts: CallFacts, standing_invitation: OpenInvitation | None) -> In
     return None if facts.seat_free else InviteRefusal.NO_FREE_SEAT
 
 
+def _offer_refusal(
+    facts: CallFacts, standing_invitation: OpenInvitation | None
+) -> InviteRefusal | None:
+    refusal = _refusal(facts, standing_invitation)
+    if refusal not in _ADMISSION_REFUSALS.values():
+        return refusal
+    without_admission = _refusal(
+        facts.model_copy(update={"present_admission": None}), standing_invitation
+    )
+    if without_admission is not None or standing_invitation is not None:
+        return without_admission
+    return refusal
+
+
 def invite(
     entry: BookEntry | None, facts: CallFacts, *, invitation_id: str, now: datetime
 ) -> Invited | InviteRefusal:
@@ -455,9 +469,12 @@ def offer(entry: BookEntry | None, facts: CallFacts | SeatedFacts, *, now: datet
     """What a person's call to one agent comes to now (CALLING-1 to 5, 14, 16). For an agent that
     holds a seat: ``HERE`` exactly when the person may send it away (CALLING-16), otherwise
     ``NOT_A_MEMBER`` for a present person and ``NOT_PRESENT`` for an absent one. For any other
-    agent: ``invite``'s refusals in its order; with none, ``INVITING`` with the end of the
-    person's own open invitation, otherwise ``AVAILABLE``. It needs no invitation id and changes
-    nothing."""
+    agent: the refusals of CALLING-1 to 5 first, in ``invite``'s order but with the admission taken
+    as no refusal, so an agent a call would not offer anyway is refused for that; with none,
+    ``INVITING`` with the end of the person's own open invitation, otherwise the admission refusal
+    (``not_everyone_agreed``, ``no_sharing_list``) that keeps the agent offered (CALLING-55), and
+    ``AVAILABLE`` when nothing refuses. A call keeps CALLING-60's order, the admission before the
+    seat. It needs no invitation id and changes nothing."""
     if isinstance(facts, SeatedFacts):
         may_send_away = send_away_allowed(
             sender_present=facts.viewer_present,
@@ -471,7 +488,7 @@ def offer(entry: BookEntry | None, facts: CallFacts | SeatedFacts, *, now: datet
             answer=InviteRefusal.NOT_A_MEMBER if facts.viewer_present else InviteRefusal.NOT_PRESENT
         )
     standing_invitation = _open_invitation(entry, now)
-    refusal = _refusal(facts, standing_invitation)
+    refusal = _offer_refusal(facts, standing_invitation)
     if refusal is not None:
         return Offer(answer=refusal)
     if standing_invitation is None:
