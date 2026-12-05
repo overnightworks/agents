@@ -1,0 +1,7 @@
+claim_id = "f372656439f548dd805268769f2de7f1"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "9a2fc9550f09ea110c045fcae6077f10fc0a4680"
+branch = "dependabot/uv/overnightworks-logline-1.16.0"
+scope = ["pyproject.toml", "uv.lock"]
+opened_commit = "c1f6472be77db5644b1058c01aca2bb91be3177f"
