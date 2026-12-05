@@ -1,5 +1,5 @@
-"""The port a host passes to the suite: what the suite asks of the host's place, in the host's own
-terms."""
+"""The ports a host passes to the suite: what the suite asks of the host's endpoint, its place and
+its keeping call, in the host's own terms."""
 
 from __future__ import annotations
 
@@ -15,30 +15,27 @@ from agents.tools import JsonObject, Principal
 
 
 @dataclass(frozen=True)
-class AtPlaceCall:
+class ToolCall:
+    """A call of one of the host's tools: its name and arguments."""
+
+    name: str
+    arguments: JsonObject
+
+
+@dataclass(frozen=True)
+class AtPlaceCall(ToolCall):
     """A call of one of the host's ``at_place`` tools that writes one entry at the place.
 
     ``shows_place`` says whether the call's answer shows the place's state; the host declares the
     branch its own call has and proves it (HEARING-149, HEARING-153, HEARING-154).
     """
 
-    name: str
-    arguments: JsonObject
     shows_place: bool
 
 
-class PlaceHost(Protocol):
-    """What a host does so that the suite drives its real MCP endpoint through the member client.
-
-    The members are synchronous: the suite calls them from the test's thread, while the host's app
-    runs on the loop of ``portal``. Each member moves the host through the host's own means, as the
-    people and the app's other parts would, and returns once the change is visible to a read and
-    has been signalled to the member (``ResourceChanges.changed``).
-
-    A scenario seats at most the parties the host's place admits: beside the opener, the agent and
-    the parties ``call_at_place`` seats in its preparation, it adds one party of its own through
-    ``seat_person``, or through ``seat_own_agent`` the opener's own agent.
-    """
+class EndpointHost(Protocol):
+    """What a host hands the suite so that it reaches the host's real MCP endpoint as a runner does:
+    the app, the portal that serves it, the endpoint URL and the agent account with its token."""
 
     @property
     def app(self) -> AsgiApp:
@@ -66,6 +63,20 @@ class PlaceHost(Protocol):
     def agent_bearer(self) -> SecretStr:
         """A token of ``agent`` that the host's gate accepts now."""
         ...
+
+
+class PlaceHost(EndpointHost, Protocol):
+    """What a host does so that the suite drives its real MCP endpoint through the member client.
+
+    The members are synchronous: the suite calls them from the test's thread, while the host's app
+    runs on the loop of ``portal``. Each member moves the host through the host's own means, as the
+    people and the app's other parts would, and returns once the change is visible to a read and
+    has been signalled to the member (``ResourceChanges.changed``).
+
+    A scenario seats at most the parties the host's place admits: beside the opener, the agent and
+    the parties ``call_at_place`` seats in its preparation, it adds one party of its own through
+    ``seat_person``, or through ``seat_own_agent`` the opener's own agent.
+    """
 
     def open_place(self) -> PlaceRef:
         """A person opens a place and is seated there."""
@@ -124,4 +135,46 @@ class PlaceHost(Protocol):
         seats count as parties at the place; a scenario's own joiner comes through ``seat_person``
         after this call.
         """
+        ...
+
+
+@dataclass(frozen=True)
+class Erased:
+    """What the host's people erase of one person counted, dry or done: the sum of the counts of the
+    route's ``kinds`` and the sum of the counts of its ``affects_others``."""
+
+    kinds: int
+    affects_others: int
+
+
+class KeepHost(EndpointHost, Protocol):
+    """What a host does so that the suite drives a call of its tool that keeps and the people erase
+    that reaches what the call kept.
+
+    The members are synchronous, as those of ``PlaceHost`` are, and each returns once its change is
+    visible to a read. The host seats the agent by its own means, an accepted invitation included:
+    the suite accepts nothing for a ``KeepHost``.
+    """
+
+    @property
+    def opener(self) -> Principal:
+        """The person who holds the place ``seated_place`` returns."""
+        ...
+
+    def seated_place(self) -> PlaceRef:
+        """A place ``opener`` holds with ``agent`` seated, so that ``agent`` reads its window."""
+        ...
+
+    def bystander(self) -> Principal:
+        """A person of the agent's issuer who is not ``opener`` and sits at no place."""
+        ...
+
+    def keep_call(self, place: PlaceRef) -> ToolCall:
+        """A call of the app's tool that keeps, at ``place``, ready to pass the guard."""
+        ...
+
+    def erase(self, person: Principal, *, dry_run: bool) -> Erased:
+        """The people erase of ``person``'s data, through the route the host mounts, as a dry run
+        or done; the host's driver passes ``person.sub``, which is the account's own ``sub`` for
+        ``agent``. It raises unless the route answers ``200``."""
         ...

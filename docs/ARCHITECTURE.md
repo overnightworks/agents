@@ -108,10 +108,11 @@ flowchart TB
   `agents.mcp_server` import each other nowhere.
 - The **`conformance` extra** adds `pytest` for `agents.conformance`, the shared suite a host runs
   in its own tests against its own MCP endpoint, as a runner reaches it: the host subclasses
-  `PlaceScenarios` and supplies a `PlaceHost`, its port. The suite uses `mcp_client`, `mcp_wire`
-  and `pytest`, and `InProcessTransport` carries its member client into the host's ASGI app. It
-  imports no `agents.mcp_server` and nothing in `agents` uses it. `docs/connector.md` ("The host
-  suite") owns the contract.
+  `PlaceScenarios` and supplies a `PlaceHost`, or subclasses `KeepScenarios` and supplies a
+  `KeepHost`; both ports extend `EndpointHost`, which reaches the endpoint. The suite uses
+  `mcp_client`, `mcp_wire` and `pytest`, and `InProcessTransport` carries its member client into
+  the host's ASGI app. It imports no `agents.mcp_server` and nothing in `agents` uses it.
+  `docs/connector.md` ("The host suite") owns the contract.
 - The **`redis` extra** adds `overnightworks-tandem`, which brings `redis`, for
   `agents.mcp_server.redis_place_store`, the only module that imports tandem; no agents module
   imports `redis`. The place store is what the pods of one app share, through the `PlaceStore`

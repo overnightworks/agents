@@ -944,17 +944,21 @@ from agents.conformance import PlaceScenarios
 class TestPlaceConformance(PlaceScenarios): ...
 ```
 
-- **What the host supplies.** The `place_host` fixture yields a `PlaceHost`. It hands the suite the
-  app's whole ASGI app, the URL its gate accepts, an agent account with a token, and the blocking
-  portal whose loop runs the app's lifespan, on the asyncio backend. Its other members move the
-  place as the people would: open a place, invite and send the agent away, seat and unseat a person,
-  cut the delivery to a seated party, seat the opener's own agent and prepare a call of an
-  `at_place` tool, which declares whether its answer shows the place's state (`shows_place`).
-  Each member's docstring states the host's duty. A subclass raises `wake_within_seconds`, the
-  bound on a wake the host owes the member.
+- **What the host supplies.** The `place_host` fixture yields a `PlaceHost`. Through `EndpointHost`
+  it hands the suite the app's whole ASGI app, the URL its gate accepts, an agent account with a
+  token, and the blocking portal whose loop runs the app's lifespan, on the asyncio backend. Its
+  other members move the place as the people would: open a place, invite and send the agent away,
+  seat and unseat a person, cut the delivery to a seated party, seat the opener's own agent and
+  prepare a call of an `at_place` tool, which declares whether its answer shows the place's state
+  (`shows_place`). Each member's docstring states the host's duty. A subclass raises
+  `wake_within_seconds`, the bound on a wake the host owes the member. A keeping app's `keep_host`
+  fixture yields a `KeepHost`: through `EndpointHost` the same endpoint, and the people the keeping
+  scenarios tell and erase.
 - **The relayed call's meta.** The suite tells each relayed call from its latest read of the
   window, as a runner does: `told_present` is that read's `present`, `listeners` are the people in
-  it and `concerned` is empty. A relayed call passes when the front answers it with a `Relayed`,
+  it and `concerned` is empty. The keeping scenarios tell the opener as the only listener and the
+  host's `bystander()` as the only person in `concerned`, and name no person the host did not name
+  or the window did not serve. A relayed call passes when the front answers it with a `Relayed`,
   whatever its tool's outcome inside.
 - **The member session.** `open_portal_session(app, portal, url, bearer, *,
   wake_within_seconds)` yields the `PortalSession` the scenarios use: the member client driven from
@@ -995,6 +999,21 @@ class TestPlaceConformance(PlaceScenarios): ...
   HEARING-151).
 
 A host proves the `shows_place` branch its own call has; the other branch is a gap on its item.
+
+`KeepHost` is what a keeping app supplies: the opener of a place the agent is seated at
+(`seated_place`), a `bystander()` of the agent's issuer who sits at no place, a `keep_call` of the
+app's tool that keeps, and `erase(person, *, dry_run)`, the app's people erase through its own
+route, which returns the sums of the counts of the body's `kinds` and `affects_others` as `Erased`
+and raises unless the route answers `200`. The suite accepts no invitation for it. `KeepScenarios`
+proves, from the dry-run counts alone and never from a read of the item:
+
+- that a keeping call whose meta lacks `concerned`, or `listeners`, is refused `people_missing` and
+  keeps nothing (KEEP-25);
+- that the people erase of a listener, of a person in `concerned` alone and of the agent's account
+  each deletes the item a passed keeping call wrote, for the other holders too, and that a second
+  erase of the same subject reads zero (KEEP-21, KEEP-26, KEEP-27, KEEP-28).
+
+`KeepScenarios` proves the item itself; what derives from it and the trash are outside it.
 
 ## Reading an app's skills
 
@@ -1347,8 +1366,9 @@ A runner relays a call of its agent to an app's tool, and the call may keep what
 or a model request drew from people. The person front decides, before the app's handler runs,
 whether such a call may go on; the app never sees a call it refused. A person's own agent sends no
 meta and its calls run as always. The meta names neither the place nor the origin: the front takes
-the place from the call's arguments, and the origin is the verified caller as an agent party. The
-rules below are the library's; each app rule lands with the app's own scenario.
+the place from the call's arguments, and the origin is the verified caller as an agent party.
+(L) marks a rule of the library and (A) a rule of each keeping app; each rule's Proved by line
+names its proof.
 
 - KEEP-1: (L) A runner sends a relayed call's `CallMeta` in its `_meta` under `CALL_META_KEY`:
   `told_present`, and `listeners` and `concerned` as stable person ids. The sets are disjoint, hold
@@ -1455,6 +1475,28 @@ rules below are the library's; each app rule lands with the app's own scenario.
   refused `another_issuer`: an app keeps bare subs, and another issuer's sub would name a stranger
   here.
   Proved by `test_a_call_whose_meta_names_another_issuer_is_refused_and_the_handler_never_runs_keep_20`.
+
+- KEEP-21: (A) An app keeps the `listeners` and `concerned` of a keeping call that passed with the
+  item the call writes, as the stable person ids the call carried.
+  Proved by `test_each_keep_scenario_fails_against_a_host_that_breaks_its_rule` and `KeepScenarios`.
+
+- KEEP-25: (A) An app's tool whose calls keep an item declares `keeps`, so a relayed call of it whose
+  meta lacks either set is refused `people_missing` (KEEP-3) and keeps nothing.
+  Proved by `test_each_keep_scenario_fails_against_a_host_that_breaks_its_rule` and `KeepScenarios`.
+
+- KEEP-26: (A) An app's people erase of a person named in `listeners` or in `concerned` of a call
+  that wrote an item deletes the item, past any trash.
+  Proved for the item by `test_each_keep_scenario_fails_against_a_host_that_breaks_its_rule` and
+  `KeepScenarios`.
+
+- KEEP-27: (A) An app's people erase of an agent's account deletes the items that agent's calls kept,
+  past any trash, whoever listened.
+  Proved for the items by `test_each_keep_scenario_fails_against_a_host_that_breaks_its_rule` and
+  `KeepScenarios`.
+
+- KEEP-28: (A) A second people erase of the same subject reads zero in both lists, as the people
+  contract's Idempotent rule says: what the first deleted is counted no more.
+  Proved by `test_each_keep_scenario_fails_against_a_host_that_breaks_its_rule` and `KeepScenarios`.
 
 `AnswerParties` keeps the party rules: `audience` within `present`, no party twice and one issuer;
 empty sets are valid. What an `at_place` answer tells is [HEARING-149, HEARING-153 and HEARING-154](hearing.md).
