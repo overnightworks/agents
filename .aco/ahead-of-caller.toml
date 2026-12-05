@@ -69,11 +69,6 @@ item = "overnightworks/personas#394"
 reason = "model_entry and model_info, the scripted answer of model_prices; personas#394 S6's proofs script it. It moves to S6's own item if personas#394 closes when S6 is cut."
 
 [[code]]
-path = "src/agents/floor.py"
-item = "overnightworks/hopin#1186"
-reason = "Floor.wordless, Floor.may_go_on and Floor.went_on; hopin#1186 reads them for the hold's going on by itself."
-
-[[code]]
 path = "src/agents/member_speaking.py"
 item = "overnightworks/hopin#1218"
 reason = "ContinueSpeakingArguments.finish, SpeakArguments.keeps_queue, the told_changes of the three tools' arguments, Interrupted.worded_changes and the stale value of their refusals; hopin#1218 serves, states and checks them."
