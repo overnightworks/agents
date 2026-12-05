@@ -10,11 +10,8 @@ for each stay. A ``Variant`` changes one thing; a fault breaks one rule of ``doc
 from __future__ import annotations
 
 import secrets
-from collections.abc import Iterator
-from contextlib import contextmanager
 from enum import StrEnum
 
-from anyio.from_thread import BlockingPortal
 from pydantic import SecretStr
 
 from agents.conformance import AtPlaceCall
@@ -25,7 +22,6 @@ from agents.mcp_server import (
     ResourceChanges,
     tell_answer_parties,
 )
-from agents.mcp_wire import AsgiApp
 from agents.member import (
     ACCEPT_INVITATION_TOOL,
     STANDING_URI,
@@ -40,18 +36,15 @@ from agents.member import (
     StandingState,
 )
 from agents.tools import JsonObject, Principal, ToolKind, ToolOutcome
+from tests.support.example_endpoint import ExampleEndpoint
 from tests.support.mcp_server_support import (
-    HOST_MCP_URL,
     MemberApp,
     a_member,
     a_standing,
-    served_app,
-    serving,
     view_uri,
     window_uri,
 )
-from tests.support.member_session_support import SUBJECT, MemberTools, a_bearer_let_in
-from tests.support.scripted_gate import ScriptedGate
+from tests.support.member_session_support import MemberTools, a_bearer_let_in
 from tests.support.tool_facts import facts_of
 
 AT_PLACE_TOOL = "mark"
@@ -91,25 +84,20 @@ class Variant(StrEnum):
     VIEW_LISTED_BUT_NOT_SERVED = "view_listed_but_not_served"
 
 
-class ExampleHost:
+class ExampleHost(ExampleEndpoint):
     """One place, one agent account and the people who come and go; a ``PlaceHost``."""
 
     def __init__(self, *variants: Variant) -> None:
         self._variants = frozenset(variants)
         self._resources = MemberApp()
         self._changes = ResourceChanges(InMemoryPlaceStore())
-        self._gate = ScriptedGate(
+        super().__init__(
             self._resources,
             tools=self._tools(),
+            agent_account=Variant.AGENT_ACCOUNT_NOT_COUNTED not in self._variants,
             changes=self._changes,
             offered_tools=self._offered,
         )
-        self._app = served_app(self._gate.front, self._gate)
-        self._bearer = a_bearer_let_in(
-            self._gate,
-            agent_account=Variant.AGENT_ACCOUNT_NOT_COUNTED not in self._variants,
-        )
-        self._portal: BlockingPortal | None = None
         self._people = 0
         self._place = PlaceRef(kind=KIND, id="place-1")
         self._standing: StandingState | None = None
@@ -120,32 +108,6 @@ class ExampleHost:
         self._member_present = True
         self._entries: list[PlaceEntry] = []
         self._generation = ""
-
-    @contextmanager
-    def serving(self) -> Iterator[ExampleHost]:
-        with serving(self._app) as portal:
-            self._portal = portal
-            yield self
-
-    @property
-    def app(self) -> AsgiApp:
-        return self._app
-
-    @property
-    def portal(self) -> BlockingPortal:
-        assert self._portal is not None, "the host is serving"
-        return self._portal
-
-    @property
-    def url(self) -> str:
-        return HOST_MCP_URL
-
-    @property
-    def agent(self) -> Principal:
-        return a_member(SUBJECT)
-
-    def agent_bearer(self) -> SecretStr:
-        return self._bearer
 
     def open_place(self) -> PlaceRef:
         self._opener = self._a_person()
