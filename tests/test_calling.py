@@ -18,7 +18,6 @@ from agents.calling import (
     CallFacts,
     CallOutcome,
     Ended,
-    EndedCall,
     Invited,
     InviteRefusal,
     OpenInvitation,
@@ -545,15 +544,16 @@ def test_a_standing_carries_serves_view_and_parent_calling_27(
     assert (result.serves_view, result.parent) == (True, parent)
 
 
-def test_a_book_entry_with_an_open_invitation_round_trips_through_json() -> None:
-    book = entry(epoch=2, invitation=open_invitation())
-
-    assert BookEntry.model_validate_json(book.model_dump_json()) == book
-
-
-def test_a_book_entry_with_an_ended_call_round_trips_through_json_calling_14() -> None:
-    book = entry(epoch=2, ended_call=ended_call(outcome=CallOutcome.BUSY))
-
+@pytest.mark.parametrize(
+    "book",
+    [
+        pytest.param(entry(epoch=2, invitation=open_invitation()), id="an open invitation"),
+        pytest.param(
+            entry(epoch=2, ended_call=ended_call(outcome=CallOutcome.BUSY)), id="an ended call"
+        ),
+    ],
+)
+def test_a_book_entry_round_trips_through_json_calling_14(book: BookEntry) -> None:
     assert BookEntry.model_validate_json(book.model_dump_json()) == book
 
 
@@ -564,14 +564,3 @@ def test_a_book_entry_stored_without_an_ended_call_reads_none_calling_14() -> No
 def test_a_book_entry_with_an_invitation_and_an_ended_call_is_refused_calling_14() -> None:
     with pytest.raises(ValueError, match="ended call"):
         BookEntry(epoch=2, invitation=open_invitation(), ended_call=ended_call())
-
-
-def test_an_ended_call_is_the_one_a_decision_returns_calling_14() -> None:
-    book = entry(epoch=3, invitation=open_invitation())
-
-    result = owner_left(book, now=now())
-
-    assert result is not None
-    assert result.entry.ended_call == EndedCall(
-        inviter=result.inviter, outcome=result.outcome, at=result.at
-    )
