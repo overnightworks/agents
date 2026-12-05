@@ -113,15 +113,19 @@ def _lease_routes(store: RedisPlaceStore) -> tuple[MemberLeases, list[Route]]:
     return leases, routes
 
 
-def a_pod(
-    redis_url: str, key_prefix: str, *, lease_lasts: timedelta, claim_for: timedelta
-) -> Starlette:
-    redis = Redis.from_url(
+def _client(redis_url: str) -> Redis:
+    return Redis.from_url(
         redis_url,
         retry=Retry(ExponentialBackoff(), 3),
         socket_timeout=5,
         socket_connect_timeout=5,
     )
+
+
+def a_pod(
+    redis_url: str, key_prefix: str, *, lease_lasts: timedelta, claim_for: timedelta
+) -> Starlette:
+    redis = _client(redis_url)
     listening_changes: list[tuple[str, str, str, bool]] = []
     listening_traces: list[str | None] = []
 
