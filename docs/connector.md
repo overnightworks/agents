@@ -1515,7 +1515,7 @@ key. The member client sends the meta and reads the refusals and the parties bac
 [calling.md](calling.md), on facts the app supplies. It is pure: it holds no state, reads no clock,
 store, token or realm and performs no I/O, and it imports pydantic and agents' pure modules
 (`member`, `sharing`, `turn`) only, which `.importlinter` holds, so an app's core may import it. The app
-passes `now` and the invitation's id, keeps one `BookEntry(epoch, invitation)` per agent and place
+passes `now` and the invitation's id, keeps one `BookEntry(epoch, invitation, ended_call)` per agent and place
 in its own store, and writes the entry a decision returns in the same step as its seats. Every
 binding is an opaque, non-empty text the app chooses, compared by equality only; an invitation is
 open while `now < expires_at`. A missing row counts as epoch 0.
@@ -1527,20 +1527,31 @@ open while `now < expires_at`. A missing row counts as epoch 0.
 | `check_decline(entry, DeclineInvitationArguments, now)` | `Ended` or `DeclineInvitationRefusal` | `stale_invitation` when no invitation is open or its id or epoch differs; otherwise the call ends busy (CALLING-30, 31) |
 | `expired(entry, now)` | `Ended` or `None` | an invitation no longer open ends with `no_answer` at its `expires_at` (CALLING-8) |
 | `owner_left(entry, now)` | `Ended` or `None` | an open invitation ends with `owner_away` at `now` (CALLING-6) |
+| `told_outcome(entry, viewer, now, told_for)` | `ControlOutcome` or `None` | the outcome of the entry's ended call, or of an invitation that lapsed and was not yet written as ended, exactly when `viewer` is its inviter and `now` is before `told_for` after its end (CALLING-14, CALLING-8) |
+| `forget_told(entry, now, told_for)` | `BookEntry` | once `told_for` has passed after the end, the entry with its epoch and neither the ended call nor the lapsed invitation; otherwise the entry itself, so the app writes only what differs |
+| `control_row(offer, told)` | `ControlRowState` or `None` | `ended` when `told` is set and the offer answers `available` or is refused for the owner, the seat or the admission; otherwise the offer's own state; `available` for `not_everyone_agreed` and `no_sharing_list` (CALLING-55); no row for every other refusal (CALLING-1 to 4, CALLING-16) |
 | `send_away_allowed(...)` | `bool` | present, and a fresh member of the agent-adders group, the owner or holding a right the place's own rules give (CALLING-9) |
-| `after_send_away(entry)` | `BookEntry` | the epoch raised by one and no invitation (CALLING-10) |
+| `after_send_away(entry)` | `BookEntry` | the epoch raised by one, no invitation and no ended call (CALLING-10) |
 | `standing(entry, place, held, serves_view, parent, now)` | `Standing` or `None` | a held place is its state with no invitation, otherwise an open invitation is `invited`, otherwise none; `serves_view` and `parent` pass through (CALLING-27) |
 
 `OwnerAt` is the app's reading of its presence rule: `AT_BINDING`, `ABSENT`, `AWAY` (its seat lost
 its connection and waits to resume) or `ELSEWHERE` (present, but not on exactly that binding).
 `Ended(entry, inviter, outcome, at)` tells the inviter, and only the inviter, how a call ended
-without a seat (`CallOutcome`: `no_answer`, `busy`, `owner_away`, `not_everyone_agreed`); its entry keeps the epoch and
-holds no invitation. `InviteRefusal` and `CallOutcome` are this module's own words: an app maps
-them onto its own refusal tokens. How long an app keeps an `Ended` for its page is the app's.
+without a seat (`CallOutcome`: `no_answer`, `busy`, `owner_away`, `not_everyone_agreed`); its entry
+keeps the epoch, holds no invitation and keeps the call as `EndedCall(inviter, outcome, at)`, equal
+to those fields. An entry holds an invitation or an ended call, never both: a new call replaces the
+kept one, an accept and a send-away drop it, and `forget_told` drops it once it was told long
+enough. `InviteRefusal` and `CallOutcome` are this module's own words: an app maps
+them onto its own refusal tokens. Two durations stay apart: `told_for` is the app's, how long it
+keeps the ended call, and so the inviter's id, for its page; how long the row shows the outcome is
+the kit's (`outcomeMilliseconds`, `onOutcomeEnd`). The app keeps the ended call at least the kit's
+duration plus its read interval, or its row drops the outcome early. An app stores the ended call in
+its own nullable columns; the field is optional, so a stored entry without one stays valid.
 `CallFacts.present_admission` and `AcceptFacts.present_admission` carry the `Admission` (re-exported by
 `agents.calling`) of everyone present (`shares_with_agents`); `None` is an app that has not
 adopted it and keeps the decisions without it. `offer` follows `invite`'s order, so the agent stays
-on its row with the refusal. The control's tokens are `ControlRefusal` and `ControlOutcome`: `control_refusal` maps both
+on its row with the refusal. The control's tokens are `ControlRefusal`, `ControlOutcome` and `ControlRowState` (the kit's
+`available`, `inviting`, `here`, `ended`): `control_refusal` maps both
 `not_everyone_agreed` values onto `not-everyone-agreed` and both `no_sharing_list` values onto
 `try-again`, and `control_outcome` maps `CallOutcome.NOT_EVERYONE_AGREED` onto `not-everyone-agreed`
 (CALLING-24). Proved by `tests/test_calling.py` and `tests/test_calling_control.py`.

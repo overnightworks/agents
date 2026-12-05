@@ -13,6 +13,7 @@ from itertools import product
 import pytest
 
 from agents.calling import (
+    BookEntry,
     CallOutcome,
     ControlOutcome,
     ControlRefusal,
@@ -30,7 +31,6 @@ from agents.calling import (
     row_key,
     told_outcome,
 )
-from agents.calling import BookEntry
 from agents.member import AcceptInvitationRefusal
 from tests.support.calling_facts import (
     call_facts,
@@ -364,7 +364,6 @@ def test_an_ended_call_is_told_to_nobody_but_its_inviter_calling_14(
 @pytest.mark.parametrize(
     ("elapsed", "told"),
     [
-        pytest.param(timedelta(seconds=-5), True, id="a clock behind its end"),
         pytest.param(timedelta(0), True, id="at its end"),
         pytest.param(TOLD_FOR - timedelta(seconds=1), True, id="just before the bound"),
         pytest.param(TOLD_FOR, False, id="at the bound"),
@@ -380,8 +379,16 @@ def test_an_ended_call_is_told_until_told_for_after_its_end_calling_14(
     assert (outcome is not None) is told
 
 
+def test_an_ended_call_is_told_to_a_read_whose_clock_is_behind_its_end_calling_14() -> None:
+    book = ended_for(timedelta(seconds=-5))
+
+    assert told_outcome(book, "person-1", now=now(), told_for=TOLD_FOR) is not None
+
+
 def test_a_lapsed_invitation_not_yet_written_is_told_as_no_answer_calling_8_14() -> None:
-    outcome = told_outcome(lapsed_for(timedelta(seconds=5)), "person-1", now=now(), told_for=TOLD_FOR)
+    outcome = told_outcome(
+        lapsed_for(timedelta(seconds=5)), "person-1", now=now(), told_for=TOLD_FOR
+    )
 
     assert outcome is control_outcome(CallOutcome.NO_ANSWER)
 
@@ -395,7 +402,9 @@ def test_no_ended_call_is_told_calling_14(book: BookEntry | None) -> None:
     assert told_outcome(book, "person-1", now=now(), told_for=TOLD_FOR) is None
 
 
-@pytest.mark.parametrize("told_for", [timedelta(0), timedelta(seconds=-1)], ids=["zero", "negative"])
+@pytest.mark.parametrize(
+    "told_for", [timedelta(0), timedelta(seconds=-1)], ids=["zero", "negative"]
+)
 @pytest.mark.parametrize("decide", [told_outcome, forget_told], ids=["told_outcome", "forget_told"])
 def test_a_told_for_that_is_not_positive_is_refused_calling_14(
     told_for: timedelta, decide: Callable[..., object]
@@ -411,7 +420,7 @@ def test_a_told_for_that_is_not_positive_is_refused_calling_14(
     "elapsed", [TOLD_FOR, TOLD_FOR + timedelta(days=1)], ids=["at the bound", "long after"]
 )
 @ended_or_lapsed
-def test_an_ended_call_kept_long_enough_is_forgotten_with_the_inviter_and_the_epoch_stays_calling_14(
+def test_an_ended_call_kept_long_enough_is_forgotten_and_the_epoch_stays_calling_14(
     book_for: Callable[[timedelta], BookEntry], elapsed: timedelta
 ) -> None:
     assert forget_told(book_for(elapsed), now=now(), told_for=TOLD_FOR) == entry()

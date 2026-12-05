@@ -200,7 +200,7 @@ def test_an_invitation_that_is_no_longer_open_counts_as_none_calling_8(
         pytest.param(entry(epoch=4, ended_call=ended_call()), 4, id="a kept ended call"),
     ],
 )
-def test_a_new_invitation_lasts_invitation_seconds_and_keeps_the_epoch_and_replaces_the_ended_call_calling_6_14(
+def test_a_new_invitation_lasts_invitation_seconds_and_replaces_the_ended_call_calling_6_14(
     book: BookEntry | None, epoch: int
 ) -> None:
     expires_at = now() + timedelta(seconds=INVITATION_SECONDS)

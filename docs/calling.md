@@ -21,24 +21,28 @@ Ruled by the operator.
   ResourceChanges.listens_to(principal, STANDING_URI)` or `await listeners(STANDING_URI)`, and learns
   of a change from the `listening_changed` and `listening_resynced` callables it passes to
   `ResourceChanges` ([connector.md](connector.md#the-standard-path)).
-  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
-  `test_a_call_is_refused_for_the_one_fact_that_fails_calling_1_to_6`.
+  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5`,
+  `test_a_call_is_refused_for_the_one_fact_that_fails_calling_1_to_6` and
+  `test_a_refusal_that_is_no_offer_lists_no_row_calling_1_to_4_16`.
 
 - CALLING-2: (L+A) An agent is offered at a place only while its owner is present there by the app's
   rule.
-  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
-  `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6`.
+  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5`,
+  `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6` and
+  `test_a_refusal_of_the_owner_or_the_seat_lists_no_row_until_an_outcome_is_told_calling_2_3`.
 
 - CALLING-3: (L+A) A person is offered an agent only if they are present at the place and a member of
   the realm group `/agent-adders`. The list rests on the view's membership (CALLING-17); the call
   reads it fresh (CALLING-21).
-  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
-  `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6`.
+  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5`,
+  `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6` and
+  `test_a_refusal_of_the_owner_or_the_seat_lists_no_row_until_an_outcome_is_told_calling_2_3`.
 
 - CALLING-4: (L) An agent is not offered at a place where it is invited or already joined, nor at a
   place that has no room for it.
   Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
-  `test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14`.
+  `test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14` and
+  `test_a_refusal_of_the_owner_or_the_seat_lists_no_row_until_an_outcome_is_told_calling_2_3`.
 
 - CALLING-5: (L) While an invitation is open, only its inviter sees the agent, as inviting.
   Proved by `test_the_same_inviters_open_invitation_is_returned_unchanged_calling_5`,
@@ -61,7 +65,8 @@ Ruled by the operator.
   has not left: an accept then is refused with `sponsor_away` (CALLING-7).
   Proved by `test_a_new_invitation_lasts_invitation_seconds_and_keeps_the_epoch_calling_6`,
   `test_an_open_invitation_ends_with_owner_away_when_its_owner_leaves_calling_6` and
-  `test_an_owner_leaving_ends_no_invitation_that_is_not_open_calling_6`.
+  `test_an_owner_leaving_ends_no_invitation_that_is_not_open_calling_6`; the entry keeps the ended
+  call by `test_a_new_invitation_lasts_invitation_seconds_and_replaces_the_ended_call_calling_6_14`.
 
 - CALLING-7: (L+A) The agent's accept is checked by the app: the invitation still stands (id, epoch,
   expiry), the owner is still present, and a seat is free (CALLING-32). The place then becomes
@@ -71,7 +76,7 @@ Ruled by the operator.
   from the code (CALLING-14, CALLING-24): owner away for `two_seats` and `sponsor_away`, busy for
   `busy`, and no refusal. A `stale_invitation` refusal changes nothing.
   Proved by `test_a_stale_accept_changes_nothing_calling_7`,
-  `test_a_refused_accept_ends_the_call_with_its_outcome_calling_7` and
+  `test_a_refused_accept_ends_the_call_and_the_entry_keeps_it_calling_7` and
   `test_an_accept_clears_the_invitation_and_keeps_the_epoch_calling_7`.
 
 - CALLING-8: (L) An invitation that runs out unanswered ends the call without a seat: the inviter's
@@ -81,7 +86,8 @@ Ruled by the operator.
   `test_an_invitation_that_is_no_longer_open_ends_with_no_answer_at_its_expiry_calling_8`,
   `test_an_open_invitation_or_none_does_not_expire_calling_8`,
   `test_an_invitation_that_is_no_longer_open_counts_as_none_calling_8` and
-  `test_an_invitation_that_is_no_longer_open_leaves_the_agent_available_calling_8`.
+  `test_an_invitation_that_is_no_longer_open_leaves_the_agent_available_calling_8` and
+  `test_a_lapsed_invitation_not_yet_written_is_told_as_no_answer_calling_8_14`.
 
 - CALLING-53: (A) The app shows an accept's keep period, with the AI mark, at the place while the
   agent is there, so people know it before they speak. An accept without one says the runner names
@@ -113,13 +119,13 @@ Ruled by the operator.
   invitation from the agent's standing, signals the standing, and the row shows its outcome
   (CALLING-31), then is offered again.
   Proved by `test_a_stale_decline_is_refused_calling_30` and
-  `test_a_decline_ends_the_call_busy_and_keeps_the_epoch_calling_30_31`.
+  `test_a_decline_ends_the_call_busy_and_the_entry_keeps_it_calling_30_31`.
 
 - CALLING-31: (L+A) A standing decline ends the call without a seat: the inviter's row shows the
   outcome busy (CALLING-14), mapped from the decline's reason (CALLING-24), and no refusal. A declined
   agent may be called again; the app adds no wait of its own before a new call, and the outcome's
   duration from CALLING-14 still applies.
-  Proved by `test_a_decline_ends_the_call_busy_and_keeps_the_epoch_calling_30_31`.
+  Proved by `test_a_decline_ends_the_call_busy_and_the_entry_keeps_it_calling_30_31`.
 
 ## Who may share a place with an agent
 
@@ -137,8 +143,9 @@ reads it ([connector.md](connector.md#the-sharing-module)). A person unset count
 
 - CALLING-55: (L) The agent stays offered (CALLING-4 holds): its row's offer carries the refusal and
   a press shows its token (CALLING-14).
-  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
-  `test_the_control_is_shown_to_whom_it_lists_an_agent_or_who_may_call_calling_17`.
+  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5`,
+  `test_the_control_is_shown_to_whom_it_lists_an_agent_or_who_may_call_calling_17` and
+  `test_an_agent_refused_for_the_admission_stays_listed_available_calling_55`.
 
 - CALLING-60: (L) A call is refused with `not_everyone_agreed` while someone present is not known
   yes, after the present and member checks and before the agent's seat; a repeated call by the same
@@ -149,7 +156,7 @@ reads it ([connector.md](connector.md#the-sharing-module)). A person unset count
 
 - CALLING-61: (L) An agent's accept is refused for the same reason, after the stale test and before
   the owner and the seat, and ends the call as not everyone agreed, shown on the inviter's row.
-  Proved by `test_a_refused_accept_ends_the_call_with_its_outcome_calling_7`,
+  Proved by `test_a_refused_accept_ends_the_call_and_the_entry_keeps_it_calling_7`,
   `test_a_stale_accept_changes_nothing_calling_7` and
   `test_an_outcome_maps_onto_the_controls_outcome_calling_14_24`.
 
@@ -218,7 +225,7 @@ Ruled by the operator.
 - CALLING-10: (L+A) A send-away takes effect at once and at any time, mid-activity included: the app
   takes the place from the agent's standing, raises the place's epoch, signals the standing and
   tells the place's people. The agent's runner finds the place absent and ends its turn there.
-  Proved by `test_a_send_away_raises_the_epoch_and_drops_the_invitation_calling_10`.
+  Proved by `test_a_send_away_raises_the_epoch_and_drops_the_invitation_and_the_ended_call_calling_10`.
 
 - CALLING-11: (A) A place that cannot go on without the agent pauses with the agent's seat open.
   What pausing and resuming mean there is the app's.
@@ -256,7 +263,15 @@ Ruled by the operator.
   answers only a refused press.
   Proved by `test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14`,
   `test_an_offer_is_inviting_with_the_end_of_the_viewers_own_invitation_calling_5_14` and
-  `test_an_outcome_maps_onto_the_controls_outcome_calling_14_24`.
+  `test_an_outcome_maps_onto_the_controls_outcome_calling_14_24`. The entry keeps the ended call, and
+  tells and forgets it, by `test_a_book_entry_with_an_ended_call_round_trips_through_json_calling_14`,
+  `test_a_book_entry_with_an_invitation_and_an_ended_call_is_refused_calling_14`,
+  `test_the_ended_call_is_told_to_its_inviter_as_the_controls_outcome_calling_14`,
+  `test_an_ended_call_is_told_to_nobody_but_its_inviter_calling_14`,
+  `test_an_ended_call_is_told_until_told_for_after_its_end_calling_14`,
+  `test_an_ended_call_kept_long_enough_is_forgotten_and_the_epoch_stays_calling_14` and the row's
+  state by `test_a_row_takes_the_state_of_an_offer_that_lists_the_agent_calling_14` and
+  `test_a_told_outcome_shows_the_row_ended_calling_14`.
 
 - CALLING-15: (A) Neither calling nor sending away asks for confirmation or counts down: the tap is
   the act.
@@ -265,7 +280,8 @@ Ruled by the operator.
   To everyone else it shows only at its seat in the place, with the AI mark.
   Proved by `test_a_seated_agent_is_here_for_a_present_viewer_who_may_send_it_away_calling_16`,
   `test_a_seated_agent_is_not_offered_to_a_present_viewer_without_the_title_calling_16` and
-  `test_a_seated_agent_is_not_offered_to_an_absent_viewer_whatever_their_titles_calling_16`.
+  `test_a_seated_agent_is_not_offered_to_an_absent_viewer_whatever_their_titles_calling_16` and
+  `test_a_told_outcome_yields_to_an_inviting_or_here_row_calling_14_16`.
 
 - CALLING-17: (L+A) The control is shown to a person present at the place who is a member of the group
   (CALLING-19) or holds a send-away right the place's own rules give (CALLING-9), and to any person
@@ -545,5 +561,7 @@ Ruled by the operator.
   release of the shared control and of this library's part; an app without one adopts it at the
   landing of its first such place.
   Proved by `test_every_refusal_has_a_control_token_calling_24`,
-  `test_every_outcome_has_a_control_token_calling_24` and
-  `test_a_refusal_maps_onto_the_controls_reason_many_to_one_calling_24`.
+  `test_every_outcome_has_a_control_token_calling_24`,
+  `test_a_refusal_maps_onto_the_controls_reason_many_to_one_calling_24`,
+  `test_every_offer_answer_maps_to_a_row_or_none_calling_24` and
+  `test_the_controls_row_states_have_the_names_of_the_kit_calling_24`.
