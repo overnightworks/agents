@@ -50,7 +50,7 @@ def pod_a_user(admin: Redis) -> Iterator[str]:
 
 @pytest.fixture
 def pod_spans() -> Spans:
-    """The spans the pods' stores run on; a module overrides it to run them shorter."""
+    """The spans the pods' stores run on; a test overrides it to run them shorter."""
     return Spans()
 
 

@@ -2,8 +2,9 @@
 was killed still holds on the other, with the generation it started under and the facts it kept,
 and after its span the facts are gone and the other pod hands the lapse to its host once.
 
-``scripts/run_redis_tests.sh`` runs this directory against a throwaway Redis. The pods' stores run
-on a short lease span and claim span, and the lapse cell waits on what the other pod observes.
+``scripts/run_redis_tests.sh`` runs this directory against a throwaway Redis. The lapse
+test runs the pods' stores on a short lease span and claim span, and waits on what the other pod
+observes.
 """
 
 from __future__ import annotations
