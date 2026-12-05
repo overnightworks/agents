@@ -1,7 +1,0 @@
-claim_id = "ffc8307927e843b79d52d7f37a88b81b"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "69569fa10ca55d6c1cadca812dda49eae71a5acb"
-branch = "claude/issue-1317-board-joins-no-host-guards"
-scope = [".importlinter", "scripts/check_forbidden_imports_exist.py"]
-opened_commit = "c5e125044706f44a5feb1b1ab51e38e856143bc2"
