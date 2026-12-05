@@ -19,7 +19,7 @@ from agents.member import STANDING_URI
 from agents.tools import Principal
 from agents.turn import MAX_EVENT_BYTES
 from tests.support import listen_support
-from tests.support.mcp_person_support import Person, reply_of
+from tests.support.mcp_person_support import Person, drive_scope, reply_of
 from tests.support.mcp_server_support import (
     Headers,
     MemberApp,
@@ -113,11 +113,6 @@ def front(
     )
 
 
-async def request_of(front: McpPersonFront, scope: dict[str, Any], body: bytes) -> Any:
-    async with front.running():
-        return reply_of(await drive(front, scope, body))
-
-
 @pytest.mark.parametrize("agent_account", [True, False], ids=["an agent account", "a person"])
 def test_the_hook_runs_once_with_the_resolved_caller_and_the_scope_before_a_tools_handler(
     front: McpPersonFront,
@@ -129,7 +124,7 @@ def test_the_hook_runs_once_with_the_resolved_caller_and_the_scope_before_a_tool
     extra = (_AGENT_ACCOUNT_HEADER,) if agent_account else ()
     scope = scope_of(alice, _TOOL_CALL, *extra)
 
-    reply = served(request_of(front, scope, _TOOL_CALL))
+    reply = served(drive_scope(front, scope, _TOOL_CALL))
 
     assert reply.status == HTTPStatus.OK
     [(caller, seen_scope, handled_before)] = admissions.seen
@@ -194,7 +189,7 @@ def test_a_request_the_front_refuses_never_reaches_the_hook(
     options: dict[str, Any],
     status: HTTPStatus,
 ) -> None:
-    reply = served(request_of(front, scope_of(alice, body, *extra, **options), body))
+    reply = served(drive_scope(front, scope_of(alice, body, *extra, **options), body))
 
     assert reply.status == status
     assert (admissions.seen, person.calls) == ([], [])
@@ -264,7 +259,7 @@ def test_a_hook_that_fails_with_the_place_store_answers_an_empty_503_and_dispatc
 ) -> None:
     admissions.failure = PlaceStoreError("the store is down")
 
-    reply = served(request_of(front, scope_of(alice, body), body))
+    reply = served(drive_scope(front, scope_of(alice, body), body))
 
     assert (reply.status, reply.body) == (HTTPStatus.SERVICE_UNAVAILABLE, b"")
     assert (len(admissions.seen), person.calls, place_store.stream_calls) == (1, [], [])
