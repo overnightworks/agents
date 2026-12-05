@@ -1,0 +1,8 @@
+claim_id = "db21180a23f94802a1f75096f39d1476"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "ced7b0799a8be93cd16ecc10529383c94d380477"
+branch = "claude/issue-1303-shared-suite-part-2a-the-keeping-call-s"
+scope = [".aco/ahead-of-caller.toml", "docs/ARCHITECTURE.md", "docs/connector.md", "src/agents/conformance/__init__.py", "src/agents/conformance/host.py", "src/agents/conformance/keep.py", "src/agents/conformance/place.py", "src/agents/conformance/scenario.py", "tests/support/keeping_host.py", "tests/test_conformance_keep.py"]
+opened_commit = "860361be81b9b0b4989600f1395872f2a3d7cc69"
+whole_reason = "The base extraction (about 170 lines, a pure refactor the unchanged place tests prove) has no caller without the keep port, so it lands with it."
