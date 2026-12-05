@@ -1,0 +1,7 @@
+claim_id = "362731a9a0be487895cd6b90e48649bf"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "92a38f8b24238317d4a6f09dd83984a37979eac5"
+branch = "fix/ahead-floor-hopin-1186"
+scope = [".aco/ahead-of-caller.toml"]
+opened_commit = "9bd0c6eddc3159245d749b48d470fdf9c511a9ec"
