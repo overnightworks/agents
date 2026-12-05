@@ -38,6 +38,7 @@ from tests.support.calling_facts import (
     ended_call,
     entry,
     failing_call,
+    failing_fact,
     now,
     open_invitation,
     seated_facts,
@@ -62,6 +63,56 @@ def test_an_offer_is_inviting_with_the_end_of_the_viewers_own_invitation_calling
     assert offer(book, call_facts(), now=now()) == Offer(
         answer=OfferState.INVITING, ends_at=expires_at
     )
+
+
+ADMISSION_REFUSALS = [InviteRefusal.NOT_EVERYONE_AGREED, InviteRefusal.NO_SHARING_LIST]
+
+
+@pytest.mark.parametrize("admission", ADMISSION_REFUSALS)
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        InviteRefusal.INVITED_BY_ANOTHER,
+        InviteRefusal.ALREADY_THERE,
+        InviteRefusal.NOT_LISTENING,
+        InviteRefusal.OWNER_ABSENT,
+        InviteRefusal.OWNER_AWAY,
+        InviteRefusal.OWNER_ELSEWHERE,
+        InviteRefusal.NO_FREE_SEAT,
+    ],
+)
+def test_an_agent_refused_for_the_admission_is_no_row_where_calling_1_to_5_offer_none_calling_55(
+    admission: InviteRefusal, refusal: InviteRefusal
+) -> None:
+    book, facts = failing_call(admission, refusal)
+
+    result = offer(book, facts, now=now())
+
+    assert result == Offer(answer=refusal)
+    assert control_row(result, None) is None
+
+
+@pytest.mark.parametrize("admission", ADMISSION_REFUSALS)
+def test_an_agent_refused_for_the_admission_stays_offered_when_nothing_else_fails_calling_55(
+    admission: InviteRefusal,
+) -> None:
+    book, facts = failing_call(admission)
+
+    result = offer(book, facts, now=now())
+
+    assert result == Offer(answer=admission)
+    assert control_row(result, None) is ControlRowState.AVAILABLE
+
+
+@pytest.mark.parametrize("admission", ADMISSION_REFUSALS)
+def test_the_viewers_own_open_invitation_is_inviting_under_an_admission_refusal_calling_5(
+    admission: InviteRefusal,
+) -> None:
+    expires_at = now() + timedelta(seconds=45)
+    book = entry(invitation=open_invitation(expires_at=expires_at))
+    facts = call_facts(**failing_fact(admission))
+
+    assert offer(book, facts, now=now()) == Offer(answer=OfferState.INVITING, ends_at=expires_at)
 
 
 @pytest.mark.parametrize(

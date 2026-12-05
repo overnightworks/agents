@@ -1549,8 +1549,8 @@ duration plus its read interval, or its row drops the outcome early. An app stor
 its own nullable columns; the field is optional, so a stored entry without one stays valid.
 `CallFacts.present_admission` and `AcceptFacts.present_admission` carry the `Admission` (re-exported by
 `agents.calling`) of everyone present (`shares_with_agents`); `None` is an app that has not
-adopted it and keeps the decisions without it. `offer` follows `invite`'s order, so the agent stays
-on its row with the refusal. The control's tokens are `ControlRefusal`, `ControlOutcome` and `ControlRowState` (the kit's
+adopted it and keeps the decisions without it. `offer` follows CALLING-1 to 5 before the admission, so an agent stays on its row with the
+admission's refusal only where a call would offer it, while a call follows CALLING-60's order. The control's tokens are `ControlRefusal`, `ControlOutcome` and `ControlRowState` (the kit's
 `available`, `inviting`, `here`, `ended`): `control_refusal` maps both
 `not_everyone_agreed` values onto `not-everyone-agreed` and both `no_sharing_list` values onto
 `try-again`, and `control_outcome` maps `CallOutcome.NOT_EVERYONE_AGREED` onto `not-everyone-agreed`
