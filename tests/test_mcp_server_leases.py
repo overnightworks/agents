@@ -170,12 +170,13 @@ def test_an_unexpected_end_of_the_lapse_service_turns_the_leases_dead(
 ) -> None:
     record.serve_failures = [RuntimeError("the secret detail")]
 
-    async def scenario() -> bool:
+    async def scenario() -> tuple[bool, bool]:
         async with leases.running():
             await asyncio.sleep(_PAST_THE_LEASE)
-            return leases.dead
+            ended = leases.dead
+        return ended, leases.dead
 
-    assert in_virtual_time(scenario()) is True
+    assert in_virtual_time(scenario()) == (True, True)
 
 
 def test_a_serving_lapse_service_leaves_the_leases_alive_through_the_blocks_exit(
