@@ -1,8 +1,0 @@
-claim_id = "c90dc3985164492e827e96593d9b0d88"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "c5fecde97bb71ccc64f9e74b2a8a287cd2965f12"
-branch = "claude/issue-1326-admission-offer-follows-calling-1-to-5"
-scope = ["docs/connector.md", "src/agents/calling.py", "tests/test_calling.py", "tests/test_calling_control.py"]
-opened_commit = "ebaa0a4cb594d5785f6dcdbf9bc2da1d7cd4b7b8"
-whole_reason = "One decision of agents.calling's offer, its two test modules and its doc line."
