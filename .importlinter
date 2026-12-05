@@ -17,6 +17,7 @@ type = forbidden
 source_modules =
     agents
 forbidden_modules =
+    board
     gitmirror
     hal
     hopin
