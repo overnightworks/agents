@@ -14,21 +14,18 @@ import pytest
 
 from agents.mcp_server import Caller, McpPersonFront, PlaceStoreError, ResourceChanges
 from agents.mcp_server.listen import LAPSE_POLL_SECONDS
-from agents.mcp_wire import PROTOCOL_VERSION
 from agents.member import STANDING_URI
 from agents.tools import Principal
 from agents.turn import MAX_EVENT_BYTES
 from tests.support import listen_support
 from tests.support.mcp_person_support import Person, drive_scope, reply_of
 from tests.support.mcp_server_support import (
-    Headers,
     MemberApp,
     drive,
-    http_scope,
     listen_connection,
+    member_scope,
     open_stream,
     resolve_member,
-    routing_headers,
     rpc_body,
     settled,
 )
@@ -50,22 +47,6 @@ _LISTEN = rpc_body("subscriptions/listen", {"notifications": {"resourceSubscript
 def resolve_caller(scope: dict[str, Any]) -> Caller:
     """The host's gate stand-in: the member travels in test headers, an agent account in one."""
     return Caller(resolve_member(scope), agent_account=_AGENT_ACCOUNT_HEADER in scope["headers"])
-
-
-def scope_of(
-    member: Principal,
-    body: bytes,
-    *extra: tuple[bytes, bytes],
-    version: str | None = PROTOCOL_VERSION,
-    method: str = "POST",
-) -> dict[str, Any]:
-    headers: Headers = [
-        (b"x-iss", member.iss.encode()),
-        (b"x-sub", member.sub.encode()),
-        *extra,
-        *routing_headers(body, version),
-    ]
-    return http_scope(headers, method=method)
 
 
 @dataclass
@@ -122,7 +103,7 @@ def test_the_hook_runs_once_with_the_resolved_caller_and_the_scope_before_a_tool
     agent_account: bool,
 ) -> None:
     extra = (_AGENT_ACCOUNT_HEADER,) if agent_account else ()
-    scope = scope_of(alice, _TOOL_CALL, *extra)
+    scope = member_scope(alice, _TOOL_CALL, *extra)
 
     reply = served(drive_scope(front, scope, _TOOL_CALL))
 
@@ -189,7 +170,7 @@ def test_a_request_the_front_refuses_never_reaches_the_hook(
     options: dict[str, Any],
     status: HTTPStatus,
 ) -> None:
-    reply = served(drive_scope(front, scope_of(alice, body, *extra, **options), body))
+    reply = served(drive_scope(front, member_scope(alice, body, *extra, **options), body))
 
     assert reply.status == status
     assert (admissions.seen, person.calls) == ([], [])
@@ -201,7 +182,7 @@ def test_a_dead_front_answers_503_and_never_reaches_the_hook(
     admissions: Admissions,
     alice: Principal,
 ) -> None:
-    scope = scope_of(alice, _TOOL_CALL)
+    scope = member_scope(alice, _TOOL_CALL)
 
     async def scenario() -> Any:
         async with front.running():
@@ -238,7 +219,7 @@ def test_a_request_that_fails_loud_reaches_the_host_and_never_the_hook(
     )
 
     async def scenario() -> None:
-        scope = scope_of(alice, _TOOL_CALL)
+        scope = member_scope(alice, _TOOL_CALL)
         async with front.running() if entered else nullcontext():
             with pytest.raises(failure):
                 await drive(front, scope, _TOOL_CALL)
@@ -259,7 +240,7 @@ def test_a_hook_that_fails_with_the_place_store_answers_an_empty_503_and_dispatc
 ) -> None:
     admissions.failure = PlaceStoreError("the store is down")
 
-    reply = served(drive_scope(front, scope_of(alice, body), body))
+    reply = served(drive_scope(front, member_scope(alice, body), body))
 
     assert (reply.status, reply.body) == (HTTPStatus.SERVICE_UNAVAILABLE, b"")
     assert (len(admissions.seen), person.calls, place_store.stream_calls) == (1, [], [])
@@ -273,7 +254,7 @@ def test_a_hook_that_fails_otherwise_reaches_the_host_and_dispatches_nothing(
     async def scenario() -> None:
         async with front.running():
             with pytest.raises(RuntimeError, match="renewal"):
-                await drive(front, scope_of(alice, _TOOL_CALL), _TOOL_CALL)
+                await drive(front, member_scope(alice, _TOOL_CALL), _TOOL_CALL)
 
     served(scenario())
 
@@ -283,7 +264,7 @@ def test_a_hook_that_fails_otherwise_reaches_the_host_and_dispatches_nothing(
 def test_concurrent_requests_each_give_the_hook_their_own_caller_and_scope(
     front: McpPersonFront, admissions: Admissions, alice: Principal, bob: Principal
 ) -> None:
-    scopes = {member: scope_of(member, _TOOL_CALL) for member in (alice, bob)}
+    scopes = {member: member_scope(member, _TOOL_CALL) for member in (alice, bob)}
 
     async def scenario() -> None:
         admissions.hold = asyncio.Event()

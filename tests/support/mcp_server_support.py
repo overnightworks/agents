@@ -274,9 +274,21 @@ def http_scope(headers: Headers, *, method: str = "POST") -> dict[str, Any]:
     }
 
 
-def member_scope(member: Principal, body: bytes) -> dict[str, Any]:
+def member_scope(
+    member: Principal,
+    body: bytes,
+    *extra: tuple[bytes, bytes],
+    version: str | None = PROTOCOL_VERSION,
+    method: str = "POST",
+) -> dict[str, Any]:
     return http_scope(
-        [(b"x-iss", member.iss.encode()), (b"x-sub", member.sub.encode()), *routing_headers(body)]
+        [
+            (b"x-iss", member.iss.encode()),
+            (b"x-sub", member.sub.encode()),
+            *extra,
+            *routing_headers(body, version),
+        ],
+        method=method,
     )
 
 
