@@ -1,6 +1,7 @@
 """One pod of a minimal test host: the person front on a real Redis, served by its own uvicorn.
 
-Run as ``python -m tests.support.real_redis_pod <port> <redis url> <key prefix>``. The pod
+Run as ``python -m tests.support.real_redis_pod <port> <redis url> <key prefix> <lease seconds>
+<claim seconds>``; the last two are the spans its store runs on. The pod
 serves the standing of one member; ``POST /write`` counts a write in Redis and announces it
 through ``ResourceChanges``, the way a host's own handler does. ``GET /listeners`` answers who
 listens to the standing and ``GET /listening-changes`` every call of ``listening_changed`` the pod
@@ -17,6 +18,7 @@ from __future__ import annotations
 import sys
 from collections.abc import AsyncGenerator
 from contextlib import AsyncExitStack, asynccontextmanager
+from datetime import timedelta
 from http import HTTPStatus
 
 import uvicorn
@@ -111,13 +113,19 @@ def _lease_routes(store: RedisPlaceStore) -> tuple[MemberLeases, list[Route]]:
     return leases, routes
 
 
-def a_pod(redis_url: str, key_prefix: str) -> Starlette:
-    redis = Redis.from_url(
+def _client(redis_url: str) -> Redis:
+    return Redis.from_url(
         redis_url,
         retry=Retry(ExponentialBackoff(), 3),
         socket_timeout=5,
         socket_connect_timeout=5,
     )
+
+
+def a_pod(
+    redis_url: str, key_prefix: str, *, lease_lasts: timedelta, claim_for: timedelta
+) -> Starlette:
+    redis = _client(redis_url)
     listening_changes: list[tuple[str, str, str, bool]] = []
     listening_traces: list[str | None] = []
 
@@ -125,7 +133,9 @@ def a_pod(redis_url: str, key_prefix: str) -> Starlette:
         listening_changes.append((principal.iss, principal.sub, uri, listens))
         listening_traces.append(current_trace_id())
 
-    store = RedisPlaceStore(redis, key_prefix=key_prefix)
+    store = RedisPlaceStore(
+        redis, key_prefix=key_prefix, lease_lasts=lease_lasts, claim_for=claim_for
+    )
     changes = ResourceChanges(
         store,
         listening_changed=lambda principal, uri, listens: record(principal, uri, listens=listens),
@@ -171,5 +181,11 @@ def a_pod(redis_url: str, key_prefix: str) -> Starlette:
 
 
 if __name__ == "__main__":
-    port, redis_url, key_prefix = sys.argv[1:]
-    uvicorn.run(a_pod(redis_url, key_prefix), host="127.0.0.1", port=int(port), log_level="warning")
+    port, redis_url, key_prefix, lease_seconds, claim_seconds = sys.argv[1:]
+    pod = a_pod(
+        redis_url,
+        key_prefix,
+        lease_lasts=timedelta(seconds=float(lease_seconds)),
+        claim_for=timedelta(seconds=float(claim_seconds)),
+    )
+    uvicorn.run(pod, host="127.0.0.1", port=int(port), log_level="warning")

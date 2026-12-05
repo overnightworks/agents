@@ -2,18 +2,17 @@
 was killed still holds on the other, with the generation it started under and the facts it kept,
 and after its span the facts are gone and the other pod hands the lapse to its host once.
 
-``scripts/run_redis_tests.sh`` runs this directory against a throwaway Redis. The lapse cell waits
-out the lease in real seconds.
+``scripts/run_redis_tests.sh`` runs this directory against a throwaway Redis. The lapse
+test runs the pods' stores on a short lease span and claim span, and waits on what the other pod
+observes.
 """
 
 from __future__ import annotations
 
-import time
-
 import httpx2
+import pytest
+from redis import Redis
 
-from agents.mcp_server.redis_place_store import CLAIM_FOR
-from agents.member import LEASE_SECONDS
 from tests.support.real_redis_pod import (
     FACTS_PATH,
     LAPSES_PATH,
@@ -23,10 +22,18 @@ from tests.support.real_redis_pod import (
     WRITTEN_FACTS,
     WRITTEN_MEMBER,
 )
-from tests.support.real_redis_pods import WAIT_SECONDS, Pod, wait_until
+from tests.support.real_redis_pods import WAIT_SECONDS, Pod, Spans, wait_until
 
 _THE_MEMBER = [WRITTEN_MEMBER.iss, WRITTEN_MEMBER.sub]
-_SWEEP_AND_CLAIM_SECONDS = 15
+_SHORT_SPANS = Spans(lease=6, claim=2)
+# A margin past a span, not the store's sweep: the pod's sweep runs well inside it.
+_MARGIN_SECONDS = 3
+_SLACK_SECONDS = 15
+
+
+def redis_seconds(admin: Redis) -> float:
+    seconds, microseconds = admin.time()
+    return seconds + microseconds / 1_000_000
 
 
 def renewed_on(pod: Pod) -> dict[str, object]:
@@ -62,8 +69,9 @@ def test_a_lease_renewed_on_a_pod_that_was_killed_still_holds_on_the_other_with_
     assert facts_kept_on(pod_b) == {WRITTEN_MEMBER.sub: WRITTEN_FACTS.model_dump()}
 
 
+@pytest.mark.parametrize("pod_spans", [_SHORT_SPANS], ids=["short_spans"])
 def test_after_its_span_the_lapse_of_a_killed_pods_lease_reaches_the_other_pod_once(
-    pods: tuple[Pod, Pod],
+    pods: tuple[Pod, Pod], admin: Redis
 ) -> None:
     pod_a, pod_b = pods
     generation = renewed_on(pod_a)["generation"]
@@ -71,9 +79,10 @@ def test_after_its_span_the_lapse_of_a_killed_pods_lease_reaches_the_other_pod_o
 
     wait_until(
         lambda: lapses_handed_to(pod_b) == [[*_THE_MEMBER, generation]],
-        seconds=LEASE_SECONDS + _SWEEP_AND_CLAIM_SECONDS,
+        seconds=_SHORT_SPANS.lease + _MARGIN_SECONDS + _SLACK_SECONDS,
     )
-    time.sleep(2 * CLAIM_FOR.total_seconds())
+    claim_closes_at = redis_seconds(admin) + _SHORT_SPANS.claim + _MARGIN_SECONDS
+    wait_until(lambda: redis_seconds(admin) > claim_closes_at, seconds=_SLACK_SECONDS)
 
     assert lapses_handed_to(pod_b) == [[*_THE_MEMBER, generation]]
     assert lease_standing_on(pod_b) == {"holds": False, "generation": None}

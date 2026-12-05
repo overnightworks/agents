@@ -329,25 +329,35 @@ class RedisPlaceStore:
 
     ``key_prefix`` is the app's one segment, the value it gives its own tandem. ``redis`` is the
     app's client, which carries the ``Retry`` and the socket timeouts tandem's duties name. A
-    stream's deadline and the answers a pod reads are on Redis ``TIME``.
+    stream's deadline and the answers a pod reads are on Redis ``TIME``. ``lease_lasts`` and
+    ``claim_for`` are the spans of a member's lease and of a claim on a due deadline or lapse; they
+    stay ``LEASE_SECONDS`` and ``CLAIM_FOR`` unless a harness runs the store on shorter ones.
     """
 
-    def __init__(self, redis: Client, *, key_prefix: str) -> None:
+    def __init__(
+        self,
+        redis: Client,
+        *,
+        key_prefix: str,
+        lease_lasts: timedelta = _LEASE_LASTS,
+        claim_for: timedelta = CLAIM_FOR,
+    ) -> None:
         checked_segment(key_prefix, argument="key_prefix")
         if key_prefix.endswith(_NAMESPACE_SUFFIX):
             raise ValueError(f"key_prefix must not end in {_NAMESPACE_SUFFIX}")
         namespace = key_prefix + _NAMESPACE_SUFFIX
         self._redis = redis
+        self._lease_lasts = lease_lasts
         self._origin = uuid4().hex
         self._channel = WakeChannel(redis, key_prefix=namespace)
         self._wake_channel = wake_channel(namespace)
-        self._deadlines = Deadlines(redis, key_prefix=namespace, kind="listen", claim_for=CLAIM_FOR)
+        self._deadlines = Deadlines(redis, key_prefix=namespace, kind="listen", claim_for=claim_for)
         self._leases = Leases(
             redis,
             key_prefix=namespace,
             family=_LEASE_FAMILY,
-            lasts=_LEASE_LASTS,
-            claim_for=CLAIM_FOR,
+            lasts=lease_lasts,
+            claim_for=claim_for,
         )
         self._facts_prefix = namespace + _FACTS_KEY_INFIX
         deadline_keys = self._deadlines.keys
@@ -449,7 +459,7 @@ class RedisPlaceStore:
             renewal = await self._leases.renew(text)
             await self._facts_kept.run(
                 [self._facts_prefix + text],
-                [facts.model_dump_json(), _milliseconds(_LEASE_LASTS)],
+                [facts.model_dump_json(), _milliseconds(self._lease_lasts)],
             )
         return LeaseRenewal(started=renewal.started, generation=renewal.generation)
 

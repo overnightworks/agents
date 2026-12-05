@@ -15,11 +15,22 @@ from pathlib import Path
 
 import pytest
 
+from agents.mcp_server.redis_place_store import CLAIM_FOR
+from agents.member import LEASE_SECONDS
+
 REPOSITORY = Path(__file__).resolve().parents[2]
 PREFIX = "notes"
 POD_A_USER = "pod-a"
 POD_A_PASSWORD = "pod-a-secret"
 WAIT_SECONDS = 20
+
+
+@dataclass(frozen=True)
+class Spans:
+    """The lease span and the claim span, in seconds, a pod's store runs on."""
+
+    lease: float = LEASE_SECONDS
+    claim: float = CLAIM_FOR.total_seconds()
 
 
 @dataclass
@@ -50,7 +61,7 @@ def as_user(redis_url: str, user: str, password: str) -> str:
     return f"{scheme}://{user}:{password}@{address}"
 
 
-def started(tmp_path: Path, redis_url: str) -> Pod:
+def started(tmp_path: Path, redis_url: str, spans: Spans = Spans()) -> Pod:
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
         port = probe.getsockname()[1]
@@ -64,6 +75,8 @@ def started(tmp_path: Path, redis_url: str) -> Pod:
                 str(port),
                 redis_url,
                 PREFIX,
+                str(spans.lease),
+                str(spans.claim),
             ],
             cwd=REPOSITORY,
             stdout=output,
