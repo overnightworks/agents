@@ -72,6 +72,7 @@ async def write(send: Send, answer: HttpAnswer) -> None:
 
 
 WITHHELD: Final = HttpAnswer(HTTPStatus.INTERNAL_SERVER_ERROR, None, b"")
+UNAVAILABLE: Final = HttpAnswer(HTTPStatus.SERVICE_UNAVAILABLE, None, b"")
 DISCOVER_METHOD: Final = "server/discover"
 LISTEN_METHOD: Final = "subscriptions/listen"
 _UNKNOWN_METHOD: Final = "unknown_method"

@@ -72,6 +72,7 @@ from agents.mcp_server.asgi import (
     HEADER_ENCODING,
     LISTEN_METHOD,
     LOGGER_NAME,
+    UNAVAILABLE,
     WITHHELD,
     HttpAnswer,
     field_values,
@@ -409,7 +410,7 @@ class McpPersonFront:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if self._changes is not None and self._changes.dead:
-            await write(send, HttpAnswer(HTTPStatus.SERVICE_UNAVAILABLE, None, b""))
+            await write(send, UNAVAILABLE)
             return
         answered = self._resolve_person(scope)
         if self._demands_agent_account and not isinstance(answered, Caller):
@@ -471,7 +472,7 @@ class McpPersonFront:
             try:
                 await self._admitted(_current_caller(), scope)
             except PlaceStoreError:
-                return HttpAnswer(HTTPStatus.SERVICE_UNAVAILABLE, None, b""), document
+                return UNAVAILABLE, document
         if request_label(document, self._tools).method == LISTEN_METHOD:
             respond = partial(manager.handle_request, scope, _replayed(body, receive))
             cut = await write_stream(
