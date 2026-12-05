@@ -25,7 +25,8 @@ from tests.support.real_redis_pods import WAIT_SECONDS, Pod, Spans, wait_until
 
 _THE_MEMBER = [WRITTEN_MEMBER.iss, WRITTEN_MEMBER.sub]
 _SHORT_SPANS = Spans(lease=6, claim=2)
-_SWEEP_SECONDS = 1
+# A margin past a span, not the store's sweep: the pod's sweep runs well inside it.
+_MARGIN_SECONDS = 3
 _SLACK_SECONDS = 15
 
 
@@ -81,9 +82,9 @@ def test_after_its_span_the_lapse_of_a_killed_pods_lease_reaches_the_other_pod_o
 
     wait_until(
         lambda: lapses_handed_to(pod_b) == [[*_THE_MEMBER, generation]],
-        seconds=_SHORT_SPANS.lease + _SWEEP_SECONDS + _SLACK_SECONDS,
+        seconds=_SHORT_SPANS.lease + _MARGIN_SECONDS + _SLACK_SECONDS,
     )
-    claim_closes_at = redis_seconds(admin) + _SHORT_SPANS.claim + _SWEEP_SECONDS
+    claim_closes_at = redis_seconds(admin) + _SHORT_SPANS.claim + _MARGIN_SECONDS
     wait_until(lambda: redis_seconds(admin) > claim_closes_at, seconds=_SLACK_SECONDS)
 
     assert lapses_handed_to(pod_b) == [[*_THE_MEMBER, generation]]
