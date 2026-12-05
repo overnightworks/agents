@@ -681,7 +681,7 @@ State changes and background runs write their own lines, carrying `sub` where th
 | `place_subscription.failed` | the subscription failed for good, ERROR, `error_type` of its cause |
 | `place_signal.refused` | a payload on the channel that is no address: `reason` `not_an_address` and `character_count`, INFO |
 | `host_callback.failed` | `listening_changed` or `listening_resynced` raised: `callback` and `error_type`, ERROR |
-| `lease_lapse_service.stopped` | the lease lapse service ended on an exception that is no failure of the store, ERROR, `error_type` and the traceback; it is not restarted |
+| `lease_lapse_service.stopped` | the lease lapse service ended on an exception that is no failure of the store, ERROR, `error_type` and the traceback; it is not restarted and `MemberLeases.dead` turns true |
 | tandem's `lapse_round.ended` (LOG-11), `deadline_round.ended` (LOG-29) and `deadline_handling.ended` (LOG-28) | what the two lapse services write while they serve: a round that claimed a lapse or failed on the store, and each handling, with tandem's `deadline_kind` `listen` for the listen record. An outage or a refusal of the store is ridden out and told there, never by a line of agents' |
 
 ## The person front
@@ -1860,7 +1860,9 @@ generation, one atomic step in the app's own store that acts only if the generat
 the lapsed one; a lease that started again meanwhile has another generation and is left alone. The
 service rides out an outage or a refusal of the store (tandem's LEASE-20, told by its `lapse_round.ended`, LOG-11)
 and is never restarted: an exception that is no failure of the store ends it with one
-`lease_lapse_service.stopped` line with its traceback, and no readiness signal reflects it. The block's exit cancels the service and waits for it. Proved by
+`lease_lapse_service.stopped` line with its traceback and `MemberLeases.dead` turns true and stays so, because a pod that
+lapses nothing leaves an agent whose runner died seated. A host answers its liveness probe as failed while `leases.dead` is
+true, beside `changes.dead`, so that its platform restarts the pod; the front takes no leases and does not read it. The block's exit cancels the service and waits for it. Proved by
 `tests/test_mcp_server_leases.py`, `tests/test_mcp_server_redis_leases.py` and the real-Redis
 cells of `tests/e2e`: a lease renewed on one pod still holds, with its
 generation, on another after the first was killed, and its lapse reaches `lease_ended` once with that

@@ -165,6 +165,31 @@ def test_a_lease_ended_that_raises_reaches_the_store_and_is_not_swallowed(
     assert record.serve_call_count == 1
 
 
+def test_an_unexpected_end_of_the_lapse_service_turns_the_leases_dead(
+    leases: MemberLeases, record: PlaceStoreFake
+) -> None:
+    record.serve_failures = [RuntimeError("the secret detail")]
+
+    async def scenario() -> bool:
+        async with leases.running():
+            await asyncio.sleep(_PAST_THE_LEASE)
+            return leases.dead
+
+    assert in_virtual_time(scenario()) is True
+
+
+def test_a_serving_lapse_service_leaves_the_leases_alive_through_the_blocks_exit(
+    leases: MemberLeases,
+) -> None:
+    async def scenario() -> tuple[bool, bool]:
+        async with leases.running():
+            await asyncio.sleep(_PAST_THE_LEASE)
+            serving = leases.dead
+        return serving, leases.dead
+
+    assert in_virtual_time(scenario()) == (False, False)
+
+
 def test_an_unexpected_end_of_the_lapse_service_writes_one_error_line_and_is_not_restarted(
     leases: MemberLeases, record: PlaceStoreFake, log_lines: LogLines
 ) -> None:
