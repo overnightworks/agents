@@ -8,30 +8,16 @@ agent holds one place with its opener. A ``KeepVariant`` breaks one rule of the 
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from enum import StrEnum
 
-from anyio.from_thread import BlockingPortal
-from pydantic import SecretStr
-
 from agents.conformance import Erased, ToolCall
 from agents.mcp_server import PersonRequest, PersonTool
-from agents.mcp_wire import AsgiApp
 from agents.member import Party, PartyKind, PlaceRef, PlaceWindow
 from agents.tools import JsonObject, Principal, ToolEffect, ToolKind, ToolOutcome
+from tests.support.example_endpoint import ExampleEndpoint
 from tests.support.mcp_person_support import declared_with
-from tests.support.mcp_server_support import (
-    HOST_MCP_URL,
-    MemberApp,
-    a_member,
-    served_app,
-    serving,
-    window_uri,
-)
-from tests.support.member_session_support import SUBJECT, a_bearer_let_in
-from tests.support.scripted_gate import ScriptedGate
+from tests.support.mcp_server_support import MemberApp, a_member, window_uri
 from tests.support.tool_facts import facts_of
 
 KEEP_TOOL = "pin"
@@ -69,48 +55,17 @@ class _Item:
         )
 
 
-class KeepingHost:
+class KeepingHost(ExampleEndpoint):
     """One place held by its opener, one agent account, a bystander and a tool that keeps; a
     ``KeepHost``."""
 
     def __init__(self, *variants: KeepVariant) -> None:
         self._variants = frozenset(variants)
         self._resources = MemberApp()
-        self._gate = ScriptedGate(self._resources, tools=[self._tool()])
-        self._served = served_app(self._gate.front, self._gate)
-        self._url = HOST_MCP_URL
-        self._portal: BlockingPortal | None = None
+        super().__init__(self._resources, tools=[self._tool()])
         self._items: list[_Item] = []
         self._deleted: dict[Principal, int] = {}
         self._place = PlaceRef(kind=KIND, id="place-1")
-        self._agent = a_member(SUBJECT)
-
-    @contextmanager
-    def serving(self) -> Iterator[KeepingHost]:
-        with serving(self._served) as portal:
-            self._portal = portal
-            yield self
-
-    @property
-    def app(self) -> AsgiApp:
-        return self._served
-
-    @property
-    def portal(self) -> BlockingPortal:
-        if self._portal is None:
-            raise RuntimeError("the host is not serving")
-        return self._portal
-
-    @property
-    def url(self) -> str:
-        return self._url
-
-    @property
-    def agent(self) -> Principal:
-        return self._agent
-
-    def agent_bearer(self) -> SecretStr:
-        return a_bearer_let_in(self._gate, agent_account=True)
 
     @property
     def opener(self) -> Principal:
