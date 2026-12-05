@@ -681,7 +681,7 @@ State changes and background runs write their own lines, carrying `sub` where th
 | `place_subscription.failed` | the subscription failed for good, ERROR, `error_type` of its cause |
 | `place_signal.refused` | a payload on the channel that is no address: `reason` `not_an_address` and `character_count`, INFO |
 | `host_callback.failed` | `listening_changed` or `listening_resynced` raised: `callback` and `error_type`, ERROR |
-| `lease_lapse_service.stopped` | the lease lapse service ended on an exception that is no failure of the store, ERROR, `error_type` and the traceback; it is not restarted and `MemberLeases.dead` turns true |
+| `lease_lapse_service.stopped` | the lease lapse service ended on an exception, ERROR (a store error that escapes `serve_lapses` ends it too, though a store rides those out), `error_type` and the traceback; it is not restarted and `MemberLeases.dead` turns true |
 | tandem's `lapse_round.ended` (LOG-11), `deadline_round.ended` (LOG-29) and `deadline_handling.ended` (LOG-28) | what the two lapse services write while they serve: a round that claimed a lapse or failed on the store, and each handling, with tandem's `deadline_kind` `listen` for the listen record. An outage or a refusal of the store is ridden out and told there, never by a line of agents' |
 
 ## The person front

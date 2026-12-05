@@ -106,7 +106,9 @@ class MemberLeases:
         The service rides out an outage or a refusal of the store (tandem's ``lapse_round.ended``
         line tells of it) and is never restarted: an exception that is no failure of the store ends
         it with one ``lease_lapse_service.stopped`` error line with its traceback and turns
-        ``dead``, which stays true. The block's exit cancels the service and waits for it, so a
+        ``dead``, which stays true. So does any error that ends the service, a store error that
+        escapes ``serve_lapses`` included, though a store rides those out and never lets one
+        escape. The block's exit cancels the service and waits for it, so a
         handler still running is cut and its lapse returns after the store's claim has run out.
         """
         service = asyncio.create_task(self._serve())
