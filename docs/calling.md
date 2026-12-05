@@ -26,8 +26,10 @@ Ruled by the operator.
 
 - CALLING-2: (L+A) An agent is offered at a place only while its owner is present there by the app's
   rule.
-  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
-  `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6`.
+  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5`,
+  `test_the_first_refusal_in_the_ruled_order_wins_calling_1_to_6`,
+  `test_a_refusal_of_the_owner_or_the_seat_lists_no_row_while_nothing_is_told_calling_2_4` and
+  `test_a_refusal_that_is_no_offer_lists_no_row_calling_1_to_4_16`.
 
 - CALLING-3: (L+A) A person is offered an agent only if they are present at the place and a member of
   the realm group `/agent-adders`. The list rests on the view's membership (CALLING-17); the call
@@ -38,7 +40,9 @@ Ruled by the operator.
 - CALLING-4: (L) An agent is not offered at a place where it is invited or already joined, nor at a
   place that has no room for it.
   Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
-  `test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14`.
+  `test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14` and
+  `test_a_refusal_of_the_owner_or_the_seat_lists_no_row_while_nothing_is_told_calling_2_4` and
+  `test_a_refusal_that_is_no_offer_lists_no_row_calling_1_to_4_16`.
 
 - CALLING-5: (L) While an invitation is open, only its inviter sees the agent, as inviting.
   Proved by `test_the_same_inviters_open_invitation_is_returned_unchanged_calling_5`,
@@ -137,8 +141,9 @@ reads it ([connector.md](connector.md#the-sharing-module)). A person unset count
 
 - CALLING-55: (L) The agent stays offered (CALLING-4 holds): its row's offer carries the refusal and
   a press shows its token (CALLING-14).
-  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5` and
-  `test_the_control_is_shown_to_whom_it_lists_an_agent_or_who_may_call_calling_17`.
+  Proved by `test_an_offer_is_the_refusal_a_call_would_get_calling_1_to_5`,
+  `test_the_control_is_shown_to_whom_it_lists_an_agent_or_who_may_call_calling_17` and
+  `test_an_agent_refused_for_the_admission_stays_listed_available_calling_55`.
 
 - CALLING-60: (L) A call is refused with `not_everyone_agreed` while someone present is not known
   yes, after the present and member checks and before the agent's seat; a repeated call by the same

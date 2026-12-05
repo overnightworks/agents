@@ -6,28 +6,36 @@ import base64
 import hashlib
 import hmac
 import re
+from collections import Counter
+from collections.abc import Callable
 from datetime import timedelta
 from itertools import product
 
 import pytest
 
 from agents.calling import (
+    BookEntry,
     CallOutcome,
     ControlOutcome,
     ControlRefusal,
+    ControlRowState,
     InviteRefusal,
     Offer,
     OfferState,
     OwnerAt,
     control_outcome,
     control_refusal,
+    control_row,
     control_view,
+    forget_told,
     offer,
     row_key,
+    told_outcome,
 )
 from agents.member import AcceptInvitationRefusal
 from tests.support.calling_facts import (
     call_facts,
+    ended_call,
     entry,
     failing_call,
     now,
@@ -299,3 +307,204 @@ def test_the_controls_token_for_a_place_that_is_not_known_yes_has_the_name_desig
     token: ControlRefusal | ControlOutcome,
 ) -> None:
     assert token == "not-everyone-agreed"
+
+
+TOLD_FOR = timedelta(minutes=10)
+
+TOLD_AGAIN_ANSWERS = [
+    OfferState.AVAILABLE,
+    InviteRefusal.OWNER_ABSENT,
+    InviteRefusal.OWNER_AWAY,
+    InviteRefusal.OWNER_ELSEWHERE,
+    InviteRefusal.NO_FREE_SEAT,
+    InviteRefusal.NOT_EVERYONE_AGREED,
+    InviteRefusal.NO_SHARING_LIST,
+]
+
+NOT_OFFERED_REFUSALS = [
+    InviteRefusal.NOT_PRESENT,
+    InviteRefusal.NOT_A_MEMBER,
+    InviteRefusal.ALREADY_THERE,
+    InviteRefusal.NOT_LISTENING,
+    InviteRefusal.INVITED_BY_ANOTHER,
+]
+
+
+def lapsed_for(elapsed: timedelta) -> BookEntry:
+    return entry(invitation=open_invitation(expires_at=now() - elapsed))
+
+
+def ended_for(elapsed: timedelta) -> BookEntry:
+    return entry(ended_call=ended_call(at=now() - elapsed))
+
+
+ended_or_lapsed = pytest.mark.parametrize(
+    "book_for",
+    [ended_for, lapsed_for],
+    ids=["an ended call", "a lapsed invitation"],
+)
+
+
+@pytest.mark.parametrize("outcome", list(CallOutcome))
+def test_the_ended_call_is_told_to_its_inviter_as_the_controls_outcome_calling_14(
+    outcome: CallOutcome,
+) -> None:
+    book = entry(ended_call=ended_call(outcome=outcome))
+
+    assert told_outcome(book, "person-1", now=now(), told_for=TOLD_FOR) is control_outcome(outcome)
+
+
+@pytest.mark.parametrize("viewer", ["person-2", "owner-1"])
+@ended_or_lapsed
+def test_an_ended_call_is_told_to_nobody_but_its_inviter_calling_14(
+    viewer: str, book_for: Callable[[timedelta], BookEntry]
+) -> None:
+    assert told_outcome(book_for(timedelta(0)), viewer, now=now(), told_for=TOLD_FOR) is None
+
+
+@pytest.mark.parametrize(
+    ("elapsed", "told"),
+    [
+        pytest.param(timedelta(0), True, id="at its end"),
+        pytest.param(TOLD_FOR - timedelta(seconds=1), True, id="just before the bound"),
+        pytest.param(TOLD_FOR, False, id="at the bound"),
+        pytest.param(TOLD_FOR + timedelta(seconds=1), False, id="after the bound"),
+    ],
+)
+@ended_or_lapsed
+def test_an_ended_call_is_told_until_told_for_after_its_end_calling_14(
+    book_for: Callable[[timedelta], BookEntry], elapsed: timedelta, told: bool
+) -> None:
+    outcome = told_outcome(book_for(elapsed), "person-1", now=now(), told_for=TOLD_FOR)
+
+    assert (outcome is not None) is told
+
+
+def test_an_ended_call_is_told_to_a_read_whose_clock_is_behind_its_end_calling_14() -> None:
+    book = ended_for(timedelta(seconds=-5))
+
+    assert told_outcome(book, "person-1", now=now(), told_for=TOLD_FOR) is not None
+
+
+def test_a_lapsed_invitation_not_yet_written_is_told_as_no_answer_calling_8_14() -> None:
+    outcome = told_outcome(
+        lapsed_for(timedelta(seconds=5)), "person-1", now=now(), told_for=TOLD_FOR
+    )
+
+    assert outcome is control_outcome(CallOutcome.NO_ANSWER)
+
+
+@pytest.mark.parametrize(
+    "book",
+    [None, entry(), entry(invitation=open_invitation())],
+    ids=["no row", "no call", "an open invitation"],
+)
+def test_no_ended_call_is_told_calling_14(book: BookEntry | None) -> None:
+    assert told_outcome(book, "person-1", now=now(), told_for=TOLD_FOR) is None
+
+
+@pytest.mark.parametrize(
+    "told_for", [timedelta(0), timedelta(seconds=-1)], ids=["zero", "negative"]
+)
+@pytest.mark.parametrize("decide", [told_outcome, forget_told], ids=["told_outcome", "forget_told"])
+def test_a_told_for_that_is_not_positive_is_refused_calling_14(
+    told_for: timedelta, decide: Callable[..., object]
+) -> None:
+    book = entry(ended_call=ended_call())
+    arguments = ("person-1",) if decide is told_outcome else ()
+
+    with pytest.raises(ValueError, match="told_for"):
+        decide(book, *arguments, now=now(), told_for=told_for)
+
+
+@pytest.mark.parametrize(
+    "elapsed", [TOLD_FOR, TOLD_FOR + timedelta(days=1)], ids=["at the bound", "long after"]
+)
+@ended_or_lapsed
+def test_an_ended_call_kept_long_enough_is_forgotten_and_the_epoch_stays_calling_14(
+    book_for: Callable[[timedelta], BookEntry], elapsed: timedelta
+) -> None:
+    assert forget_told(book_for(elapsed), now=now(), told_for=TOLD_FOR) == entry()
+
+
+@pytest.mark.parametrize(
+    "book",
+    [
+        ended_for(TOLD_FOR - timedelta(seconds=1)),
+        lapsed_for(TOLD_FOR - timedelta(seconds=1)),
+        ended_for(timedelta(seconds=-5)),
+        entry(invitation=open_invitation()),
+        entry(),
+    ],
+    ids=["told ended call", "told lapsed invitation", "clock behind", "open invitation", "no call"],
+)
+def test_an_entry_still_told_or_with_no_ended_call_is_forgotten_by_nothing_calling_14(
+    book: BookEntry,
+) -> None:
+    assert forget_told(book, now=now(), told_for=TOLD_FOR) == book
+
+
+@pytest.mark.parametrize("answer", [OfferState.AVAILABLE, OfferState.INVITING, OfferState.HERE])
+def test_a_row_takes_the_state_of_an_offer_that_lists_the_agent_calling_14(
+    answer: OfferState,
+) -> None:
+    assert control_row(offer_with(answer), None) is ControlRowState(answer.value)
+
+
+@pytest.mark.parametrize("answer", TOLD_AGAIN_ANSWERS)
+def test_a_told_outcome_shows_the_row_ended_calling_14(answer: OfferState | InviteRefusal) -> None:
+    assert control_row(offer_with(answer), ControlOutcome.BUSY) is ControlRowState.ENDED
+
+
+@pytest.mark.parametrize("answer", [OfferState.INVITING, OfferState.HERE])
+def test_a_told_outcome_yields_to_an_inviting_or_here_row_calling_14_16(
+    answer: OfferState,
+) -> None:
+    assert control_row(offer_with(answer), ControlOutcome.BUSY) is ControlRowState(answer.value)
+
+
+@pytest.mark.parametrize(
+    "refusal", [InviteRefusal.NOT_EVERYONE_AGREED, InviteRefusal.NO_SHARING_LIST]
+)
+def test_an_agent_refused_for_the_admission_stays_listed_available_calling_55(
+    refusal: InviteRefusal,
+) -> None:
+    assert control_row(offer_with(refusal), None) is ControlRowState.AVAILABLE
+
+
+@pytest.mark.parametrize("told", [None, ControlOutcome.BUSY], ids=["nothing told", "told"])
+@pytest.mark.parametrize("refusal", NOT_OFFERED_REFUSALS)
+def test_a_refusal_that_is_no_offer_lists_no_row_calling_1_to_4_16(
+    refusal: InviteRefusal, told: ControlOutcome | None
+) -> None:
+    assert control_row(offer_with(refusal), told) is None
+
+
+@pytest.mark.parametrize(
+    "refusal",
+    [
+        InviteRefusal.OWNER_ABSENT,
+        InviteRefusal.OWNER_AWAY,
+        InviteRefusal.OWNER_ELSEWHERE,
+        InviteRefusal.NO_FREE_SEAT,
+    ],
+)
+def test_a_refusal_of_the_owner_or_the_seat_lists_no_row_while_nothing_is_told_calling_2_4(
+    refusal: InviteRefusal,
+) -> None:
+    assert control_row(offer_with(refusal), None) is None
+
+
+def test_every_offer_answer_is_classified_by_the_row_tests_exactly_once_calling_24() -> None:
+    classified = [
+        *TOLD_AGAIN_ANSWERS,
+        *NOT_OFFERED_REFUSALS,
+        OfferState.INVITING,
+        OfferState.HERE,
+    ]
+
+    assert Counter(classified) == Counter([*OfferState, *InviteRefusal])
+
+
+def test_the_controls_row_states_have_the_names_of_the_kit_calling_24() -> None:
+    assert {state.value for state in ControlRowState} == {"available", "inviting", "here", "ended"}

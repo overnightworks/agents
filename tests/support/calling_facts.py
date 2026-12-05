@@ -8,6 +8,8 @@ from agents.calling import (
     AcceptFacts,
     BookEntry,
     CallFacts,
+    CallOutcome,
+    EndedCall,
     Invited,
     InviteRefusal,
     OpenInvitation,
@@ -43,8 +45,21 @@ def open_invitation(**changes: object) -> OpenInvitation:
     return OpenInvitation.model_validate(fields | changes)
 
 
-def entry(epoch: int = 3, invitation: OpenInvitation | None = None) -> BookEntry:
-    return BookEntry(epoch=epoch, invitation=invitation)
+def ended_call(**changes: object) -> EndedCall:
+    fields: dict[str, object] = {
+        "inviter": "person-1",
+        "outcome": CallOutcome.NO_ANSWER,
+        "at": now(),
+    }
+    return EndedCall.model_validate(fields | changes)
+
+
+def entry(
+    epoch: int = 3,
+    invitation: OpenInvitation | None = None,
+    ended_call: EndedCall | None = None,
+) -> BookEntry:
+    return BookEntry(epoch=epoch, invitation=invitation, ended_call=ended_call)
 
 
 def call_facts(**changes: object) -> CallFacts:
