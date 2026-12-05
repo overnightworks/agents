@@ -7,7 +7,7 @@ not adopted a ``Caller``, as a bare ``Principal``.
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 import pytest
@@ -42,7 +42,6 @@ from tests.support.member_session_support import (
     MemberTools,
     a_window,
     opened,
-    served,
     stands,
 )
 from tests.support.member_wire import ADA as ADA_WIRE
@@ -55,7 +54,7 @@ pytestmark = pytest.mark.anyio
 
 anyio_backend = member_session_support.anyio_backend
 app = member_session_support.app
-bearer = member_session_support.bearer
+gate = member_session_support.gate_of_tools
 place = member_session_support.place
 
 KEEP_NOTE = "keep_note"
@@ -135,11 +134,8 @@ def tools(agent_account: bool, request: pytest.FixtureRequest) -> MemberTools:
 
 
 @pytest.fixture
-async def gate(
-    app: MemberApp, tools: MemberTools, agent_account: bool, caplog: pytest.LogCaptureFixture
-) -> AsyncIterator[ScriptedGate]:
-    async with served(app, caplog, tools=tools.served(), agent_account=agent_account) as gate:
-        yield gate
+def bearer(gate: ScriptedGate, agent_account: bool) -> SecretStr:
+    return member_session_support.a_bearer_let_in(gate, agent_account=agent_account)
 
 
 @pytest.mark.parametrize("action", EVERY_CALL)

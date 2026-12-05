@@ -180,7 +180,8 @@ def test_a_relayed_keeping_call_is_refused_and_the_handler_never_runs_keep_3_5_6
     agent_account: bool,
     refusal: RelayedCallRefusal,
 ) -> None:
-    """KEEP-3 (a set absent), KEEP-5 (no seat), KEEP-6 (a party joined), KEEP-7 (no account)."""
+    """HEARING-152, KEEP-3 (a set absent), KEEP-5 (no seat), KEEP-6 (a party joined), KEEP-7 (no
+    account)."""
     front = keeping_front(person, window=window, agent_account=agent_account)
 
     result = call(front, "keep_note", THE_TABLE, meta)

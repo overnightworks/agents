@@ -52,6 +52,7 @@ LISTEN = "subscriptions/listen"
 NO_METHOD = ""
 """The key a request that carries no JSON-RPC message, a stream reconnect, is scripted under."""
 _SUBJECT_KEY = "test.subject"
+_AGENT_ACCOUNT_KEY = "test.agent_account"
 _SHUTDOWN_SECONDS = 0.1
 _JSON = "application/json"
 _EVENT_STREAM = "text/event-stream"
@@ -274,6 +275,9 @@ class ScriptedGate:
 
     app: MemberApp
     bearers: dict[str, str] = field(default_factory=dict[str, str])
+    agent_accounts: set[str] = field(default_factory=set[str])
+    """The bearers whose caller the real front's host counts as an agent account; the others
+    resolve as a bare ``Principal``."""
     presented: set[str] = field(default_factory=set[str])
     """Every bearer a request carried, known or not."""
     seen: list[Seen] = field(default_factory=list[Seen])
@@ -288,9 +292,6 @@ class ScriptedGate:
     changes: ResourceChanges | None = None
     """What the real front listens through; none leaves it without ``subscriptions/listen``."""
     offered_tools: OfferedTools | None = None
-    agent_account: bool = False
-    """Whether the real front's host counts the caller as an agent account; false models a host
-    that resolves a bare ``Principal``."""
 
     def __post_init__(self) -> None:
         self.front = McpPersonFront(
@@ -303,10 +304,12 @@ class ScriptedGate:
 
     def _resolved(self, scope: dict[str, Any]) -> Principal | Caller:
         principal = Principal(iss=ISSUER, sub=scope[_SUBJECT_KEY])
-        return Caller(principal, agent_account=True) if self.agent_account else principal
+        return Caller(principal, agent_account=True) if scope[_AGENT_ACCOUNT_KEY] else principal
 
-    def let_in(self, bearer: str, subject: str) -> None:
+    def let_in(self, bearer: str, subject: str, *, agent_account: bool = False) -> None:
         self.bearers[bearer] = subject
+        if agent_account:
+            self.agent_accounts.add(bearer)
 
     def script(self, method: str, *handlers: Handler) -> None:
         """Each of the next requests of this method is answered by one handler, in order."""
@@ -334,6 +337,7 @@ class ScriptedGate:
             await self.scripted[method].pop(0)(reply)
         else:
             scope[_SUBJECT_KEY] = self.bearers[bearer]
+            scope[_AGENT_ACCOUNT_KEY] = bearer in self.agent_accounts
             await self.front(scope, _replayed(body, receive), send)
 
     @asynccontextmanager

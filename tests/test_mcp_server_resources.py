@@ -447,6 +447,8 @@ def test_a_caller_that_is_no_agent_account_reads_a_record_without_a_party_field_
     uri: str,
     stamped: dict[str, Any],
 ) -> None:
+    """HEARING-148, HEARING-152: no party field and no origin reaches a caller that is no agent
+    account."""
     front = McpPersonFront([], resolve_person=lambda _scope: answered_as, resources=stamped_app())
 
     wire = asyncio.run(read_wire(front, uri))

@@ -721,10 +721,9 @@ Ruled by the operator.
 Ruled by the operator.
 
 An app that gives the member the party fields of its records
-([connector.md](connector.md#the-party-fields)) states them by these rules; a member that is no
-agent account of the realm is given none of them. A host proves this section's rules by running
-`agents.conformance`'s `PlaceScenarios` ([connector.md](connector.md#the-host-suite)), whose
-scenarios cite the rules they prove.
+([connector.md](connector.md#the-party-fields)) states them by these rules. A host proves this
+section's rules by running `agents.conformance`'s `PlaceScenarios`
+([connector.md](connector.md#the-host-suite)), whose scenarios cite the rules they prove.
 
 - HEARING-34: (A) A line's `audience` lists the parties the app has positive evidence reached, as
   the sound or the text arrived at their seat; it is never filled from who was merely at the place,
@@ -750,6 +749,37 @@ scenarios cite the rules they prove.
   random token or reads it from a durable count, never from a count kept in memory, since a restart
   would repeat it. Inside a stay the window's `generation` may still change where it does today, at
   a new run of `seq`. The lease's generation is another fact and is no part of this rule.
+
+- HEARING-146: (A) A view's `audience` lists whom the app shows the place's state to now or on their
+  return, every seat at the place included, a seat whose connection dropped and that waits to resume
+  too.
+
+- HEARING-147: (A) A line that a relayed call of the member produced, once the guard passed it,
+  carries `origin`: that member as an agent party, the verified caller, never a party named by the
+  call's arguments or meta.
+
+- HEARING-148: (L+A) A member that is no agent account of the realm is given none of the party fields
+  of a record, `origin` included, so a person's own agent never learns the account ids of the people
+  it hears.
+
+- HEARING-149: (A) An app's answer to a relayed call of one of its `at_place` tools that passed the
+  guard tells its `AnswerParties` (KEEP-18), never none.
+
+- HEARING-150: (A) A view's `audience` is not narrowed to whom a delivery reached, as a line's
+  `audience` is (HEARING-34).
+
+- HEARING-151: (A) The app's gate answers `Caller.agent_account` true exactly when the verified access
+  token's `groups` claim holds the realm's agent group.
+
+- HEARING-152: (L) The person front gives every caller that is no agent account each record through
+  `without_parties`, and refuses its relayed call `not_an_agent_account` (KEEP-7).
+
+- HEARING-153: (A) When such an answer shows the place's state, its `present` is the window's
+  `present` as the answer is made, and its `audience` is whom the app shows that state to
+  (HEARING-146).
+
+- HEARING-154: (A) When such an answer shows neither the place's state nor any person, both its sets
+  are empty.
 
 ## What an app supplies
 
@@ -777,6 +807,10 @@ Ruled by the operator.
     stay (HEARING-34 to HEARING-37);
   - what seeing needs of it (HEARING-19); and
   - its privacy text, which states what is heard and seen and its legal basis.
+
+- HEARING-155: (A) An app also supplies a view's `audience` (HEARING-146, HEARING-150), the `origin`
+  of a line a passed relayed call produced (HEARING-147) and the answer parties of a relayed call at
+  a place (HEARING-149, HEARING-153, HEARING-154).
 
 ## Owners
 

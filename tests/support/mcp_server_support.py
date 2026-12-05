@@ -5,8 +5,16 @@ from __future__ import annotations
 import asyncio
 import json
 import socket
-from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping, Sequence
-from contextlib import AsyncExitStack, asynccontextmanager
+from collections.abc import (
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Collection,
+    Iterator,
+    Mapping,
+    Sequence,
+)
+from contextlib import AsyncExitStack, asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -14,6 +22,7 @@ from typing import Any, Literal
 import anyio
 import httpx2
 import uvicorn
+from anyio.from_thread import BlockingPortal
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 from mcp_types import (
@@ -23,6 +32,7 @@ from mcp_types import (
 )
 from starlette.applications import Starlette
 from starlette.routing import Route
+from starlette.testclient import TestClient
 from starlette.types import ASGIApp
 
 from agents.mcp_server import McpPersonFront, PersonRequest, PersonTool
@@ -45,6 +55,8 @@ from agents.tools import Principal, ToolDeclaration, ToolEffect, ToolOutcome
 from agents.turn import JsonObject
 
 ISSUER = "https://issuer.test"
+HOST_ORIGIN = "http://host.test"
+HOST_MCP_URL = f"{HOST_ORIGIN}{MCP_ENDPOINT_PATH}"
 UNKNOWN_RESOURCE = "Unknown resource"
 
 type Headers = list[tuple[bytes, bytes]]
@@ -103,12 +115,17 @@ def resolve_member(scope: dict[str, Any]) -> Principal:
     return a_member(headers[b"x-sub"].decode(), headers[b"x-iss"].decode())
 
 
-def a_standing(place_id: str, state: StandingState) -> Standing:
+def a_standing(place_id: str, state: StandingState, *, serves_view: bool = False) -> Standing:
     invitation = None
     if state is StandingState.INVITED:
         expires_at = datetime(2026, 11, 8, 12, tzinfo=UTC)
         invitation = Invitation(id=f"invitation-{place_id}", epoch=0, expires_at=expires_at)
-    return Standing(place=PlaceRef(kind="call", id=place_id), state=state, invitation=invitation)
+    return Standing(
+        place=PlaceRef(kind="call", id=place_id),
+        state=state,
+        invitation=invitation,
+        serves_view=serves_view,
+    )
 
 
 def a_person_tool() -> PersonTool:
@@ -306,6 +323,14 @@ def served_app(front: McpPersonFront, gate: ASGIApp | None = None) -> Starlette:
         routes=[Route(MCP_ENDPOINT_PATH, front if gate is None else gate)],
         lifespan=lambda _: front.running(),
     )
+
+
+@contextmanager
+def serving(app: ASGIApp) -> Iterator[BlockingPortal]:
+    """The portal of the test client that runs the app's lifespan, as a host serves it at
+    ``HOST_MCP_URL``."""
+    with TestClient(app, base_url=HOST_ORIGIN) as client:
+        yield client.portal
 
 
 class SkillsListRequest(Request[SkillsListRequestParams, Literal["skills/list"]]):
