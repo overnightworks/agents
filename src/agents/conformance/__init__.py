@@ -16,7 +16,7 @@ imports ``pytest``.
 
 import pytest
 
-for module in ("place", "session"):
+for module in ("place", "scenario", "session"):
     pytest.register_assert_rewrite(f"{__name__}.{module}")
 
 from agents.conformance.host import AtPlaceCall, PlaceHost  # noqa: E402 - rewriting registers first
