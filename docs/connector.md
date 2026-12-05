@@ -686,7 +686,7 @@ State changes and background runs write their own lines, carrying `sub` where th
 
 ## The person front
 
-`agents.mcp_server.McpPersonFront(tools, *, resolve_person)` is the MCP endpoint of
+`agents.mcp_server.McpPersonFront(tools, *, resolve_person, admitted=None)` is the MCP endpoint of
 an app for the agent of one signed-in person. It serves MCP revision 2026-07-28 on the official
 SDK and nothing older: there is no `initialize` handshake and no legacy path. `server/discover`,
 `tools/list` and `tools/call` are POST only and answered in `application/json`. It is an ASGI 3 app
@@ -713,6 +713,18 @@ result that is neither a `Principal` nor a `Caller` of one raises `TypeError` th
 a `Caller` whose `agent_account` is not a bool. Proved by
 `test_a_resolver_failure_reaches_the_host_before_the_origin_check_and_the_body` and
 `test_a_resolver_result_that_is_not_a_person_reaches_the_host_before_the_body`.
+
+`admitted` is an optional hook, `AdmittedCall = Callable[[Caller, Scope], Awaitable[None]]`
+(exported by `agents.mcp_server`), for the async step the synchronous `resolve_person` cannot take:
+an app renews the member's lease in it ([the lease](#the-lease)). The front awaits it once
+for each request it dispatches, with the resolved `Caller` and the scope the front was called
+with, after its own refusals (an `Origin`, a method but POST, a body past `MAX_EVENT_BYTES`, a
+parse error, a request outside the served revision) and before anything is dispatched, so it runs
+for a tool call, a listing, a read and the opening of a listen, and for a request the SDK then
+refuses. It never runs while the front is dead, when `resolve_person` fails or outside `running()`.
+A `PlaceStoreError` from it answers an empty 503 and dispatches nothing, a listen included; any
+other exception propagates to the host, as a resolver failure does, and the front writes no line
+of its own for either. Proved by `tests/test_mcp_server_admitted.py`.
 
 A tool is `PersonTool(declaration, handler)`; the handler is
 `PersonToolHandler = Callable[[PersonRequest, JsonObject], Awaitable[ToolOutcome]]`, and
@@ -1593,10 +1605,10 @@ and what a runner may rely on.
 
 **The host** passes `resources=` and `changes=` to `McpPersonFront` and enters
 `async with front.running():` in its lifespan (see above). `resources` is one port,
-`MemberResources` (exported by `agents.mcp_server`): `current(principal)` returns
-every URI that principal may read now, and `read(principal, uri)` returns the app's current
-`MemberStanding`, `PlaceWindow` or `PlaceView` for it, or `None` when it is not that principal's. The principal
-is always the request's verified one and no argument names a recipient. `changes` is one
+`MemberResources` (exported by `agents.mcp_server`): `current(caller)` returns
+every URI that caller's principal may read now, and `read(caller, uri)` returns the app's current
+`MemberStanding`, `PlaceWindow` or `PlaceView` for it, or `None` when it is not that principal's. The `Caller`
+is always the request's verified one, its `agent_account` beside its principal, and no argument names a recipient. `changes` is one
 `ResourceChanges(store)` (exported by `agents.mcp_server`), without the port a `ValueError`:
 the host awaits `changes.changed(recipient, uri)` for the recipient's `Principal` only after the
 change is visible to a read, on the front's event loop or through `anyio.from_thread.run`; a
@@ -1696,7 +1708,7 @@ answers `-32603` with one fixed text and logs only the exception's type. Both ca
 `tests/test_mcp_server_resources.py`.
 
 **The runner** listens with `resourceSubscriptions`, waits for the acknowledgement, which is the
-first frame and holds the requested URIs in `current(principal)`, retains what arrives and only then
+first frame and holds the requested URIs in `current(caller)`, retains what arrives and only then
 reads, so a change in a gap between streams is never lost. A requested URI that `current` does not
 hold when the listen opens is not honoured on that stream, and the acknowledgement leaves it out: a
 runner that listens on one place before its seat appears listens again once it does, while a listen
@@ -1773,8 +1785,8 @@ stream, which then lapses after the allowance. Proved by `tests/test_mcp_server_
 `tests/e2e`.
 
 **The tools of the moment.** A host that offers a member only the tools it can use now passes
-`offered_tools=`, an `OfferedTools` (exported by `agents.mcp_server`): `(principal) ->
-Awaitable[Collection[str]]`, the names of the declared tools that principal may use now. It needs
+`offered_tools=`, an `OfferedTools` (exported by `agents.mcp_server`): `(caller) ->
+Awaitable[Collection[str]]`, the names of the declared tools that caller may use now. It needs
 `changes`, else `ValueError`. The front reads it once per `tools/list` and once per `tools/call` of
 a declared tool, never caches it, and never passes it a request argument, so it must be cheap.
 `tools/list` answers the offered tools in declaration order with `ttlMs: 0` and `cacheScope:
@@ -1805,10 +1817,10 @@ allow. A stream that honored only `toolsListChanged` counts for no URI in `liste
 `tests/test_mcp_server_offered_tools.py`.
 
 **The lease.** Every call a member makes is an admitted call, each opening of a stream included,
-and the app renews the member's lease on each with `await leases.renew(principal, facts)`, where
+and the app renews the member's lease on each with `await leases.renew(caller.principal, facts)` in the front's `admitted` hook, where
 `leases` is a `MemberLeases(store, lease_ended=...)` (exported by `agents.mcp_server`, `store` a
-`LeaseRecord` such as `RedisPlaceStore`, or `InMemoryPlaceStore` in a host's tests). `renew` is async, so an app calls it from an async site, an
-ASGI wrapper around the front, never from the synchronous `resolve_person`. A runner that calls
+`LeaseRecord` such as `RedisPlaceStore`, or `InMemoryPlaceStore` in a host's tests). `renew` is async, so an app calls it from `admitted`, never from the synchronous `resolve_person`;
+a request the front refuses or a dead front answers does not renew. A runner that calls
 again within `LEASE_SECONDS` keeps its lease. The lease says nothing about listening: a call from an
 agent that listens nowhere renews it too. The listen is the offer rule only; a request to call an
 agent and the agent's accept keep the lease as their check.

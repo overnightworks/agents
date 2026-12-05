@@ -1,10 +1,10 @@
 """A member's lease, kept in the place store so that it survives the pod that renewed it.
 
-``MemberLeases`` is what a host calls: ``renew`` on every admitted call of a member, with the
-facts its verified token states, ``state``, ``live`` and ``facts`` to read, and ``running()`` once
-in the host's lifespan to hand each lapse to the host's ``lease_ended``. The lease and its lapse
-queue live in the ``LeaseRecord`` the host passes in; with more than one pod that is
-``agents.mcp_server.redis_place_store.RedisPlaceStore``.
+``MemberLeases`` is what a host calls: ``renew`` on every admitted call of a member, in the front's
+``admitted`` hook, with the facts its verified token states, ``state``, ``live`` and ``facts`` to
+read, and ``running()`` once in the host's lifespan to hand each lapse to the host's
+``lease_ended``. The lease and its lapse queue live in the ``LeaseRecord`` the host passes in;
+with more than one pod that is ``agents.mcp_server.redis_place_store.RedisPlaceStore``.
 """
 
 from __future__ import annotations
@@ -50,7 +50,8 @@ class MemberLeases:
 
     async def renew(self, principal: Principal, facts: MemberFacts) -> LeaseRenewal:
         """Keeps the principal's lease and ``facts`` for another ``LEASE_SECONDS``. Async, so a
-        host calls it from an async site, never from the synchronous ``resolve_person``.
+        host calls it from the front's ``admitted`` hook, never from the synchronous
+        ``resolve_person``.
 
         ``started`` is true when a new lease began; a host treats a generation other than the one
         it stored as a start, because the store may replay a renewal as ``started=False``. An

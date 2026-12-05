@@ -16,6 +16,7 @@ from pydantic import SecretStr
 
 from agents.conformance import AtPlaceCall
 from agents.mcp_server import (
+    Caller,
     InMemoryPlaceStore,
     PersonRequest,
     PersonTool,
@@ -35,7 +36,7 @@ from agents.member import (
     PlaceWindow,
     StandingState,
 )
-from agents.tools import JsonObject, Principal, ToolKind, ToolOutcome
+from agents.tools import JsonObject, ToolKind, ToolOutcome
 from tests.support.example_endpoint import ExampleEndpoint
 from tests.support.mcp_server_support import (
     MemberApp,
@@ -174,9 +175,10 @@ class ExampleHost(ExampleEndpoint):
         nobody = {Variant.ANSWER_SHOWS_NOBODY, Variant.ANSWER_SHOWING_NOBODY_TELLS_PARTIES}
         return not nobody & self._variants
 
-    async def _offered(self, principal: Principal) -> frozenset[str]:
-        """The tools the example offers a principal by its seat: the agent accepts while invited
+    async def _offered(self, caller: Caller) -> frozenset[str]:
+        """The tools the example offers a caller by its seat: the agent accepts while invited
         and marks once seated, and the opener's own agent marks once it is seated."""
+        principal = caller.principal
         if principal == self.agent:
             offered = {
                 None: set[str](),
