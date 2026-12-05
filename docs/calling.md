@@ -263,7 +263,7 @@ Ruled by the operator.
   row for a time the shared kit owns, then the row is available again. A refusal above the rows
   answers only a refused press.
   Proved by `test_an_offer_is_available_for_a_call_that_would_stand_calling_4_14`,
-  `test_an_offer_is_inviting_with_the_end_of_the_viewers_own_invitation_calling_5_14` and
+  `test_an_offer_is_inviting_with_the_end_of_the_viewers_own_invitation_calling_5_14`,
   `test_an_outcome_maps_onto_the_controls_outcome_calling_14_24`,
   `test_a_book_entry_round_trips_through_json_calling_14`,
   `test_a_book_entry_stored_without_an_ended_call_reads_none_calling_14`,
@@ -278,7 +278,7 @@ Ruled by the operator.
   `test_an_entry_still_told_or_with_no_ended_call_is_forgotten_by_nothing_calling_14`,
   `test_a_row_takes_the_state_of_an_offer_that_lists_the_agent_calling_14`,
   `test_a_told_outcome_shows_the_row_ended_calling_14`,
-  `test_a_lapsed_invitation_not_yet_written_is_told_as_no_answer_calling_8_14`,
+  `test_a_lapsed_invitation_not_yet_written_is_told_as_no_answer_calling_8_14` and
   `test_a_told_outcome_yields_to_an_inviting_or_here_row_calling_14_16`.
 
 - CALLING-15: (A) Neither calling nor sending away asks for confirmation or counts down: the tap is
@@ -287,9 +287,9 @@ Ruled by the operator.
 - CALLING-16: (L) An agent is listed as here only for a person who may send it away, by CALLING-9.
   To everyone else it shows only at its seat in the place, with the AI mark.
   Proved by `test_a_seated_agent_is_here_for_a_present_viewer_who_may_send_it_away_calling_16`,
-  `test_a_seated_agent_is_not_offered_to_a_present_viewer_without_the_title_calling_16` and
+  `test_a_seated_agent_is_not_offered_to_a_present_viewer_without_the_title_calling_16`,
   `test_a_seated_agent_is_not_offered_to_an_absent_viewer_whatever_their_titles_calling_16`,
-  `test_a_told_outcome_yields_to_an_inviting_or_here_row_calling_14_16`,
+  `test_a_told_outcome_yields_to_an_inviting_or_here_row_calling_14_16` and
   `test_a_refusal_that_is_no_offer_lists_no_row_calling_1_to_4_16`.
 
 - CALLING-17: (L+A) The control is shown to a person present at the place who is a member of the group
@@ -570,7 +570,7 @@ Ruled by the operator.
   release of the shared control and of this library's part; an app without one adopts it at the
   landing of its first such place.
   Proved by `test_every_refusal_has_a_control_token_calling_24`,
-  `test_every_outcome_has_a_control_token_calling_24` and
+  `test_every_outcome_has_a_control_token_calling_24`,
   `test_a_refusal_maps_onto_the_controls_reason_many_to_one_calling_24`,
-  `test_every_offer_answer_is_classified_by_the_row_tests_exactly_once_calling_24`,
+  `test_every_offer_answer_is_classified_by_the_row_tests_exactly_once_calling_24` and
   `test_the_controls_row_states_have_the_names_of_the_kit_calling_24`.
