@@ -457,6 +457,19 @@ def test_a_caller_that_is_no_agent_account_reads_a_record_without_a_party_field_
     assert as_read(record, wire) == as_read(record, without_keys(stamped, PARTY_KEYS))
 
 
+@pytest.mark.parametrize("agent_account", [True, False], ids=["an agent account", "a person"])
+def test_current_and_read_receive_the_caller_the_front_resolved(
+    app: MemberApp, agent_account: bool
+) -> None:
+    resolved = Caller(a_member("alice"), agent_account=agent_account)
+    front = McpPersonFront([], resolve_person=lambda _scope: resolved, resources=app)
+
+    answered(front, resolved.principal, "resources/list")
+    answered(front, resolved.principal, "resources/read", uri=STANDING_URI)
+
+    assert app.callers == [resolved, resolved]
+
+
 @pytest.mark.parametrize(("record", "uri", "stamped"), RECORDS)
 def test_an_agent_account_reads_a_record_with_every_party_field_and_origin(
     record: type[PlaceWindow] | type[PlaceView], uri: str, stamped: dict[str, Any]

@@ -49,6 +49,7 @@ from mcp_types import (
 )
 
 from agents.mcp_server.asgi import LISTEN_METHOD, LOGGER_NAME
+from agents.mcp_server.caller import Caller
 from agents.mcp_server.place_store import (
     ListeningTurn,
     PlaceSignal,
@@ -429,7 +430,7 @@ def _wanted(uri: str, honored: Collection[str]) -> bool:
 
 
 def _honored(requested: Sequence[str], readable: Collection[str]) -> list[str]:
-    """The requested URIs the principal may read, in request order and without duplicates."""
+    """The requested URIs the caller may read, in request order and without duplicates."""
     return list(dict.fromkeys(uri for uri in requested if uri in readable))
 
 
@@ -472,11 +473,11 @@ class _Stream:
 
 async def _deliver(
     resources: MemberResources,
-    principal: Principal,
+    caller: Caller,
     open_stream: _ListenStream,
     stream: _Stream,
 ) -> None:
-    """Writes each wanted pulse, a resource's only while the principal may still read it, until a
+    """Writes each wanted pulse, a resource's only while the caller may still read it, until a
     port failure or the end of the stream ends it."""
     while (pulse := await open_stream.next()) is not None:
         if isinstance(pulse, ToolsListChanged):
@@ -486,7 +487,7 @@ async def _deliver(
         if not _wanted(pulse.uri, open_stream.honored):
             continue
         try:
-            still_readable = pulse.uri in await served_uris(resources, principal)
+            still_readable = pulse.uri in await served_uris(resources, caller)
         except Exception as failure:
             failure_answer(LISTEN_METHOD, failure)
             return
@@ -497,7 +498,7 @@ async def _deliver(
 async def on_subscriptions_listen(
     resources: MemberResources,
     changes: ResourceChanges,
-    principal: Principal,
+    caller: Caller,
     context: ServerRequestContext[Any],
     params: SubscriptionsListenRequestParams,
     *,
@@ -511,20 +512,20 @@ async def on_subscriptions_listen(
     exception of the port reaches the SDK; a cancellation propagates.
     """
     stream = _Stream(context)
-    async with changes.opened(principal) as open_stream:
+    async with changes.opened(caller.principal) as open_stream:
         with anyio.move_on_after(LISTEN_BOUND_SECONDS):
             if open_stream.ended:
                 return stream.completed()
             try:
-                readable = await served_uris(resources, principal)
+                readable = await served_uris(resources, caller)
             except Exception as failure:
                 return failure_answer(LISTEN_METHOD, failure)
             honored = _honored(params.notifications.resource_subscriptions or (), readable)
             tools = announces_tools and params.notifications.tools_list_changed is True
             try:
-                await changes.acknowledged(principal, open_stream, honored, tools=tools)
+                await changes.acknowledged(caller.principal, open_stream, honored, tools=tools)
             except PlaceStoreError as failure:
                 return failure_answer(LISTEN_METHOD, failure)
             await stream.acknowledge(honored, tools=tools)
-            await _deliver(resources, principal, open_stream, stream)
+            await _deliver(resources, caller, open_stream, stream)
     return stream.completed()

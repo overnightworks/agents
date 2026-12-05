@@ -14,7 +14,7 @@ from typing import Any
 import pytest
 from mcp.shared.subscriptions import ToolsListChanged
 
-from agents.mcp_server import McpPersonFront, ResourceChanges
+from agents.mcp_server import Caller, McpPersonFront, ResourceChanges
 from agents.member import STANDING_URI
 from agents.tools import Principal
 from tests.support import listen_support
@@ -118,6 +118,30 @@ def test_a_change_of_the_offer_shows_at_the_next_list_and_the_next_call(
     assert (before, after) == (["read_note", "bid"], ["edit_note"])
     assert (before_call, after_call) == (True, True)
     assert [name for name, _request, _arguments in person.calls] == ["bid"]
+
+
+def test_the_same_principal_is_offered_different_tools_as_an_agent_account_and_as_none(
+    person: Person, app: MemberApp, changes: ResourceChanges, alice: Principal
+) -> None:
+    async def offered_by_account(caller: Caller) -> tuple[str, ...]:
+        await asyncio.sleep(0)
+        return ("bid",) if caller.agent_account else ("read_note",)
+
+    def front_resolving(agent_account: bool) -> McpPersonFront:
+        return McpPersonFront(
+            [person.tool(name) for name in _DECLARED],
+            resolve_person=lambda _scope: Caller(alice, agent_account=agent_account),
+            resources=app,
+            changes=changes,
+            offered_tools=offered_by_account,
+        )
+
+    as_agent, as_person = (
+        names_of(served(listed(front_resolving(agent_account), alice)))
+        for agent_account in (True, False)
+    )
+
+    assert (as_agent, as_person) == (["bid"], ["read_note"])
 
 
 @pytest.mark.parametrize(

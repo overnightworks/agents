@@ -35,7 +35,7 @@ from starlette.routing import Route
 from starlette.testclient import TestClient
 from starlette.types import ASGIApp
 
-from agents.mcp_server import McpPersonFront, PersonRequest, PersonTool
+from agents.mcp_server import Caller, McpPersonFront, PersonRequest, PersonTool
 from agents.mcp_server.skills import SkillsListRequestParams
 from agents.mcp_wire import MCP_ENDPOINT_PATH, PROTOCOL_VERSION
 from agents.member import (
@@ -144,10 +144,11 @@ async def do_nothing() -> None:
 class MemberApp:
     """The host's truth behind the resources port: per member, what is readable by URI.
 
-    ``asked`` records every principal and URI the port was asked about; ``unusable`` is what both
-    methods return instead of their answer when set, a port that breaks its contract. ``current``
-    takes ``current_seconds``, records its principal in ``current_asked`` and runs
-    ``before_current`` before it answers, so a test can change the state at that moment.
+    ``asked`` records every principal and URI the port was asked about and ``callers`` every
+    caller either method received; ``unusable`` is what both methods return instead of their
+    answer when set, a port that breaks its contract. ``current`` takes ``current_seconds``,
+    records its principal in ``current_asked`` and runs ``before_current`` before it answers, so a
+    test can change the state at that moment.
     """
 
     readable: dict[Principal, dict[str, MemberStanding | PlaceWindow | PlaceView]] = field(
@@ -158,11 +159,14 @@ class MemberApp:
     asked: list[tuple[Principal, str]] = field(default_factory=list)
     current_seconds: float = 0
     current_asked: list[Principal] = field(default_factory=list)
+    callers: list[Caller] = field(default_factory=list)
     before_current: Callable[[], Awaitable[None]] = do_nothing
 
-    async def current(self, principal: Principal) -> Collection[str]:
+    async def current(self, caller: Caller) -> Collection[str]:
+        principal = caller.principal
         await asyncio.sleep(self.current_seconds)
         self.current_asked.append(principal)
+        self.callers.append(caller)
         await self.before_current()
         if self.failure is not None:
             raise self.failure
@@ -171,10 +175,12 @@ class MemberApp:
         return sorted(self.readable.get(principal, {}), reverse=True)
 
     async def read(
-        self, principal: Principal, uri: str
+        self, caller: Caller, uri: str
     ) -> MemberStanding | PlaceWindow | PlaceView | None:
+        principal = caller.principal
         await asyncio.sleep(0)
         self.asked.append((principal, uri))
+        self.callers.append(caller)
         if self.failure is not None:
             raise self.failure
         if self.unusable is not None:
@@ -186,7 +192,8 @@ class MemberApp:
 class ToolOffer:
     """The host's offered-tools port: per member, the names offered now.
 
-    ``asked`` records every principal it was asked about; ``failure`` is raised and ``unusable``
+    ``asked`` records every principal it was asked about and ``callers`` every caller;
+    ``failure`` is raised and ``unusable``
     is answered instead of the names when set, a port that breaks its contract.
     """
 
@@ -194,15 +201,17 @@ class ToolOffer:
     failure: Exception | None = None
     unusable: Any = None
     asked: list[Principal] = field(default_factory=list)
+    callers: list[Caller] = field(default_factory=list)
 
-    async def __call__(self, principal: Principal) -> Collection[str]:
+    async def __call__(self, caller: Caller) -> Collection[str]:
         await asyncio.sleep(0)
-        self.asked.append(principal)
+        self.asked.append(caller.principal)
+        self.callers.append(caller)
         if self.failure is not None:
             raise self.failure
         if self.unusable is not None:
             return self.unusable
-        return self.offered.get(principal, ())
+        return self.offered.get(caller.principal, ())
 
 
 def with_envelope(params: Mapping[str, Any] | None = None) -> dict[str, Any]:

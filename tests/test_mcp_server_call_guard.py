@@ -233,6 +233,16 @@ def test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compare
     assert (guarded(result) is True) is compared
 
 
+def test_the_guard_reads_the_window_through_the_port_with_the_resolved_caller(
+    person: Person,
+) -> None:
+    app = MemberApp(readable={THE_CALLER: {THE_PLACE_URI: HELD}})
+
+    call(keeping_front(person, app=app), "keep_note", THE_TABLE, call_meta_wire())
+
+    assert app.callers == [Caller(THE_CALLER, agent_account=True)]
+
+
 def test_a_compared_call_is_marked_whatever_its_result_keep_8(person: Person) -> None:
     """KEEP-8: the mark says the people were compared, not that the handler succeeded."""
     person.outcome = ToolOutcome("the store is full", is_error=True)

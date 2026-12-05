@@ -6,14 +6,17 @@ own lifespan. This front answers no challenge. ``resolve_person`` is the one sea
 middleware and runs first on every request: its failure, or a result that is neither a ``Principal``
 nor a ``Caller``, propagates, because a front reached without the gate's admission is a host defect.
 A ``Caller`` also says whether the verified token is an agent account of the realm.
+The one async step is the host's optional ``admitted`` hook, awaited with the ``Caller`` and the
+scope once the request passed the front's own refusals and before anything is dispatched; a
+``PlaceStoreError`` from it answers an empty 503.
 
 A thin ASGI shell stands before the official SDK and serves revision ``2026-07-28`` only: it
 refuses every request that is not explicitly that revision, because the SDK's stateless mode
 still routes an absent or older version to its legacy path. No answer the front writes, refusals
 included, carries the request's bearer. Rights are the route's, so ``tools/list`` offers every
-tool, or with an ``OfferedTools`` port the tools the app offers that principal now. With a
+tool, or with an ``OfferedTools`` port the tools the app offers that caller now. With a
 ``MemberResources`` port it also serves ``resources/list`` and ``resources/read`` per verified
-principal, and with ``ResourceChanges`` beside it, ``subscriptions/listen``. With ``skills`` it
+caller, and with ``ResourceChanges`` beside it, ``subscriptions/listen``. With ``skills`` it
 declares the skills extension and serves ``skills/list``, ``skills/get`` and each skill's file on
 ``resources/read``, port or none.
 """
@@ -84,7 +87,9 @@ from agents.mcp_server.call_guard import (
     guard_call,
     refuse_unguardable_tools,
 )
+from agents.mcp_server.caller import Caller
 from agents.mcp_server.listen import ResourceChanges, on_subscriptions_listen
+from agents.mcp_server.place_store import PlaceStoreError
 from agents.mcp_server.resources import (
     MemberResources,
     list_answer,
@@ -136,19 +141,9 @@ from agents.turn import (
     is_within_event_bound,
 )
 
-
-@dataclass(frozen=True)
-class Caller:
-    """The verified caller and whether it is an agent account of the realm. An app's gate sets
-    ``agent_account`` when the verified access token's ``groups`` claim holds the realm's agent
-    group; only an agent account reads the party fields of a record."""
-
-    principal: Principal
-    agent_account: bool = False
-
-
 type ResolvePerson = Callable[[Scope], Principal | Caller]
-type OfferedTools = Callable[[Principal], Awaitable[Collection[str]]]
+type OfferedTools = Callable[[Caller], Awaitable[Collection[str]]]
+type AdmittedCall = Callable[[Caller, Scope], Awaitable[None]]
 
 _LOG: Final = logging.getLogger(LOGGER_NAME)
 _HANDLER_FAILED_TEXT: Final = "the tool failed"
@@ -193,6 +188,12 @@ class PersonTool:
 
 
 _CURRENT_REQUEST: Final[ContextVar[PersonRequest]] = ContextVar("agents_person_request")
+
+
+def _current_caller() -> Caller:
+    """The caller of the request this task answers."""
+    request = _CURRENT_REQUEST.get()
+    return Caller(request.principal, request.agent_account)
 
 
 def _listed(declaration: ToolDeclaration) -> Tool:
@@ -306,6 +307,7 @@ class McpPersonFront:
         changes: ResourceChanges | None = None,
         offered_tools: OfferedTools | None = None,
         skills: Sequence[SkillFile] = (),
+        admitted: AdmittedCall | None = None,
     ) -> None:
         if changes is not None and resources is None:
             raise ValueError("changes need the resources port they are read from")
@@ -327,6 +329,7 @@ class McpPersonFront:
         self._changes = changes
         self._resources = resources
         self._resolve_person = resolve_person
+        self._admitted = admitted
         self._server = self._sdk_server(
             resources, serve_skills(skills, self._tools), announces_tools=announces_tools
         )
@@ -464,6 +467,11 @@ class McpPersonFront:
         refused = _revision_refusal(protocol_version(scope), document)
         if refused is not None:
             return refused, document
+        if self._admitted is not None:
+            try:
+                await self._admitted(_current_caller(), scope)
+            except PlaceStoreError:
+                return HttpAnswer(HTTPStatus.SERVICE_UNAVAILABLE, None, b""), document
         if request_label(document, self._tools).method == LISTEN_METHOD:
             respond = partial(manager.handle_request, scope, _replayed(body, receive))
             cut = await write_stream(
@@ -542,8 +550,7 @@ class McpPersonFront:
                     arguments,
                     member,
                     meta,
-                    principal=request.principal,
-                    agent_account=request.agent_account,
+                    caller=_current_caller(),
                     resources=self._resources,
                 )
                 if not isinstance(verdict, Guarded):
@@ -647,7 +654,7 @@ async def _offer(
     type is logged, since the app's message may carry what it must not echo.
     """
     try:
-        names = cast("object", await offered_tools(_CURRENT_REQUEST.get().principal))
+        names = cast("object", await offered_tools(_current_caller()))
         if isinstance(names, str | bytes) or not isinstance(names, Collection):
             raise _UnusableOfferError("the offer is not a collection of names")
         offer = frozenset(cast("Collection[str]", names))
@@ -698,7 +705,7 @@ async def _list_resources(
     if resources is None:
         await anyio.lowlevel.checkpoint()
         return listed_resources(())
-    return await list_answer(resources, _CURRENT_REQUEST.get().principal)
+    return await list_answer(resources, _current_caller())
 
 
 async def _read_resource(
@@ -712,10 +719,7 @@ async def _read_resource(
         return skill
     if resources is None:
         return unknown_resource_answer()
-    request = _CURRENT_REQUEST.get()
-    return await read_answer(
-        resources, request.principal, params.uri, agent_account=request.agent_account
-    )
+    return await read_answer(resources, _current_caller(), params.uri)
 
 
 async def _list_skills(
@@ -743,9 +747,8 @@ async def _listen(
     context: ServerRequestContext[Any],
     params: SubscriptionsListenRequestParams,
 ) -> SubscriptionsListenResult | ErrorData:
-    principal = _CURRENT_REQUEST.get().principal
     return await on_subscriptions_listen(
-        resources, changes, principal, context, params, announces_tools=announces_tools
+        resources, changes, _current_caller(), context, params, announces_tools=announces_tools
     )
 
 
