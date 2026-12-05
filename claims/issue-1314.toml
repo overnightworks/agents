@@ -1,0 +1,8 @@
+claim_id = "c15a54c6dded4af4b1a73967e170c0bb"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "f3d87940a12b1766f69f0ee2cc5bb6829a522aea"
+branch = "claude/issue-1314-person-front-hands-the-caller"
+scope = ["docs/ARCHITECTURE.md", "docs/connector.md", "src/agents/mcp_server/__init__.py", "src/agents/mcp_server/call_guard.py", "src/agents/mcp_server/caller.py", "src/agents/mcp_server/leases.py", "src/agents/mcp_server/listen.py", "src/agents/mcp_server/person.py", "src/agents/mcp_server/resources.py", "tests/support/example_host.py", "tests/support/mcp_server_support.py", "tests/test_mcp_server_admitted.py", "tests/test_mcp_server_call_guard.py", "tests/test_mcp_server_listen.py", "tests/test_mcp_server_offered_tools.py", "tests/test_mcp_server_resources.py"]
+opened_commit = "0099ade0215a4190548e0c3103a16cdd30186cf3"
+whole_reason = "One public seam of the person front: the Caller type, the four modules that read the host ports, their docs and the tests that prove it; one slice by plan review."
