@@ -17,6 +17,7 @@ from mcp_types import (
 )
 
 from agents.mcp_server.asgi import LOGGER_NAME
+from agents.mcp_server.caller import Caller
 from agents.mcp_wire import JSON_MEDIA_TYPE
 from agents.member import (
     MemberResourceRecord,
@@ -24,7 +25,6 @@ from agents.member import (
     place_window_uri,
     without_parties,
 )
-from agents.turn import Principal
 
 _LOG: Final = logging.getLogger(LOGGER_NAME)
 _RESOURCE_FAILED_TEXT: Final = "the resource failed"
@@ -34,16 +34,16 @@ _UNKNOWN_RESOURCE_TEXT: Final = "Unknown resource"
 class MemberResources(Protocol):
     """What the app owes the person front: each member's own URIs and the truth behind them.
 
-    The principal is the request's verified one; an app decides participation and permission
+    The caller is the request's verified one; an app decides participation and permission
     itself, and a URI is no credential.
     """
 
-    async def current(self, principal: Principal) -> Collection[str]:
-        """Every URI this principal may read now."""
+    async def current(self, caller: Caller) -> Collection[str]:
+        """Every URI this caller's principal may read now."""
         ...
 
-    async def read(self, principal: Principal, uri: str) -> MemberResourceRecord | None:
-        """The app's current truth for this URI, or ``None`` when it is not this principal's."""
+    async def read(self, caller: Caller, uri: str) -> MemberResourceRecord | None:
+        """The app's current truth for this URI, or ``None`` when it is not this caller's."""
         ...
 
 
@@ -51,13 +51,13 @@ class _ViewWithoutWindowError(Exception):
     """The app listed a place's view without that place's window."""
 
 
-async def served_uris(resources: MemberResources, principal: Principal) -> frozenset[str]:
-    """What the port lists for the principal, each listed view beside its place's window.
+async def served_uris(resources: MemberResources, caller: Caller) -> frozenset[str]:
+    """What the port lists for the caller, each listed view beside its place's window.
 
     Raises ``_ViewWithoutWindowError`` for a listed view whose window is not listed; the message
     names no URI.
     """
-    uris = frozenset(await resources.current(principal))
+    uris = frozenset(await resources.current(caller))
     for uri in uris:
         place = place_ref_from_view_uri(uri)
         if place is not None and place_window_uri(place) not in uris:
@@ -66,11 +66,11 @@ async def served_uris(resources: MemberResources, principal: Principal) -> froze
 
 
 async def list_answer(
-    resources: MemberResources, principal: Principal
+    resources: MemberResources, caller: Caller
 ) -> ListResourcesResult | ErrorData:
-    """Exactly the URIs the port lists for the principal, sorted."""
+    """Exactly the URIs the port lists for the caller, sorted."""
     try:
-        return listed_resources(sorted(await served_uris(resources, principal)))
+        return listed_resources(sorted(await served_uris(resources, caller)))
     except Exception as failure:
         return failure_answer("resources/list", failure)
 
@@ -90,15 +90,15 @@ def unknown_resource_answer() -> ErrorData:
 
 
 async def read_answer(
-    resources: MemberResources, principal: Principal, uri: str, *, agent_account: bool
+    resources: MemberResources, caller: Caller, uri: str
 ) -> ReadResourceResult | ErrorData:
     """The port's truth for the URI, or one fixed text that echoes nothing of it. Only an agent
     account reads the party fields of a record; every other caller reads it without them."""
     try:
-        record = await resources.read(principal, uri)
+        record = await resources.read(caller, uri)
         if record is None:
             return unknown_resource_answer()
-        served = record if agent_account else without_parties(record)
+        served = record if caller.agent_account else without_parties(record)
         contents = TextResourceContents(
             uri=uri, mime_type=JSON_MEDIA_TYPE, text=served.model_dump_json()
         )

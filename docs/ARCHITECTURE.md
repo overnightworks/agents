@@ -160,7 +160,8 @@ overlap; or, when the talk-over held no word, goes on by itself once nobody spea
 decision.
 
 The MCP person front is mounted by the host behind the host's own authentication gate. It
-resolves the person through a port, answers `tools/list` and `tools/call`, and replays a marked
+resolves the person through a port, awaits the host's `admitted` hook with the resolved caller
+once the request passed its own refusals, answers `tools/list` and `tools/call`, and replays a marked
 route as an in-process request into the host's application. With the app's skills it also declares
 the skills extension and answers `skills/list`, `skills/get` and each skill's `SKILL.md` on
 `resources/read`; the app loads the skills with `load_skill` and passes them at construction; they

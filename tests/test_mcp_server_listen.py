@@ -17,7 +17,7 @@ import anyio.to_thread
 import pytest
 from mcp.client.subscriptions import SubscriptionLost
 
-from agents.mcp_server import McpPersonFront, ResourceChanges
+from agents.mcp_server import Caller, McpPersonFront, ResourceChanges
 from agents.mcp_server.asgi import LOGGER_NAME as LOGGER
 from agents.member import LISTEN_BOUND_SECONDS, STANDING_URI
 from agents.tools import Principal
@@ -310,6 +310,26 @@ def test_at_the_bound_the_stream_ends_with_the_completion_as_its_last_frame(
     assert completion["result"]["_meta"][_SUBSCRIPTION_ID] == "a-stream-id"
     assert connection.sent[-1]["more_body"] is False
     assert connection.returned_after == LISTEN_BOUND_SECONDS
+
+
+def test_a_streams_opening_and_each_pulse_check_read_the_port_with_the_resolved_caller(
+    app: MemberApp, alice: Principal, changes: ResourceChanges
+) -> None:
+    resolved = Caller(alice, agent_account=True)
+    front = McpPersonFront(
+        [], resolve_person=lambda _scope: resolved, resources=app, changes=changes
+    )
+    connection = listen_connection(front, alice, [STANDING_URI])
+
+    async def scenario() -> None:
+        async with front.running(), open_stream(connection):
+            await changes.changed(alice, STANDING_URI)
+            await settled()
+
+    served(scenario())
+
+    assert connection.updated_uris == [STANDING_URI]
+    assert app.callers == [resolved, resolved]
 
 
 def test_a_clients_disconnect_frees_its_stream_with_no_completion_frame(

@@ -19,6 +19,7 @@ from typing import Final, Protocol, cast
 from mcp_types import INVALID_PARAMS, ErrorData
 from pydantic import ValidationError
 
+from agents.mcp_server.caller import Caller
 from agents.mcp_server.resources import MemberResources, failure_answer
 from agents.mcp_wire import CALL_META_KEY
 from agents.member import (
@@ -34,7 +35,7 @@ from agents.member import (
     place_window_uri,
 )
 from agents.tools import ToolDeclaration, ToolFacts, ToolKind, ToolOutcome
-from agents.turn import JsonObject, Principal, StrictModel
+from agents.turn import JsonObject, StrictModel
 
 CALL_META_REFUSED_TEXT: Final = "the call's meta does not fit"
 _PLACE_REFUSED_TEXT: Final = "the call's place does not fit the tool"
@@ -92,21 +93,20 @@ async def guard_call(
     member: StrictModel | None,
     meta: Mapping[str, object] | None,
     *,
-    principal: Principal,
-    agent_account: bool,
+    caller: Caller,
     resources: MemberResources | None,
 ) -> Verdict:
     """The call let through, or the refusal that answers it. ``member`` is the validated arguments
     of a member tool, ``None`` for an app's."""
     if not _takes_call_meta(declaration) or meta is None or CALL_META_KEY not in meta:
         return Guarded()
-    if not agent_account:
+    if not caller.agent_account:
         return _refused(RelayedCallRefusal.NOT_AN_AGENT_ACCOUNT)
     try:
         call = member_arguments(CallMeta, _as_object(meta[CALL_META_KEY]))
     except ValidationError as error:
         return _meta_refusal(error)
-    if call.issuer not in (None, principal.iss):
+    if call.issuer not in (None, caller.principal.iss):
         return _refused(RelayedCallRefusal.ANOTHER_ISSUER)
     if _keeps(declaration) and (call.listeners is None or call.concerned is None):
         return _refused(RelayedCallRefusal.PEOPLE_MISSING)
@@ -115,14 +115,14 @@ async def guard_call(
         return place
     if place is None or resources is None:
         return Guarded(call)
-    return await _compared(call, place, principal, resources)
+    return await _compared(call, place, caller, resources)
 
 
 async def _compared(
-    call: CallMeta, place: PlaceRef, principal: Principal, resources: MemberResources
+    call: CallMeta, place: PlaceRef, caller: Caller, resources: MemberResources
 ) -> Verdict:
     try:
-        window = await resources.read(principal, place_window_uri(place))
+        window = await resources.read(caller, place_window_uri(place))
         if window is not None and not isinstance(window, PlaceWindow):
             raise _NotAWindowError("the window read answered another record")
     except Exception as failure:
