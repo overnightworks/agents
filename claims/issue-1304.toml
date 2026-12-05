@@ -1,8 +1,0 @@
-claim_id = "23713b2495c9478cae28e3e3b7f7b5eb"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "69569fa10ca55d6c1cadca812dda49eae71a5acb"
-branch = "claude/issue-1304-book-entry-keeps-the-ended-call"
-scope = ["docs/calling.md", "docs/connector.md", "src/agents/calling.py", "tests/support/calling_facts.py", "tests/test_calling.py", "tests/test_calling_control.py"]
-opened_commit = "8cf47c62f1452c45805e6016390285e845991718"
-whole_reason = "One decision of agents.calling with its two docs and the three test modules that prove it; the shape is one slice by plan review."
