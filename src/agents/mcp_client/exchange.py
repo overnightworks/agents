@@ -111,14 +111,17 @@ class BearerAuth(httpx2.Auth):
             token = self._read_bearer()
         request.headers["Authorization"] = f"Bearer {token}"
         response = yield request
-        if response.status_code < HTTPStatus.BAD_REQUEST:
-            self.last_answer = HttpAnswer(response.status_code)
-        else:
-            self.last_answer = HttpAnswer(
+        answer = (
+            HttpAnswer(response.status_code)
+            if response.status_code < HTTPStatus.BAD_REQUEST
+            else HttpAnswer(
                 response.status_code, _method_of(request), await _answer_code_of(response)
             )
+        )
         if (call := CALL_ANSWER.get()) is not None:
-            call.answer = self.last_answer
+            call.answer = answer
+        else:
+            self.last_answer = answer
         if response.status_code < HTTPStatus.BAD_REQUEST:
             await _strand_an_answer_to_no_request(request, response)
             _withhold_diagnostics(response)

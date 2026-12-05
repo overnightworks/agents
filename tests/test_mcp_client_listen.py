@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncIterator
+from http import HTTPStatus
 from typing import Any
 
 import pytest
@@ -22,7 +23,12 @@ from agents.mcp_client import (
 )
 from agents.mcp_server import ResourceChanges
 from agents.member import STANDING_URI
-from agents.member_outcomes import LISTEN_NOT_HONORED_CODE, Unreachable, UnusableAnswer
+from agents.member_outcomes import (
+    LISTEN_NOT_HONORED_CODE,
+    StatusFailure,
+    Unreachable,
+    UnusableAnswer,
+)
 from tests.support import member_session_support
 from tests.support.mcp_server_support import MemberApp, ToolOffer, a_member
 from tests.support.member_session_support import (
@@ -397,3 +403,28 @@ async def test_a_change_of_the_tools_the_real_front_offers_is_a_tools_wake(
             wake = await wake_of(wakes)
 
     assert wake == ToolsWake()
+
+
+async def test_a_concurrent_unary_http_error_does_not_reclassify_a_dropped_stream(
+    gate: ScriptedGate, bearer: SecretStr
+) -> None:
+    drop_stream = asyncio.Event()
+
+    async def opens_then_cuts(reply: GateReply) -> None:
+        await reply.open_stream()
+        await reply.acknowledge([STANDING_URI])
+        await drop_stream.wait()
+        await reply.cut()
+
+    async def rejects_read(reply: GateReply) -> None:
+        await reply.status(HTTPStatus.UNAUTHORIZED)
+
+    gate.script(LISTEN, opens_then_cuts)
+    gate.script(READ, rejects_read)
+
+    async with opened(gate, bearer) as session, session.listen() as wakes:
+        with pytest.raises(StatusFailure):
+            await session.read_standing()
+        drop_stream.set()
+        with pytest.raises(Unreachable):
+            await wake_of(wakes)
