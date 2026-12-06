@@ -1,0 +1,12 @@
+#!/bin/bash
+# Refuses unless dist/ holds exactly the client wheel at the released version: needs VERSION.
+set -e
+expected="overnightworks_agents-${VERSION}-py3-none-any.whl"
+built="$(cd dist && ls -- *.whl | sort)"
+if [ "$built" != "$expected" ]; then
+  echo "Refused: the build must hold exactly this wheel:" >&2
+  echo "$expected" >&2
+  echo "but it holds:" >&2
+  echo "$built" >&2
+  exit 1
+fi
