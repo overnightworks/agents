@@ -1,4 +1,5 @@
-"""What the person front's ASGI shell needs: header fields, request body, written answer, the
+"""What the person front's ASGI shell needs: header fields, the bearer reader, request body, the
+replayed body, written answer, the framed error answer with the request id it echoes, the
 withheld answer and the closed label a withheld answer is logged under."""
 
 from __future__ import annotations

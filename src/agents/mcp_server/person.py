@@ -156,7 +156,6 @@ class McpPersonFront:
             announces_tools=offered_tools is not None,
         )
         self._manager: StreamableHTTPSessionManager | None = None
-        self._manager: StreamableHTTPSessionManager | None = None
 
     @asynccontextmanager
     async def running(self) -> AsyncGenerator[None, None]:
