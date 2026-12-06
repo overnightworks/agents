@@ -1,0 +1,7 @@
+claim_id = "56a12ac1a0e84544a0cd538873d8409c"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "105d9fd41767fad0b8a59a6ea5ac2a367b32e88e"
+branch = "claude/issue-1323-drop-proved-by-lines"
+scope = ["docs/calling.md", "docs/connector.md", "docs/hearing.md"]
+opened_commit = "5c7ea9c248dbb02be418c90db627b01c742c82bf"
