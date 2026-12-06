@@ -320,19 +320,19 @@ Proved by `tests/test_backend_gateway_tools.py`: `test_two_tools_with_one_name_a
 `test_a_selected_tool_without_a_handler_raises_before_any_request`,
 `test_a_request_declaration_that_differs_from_its_handler_s_raises_before_any_request`.
 
-The backend owns one pooled `httpx2` client, built on its first request and reused across
-rounds, pictures and turns, so a later request skips the TCP and TLS handshake. A pooled connection
-idle longer than the keep-alive expiry of `agents.http_client` is not reused: the expiry keeps the
-client below the shortest idle timeout a common server applies, so a request is not written into a
+The backend owns one pooled `httpx2` client, built on its first request and reused across rounds,
+pictures and turns, so a later request skips the TCP and TLS handshake. A pooled connection idle
+longer than the keep-alive expiry of `agents.http_client` is not reused: the expiry keeps the client
+below the shortest idle timeout a common server applies, so a request is not written into a
 connection a common server is about to close. The host closes it: `async with GatewayBackend(...)`
-or `await backend.aclose()`, the `HeldAgentBackend` member; a `run` after that raises `RuntimeError`. A pooled connection the gateway closed while idle is
-dropped before reuse and a fresh one serves the turn; the client adds no retry, so a close that
-lands between that check and the write fails the turn as
-`provider_unavailable: connection_failed`. After `[DONE]` a round reads the rest of the reply, up
-to 1 second and 64 KiB, so the connection can be reused; a longer or slower tail closes the
-connection instead and costs the turn at most that second. The pooled client belongs to the event
-loop of its first request, so a host drives one backend from one loop (`asyncio.run` once) and not
-across several.
+or `await backend.aclose()`, the `HeldAgentBackend` member; a `run` after that raises
+`RuntimeError`. A pooled connection the gateway closed while idle is dropped before reuse and a
+fresh one serves the turn; the client adds no retry, so a close that lands between that check and
+the write fails the turn as `provider_unavailable: connection_failed`. After `[DONE]` a round reads
+the rest of the reply, up to 1 second and 64 KiB, so the connection can be reused; a longer or
+slower tail closes the connection instead and costs the turn at most that second. The pooled client
+belongs to the event loop of its first request, so a host drives one backend from one loop
+(`asyncio.run` once) and not across several.
 
 **Admission,** in order, before any request: a `person.role` outside `request.roles` is
 `refused: forbidden`; `person.groups()` runs once and a refusal it raises reaches the app
@@ -935,9 +935,10 @@ session ends.
 **The HTTP policy** is the gateway's (`agents.http_client`): no proxy variable, no redirect, no
 cookie, and the keep-alive expiry of a pooled connection. `bearer` is read once for each call, so a
 renewed token reaches the next call; a bearer that is no header value (empty, or holding a control
-character such as a newline) fails the call before its request is sent with a `ValueError` that names no bearer. The trace headers of the caller's
-trace travel with every request. An app's member half must not rely on the sticky cookie of a router
-in front of several pods: the client keeps none, so each request may reach another pod.
+character such as a newline) fails the call before its request is sent with a `ValueError` that
+names no bearer. The trace headers of the caller's trace travel with every request. An app's member
+half must not rely on the sticky cookie of a router in front of several pods: the client keeps none,
+so each request may reach another pod.
 
 **Bounds.** `stream_seconds` is the read time of one HTTP answer: it bounds idle time, not a whole
 call, so a caller that wants a total bound wraps the call; `listen` is the exception, whose
