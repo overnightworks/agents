@@ -1,7 +1,0 @@
-claim_id = "bdaff2d8b32d43c2a029f9cef7661164"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "1062eec6d7d2622b4b9b553183285e764a1db0ba"
-branch = "claude/issue-1348-keepalive-below-server"
-scope = ["src/agents/http_client.py", "tests/support/keep_alive_gateway.py", "tests/test_backend_gateway_pooling.py"]
-opened_commit = "9fea13664520c6d3b32628dea9733be85abf91b6"
