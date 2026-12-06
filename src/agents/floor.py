@@ -291,11 +291,9 @@ class Floor[Said]:
         self,
         ticket: RenderTicket,
         interrupted: str | None = None,
-        told_changes: int | None = None,
     ) -> SpeakRefusal | None:
         """A render ended: ``STOPPED`` when a stop or an answer dropped the ticket meanwhile, then,
-        for a named hold, ``NOT_INTERRUPTED`` when it no longer stands and ``STALE`` when the
-        sentence's ``told_changes`` is below ``worded_changes``. Otherwise the consumer calls
+        for a named hold, ``NOT_INTERRUPTED`` when it no longer stands. Otherwise the consumer calls
         ``end_hold(ANSWERED)``, or ``end_hold(SAID_THEN_CONTINUED)`` when the sentence keeps the
         queue, and ``answer_goes_on`` when it named one and the choice plays, then ``enter`` with
         ``reply=True`` and, after the second, ``reply_ended``, or enters nothing. A render that
@@ -303,9 +301,9 @@ class Floor[Said]:
         if ticket not in self._tickets:
             return SpeakRefusal.STOPPED
         self._tickets.remove(ticket)
-        if interrupted is None:
-            return None
-        return self._refusal_of_a_named_hold(interrupted, told_changes)
+        if interrupted is not None and not self._stands(interrupted):
+            return SpeakRefusal.NOT_INTERRUPTED
+        return None
 
     def _refusal_of_a_named_hold(
         self, interrupted: str, told_changes: int | None

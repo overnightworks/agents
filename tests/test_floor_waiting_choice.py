@@ -327,11 +327,6 @@ def _speak(member: Floor[str], told_changes: int | None) -> object:
     return member.speak_refusal(HOLD, told_changes)
 
 
-def _render_ended(member: Floor[str], told_changes: int | None) -> object:
-    ticket = member.render_begins()
-    return member.render_ended(ticket, HOLD, told_changes)
-
-
 def _stop(member: Floor[str], told_changes: int | None) -> object:
     return member.stop(HOLD, place_in(), told_changes)
 
@@ -344,8 +339,7 @@ ASKS_OF_A_NAMED_HOLD = pytest.mark.parametrize(
     ("ask", "refusal"),
     [
         pytest.param(_continue, ContinueSpeakingRefusal.STALE, id="continue_speaking"),
-        pytest.param(_speak, SpeakRefusal.STALE, id="speak before its render"),
-        pytest.param(_render_ended, SpeakRefusal.STALE, id="speak after its render"),
+        pytest.param(_speak, SpeakRefusal.STALE, id="speak"),
         pytest.param(_stop, StopSpeakingRefusal.STALE, id="stop_speaking"),
         pytest.param(_stopping_choice, Stale(), id="a stopping choice of the loop"),
     ],
