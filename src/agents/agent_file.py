@@ -217,10 +217,6 @@ class AgentDefinition(BaseModel):
             raise ValueError(f"role must be 'admin' or 'user', not {role!r}") from error
         return checked_role in self.roles
 
-    @property
-    def model_kind(self) -> ModelKind:
-        return _agent_model_kind(is_picture=self.picture_size is not None)
-
     def request(
         self,
         messages: Sequence[TurnMessage | ToolRound],
