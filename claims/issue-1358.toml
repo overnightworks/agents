@@ -1,8 +1,0 @@
-claim_id = "7a78212f4ce94f11ae20d868d73a9b9f"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "59bc72daa72aef42be62d171cfac135e6cef51a6"
-branch = "claude/issue-1358-tests-use-shared-builders"
-scope = ["quality/baseline.toml", "tests"]
-opened_commit = "995f3f6b00346231d41140e9c1307aae192df17a"
-whole_reason = "One move of test helpers to their shared owners across the test modules that copied them, with the baseline they clear."
