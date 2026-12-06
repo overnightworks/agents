@@ -55,19 +55,18 @@ from agents.mcp_wire import (
 from agents.member import MEMBER_TOOL_ARGUMENTS, AnswerParties, member_arguments
 from agents.tools import ToolDeclaration, ToolEffect, ToolOutcome
 from agents.turn import (
+    TOOL_FAILED_TEXT,
     TOOL_IMAGE_MEDIA_TYPE,
     JsonObject,
     StrictModel,
     ToolImage,
     ToolRefusal,
     UnicodeText,
-    is_within_event_bound,
+    refuse_oversized_result,
     written_base64,
 )
 
 _LOG: Final = logging.getLogger(LOGGER_NAME)
-_HANDLER_FAILED_TEXT: Final = "the tool failed"
-_RESULT_TOO_LARGE_TEXT: Final = "the tool result was too large"
 _UNKNOWN_TOOL_TEXT: Final = "Unknown tool"
 _NOT_OFFERED_TEXT: Final = "the tool is not offered now"
 _OFFER_FAILED_TEXT: Final = "the tool offer failed"
@@ -171,16 +170,20 @@ class ServedTools:
                     scope = with_relayed_call(request.scope, verdict.call)
                     request = replace(request, scope=scope, call=verdict.call)
                 outcome = await tool.handler(request, arguments)
-                if not is_within_event_bound(outcome.content, outcome.image):
-                    step.refuse(ToolRefusal.RESULT_TOO_LARGE)
-                    outcome = ToolOutcome(_RESULT_TOO_LARGE_TEXT, is_error=True)
+                too_large_text = refuse_oversized_result(step, outcome.content, outcome.image)
+                if too_large_text is not None:
+                    outcome = ToolOutcome(too_large_text, is_error=True)
+                elif outcome.loads:
+                    # the front defers no tool, so it has none to load
+                    step.refuse(ToolRefusal.TOOL_ERROR)
+                    outcome = ToolOutcome(TOOL_FAILED_TEXT, is_error=True)
                 elif outcome.is_error:
                     step.refuse(ToolRefusal.TOOL_ERROR)
                 return written(
                     outcome, guarded=verdict.compared, parties=told_answer_parties(request.scope)
                 )
         except Exception:  # the timer wrote the line; only the class name is ever logged
-            return written(ToolOutcome(_HANDLER_FAILED_TEXT, is_error=True))
+            return written(ToolOutcome(TOOL_FAILED_TEXT, is_error=True))
 
 
 def _listed(declaration: ToolDeclaration) -> Tool:

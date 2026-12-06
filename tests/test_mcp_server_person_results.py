@@ -100,4 +100,16 @@ def test_an_image_result_over_the_event_bound_is_replaced_by_a_fixed_error(
     )
     assert result["isError"] is (not reaches_the_client)
     if not reaches_the_client:
-        assert result["content"][0]["text"] == "the tool result was too large"
+        assert result["content"][0]["text"] == "The tool result was too large to return."
+
+
+@pytest.mark.parametrize("blank", ["", "  \n\t "], ids=["empty", "whitespace only"])
+def test_an_outcome_that_loads_tools_is_a_failed_call_because_the_front_defers_none(
+    front: McpPersonFront, person: Person, blank: str
+) -> None:
+    person.outcome = ToolOutcome(blank, is_error=False, loads=("read_note",))
+
+    result = post(front, rpc_body("tools/call", call_params("read_note"))).json()["result"]
+
+    assert result["isError"] is True
+    assert [block["text"] for block in result["content"]] == ["The tool failed."]
