@@ -1,0 +1,8 @@
+claim_id = "5412299b01ea42c99fc08cda418b88e0"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "5b72ecb267237ba946e771b25e8c4f4028deb1a5"
+branch = "claude/issue-1381-kit-lapse-retry"
+scope = ["docs/connector.md", "src/agents/mcp_server/memory_place_store.py", "tests"]
+opened_commit = "9bfa3beb3150ab51d349dc38e02717de7bcef6b6"
+whole_reason = "One lapse contract in the kit, its tests in tests/ and its doc line; nothing to split."
