@@ -18,7 +18,7 @@ flowchart TB
     agent_file["agent_file<br/>the agent file"]
     tools["tools<br/>declarations, hand tools"]
     config["config<br/>AgentConfig"]
-    backend["backend<br/>the AgentBackend and HeldAgentBackend ports<br/>gateway, fake_gateway"]
+    backend["backend<br/>the AgentBackend and HeldAgentBackend ports<br/>gateway"]
     turn["turn, turn_events<br/>the turn vocabulary"]
     mcp["mcp_server, mcp_wire<br/>the MCP person front"]
     member["member<br/>member records, place window, URIs"]
@@ -87,14 +87,14 @@ flowchart TB
   `member_outcomes`, the failures and codes of a call to an app's member endpoint, pure so that a
   runner's decisions read them without the client.
 - The **`backend` extra** adds `httpx2` for `backend.gateway.GatewayBackend`, the port's one
-  implementation, and `backend.fake_gateway`, its test transport. `http_client` builds the
+  implementation. `http_client` builds the
   `httpx2` client of the gateway and of the member client: no proxy variable read, no redirect
   followed, no cookie kept.
 - The **`mcp-server` extra** adds `anyio` and the official MCP SDK for `agents.mcp_server`, a thin
   ASGI shell before the SDK that serves an app's tools to one signed-in person's agent on MCP
   revision 2026-07-28, with the `MemberResources` port through which a member reads an app's truth
   and `MemberHearing`, the in-memory record of who hears whom ([hearing.md](hearing.md)); the
-  `PlaceStore` port has `InMemoryPlaceStore` for a host's tests and `RedisPlaceStore` for pods;
+  `PlaceStore` port has `RedisPlaceStore` for pods;
   `mcp_wire` holds what the SDK does not own (the strict JSON reader, the bearer-reflection check).
 - The **`mcp-client` extra** adds `anyio`, `httpx2`, logline and the official MCP SDK for
   `agents.mcp_client`, what a runner sends an app's endpoint: `open_member_session`, one SDK
@@ -111,7 +111,9 @@ flowchart TB
   `PlaceScenarios` and supplies a `PlaceHost`, or subclasses `KeepScenarios` and supplies a
   `KeepHost`; both ports extend `EndpointHost`, which reaches the endpoint. The suite uses
   `mcp_client`, `mcp_wire` and `pytest`, and `InProcessTransport` carries its member client into
-  the host's ASGI app. It imports no `agents.mcp_server` and nothing in `agents` uses it.
+  the host's ASGI app. It also holds the fakes a host's tests give its parts, `FakeGateway` and
+  `InMemoryPlaceStore`. It imports `agents.mcp_server` only for the place store port that
+  `InMemoryPlaceStore` implements, and nothing in `agents` uses it.
   `docs/connector.md` ("The host suite") owns the contract.
 - The **`redis` extra** adds `overnightworks-tandem`, which brings `redis`, for
   `agents.mcp_server.redis_place_store`, the only module that imports tandem; no agents module
@@ -124,7 +126,7 @@ flowchart TB
   renewed them; `MemberLeases` (`mcp_server.leases`) runs the lapse
   service. `agents.mcp_server` does not re-export `RedisPlaceStore`, so an app without
   `ResourceChanges` or `MemberLeases` never loads tandem. `docs/connector.md` owns the contract.
-  `InMemoryPlaceStore` is both ports for a host's tests.
+  `agents.conformance.InMemoryPlaceStore` is both ports for a host's tests.
 - The **`voice` extra** adds `syntok` and logline's `unit_trace` for `agents.voice`: the voice loop
   (`voice.loop.run_voice_loop`) on the `AgentBackend` port, its ports `VoiceOut` and `WakeRule`,
   the reply markers and sentence release (`voice.reply`), the running conversation
@@ -229,7 +231,7 @@ section; tools and MCP handlers are ports. Nothing defaults; a malformed value f
   dropped argument would let a call succeed with part of it unread.
 
 **Proof strategy.** Behaviour is proven through real entry points: `GatewayBackend.run` against
-`FakeGateway`'s scripted transport, `load_agent` against files, and the person front as an ASGI app
+`agents.conformance.FakeGateway`'s scripted transport, `load_agent` against files, and the person front as an ASGI app
 driven with the SDK's `Client`. Pure rules are called directly; the suite needs no live provider.
 Two processes of a minimal host on real Redis prove the wake, listen record and member lease across
 pods (`scripts/run_redis_tests.sh`). CI measures branch coverage of the default suite and of

@@ -20,10 +20,10 @@ The base depends on `pydantic` and `ruamel.yaml` only. Six extras are optional:
 
 | Extra | Adds | For |
 |---|---|---|
-| `backend` | `httpx2`, `overnightworks-logline` | `GatewayBackend`, the one backend, and `FakeGateway`, its scripted transport for tests |
+| `backend` | `httpx2`, `overnightworks-logline` | `GatewayBackend`, the one backend |
 | `mcp-server` | `anyio`, the official MCP SDK (`mcp`), `overnightworks-logline` | `agents.mcp_server`, an app's MCP endpoint on revision 2026-07-28 |
 | `mcp-client` | `anyio`, `httpx2`, the official MCP SDK (`mcp`), `overnightworks-logline` | `agents.mcp_client`, what a runner sends an app's MCP endpoint, a member session that reads, tools, wakes, member tool calls and skills |
-| `conformance` | `mcp-client`, `pytest` | `agents.conformance`, the suite a host runs in its own tests against its own MCP endpoint, and the in-process transport that carries it |
+| `conformance` | `mcp-client`, `mcp-server`, `pytest` | `agents.conformance`, the suite a host runs in its own tests against its own MCP endpoint, the in-process transport that carries it, and the fakes a host's tests give its parts: `FakeGateway`, a scripted gateway transport, and `InMemoryPlaceStore` |
 | `redis` | `mcp-server`, `overnightworks-tandem` 0.19 up to below 0.20 (which brings `redis`) | `RedisPlaceStore`, the place store and the member leases of an app that runs more than one pod |
 | `voice` | `syntok`, `overnightworks-logline` | `agents.voice`, the voice loop: an agent hears a place's lines and answers sentence by sentence, as text |
 

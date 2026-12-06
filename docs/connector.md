@@ -170,7 +170,7 @@ logs; a person over budget learns that the budget is spent, never an outage.
 
 Tests use a fake `HeldAgentBackend` (or `AgentBackend` where the code under test only runs
 turns) that yields `TurnEvent`s and raises `TurnStopped`. A proof through the real entry point
-runs `GatewayBackend` on `backend.fake_gateway.FakeGateway`, a scripted transport passed as
+runs `GatewayBackend` on `agents.conformance.FakeGateway`, a scripted transport passed as
 `transport=`.
 
 ## Agent files
@@ -461,7 +461,7 @@ cache-read, five-minute and one-hour write prices of their `model_info`, and a s
 
 `ModelPricesError` and its reasons (`ModelPricesFailure`) are in `agents.backend.model_prices`. It is
 raised from a frame that holds neither the key nor the reply. In a host's
-proof, `backend.fake_gateway.model_info(model_entry(name, prices))` is the scripted answer; a price
+proof, `agents.conformance.fake_gateway.model_info(model_entry(name, prices))` is the scripted answer; a price
 field named in `unpriced=` is written as the gateway writes a missing one, and a field named in
 `absent=` (a price or `context_window_tokens`) has no key. A price that is not a finite number is a
 malformed reply.
@@ -1393,7 +1393,7 @@ pod of the app; `RedisPlaceStore(redis, *, key_prefix)`, imported from
 of an app that runs more than one pod, and is the `LeaseRecord` of [the lease](#the-lease) too.
 `AgentPlaceStore` (exported by `agents.mcp_server`) names that pair: a host that hands one store to
 both `ResourceChanges` and `MemberLeases` types it so, and both adapters satisfy it.
-`InMemoryPlaceStore()`, exported by `agents.mcp_server`, is the one a host's tests give
+`InMemoryPlaceStore()`, exported by `agents.conformance`, is the one a host's tests give
 `ResourceChanges` and `MemberLeases`: every one handed the same instance is a pod of one app, it
 keeps its signals, its listen record, its leases and its subscriptions in the object, and it reads
 time from `clock`, a constructor option that is the running loop's time by default, so a virtual
@@ -1582,7 +1582,7 @@ allow. A stream that honored only `toolsListChanged` counts for no URI in `liste
 **The lease.** Every call a member makes is an admitted call, each opening of a stream included,
 and the app renews the member's lease on each with `await leases.renew(caller.principal, facts)` in the front's `admitted` hook, where
 `leases` is a `MemberLeases(store, lease_ended=...)` (exported by `agents.mcp_server`, `store` a
-`LeaseRecord` such as `RedisPlaceStore`, or `InMemoryPlaceStore` in a host's tests). `renew` is async, so an app calls it from `admitted`, never from the synchronous `resolve_person`;
+`LeaseRecord` such as `RedisPlaceStore`, or `agents.conformance.InMemoryPlaceStore` in a host's tests). `renew` is async, so an app calls it from `admitted`, never from the synchronous `resolve_person`;
 a request the front refuses or a dead front answers does not renew. A runner that calls
 again within `LEASE_SECONDS` keeps its lease. The lease says nothing about listening: a call from an
 agent that listens nowhere renews it too. The listen is the offer rule only; a request to call an
