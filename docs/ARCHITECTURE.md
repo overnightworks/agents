@@ -178,9 +178,11 @@ passed a `CallMeta` alone; the handler or marked route tells them through the sc
 Every answer of the front is buffered, so a bearer reflected into it can be withheld whole. The
 one streaming path is `subscriptions/listen`, per verified principal: a change published through
 the place store reaches every pod's subscription, which wakes that principal's open streams. A
-subscription that fails for good, or a lapse service that ends unexpectedly, turns the front dead,
-which answers 503 until the pod restarts, because a pod that no change reaches, or that lapses
-nothing, would serve stale truth. The shell's writer checks each frame
+subscription that fails for good, or a listen lapse service that ends unexpectedly, turns the front
+dead, which answers 503 until the pod restarts, because a pod that no change reaches, or that
+lapses nothing, would serve stale truth. A member-lease lapse service that ends unexpectedly turns
+`MemberLeases.dead`; the front takes no leases, so the host's liveness probe reads it beside
+`ResourceChanges.dead`. The shell's writer checks each frame
 for the bearer and caps the call, because the SDK's write to a client has no timeout.
 
 ## Deployment

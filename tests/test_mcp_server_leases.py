@@ -165,6 +165,30 @@ def test_a_lease_ended_that_raises_reaches_the_store_and_is_not_swallowed(
     assert record.serve_call_count == 1
 
 
+@pytest.mark.parametrize(
+    ("serve_failures", "expected_dead"),
+    [
+        pytest.param([RuntimeError("the secret detail")], (True, True), id="an_unexpected_end"),
+        pytest.param([], (False, False), id="a_serving_service"),
+    ],
+)
+def test_the_leases_are_dead_once_the_lapse_service_ended_unexpectedly_and_not_while_it_serves(
+    leases: MemberLeases,
+    record: PlaceStoreFake,
+    serve_failures: list[Exception],
+    expected_dead: tuple[bool, bool],
+) -> None:
+    record.serve_failures = serve_failures
+
+    async def scenario() -> tuple[bool, bool]:
+        async with leases.running():
+            await asyncio.sleep(_PAST_THE_LEASE)
+            inside_the_block = leases.dead
+        return inside_the_block, leases.dead
+
+    assert in_virtual_time(scenario()) == expected_dead
+
+
 def test_an_unexpected_end_of_the_lapse_service_writes_one_error_line_and_is_not_restarted(
     leases: MemberLeases, record: PlaceStoreFake, log_lines: LogLines
 ) -> None:

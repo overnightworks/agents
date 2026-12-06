@@ -47,6 +47,7 @@ class MemberLeases:
     ) -> None:
         self._store = store
         self._lease_ended = lease_ended
+        self._dead = False
 
     async def renew(self, principal: Principal, facts: MemberFacts) -> LeaseRenewal:
         """Keeps the principal's lease and ``facts`` for another ``LEASE_SECONDS``. Async, so a
@@ -90,6 +91,13 @@ class MemberLeases:
         is missing may have lost its lease with the store."""
         return await self._store.live()
 
+    @property
+    def dead(self) -> bool:
+        """Whether the lapse service ended unexpectedly, so that no lease of any member lapses any
+        more. A host fails its liveness probe while this is true, so that its platform restarts
+        the pod."""
+        return self._dead
+
     @asynccontextmanager
     async def running(self) -> AsyncGenerator[None, None]:
         """The lapse service as a task of its own, for as long as the block runs; the host enters
@@ -97,10 +105,11 @@ class MemberLeases:
 
         The service rides out an outage or a refusal of the store (tandem's ``lapse_round.ended``
         line tells of it) and is never restarted: an exception that is no failure of the store ends
-        it with one ``lease_lapse_service.stopped`` error line with its traceback. The block's exit
-        cancels the service and waits for it, so a handler still running is cut and its lapse
-        returns after the store's claim has run out.
-        There is no readiness signal: a stopped service is only written.
+        it with one ``lease_lapse_service.stopped`` error line with its traceback and turns
+        ``dead``, which stays true. So does any error that ends the service, a store error that
+        escapes ``serve_lapses`` included, though a store rides those out and never lets one
+        escape. The block's exit cancels the service and waits for it, so a
+        handler still running is cut and its lapse returns after the store's claim has run out.
         """
         service = asyncio.create_task(self._serve())
         try:
@@ -118,6 +127,7 @@ class MemberLeases:
                 extra={"error_type": failure_type(failure)},
                 exc_info=failure,
             )
+            self._dead = True
 
     async def _lapsed(self, principal: Principal, generation: str) -> None:
         _LOG.info("member_lease.lapsed", extra={"sub": principal.sub})
