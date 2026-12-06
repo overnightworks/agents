@@ -1,8 +1,0 @@
-claim_id = "4c9ae002788043d8ba2f5c8f11a2de60"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "c9370f4d958fc440fa796de76ad980ad00b9859e"
-branch = "claude/issue-1346-person-request-carries-caller"
-scope = ["docs/connector.md", "src/agents/mcp_server", "tests"]
-opened_commit = "514f9a51a5dd3823bd4459c589afa98fc6921f0d"
-whole_reason = "One field change read by the front, its handlers and their tests."
