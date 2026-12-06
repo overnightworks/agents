@@ -3,7 +3,6 @@ that collects its events, and Redis ``TIME`` that a test moves."""
 
 from __future__ import annotations
 
-import asyncio
 import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -22,6 +21,7 @@ from agents.mcp_server.redis_place_store import CLAIM_FOR, RedisPlaceStore
 from agents.member import STANDING_URI
 from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import a_member
+from tests.support.waiting import until
 
 
 @dataclass(frozen=True)
@@ -101,9 +101,7 @@ async def subscribed(
 
 
 async def arrived(events: list[Event], count: int) -> None:
-    async with asyncio.timeout(_WAIT_SECONDS):
-        while len(events) < count:
-            await asyncio.sleep(0.01)
+    await until(lambda: len(events) >= count)
 
 
 async def delivered_up_to(
@@ -112,16 +110,8 @@ async def delivered_up_to(
     """The events once ``signal``, which the store publishes after everything so far, has come
     through the subscription: what was published before it has arrived too."""
     await store.publish(signal)
-    async with asyncio.timeout(_WAIT_SECONDS):
-        while signal not in events:
-            await asyncio.sleep(0.01)
+    await until(lambda: signal in events)
     return list(events)
-
-
-async def eventually(check: Callable[[], Awaitable[bool]], *, seconds: float) -> None:
-    async with asyncio.timeout(seconds):
-        while not await check():
-            await asyncio.sleep(0.1)
 
 
 async def handling_failed(log_lines: LogLines) -> bool:

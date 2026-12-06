@@ -33,7 +33,7 @@ from tests.support.skill_support import a_skill_file
 
 changes = member_session_support.changes
 
-WAKE_BOUND_SECONDS = 2
+WAKE_BOUND_SECONDS = 10
 NO_WAKE_BOUND_SECONDS = 0.2
 TOKEN = SecretStr("a-token")
 

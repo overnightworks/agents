@@ -25,13 +25,13 @@ from tests.support.redis_listen_support import (
     Resynced,
     a_pod,
     delivered_up_to,
-    eventually,
     handling_failed,
     key_names,
     namespace_of,
     snapshots_around_evalsha,
     subscribed,
 )
+from tests.support.waiting import until
 
 pytestmark = pytest.mark.integration
 
@@ -157,7 +157,7 @@ def test_a_lapse_that_cannot_read_the_record_writes_nothing_and_keeps_its_claim(
             redis_clock.advance(_ALLOWANCE.total_seconds())
             scripts_before = len(around_scripts)
             async with lapsing(store, every=_EVERY) as turns:
-                await eventually(lambda: handling_failed(log_lines), seconds=_WAIT_SECONDS)
+                await until(lambda: handling_failed(log_lines), seconds=_WAIT_SECONDS)
             scripts_run = around_scripts[scripts_before:]
             seen = await delivered_up_to(store, events, _AFTER_THE_LAPSE)
             claimed_keys = await raw.zrange(key_names(raw)["claimed"], 0, -1)

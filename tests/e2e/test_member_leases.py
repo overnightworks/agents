@@ -22,7 +22,8 @@ from tests.support.real_redis_pod import (
     WRITTEN_FACTS,
     WRITTEN_MEMBER,
 )
-from tests.support.real_redis_pods import WAIT_SECONDS, Pod, Spans, wait_until
+from tests.support.real_redis_pods import WAIT_SECONDS, Pod, Spans
+from tests.support.waiting import wait_until
 
 _THE_MEMBER = [WRITTEN_MEMBER.iss, WRITTEN_MEMBER.sub]
 _SHORT_SPANS = Spans(lease=6, claim=2)
