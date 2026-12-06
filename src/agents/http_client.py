@@ -7,6 +7,12 @@ import ssl
 
 import httpx2
 
+# Below the shortest idle timeout a common server applies (gunicorn 2 s; uvicorn, Node and Apache
+# 5 s): a pooled connection is dropped before the server closes it, so a request is never sent into
+# a closing connection. A retry cannot cover that race, because the streamable HTTP POST is not
+# idempotent.
+KEEPALIVE_EXPIRY_SECONDS = 1.0
+
 
 def policy_client(
     *,
@@ -29,6 +35,7 @@ def policy_client(
         verify=verify,
         auth=auth,
         timeout=timeout,
+        limits=httpx2.Limits(keepalive_expiry=KEEPALIVE_EXPIRY_SECONDS),
         trust_env=False,
         follow_redirects=False,
         cookies=http.cookiejar.CookieJar(
