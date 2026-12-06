@@ -1,0 +1,8 @@
+claim_id = "f993e00e1c3c4992bc11f1de63302b98"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "eebe1fc64085573969d3e91dd1d4b04f48a11d79"
+branch = "claude/issue-1362-lease-e2e-within-bounds"
+scope = ["src/agents/mcp_server", "tests/e2e", "tests/support"]
+opened_commit = "df49873a47e9b85201b4f940bf558b3b9a7e0b6e"
+whole_reason = "The cause is not yet known: it may sit in the e2e support, the tests or the lease lapse path, and one lane measures before it fixes."
