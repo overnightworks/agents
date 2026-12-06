@@ -128,7 +128,7 @@ flowchart TB
 - The **`voice` extra** adds `syntok` and logline's `unit_trace` for `agents.voice`: the voice loop
   (`voice.loop.run_voice_loop`) on the `AgentBackend` port, its ports `VoiceOut` and `WakeRule`,
   the reply markers and sentence release (`voice.reply`), the running conversation
-  (`voice.conversation`), the standard wake rule and the echo rule that keeps the agent's own
+  (`voice.conversation`) and the echo rule that keeps the agent's own
   voice out of the conversation. The loop also holds its own answer when a person talks over it
   (`floor` decides what a talk-over is, from the partial speech the host gives, and keeps the order of
   the sentences the loop drives: which starts, plays on, waits or is dropped), stops
