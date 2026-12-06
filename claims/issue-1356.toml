@@ -1,8 +1,0 @@
-claim_id = "6db817bbaaf64b1f9a4e48151334d2b0"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "2df7aaed853a2ca4a6134cb626d23afcdfdfcc06"
-branch = "claude/issue-1356-turn-request-owns-model-kind"
-scope = ["docs/connector.md", "src/agents/agent_file.py", "tests"]
-opened_commit = "ebecd877f3e84e565a56269e658ab17b198a161b"
-whole_reason = "One validator on the turn contract, its one caller's dropped check and their tests."
