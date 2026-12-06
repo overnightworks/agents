@@ -1,0 +1,8 @@
+claim_id = "53f4b9befe4a4772bbc69e1a44e31478"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "3213ad1bfe6148a03abc6fecaf4fece4b22905e3"
+branch = "claude/issue-1367-trustme-test-certificates"
+scope = ["pyproject.toml", "tests/support/gateway_turn_support.py", "tests/test_backend_gateway.py", "tests/test_backend_gateway_request_lines.py", "uv.lock"]
+opened_commit = "9164b462e372952740fbf908fc5839966c791c36"
+whole_reason = "One dev dependency and its two callers in the gateway tests; splitting would leave a parallel helper."
