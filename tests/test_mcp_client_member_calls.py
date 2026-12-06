@@ -66,12 +66,8 @@ anyio_backend = member_session_support.anyio_backend
 app = member_session_support.app
 bearer = member_session_support.bearer
 gate = member_session_support.gate_of_tools
+tools = member_session_support.tools
 place = member_session_support.place
-
-
-@pytest.fixture
-def tools(request: pytest.FixtureRequest) -> MemberTools:
-    return MemberTools(**getattr(request, "param", {}))
 
 
 def arguments_of(call: dict[str, Any], record: type[AcceptInvitationArguments]) -> Any:

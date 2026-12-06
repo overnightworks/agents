@@ -22,8 +22,9 @@ from tests.support.voice_support import (
     piece,
     rows_of,
     run_a_talk_over_before_the_first_sentence_is_complete,
-    the_hold_ends,
+    run_hold,
     the_person_finishes,
+    the_talk_over_settles,
 )
 
 place = voice_support.place
@@ -174,11 +175,7 @@ def test_the_hold_decision_is_told_where_the_sentence_stopped_and_its_ending_is_
     voice = RecordingVoice(place.trace, held={"Eins."}, **voice_options)
     gateway = FakeGateway(first_answer, completion(reply))
 
-    async def hearing(trace):
-        async for event in the_hold_ends(trace, voice):
-            yield event
-
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert run_hold(place, gateway, voice) == RETURNED
 
     assert the_hold_line_of(gateway) == {"held": told}
     assert place.trace.played == played
@@ -266,14 +263,7 @@ def test_a_sound_that_never_stops_holds_the_decision_while_hearing_goes_on_until
     voice = RecordingVoice(place.trace, held={"Eins."}, hangs={("pause", "Eins.")})
     gateway = FakeGateway(THE_FIRST_ANSWER, completion("[continue]"))
 
-    async def hearing(trace):
-        async for event in interjection_while_playing(trace):
-            yield event
-        async for event in the_person_finishes(trace):
-            yield event
-        await trace.settled()
-
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(the_talk_over_settles, gateway, voice=voice) == RETURNED
 
     assert ("Moment, wie meinst du das?", False) in place.trace.asked
     assert len(gateway.requests) == 1

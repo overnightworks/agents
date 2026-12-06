@@ -579,6 +579,37 @@ async def the_hold_ends(trace, voice):
     await trace.settled()
 
 
+async def the_first_line_settles(trace):
+    """A person's first line, after which the loop runs to its end."""
+    yield a_line(1, "Erzähl.")
+    await trace.settled()
+
+
+async def the_first_line_hangs(trace):
+    """A person's first line, after which the hearing never ends."""
+    yield a_line(1, "Erzähl.")
+    await hang()
+
+
+async def the_talk_over_settles(trace):
+    """A talk-over that the person finishes, after which the loop runs to its end."""
+    async for event in interjection_while_playing(trace):
+        yield event
+    async for event in the_person_finishes(trace):
+        yield event
+    await trace.settled()
+
+
+def run_hold(place, gateway, voice) -> Ending:
+    """Run ``place`` against ``gateway`` through the talk-over that ``the_hold_ends`` ends."""
+
+    async def hearing(trace):
+        async for event in the_hold_ends(trace, voice):
+            yield event
+
+    return place.run(hearing, gateway, voice=voice)
+
+
 async def the_hold_ends_and_its_tools_settle(trace, voice):
     """A hold that ended, then two settles: the tools of its decision run to their end."""
     async for event in the_hold_ends(trace, voice):

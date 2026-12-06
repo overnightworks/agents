@@ -32,12 +32,8 @@ anyio_backend = member_session_support.anyio_backend
 app = member_session_support.app
 bearer = member_session_support.bearer
 gate = member_session_support.gate_of_tools
+tools = member_session_support.tools
 changes = member_session_support.changes
-
-
-@pytest.fixture
-def tools(request: pytest.FixtureRequest) -> MemberTools:
-    return MemberTools(**getattr(request, "param", {}))
 
 
 def base64_of(picture: bytes) -> str:

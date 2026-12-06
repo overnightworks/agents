@@ -41,6 +41,7 @@ from tests.support.gateway_turn_support import (
     a_request,
     an_event_stream,
     ending,
+    next_event,
     self_signed_authority,
     server_context,
     without_rounds,
@@ -628,9 +629,6 @@ def test_a_turn_advanced_from_a_new_task_per_event_reads_its_stream_over_a_socke
         )
         port = server.sockets[0].getsockname()[1]
         events = []
-
-        async def next_event(stream):
-            return await anext(stream, None)
 
         async with (
             server,

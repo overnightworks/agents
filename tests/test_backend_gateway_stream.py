@@ -32,6 +32,7 @@ from tests.support.gateway_turn_support import (
     a_request,
     an_event_stream,
     ending,
+    next_event,
     without_rounds,
 )
 from tests.support.virtual_time import VirtualTimeLoop, in_virtual_time
@@ -72,9 +73,6 @@ def drive(scenario, transport, lookup: Lookup | None = None, pull=_turn):
 
 async def _turn_pulled_per_task(backend, request, person):
     """The turn's events and its stop, each event pulled from a task of its own."""
-
-    async def next_event(stream):
-        return await anext(stream, None)
 
     events = []
     try:

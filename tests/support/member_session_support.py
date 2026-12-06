@@ -194,6 +194,11 @@ class MemberTools:
 
 
 @pytest.fixture
+def tools(request: pytest.FixtureRequest) -> MemberTools:
+    return MemberTools(**getattr(request, "param", {}))
+
+
+@pytest.fixture
 def bearer(gate: ScriptedGate) -> SecretStr:
     return a_bearer_let_in(gate)
 
