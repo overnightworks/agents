@@ -335,7 +335,7 @@ forbidden_modules =
 # The streamed-round reader is pure: it frames bytes and assembles a round, so it imports no HTTP
 # library, and the gateway modules call it, never the reverse.
 [importlinter:contract:streamed-round-stays-pure]
-name = backend.streamed_round imports no HTTP library and not the gateway modules
+name = backend.streamed_round imports no HTTP library and not backend.gateway
 type = forbidden
 source_modules =
     agents.backend.streamed_round
@@ -349,7 +349,7 @@ forbidden_modules =
 # The request builder is pure the same way: it builds a body, so it imports no HTTP library, and
 # the gateway modules call it, never the reverse.
 [importlinter:contract:gateway-request-stays-pure]
-name = backend.gateway_request imports no HTTP library and not the gateway modules
+name = backend.gateway_request imports no HTTP library and not backend.gateway
 type = forbidden
 source_modules =
     agents.backend.gateway_request
@@ -363,7 +363,7 @@ forbidden_modules =
 # The price reader is pure the same way: it reads the gateway's model info into ModelPrices, so it
 # imports no HTTP library, and the gateway modules call it, never the reverse.
 [importlinter:contract:model-prices-stays-pure]
-name = backend.model_prices imports no HTTP library and not the gateway modules
+name = backend.model_prices imports no HTTP library and not backend.gateway
 type = forbidden
 source_modules =
     agents.backend.model_prices
