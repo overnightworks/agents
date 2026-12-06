@@ -18,9 +18,8 @@ unless the host imports it. Nothing in ``agents`` imports this package, and only
 imports ``pytest``.
 
 The fakes a host's tests give its parts are here too: ``FakeGateway``, the scripted transport of
-``GatewayBackend``, with the replies ``completion``, ``tool_round``, ``picture`` and ``model_info``
-that ``agents.conformance.fake_gateway`` builds, and ``InMemoryPlaceStore``, the place store of
-every pod of a test.
+``GatewayBackend``, with the reply builders of ``agents.conformance.fake_gateway``, and
+``InMemoryPlaceStore``, the place store of every pod of a test.
 """
 
 import pytest
