@@ -1,7 +1,0 @@
-claim_id = "5ae9e10ed668411b96de2448bf179a00"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "85424f253ef4d26c52f8243aba895a4777886711"
-branch = "claude/issue-1365-unquoted-at-place-cast"
-scope = ["src/agents/mcp_server/call_guard.py"]
-opened_commit = "b14b7beb94fe43ced9662deebe4b6e0261e69a2e"
