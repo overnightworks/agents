@@ -14,10 +14,9 @@ from enum import StrEnum
 
 from pydantic import SecretStr
 
-from agents.conformance import AtPlaceCall
+from agents.conformance import AtPlaceCall, InMemoryPlaceStore
 from agents.mcp_server import (
     Caller,
-    InMemoryPlaceStore,
     PersonRequest,
     PersonTool,
     ResourceChanges,

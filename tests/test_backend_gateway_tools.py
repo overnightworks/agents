@@ -11,14 +11,14 @@ from types import SimpleNamespace
 import pytest
 
 from agents.backend import TurnStopKind, TurnStopped
-from agents.backend.fake_gateway import (
+from agents.backend.gateway import GatewayBackend
+from agents.conformance.fake_gateway import (
     FakeGateway,
     Reply,
     completion,
     tool_call,
     tool_round,
 )
-from agents.backend.gateway import GatewayBackend
 from agents.tools import (
     ToolEffect,
     ToolOutcome,

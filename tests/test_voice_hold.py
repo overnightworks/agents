@@ -7,8 +7,8 @@ import httpx2
 import pytest
 
 from agents.backend import TurnStopKind
-from agents.backend.fake_gateway import FakeGateway, completion, tool_call, tool_round
 from agents.backend.gateway import GatewayDetail
+from agents.conformance.fake_gateway import FakeGateway, completion, tool_call, tool_round
 from agents.turn import FailureCode
 from agents.voice import (
     DecisionEnded,

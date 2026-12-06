@@ -16,6 +16,11 @@ A host's other member tests open the same session with ``open_portal_session`` a
 ``PlaceHost``. pytest collects tests only from a host's own test files, so nothing here is loaded
 unless the host imports it. Nothing in ``agents`` imports this package, and only this package
 imports ``pytest``.
+
+The fakes a host's tests give its parts are here too: ``FakeGateway``, the scripted transport of
+``GatewayBackend``, with the replies ``completion``, ``tool_round``, ``picture`` and ``model_info``
+that ``agents.conformance.fake_gateway`` builds, and ``InMemoryPlaceStore``, the place store of
+every pod of a test.
 """
 
 import pytest
@@ -23,6 +28,7 @@ import pytest
 for module in ("keep", "place", "scenario", "session"):
     pytest.register_assert_rewrite(f"{__name__}.{module}")
 
+from agents.conformance.fake_gateway import FakeGateway  # noqa: E402 - rewriting registers first
 from agents.conformance.host import (  # noqa: E402 - rewriting registers first
     AtPlaceCall,
     EndpointHost,
@@ -32,6 +38,9 @@ from agents.conformance.host import (  # noqa: E402 - rewriting registers first
     ToolCall,
 )
 from agents.conformance.keep import KeepScenarios  # noqa: E402 - rewriting registers first
+from agents.conformance.memory_place_store import (  # noqa: E402 - rewriting registers first
+    InMemoryPlaceStore,
+)
 from agents.conformance.place import PlaceScenarios  # noqa: E402 - rewriting registers first
 from agents.conformance.session import (  # noqa: E402 - rewriting registers first
     PortalSession,
@@ -44,6 +53,8 @@ __all__ = [
     "AtPlaceCall",
     "EndpointHost",
     "Erased",
+    "FakeGateway",
+    "InMemoryPlaceStore",
     "InProcessTransport",
     "KeepHost",
     "KeepScenarios",

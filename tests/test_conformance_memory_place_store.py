@@ -13,7 +13,7 @@ from datetime import timedelta
 
 import pytest
 
-from agents.mcp_server import InMemoryPlaceStore
+from agents.conformance import InMemoryPlaceStore
 from agents.mcp_server.place_store import (
     LeaseRenewal,
     LeaseRoster,

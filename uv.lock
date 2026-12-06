@@ -578,7 +578,7 @@ requires-dist = [
     { name = "mcp", marker = "extra == 'mcp-client'", specifier = ">=2.3,<3" },
     { name = "mcp", marker = "extra == 'mcp-server'", specifier = ">=2.3,<3" },
     { name = "overnightworks-agents", extras = ["backend", "conformance", "mcp-client", "mcp-server", "redis", "voice"], marker = "extra == 'dev'" },
-    { name = "overnightworks-agents", extras = ["mcp-client"], marker = "extra == 'conformance'" },
+    { name = "overnightworks-agents", extras = ["mcp-client", "mcp-server"], marker = "extra == 'conformance'" },
     { name = "overnightworks-agents", extras = ["mcp-server"], marker = "extra == 'redis'" },
     { name = "overnightworks-logline", marker = "extra == 'backend'", specifier = ">=1.11,<2" },
     { name = "overnightworks-logline", marker = "extra == 'mcp-client'", specifier = ">=1.11,<2" },

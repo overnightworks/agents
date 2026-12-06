@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import pytest
 
 from agents.backend import TurnStopKind
-from agents.backend.fake_gateway import FakeGateway, completion, tool_call, tool_round
+from agents.conformance.fake_gateway import FakeGateway, completion, tool_call, tool_round
 from agents.tools import ToolDeclaration, ToolOutcome
 from agents.turn import (
     MAX_EVENT_BYTES,

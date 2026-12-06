@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import asyncio
 
-from agents.backend.fake_gateway import FakeGateway, Reply, completion, tool_call, tool_round
 from agents.backend.gateway import GatewayBackend, GatewayDetail
+from agents.conformance.fake_gateway import FakeGateway, Reply, completion, tool_call, tool_round
 from agents.http_client import KEEPALIVE_EXPIRY_SECONDS
 from agents.tools import ToolOutcome
 from agents.turn_events import FinalEvent

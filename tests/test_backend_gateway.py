@@ -13,14 +13,14 @@ import pytest
 import trustme
 
 from agents.backend import MAX_RETRY_AFTER_S, TurnPerson, TurnStopKind, TurnStopped
-from agents.backend.fake_gateway import (
+from agents.backend.gateway import GatewayBackend
+from agents.conformance.fake_gateway import (
     FakeGateway,
     Reply,
     completion,
     tool_call,
     tool_round,
 )
-from agents.backend.gateway import GatewayBackend
 from agents.tools import HandTool, ToolDeclaration, ToolEffect
 from agents.turn import (
     MAX_EVENT_BYTES,

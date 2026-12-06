@@ -3,7 +3,7 @@
 import pytest
 
 from agents.backend import TurnStopKind
-from agents.backend.fake_gateway import FakeGateway, Reply, completion
+from agents.conformance.fake_gateway import FakeGateway, Reply, completion
 from agents.turn import RejectionCode
 from agents.voice import (
     DecisionEnded,

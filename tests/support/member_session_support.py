@@ -14,9 +14,9 @@ from typing import Any
 import pytest
 from pydantic import SecretStr
 
+from agents.conformance import InMemoryPlaceStore
 from agents.mcp_client import open_member_session
 from agents.mcp_server import (
-    InMemoryPlaceStore,
     PersonRequest,
     PersonTool,
     ResourceChanges,

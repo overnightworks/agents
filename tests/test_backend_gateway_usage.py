@@ -9,7 +9,7 @@ import pytest
 from pydantic import ValidationError
 
 from agents.backend import TurnStopKind
-from agents.backend.fake_gateway import Reply, completion, tool_call, tool_round
+from agents.conformance.fake_gateway import Reply, completion, tool_call, tool_round
 from agents.turn import FailureCode, RoundUsage
 from agents.turn_events import AssistantTextEvent, FinalEvent, ToolCallEvent, ToolResultEvent
 from tests.support import gateway_turn_support

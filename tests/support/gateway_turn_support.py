@@ -18,10 +18,10 @@ import trustme
 
 from agents.agent_file import TurnRequest
 from agents.backend import TurnPerson, TurnStopKind, TurnStopped
-from agents.backend.fake_gateway import FakeGateway, Reply, completion
 from agents.backend.gateway import GatewayBackend
 from agents.backend.model_prices import ModelPricesError
 from agents.config import AgentConfig
+from agents.conformance.fake_gateway import FakeGateway, Reply, completion
 from agents.tools import HandTool, JsonObject, ToolDeclaration, ToolEffect, ToolOutcome
 from agents.turn import (
     FailureCode,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from agents.backend.fake_gateway import completion, tool_call, tool_round
+from agents.conformance.fake_gateway import completion, tool_call, tool_round
 from agents.turn_events import ToolCallEvent, ToolResultEvent
 from tests.support import gateway_turn_support
 from tests.support.gateway_turn_support import sent

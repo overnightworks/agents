@@ -22,8 +22,8 @@ import pytest
 
 from agents.agent_file import AgentDefinition
 from agents.backend import TurnStopKind
-from agents.backend.fake_gateway import FakeGateway, Reply, completion, tool_call, tool_round
 from agents.backend.gateway import GatewayBackend, GatewayDetail
+from agents.conformance.fake_gateway import FakeGateway, Reply, completion, tool_call, tool_round
 from agents.member import PlaceEntry
 from agents.tools import HandTool, ToolDeclaration, ToolEffect, ToolOutcome
 from agents.turn import FailureCode

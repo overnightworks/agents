@@ -28,7 +28,7 @@ mcp-client = [
     "overnightworks-logline>=1.11,<2",
 ]
 conformance = [
-    "overnightworks-agents[mcp-client]",
+    "overnightworks-agents[mcp-client,mcp-server]",
     "pytest>=9.1,<10",
 ]
 redis = [

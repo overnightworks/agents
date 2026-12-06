@@ -10,7 +10,8 @@ from collections.abc import Callable
 import pytest
 from fakeredis import FakeServer
 
-from agents.mcp_server import AgentPlaceStore, InMemoryPlaceStore
+from agents.conformance import InMemoryPlaceStore
+from agents.mcp_server import AgentPlaceStore
 from tests.support.redis_listen_support import a_pod
 
 pytestmark = pytest.mark.integration

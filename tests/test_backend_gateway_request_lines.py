@@ -16,7 +16,8 @@ from logline import unit_trace
 from logline.trace import current_trace_id
 
 from agents.backend import TurnStopped
-from agents.backend.fake_gateway import (
+from agents.backend.gateway import GatewayBackend
+from agents.conformance.fake_gateway import (
     FakeGateway,
     Reply,
     completion,
@@ -26,7 +27,6 @@ from agents.backend.fake_gateway import (
     tool_call,
     tool_round,
 )
-from agents.backend.gateway import GatewayBackend
 from tests.support import gateway_turn_support
 from tests.support.gateway_turn_support import (
     FailingTransport,

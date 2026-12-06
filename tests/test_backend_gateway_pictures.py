@@ -12,8 +12,8 @@ import pytest
 
 from agents.agent_file import TurnRequest
 from agents.backend import TurnPerson, TurnStopKind
-from agents.backend.fake_gateway import FakeGateway, Reply, completion, picture
 from agents.backend.gateway import GatewayBackend
+from agents.conformance.fake_gateway import FakeGateway, Reply, completion, picture
 from agents.turn import (
     MAX_EVENT_BYTES,
     MAX_RUN_FILES_BYTES,

@@ -9,9 +9,9 @@ import httpx2
 import pytest
 
 from agents.backend import TurnStopKind
-from agents.backend.fake_gateway import FakeGateway, Reply, model_entry, model_info
 from agents.backend.gateway import GatewayBackend
 from agents.backend.model_prices import ModelPricesFailure, model_prices_in
+from agents.conformance.fake_gateway import FakeGateway, Reply, model_entry, model_info
 from agents.turn import FailureCode, RejectionCode
 from tests.support import gateway_turn_support
 from tests.support.gateway_turn_support import (

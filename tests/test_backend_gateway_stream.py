@@ -12,8 +12,8 @@ import httpx2
 import pytest
 
 from agents.backend import TurnStopKind, TurnStopped
-from agents.backend.fake_gateway import FakeGateway, Reply, completion
 from agents.backend.gateway import GatewayBackend, GatewayDetail
+from agents.conformance.fake_gateway import FakeGateway, Reply, completion
 from agents.tools import HandTool, ToolDeclaration, ToolEffect, ToolOutcome
 from agents.turn import MAX_EVENT_BYTES, FailureCode
 from agents.turn_events import (

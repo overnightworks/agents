@@ -2,7 +2,7 @@
 choice that plays waits for the talk-over's end; a choice told too few of their words is decided
 again."""
 
-from agents.backend.fake_gateway import completion
+from agents.conformance.fake_gateway import completion
 from agents.voice import (
     DecisionEnded,
     Held,

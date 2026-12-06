@@ -3,7 +3,7 @@
 ``AgentBackend`` is the port an app consumes inside ``contextlib.aclosing``:
 closing the generator runs the backend's cleanup; ``HeldAgentBackend`` is the port a host
 holds, which also answers ``admission`` and closes with ``aclose``. This module imports no HTTP
-library; ``backend.gateway`` and ``backend.fake_gateway`` need the ``backend`` extra.
+library; ``backend.gateway`` needs the ``backend`` extra.
 """
 
 from __future__ import annotations

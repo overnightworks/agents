@@ -2,7 +2,7 @@
 
 import pytest
 
-from agents.backend.fake_gateway import FakeGateway, completion
+from agents.conformance.fake_gateway import FakeGateway, completion
 from agents.member import PlaceEntry
 from agents.voice import (
     DecisionEnded,

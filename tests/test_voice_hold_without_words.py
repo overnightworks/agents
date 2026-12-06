@@ -4,7 +4,7 @@ import asyncio
 
 import pytest
 
-from agents.backend.fake_gateway import FakeGateway, completion
+from agents.conformance.fake_gateway import FakeGateway, completion
 from agents.voice import (
     DecisionEnded,
     Held,

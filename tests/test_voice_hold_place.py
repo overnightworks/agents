@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from agents.backend.fake_gateway import FakeGateway, completion
+from agents.conformance.fake_gateway import FakeGateway, completion
 from agents.member import HoldPlace, HoldPoint
 from agents.voice import DecisionEnded, Held, HoldEnded, HoldEnding, Woke
 from agents.voice.conversation import told_hold

@@ -48,7 +48,6 @@ source_modules =
     agents
     agents.agent_file
     agents.backend
-    agents.backend.fake_gateway
     agents.backend.gateway
     agents.backend.gateway_request
     agents.backend.gateway_round
@@ -94,7 +93,6 @@ source_modules =
     agents
     agents.agent_file
     agents.backend
-    agents.backend.fake_gateway
     agents.backend.gateway
     agents.backend.gateway_request
     agents.backend.gateway_round
@@ -136,7 +134,6 @@ source_modules =
     agents
     agents.agent_file
     agents.backend
-    agents.backend.fake_gateway
     agents.backend.gateway
     agents.backend.gateway_request
     agents.backend.gateway_round
@@ -186,8 +183,8 @@ source_modules =
 forbidden_modules =
     agents.mcp_client
 
-# The backend extra stays an extra: backend.gateway, its transport and round modules and
-# backend.fake_gateway import httpx2, so no base module (the package __init__ and the backend
+# The backend extra stays an extra: backend.gateway and its transport and round modules
+# import httpx2, so no base module (the package __init__ and the backend
 # port included) does.
 [importlinter:contract:client-base-stays-free-of-http]
 name = the client base modules import no HTTP library
@@ -399,7 +396,6 @@ forbidden_modules =
     agents.backend.gateway
     agents.backend.gateway_round
     agents.backend.gateway_transport
-    agents.backend.fake_gateway
     agents.mcp_client
     agents.mcp_server
 
@@ -478,11 +474,14 @@ allowed_importers =
     agents.conformance
     agents.conformance.*
 
-# The suite drives a host as a runner does: through the member client, never the server half.
+# The suite drives a host as a runner does: through the member client, never the server half. The
+# in-memory place store is a fake of that half's port, not a driver, and imports the port alone.
 [importlinter:contract:the-conformance-suite-imports-no-mcp-server]
-name = agents.conformance imports no agents.mcp_server
+name = agents.conformance imports no agents.mcp_server but the place store port
 type = forbidden
 source_modules =
     agents.conformance
 forbidden_modules =
     agents.mcp_server
+ignore_imports =
+    agents.conformance.memory_place_store -> agents.mcp_server.place_store

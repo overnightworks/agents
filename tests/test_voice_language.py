@@ -2,7 +2,7 @@
 
 import pytest
 
-from agents.backend.fake_gateway import FakeGateway, completion
+from agents.conformance.fake_gateway import FakeGateway, completion
 from agents.voice import Held, Woke
 from tests.support import voice_support
 from tests.support.voice_lines import a_line, speaking

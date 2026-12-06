@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
 from typing import NoReturn
 
-from agents.mcp_server import InMemoryPlaceStore
+from agents.conformance import InMemoryPlaceStore
 from agents.mcp_server.place_store import (
     LeaseRecord,
     LeaseRenewal,

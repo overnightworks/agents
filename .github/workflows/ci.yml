@@ -132,7 +132,6 @@ jobs:
                   "agents.backend.gateway",
                   "agents.backend.gateway_round",
                   "agents.backend.gateway_transport",
-                  "agents.backend.fake_gateway",
                   "agents.backend.tool_result",
               ):
                   continue
@@ -205,7 +204,6 @@ jobs:
           uv pip install --python "$proof/venv/bin/python" "$client_wheel[backend]" "$LOGLINE_SOURCE"
           cd "$proof"
           "$proof/venv/bin/python" -I -c '
-          import agents.backend.fake_gateway
           import agents.backend.gateway
 
           print("imported", agents.backend.gateway.__name__)

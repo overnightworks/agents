@@ -8,8 +8,8 @@ import pytest
 from logline import current_traceparent, unit_trace
 from logline.testing import configured
 
-from agents.backend.fake_gateway import FakeGateway, Reply, completion, picture
 from agents.backend.gateway import GatewayBackend
+from agents.conformance.fake_gateway import FakeGateway, Reply, completion, picture
 from tests.support.gateway_turn_support import Scenario, a_picture_request, scenario
 
 scenario = scenario
