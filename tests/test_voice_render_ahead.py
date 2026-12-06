@@ -29,8 +29,8 @@ from tests.support.voice_support import (
     Trace,
     conversation_of,
     finish,
-    hang,
     piece,
+    the_first_line_hangs,
 )
 
 place = voice_support.place
@@ -305,11 +305,7 @@ def test_a_render_ahead_failing_with_another_error_stops_the_sentence_still_play
     voice = RecordingVoice(trace, held={"Eins."}, raises={("render", "Zwei."): RuntimeError()})
     gateway = FakeGateway(completion("Eins. Zwei."), completion("Gern."))
 
-    async def hearing(trace):
-        yield a_line(1, "Erzähl.")
-        await hang()
-
-    ending = place.run(hearing, gateway, voice=voice)
+    ending = place.run(the_first_line_hangs, gateway, voice=voice)
 
     assert ("stopped", "Eins.") in trace.calls
     assert ending.raised.subgroup(RuntimeError) is not None

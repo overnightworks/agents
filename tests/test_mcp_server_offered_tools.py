@@ -266,11 +266,7 @@ def test_a_listen_honors_tools_list_changed_only_when_asked(
 ) -> None:
     connection = listen_connection(front, alice, [STANDING_URI], flags=flags)
 
-    async def scenario() -> None:
-        async with front.running(), open_stream(connection):
-            pass
-
-    served(scenario())
+    listen_support.opened_and_closed(front, connection)
 
     acknowledged = connection.frames[0]["params"]["notifications"]
     assert acknowledged == {"resourceSubscriptions": [STANDING_URI], **honored}

@@ -46,6 +46,8 @@ from tests.support.voice_support import (
     messages_of,
     piece,
     rows_of,
+    the_first_line_hangs,
+    the_first_line_settles,
     written_piece_by_piece,
 )
 
@@ -561,11 +563,7 @@ def test_playing_longer_than_the_turns_limit_plays_every_sentence_without_a_limi
 
 
 def test_a_backend_error_other_than_a_stopped_turn_is_raised(place):
-    async def hearing(trace):
-        yield a_line(1, "Erzähl.")
-        await trace.settled()
-
-    ending = place.run(hearing, FailingTransport(RuntimeError("broken")))
+    ending = place.run(the_first_line_settles, FailingTransport(RuntimeError("broken")))
 
     assert ending.raised.subgroup(RuntimeError) is not None
     assert place.trace.events == [Woke()]
@@ -614,11 +612,7 @@ def test_a_voice_that_raises_another_error_closes_the_turn_and_raises_it(place, 
     gateway = PacedGateway(trace, [piece("Eins. Zwei"), hang])
     voice = RecordingVoice(trace, raises={(call, "Eins."): RuntimeError("no sound")})
 
-    async def hearing(trace):
-        yield a_line(1, "Erzähl.")
-        await hang()
-
-    ending = place.run(hearing, gateway, voice=voice)
+    ending = place.run(the_first_line_hangs, gateway, voice=voice)
 
     assert ending.raised.subgroup(RuntimeError) is not None
     assert ("closed",) in trace.entries
@@ -644,11 +638,7 @@ def test_when_hearing_ends_the_loop_closes_the_turn_stops_the_sound_and_returns(
 ):
     gateway, voice = arranged(place, state)
 
-    async def hearing(trace):
-        yield a_line(1, "Erzähl.")
-        await trace.settled()
-
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(the_first_line_settles, gateway, voice=voice) == RETURNED
 
     assert ("closed",) in place.trace.entries
     assert [call for call in place.trace.calls if call[0] == "stopped"] == stopped

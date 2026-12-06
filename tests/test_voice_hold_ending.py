@@ -30,6 +30,8 @@ from tests.support.voice_support import (
     finish,
     interjection_while_playing,
     piece,
+    run_hold,
+    the_first_line_settles,
     the_hold_ends,
     the_person_finishes,
 )
@@ -276,11 +278,7 @@ def test_a_resume_refused_ends_the_answer_as_a_refused_play_does(place):
     )
     gateway = FakeGateway(THE_FIRST_ANSWER, completion("[continue]"))
 
-    async def hearing(trace):
-        async for event in the_hold_ends(trace, voice):
-            yield event
-
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert run_hold(place, gateway, voice) == RETURNED
 
     assert place.trace.events[-3:] == [
         HoldEnded(HoldEnding.CONTINUED),
@@ -327,11 +325,7 @@ def test_the_next_decision_sees_what_was_said_before_and_after_the_hold(
 def test_a_hold_marker_outside_a_hold_reads_unreadable_and_speaks_nothing(place, marker):
     gateway = FakeGateway(completion(marker))
 
-    async def hearing(trace):
-        yield a_line(1, "Erzähl.")
-        await trace.settled()
-
-    assert place.run(hearing, gateway) == RETURNED
+    assert place.run(the_first_line_settles, gateway) == RETURNED
 
     assert place.trace.events == [Woke(), ReplyUnreadable(), DecisionEnded()]
     assert place.trace.calls == []
@@ -361,11 +355,7 @@ def test_a_hold_reports_woke_held_woke_and_its_ending_in_this_order(
 ):
     voice, gateway = an_answer_of_two_that_is_playing(place, completion(reply))
 
-    async def hearing(trace):
-        async for event in the_hold_ends(trace, voice):
-            yield event
-
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert run_hold(place, gateway, voice) == RETURNED
 
     assert place.trace.events == [
         Woke(),

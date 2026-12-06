@@ -568,6 +568,11 @@ async def shop_turn(backend: GatewayBackend, request: TurnRequest, late_after: t
     return events, None
 
 
+async def next_event(stream):
+    """The next event of ``stream``, or ``None`` once it ends."""
+    return await anext(stream, None)
+
+
 def sent(gateway: FakeGateway, index: int) -> dict:
     return json.loads(gateway.requests[index].content)
 

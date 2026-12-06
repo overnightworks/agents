@@ -30,7 +30,8 @@ from tests.support.voice_support import (
     finish,
     hang,
     piece,
-    the_hold_ends,
+    run_hold,
+    the_first_line_settles,
 )
 
 place = voice_support.place
@@ -70,11 +71,7 @@ def test_a_decision_reports_its_end_once_its_last_sentence_has_played(place):
 def test_a_silent_unreadable_or_failed_decision_reports_its_end_once(place, reply, report):
     gateway = FakeGateway(reply)
 
-    async def hearing(trace):
-        yield a_line(1, "Erzähl.")
-        await trace.settled()
-
-    assert place.run(hearing, gateway) == RETURNED
+    assert place.run(the_first_line_settles, gateway) == RETURNED
 
     assert place.trace.events == [Woke(), report, DecisionEnded()]
 
@@ -87,11 +84,7 @@ def test_a_refused_sound_reports_the_end_after_the_turn_was_closed(place, refusa
     voice = RecordingVoice(trace, raises=refusal)
     gateway = PacedGateway(trace, [piece("Eins. Zwei. Drei. Vier"), hang])
 
-    async def hearing(trace):
-        yield a_line(1, "Erzähl.")
-        await trace.settled()
-
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(the_first_line_settles, gateway, voice=voice) == RETURNED
 
     refused = next(event for event in trace.events if isinstance(event, SentenceRefused))
     assert trace.order_of(refused, ("closed",), DecisionEnded()) == [
@@ -123,11 +116,7 @@ def test_a_decision_reports_its_end_only_after_its_tools_have_run(place):
     [(Reply(429, {"Retry-After": "7"}), 7), (Reply(429), None)],
 )
 def test_a_busy_refusal_reports_its_wait_on_the_failed_decision(place, reply, wait):
-    async def hearing(trace):
-        yield a_line(1, "Erzähl.")
-        await trace.settled()
-
-    assert place.run(hearing, FakeGateway(reply)) == RETURNED
+    assert place.run(the_first_line_settles, FakeGateway(reply)) == RETURNED
 
     assert place.trace.events == [
         Woke(),
@@ -145,11 +134,7 @@ def test_an_answer_with_a_hold_reports_two_woke_and_one_end_after_its_ending_has
 ):
     voice, gateway = an_answer_of_two_that_is_playing(place, completion(reply))
 
-    async def hearing(trace):
-        async for event in the_hold_ends(trace, voice):
-            yield event
-
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert run_hold(place, gateway, voice) == RETURNED
 
     trace = place.trace
     assert trace.events.count(Woke()) == 2
@@ -167,11 +152,7 @@ def test_a_stopping_or_dropping_hold_reports_the_end_after_the_paused_sentence_w
 ):
     voice, gateway = an_answer_of_two_that_is_playing(place, reply)
 
-    async def hearing(trace):
-        async for event in the_hold_ends(trace, voice):
-            yield event
-
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert run_hold(place, gateway, voice) == RETURNED
 
     trace = place.trace
     assert trace.events.count(DecisionEnded()) == 1

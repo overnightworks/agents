@@ -292,6 +292,22 @@ def member_scope(
     )
 
 
+@dataclass
+class ObservedChannel:
+    """The ASGI channel of a request carrying ``body``: what the front read and what it sent."""
+
+    body: bytes
+    received: list[str] = field(default_factory=list)
+    sent: list[dict[str, Any]] = field(default_factory=list)
+
+    async def receive(self) -> dict[str, Any]:
+        self.received.append("read")
+        return {"type": "http.request", "body": self.body}
+
+    async def send(self, message: dict[str, Any]) -> None:
+        self.sent.append(message)
+
+
 async def drive(
     front: McpPersonFront,
     scope: dict[str, Any],

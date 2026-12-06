@@ -144,11 +144,7 @@ def test_a_view_listed_without_its_window_fails_the_acknowledgement_and_names_no
     app.readable[alice] = readable_uris(STANDING_URI, view_uri("first"))
     connection = listen_connection(front, alice, [STANDING_URI])
 
-    async def scenario() -> None:
-        async with front.running(), open_stream(connection):
-            pass
-
-    served(scenario())
+    listen_support.opened_and_closed(front, connection)
 
     reply = json.loads(connection.body_bytes)
     assert (reply["error"]["code"], reply["error"]["message"]) == (-32603, _FAILED_TEXT)

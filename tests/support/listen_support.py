@@ -119,3 +119,13 @@ async def signalled_around_acknowledgement(
 
 def served[T](main: Coroutine[Any, Any, T]) -> T:
     return in_virtual_time(main)
+
+
+def opened_and_closed(front: McpPersonFront, connection: ListenConnection) -> None:
+    """Opens the listen stream of ``connection`` and closes it again, with nothing signalled."""
+
+    async def scenario() -> None:
+        async with front.running(), open_stream(connection):
+            pass
+
+    served(scenario())
