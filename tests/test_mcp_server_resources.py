@@ -15,12 +15,10 @@ from agents.member import (
     STANDING_URI,
     MemberStanding,
     PlaceEntry,
-    PlaceRef,
     PlaceView,
     PlaceWindow,
     StandingState,
     member_resource_from_json,
-    place_window_uri,
 )
 from agents.tools import Principal
 from tests.support.log_lines import LogLines, log_lines
@@ -38,6 +36,7 @@ from tests.support.mcp_server_support import (
     rpc_body,
     sdk_client,
     view_uri,
+    window_uri,
 )
 from tests.support.member_wire import (
     PARTY_KEYS,
@@ -59,10 +58,6 @@ def a_window(text: str = "hello") -> PlaceWindow:
 
 def a_standing_record(place_id: str) -> MemberStanding:
     return MemberStanding(standings=(a_standing(place_id, StandingState.ACTIVE),))
-
-
-def window_uri(place_id: str) -> str:
-    return place_window_uri(PlaceRef(kind="call", id=place_id))
 
 
 @pytest.fixture

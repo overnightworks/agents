@@ -33,11 +33,14 @@ from tests.support.mcp_person_support import (
     Reply,
     call_read_note,
     drive_scope,
+    front,
     headers_of,
+    person,
     post,
     reply_of,
 )
 from tests.support.mcp_server_support import (
+    ObservedChannel,
     a_member,
     call_params,
     declaration,
@@ -52,38 +55,20 @@ from tests.support.mcp_server_support import (
 _MARKER = "credential-marker-7f3a"
 
 log_lines = log_lines
-
-
-@pytest.fixture
-def person() -> Person:
-    return Person()
-
-
-@pytest.fixture
-def front(person: Person) -> McpPersonFront:
-    tools = [person.tool("read_note"), person.tool("edit_note", ToolEffect.SIDE_EFFECTING)]
-    return McpPersonFront(tools, resolve_person=person.resolve)
+front = front
+person = person
 
 
 def test_a_resolver_failure_reaches_the_host_before_the_origin_check_and_the_body(
     front: McpPersonFront, person: Person
 ) -> None:
-    received: list[str] = []
-    sent: list[Any] = []
-
-    async def receive() -> dict[str, Any]:
-        received.append("read")
-        return {"type": "http.request", "body": rpc_body("ping")}
-
-    async def send(message: dict[str, Any]) -> None:
-        sent.append(message)
-
+    channel = ObservedChannel(rpc_body("ping"))
     scope = http_scope(headers_of(b"", (b"x-refused", b"1"), (b"origin", b"https://evil.test")))
-    running = front(scope, receive, send)
+    running = front(scope, channel.receive, channel.send)
 
     with pytest.raises(LookupError):
         asyncio.run(running)
-    assert (received, sent, person.calls) == ([], [], [])
+    assert (channel.received, channel.sent, person.calls) == ([], [], [])
 
 
 @pytest.mark.parametrize(
@@ -98,30 +83,22 @@ def test_a_resolver_failure_reaches_the_host_before_the_origin_check_and_the_bod
 def test_a_resolver_result_that_is_not_a_person_reaches_the_host_before_the_body(
     person: Person, result: Callable[[], Any]
 ) -> None:
-    received: list[str] = []
-    sent: list[Any] = []
+    channel = ObservedChannel(rpc_body("ping"))
     produced: list[Any] = []
 
     def resolve(_scope: dict[str, Any]) -> Any:
         produced.append(result())
         return produced[-1]
 
-    async def receive() -> dict[str, Any]:
-        received.append("read")
-        return {"type": "http.request", "body": rpc_body("ping")}
-
-    async def send(message: dict[str, Any]) -> None:
-        sent.append(message)
-
     front = McpPersonFront([person.tool("read_note")], resolve_person=resolve)
-    running = front(http_scope(headers_of(b"")), receive, send)
+    running = front(http_scope(headers_of(b"")), channel.receive, channel.send)
 
     with pytest.raises(TypeError):
         asyncio.run(running)
     for item in produced:
         if asyncio.iscoroutine(item):
             item.close()
-    assert (received, sent, person.calls) == ([], [], [])
+    assert (channel.received, channel.sent, person.calls) == ([], [], [])
 
 
 @pytest.mark.parametrize("origin", [b"https://evil.test", b"null", b""])

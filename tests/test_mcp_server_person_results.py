@@ -8,22 +8,14 @@ import base64
 import pytest
 
 from agents.mcp_server import McpPersonFront
-from agents.tools import ToolEffect, ToolOutcome
+from agents.tools import ToolOutcome
 from agents.turn import MAX_EVENT_BYTES, TOOL_IMAGE_MEDIA_TYPE
-from tests.support.mcp_person_support import Person, call_read_note, post
+from tests.support.mcp_person_support import Person, call_read_note, front, person, post
 from tests.support.mcp_server_support import call_params, rpc_body
 from tests.support.tool_images import a_tool_image
 
-
-@pytest.fixture
-def person() -> Person:
-    return Person()
-
-
-@pytest.fixture
-def front(person: Person) -> McpPersonFront:
-    tools = [person.tool("read_note"), person.tool("edit_note", ToolEffect.SIDE_EFFECTING)]
-    return McpPersonFront(tools, resolve_person=person.resolve)
+front = front
+person = person
 
 
 def test_the_sdk_client_gets_an_image_result_as_an_image_block_after_its_text(

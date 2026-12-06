@@ -94,6 +94,17 @@ class Person:
         return PersonTool(declared_with(name, effect, facts), handler)
 
 
+@pytest.fixture
+def person() -> Person:
+    return Person()
+
+
+@pytest.fixture
+def front(person: Person) -> McpPersonFront:
+    tools = [person.tool("read_note"), person.tool("edit_note", ToolEffect.SIDE_EFFECTING)]
+    return McpPersonFront(tools, resolve_person=person.resolve)
+
+
 def headers_of(
     body: bytes, *extra: tuple[bytes, bytes], version: str | None = PROTOCOL_VERSION
 ) -> Headers:
