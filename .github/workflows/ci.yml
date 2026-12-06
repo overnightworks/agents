@@ -130,6 +130,8 @@ jobs:
               ) or module.name in (
                   "agents.http_client",
                   "agents.backend.gateway",
+                  "agents.backend.gateway_round",
+                  "agents.backend.gateway_transport",
                   "agents.backend.fake_gateway",
                   "agents.backend.tool_result",
               ):
