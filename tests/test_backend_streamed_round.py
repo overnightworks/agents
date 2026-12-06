@@ -508,7 +508,7 @@ def test_a_turns_usage_refuses_a_count_assigned_after_it_was_made():
     usage = a_turn_usage(9, 2)
 
     with pytest.raises(ValidationError):
-        usage.input_tokens = 10  # type: ignore[misc]
+        usage.input_tokens = 10
 
 
 @pytest.mark.parametrize("requests", [None, 0, -1], ids=["missing", "zero", "negative"])

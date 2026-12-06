@@ -77,5 +77,5 @@ class RefusedAfterConfirmationRedis(FakeAsyncRedis):
             confirmed = True
             return await next_message(*arguments, **options)
 
-        subscription.get_message = refusing  # type: ignore[method-assign]
+        subscription.get_message = refusing
         return subscription

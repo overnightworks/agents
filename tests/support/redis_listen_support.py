@@ -161,5 +161,5 @@ def snapshots_around_evalsha[Snapshot](
         finally:
             pairs.append((before, await snapshot()))
 
-    client.evalsha = watched  # type: ignore[method-assign]
+    client.evalsha = watched
     return pairs

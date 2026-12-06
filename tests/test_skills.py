@@ -216,11 +216,11 @@ def test_an_entry_validates_its_front_matter_once_however_often_it_is_read(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     validations: list[object] = []
-    validate = SkillFrontmatter.model_validate.__func__  # type: ignore[attr-defined]
+    validate = SkillFrontmatter.model_validate.__func__
 
     def counting(cls: type[SkillFrontmatter], wire: object) -> SkillFrontmatter:
         validations.append(wire)
-        return validate(cls, wire)  # type: ignore[no-any-return]
+        return validate(cls, wire)
 
     monkeypatch.setattr(SkillFrontmatter, "model_validate", classmethod(counting))
 
@@ -232,7 +232,7 @@ def test_an_entry_validates_its_front_matter_once_however_often_it_is_read(
 
 def test_unknown_keys_at_every_level_are_ignored_and_the_next_cursor_is_kept() -> None:
     entry = a_skill_entry(b"x", _meta={"k": "v"})
-    entry["resources"][0]["extra"] = 1  # type: ignore[index]
+    entry["resources"][0]["extra"] = 1
     result = {
         "skills": [entry],
         "nextCursor": "c2",

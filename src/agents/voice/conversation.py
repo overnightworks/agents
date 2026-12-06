@@ -225,7 +225,7 @@ def _line_heard(line: PlaceEntry, missed: int) -> _Line:
         fields["missed_before"] = missed
     return _Line(
         json.dumps(fields, ensure_ascii=False),
-        answerable=not (line.own or line.act),
+        answerable=line.said_by_a_person,
         language=line.language,
     )
 

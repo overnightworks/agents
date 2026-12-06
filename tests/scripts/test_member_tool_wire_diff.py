@@ -86,7 +86,7 @@ class Triangle(StrictModel):
 
 def record(name: str, doc: str | None = None, **fields: Any) -> type[StrictModel]:
     """A record named ``name``; each field is a ``(type, default)`` pair, ``...`` for no default."""
-    return create_model(name, __base__=StrictModel, __doc__=doc, **fields)  # pyright: ignore[reportCallIssue, reportUnknownVariableType]
+    return create_model(name, __base__=StrictModel, __doc__=doc, **fields)
 
 
 def resources_of(**records: type[StrictModel]) -> dict[str, object]:

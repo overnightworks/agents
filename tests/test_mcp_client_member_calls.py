@@ -450,7 +450,7 @@ async def test_a_hold_argument_without_the_hold_is_refused_before_anything_is_se
 ) -> None:
     async with opened(gate, bearer) as session:
         with pytest.raises(ValueError, match=next(iter(argument))):
-            await session.speak(place, "first", **argument)  # type: ignore[arg-type]
+            await session.speak(place, "first", **argument)
 
     assert tools.calls == []
     assert gate.count(LIST_TOOLS) == 0

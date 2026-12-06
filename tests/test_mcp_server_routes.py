@@ -162,7 +162,7 @@ def test_a_body_object_keyword_that_flattening_would_lose_is_refused(
 
 @pytest.mark.parametrize("model", [NoteDraft, Strict], ids=["plain model", "extra forbid"])
 def test_a_plain_body_model_still_becomes_a_tool(model: type[BaseModel]) -> None:
-    async def endpoint(draft: model) -> Any:  # type: ignore[valid-type]
+    async def endpoint(draft: model) -> Any:
         return {}
 
     result = generated(application(Registration("POST", "/notes", endpoint, tool="a")))

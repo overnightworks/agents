@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import http.cookiejar
+import re
 import ssl
+from typing import Final
 
 import httpx2
 
@@ -12,6 +14,15 @@ import httpx2
 # a closing connection. A retry cannot cover that race, because the streamable HTTP POST is not
 # idempotent.
 KEEPALIVE_EXPIRY_SECONDS = 1.0
+
+_BEARER_VALUE: Final = re.compile(r"[\x21-\x7e]+")
+
+
+def is_bearer_value(secret: str) -> bool:
+    """Whether the secret may be the rest of an ``Authorization: Bearer`` header: visible ASCII
+    only, so no space, control character (newline included) or empty value, which the HTTP library
+    would refuse by naming the whole value."""
+    return _BEARER_VALUE.fullmatch(secret) is not None
 
 
 def policy_client(

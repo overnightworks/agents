@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import re
 import ssl
 import time
 from collections.abc import AsyncGenerator, Awaitable, Coroutine, Mapping
@@ -24,12 +23,11 @@ from pydantic import JsonValue
 from agents.backend import MAX_RETRY_AFTER_S, TurnStopKind, TurnStopped
 from agents.backend.streamed_round import checked_error_of
 from agents.config import ChatGateway
-from agents.http_client import policy_client
+from agents.http_client import is_bearer_value, policy_client
 from agents.turn import MAX_EVENT_BYTES, FailureCode, RejectionCode, loaded_json
 
 _BUDGET_EXCEEDED: Final = "budget_exceeded"
 _MAX_KEY_BYTES: Final = 1024
-_PRINTABLE_ASCII: Final = re.compile(r"[\x21-\x7e]+")
 UNREADABLE_REPLY: Final = (
     ValueError,
     KeyError,
@@ -57,7 +55,7 @@ def read_key(key_file: Path) -> str:
     except OSError:
         raise unavailable(GatewayDetail.KEY_UNUSABLE) from None
     line = raw.decode("ascii", errors="replace").removesuffix("\n")
-    if len(raw) > _MAX_KEY_BYTES or _PRINTABLE_ASCII.fullmatch(line) is None:
+    if len(raw) > _MAX_KEY_BYTES or not is_bearer_value(line):
         raise unavailable(GatewayDetail.KEY_UNUSABLE)
     return line
 

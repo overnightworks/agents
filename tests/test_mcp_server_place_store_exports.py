@@ -50,5 +50,5 @@ def _own_types() -> set[object]:
 
 @pytest.mark.parametrize("named", sorted(_own_types(), key=repr), ids=repr)
 def test_every_type_in_the_place_store_port_is_exported(named: object) -> None:
-    name = named.__name__  # type: ignore[attr-defined]
+    name = named.__name__
     assert getattr(agents.mcp_server, name) is named
