@@ -761,20 +761,26 @@ def test_a_picture_request_holds_exactly_one_user_message(
         agent.request(turn_messages)
 
 
-def test_a_picture_request_with_tools_is_refused() -> None:
+def _turn_request(**fields: object) -> TurnRequest:
     turn = Turn(system="s", messages=[TurnMessage(role=TurnRole.USER, text="a")])
+    return TurnRequest.model_validate(
+        {
+            "agent": "painter",
+            "turn": turn,
+            "roles": ["admin"],
+            "tools": (),
+            "model": "image/draw",
+            "max_duration_seconds": 30,
+            "max_tool_calls": None,
+            "picture_size": "1x1",
+            **fields,
+        }
+    )
 
+
+def test_a_picture_request_with_tools_is_refused() -> None:
     with pytest.raises(ValueError, match="tools"):
-        TurnRequest(
-            agent="painter",
-            turn=turn,
-            roles=["admin"],
-            tools=(READ_NOTE,),
-            model="image/draw",
-            max_duration_seconds=30,
-            max_tool_calls=5,
-            picture_size="1x1",
-        )
+        _turn_request(tools=(READ_NOTE,), max_tool_calls=5)
 
 
 @pytest.mark.parametrize(
@@ -785,16 +791,5 @@ def test_a_picture_request_with_tools_is_refused() -> None:
 def test_a_turn_request_of_one_kind_with_a_model_of_the_other_is_refused(
     model: str, picture_size: str | None, kind: str
 ) -> None:
-    turn = Turn(system="s", messages=[TurnMessage(role=TurnRole.USER, text="a")])
-
     with pytest.raises(ValueError, match=f"must start with {kind}/"):
-        TurnRequest(
-            agent="painter",
-            turn=turn,
-            roles=["admin"],
-            tools=(),
-            model=model,
-            max_duration_seconds=30,
-            max_tool_calls=None,
-            picture_size=picture_size,
-        )
+        _turn_request(model=model, picture_size=picture_size)
