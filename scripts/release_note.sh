@@ -2,7 +2,7 @@
 # Appends the release note, the install line and the member-tool wire line against the previous
 # tag, to GITHUB_OUTPUT as the multiline `install` output: needs VERSION, GITHUB_REPOSITORY and
 # GITHUB_OUTPUT.
-set -e
+set -eo pipefail
 previous_tag=$({ git tag --list 'v*'; echo "v${VERSION}"; } | sort -V -u \
   | awk -v me="v${VERSION}" '$0 == me { print previous; exit } { previous = $0 }')
 previous_snapshot=

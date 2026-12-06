@@ -1,6 +1,6 @@
 #!/bin/bash
 # Refuses unless dist/ holds exactly the client wheel at the released version: needs VERSION.
-set -e
+set -eo pipefail
 expected="overnightworks_agents-${VERSION}-py3-none-any.whl"
 built="$(cd dist && ls -- *.whl | sort)"
 if [[ "$built" != "$expected" ]]; then

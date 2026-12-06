@@ -610,14 +610,13 @@ async def test_an_ok_answer_whose_body_does_not_decode_is_unreachable(
         await reads_the_standing(gate, bearer)
 
 
-async def test_an_app_that_cannot_be_reached_is_unreachable(
-    app: MemberApp, bearer: SecretStr
-) -> None:
+async def test_an_app_that_cannot_be_reached_is_unreachable(app: MemberApp) -> None:
     async with ScriptedGate(app).serving() as gone:
         pass
+    token = SecretStr(secrets.token_urlsafe(24))
 
     with pytest.raises(Unreachable):
-        async with open_member_session(gone, lambda: bearer):
+        async with open_member_session(gone, lambda: token):
             pass
 
 
