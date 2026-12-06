@@ -1,7 +1,0 @@
-claim_id = "cfba911247e446d1b204d86293a25a2c"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "2fe87c37cae87493cc55c6b1c59c72e6b1674577"
-branch = "dependabot/uv/cryptography-51.0.0"
-scope = ["uv.lock"]
-opened_commit = "40ce2c46efdb767cf1b2876840b0e42c7c964a57"
