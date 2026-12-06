@@ -19,14 +19,12 @@ class KeepAliveGateway:
 
     ``accepted`` counts connections, ``ended`` the ones the peer or this gateway has closed;
     ``set_cookie`` is sent with every reply and ``cookies`` records what each request carried.
-    A ``tail`` makes the reply end only when the connection does: after ``[DONE]`` it sends
-    ``tail_bytes`` more bytes at once, then trickles a byte at a time for as long as the
-    connection lasts.
+    A ``tail`` makes the reply end only when the connection does: after ``[DONE]`` it
+    trickles a byte at a time for as long as the connection lasts.
     """
 
     set_cookie: str | None = None
     tail: bool = False
-    tail_bytes: int = 0
     port: int = 0
     accepted: int = 0
     ended: int = 0
@@ -57,7 +55,6 @@ class KeepAliveGateway:
     ) -> None:
         head = f"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n{extra}\r\n"
         writer.write(head.encode() + body)
-        writer.write(b"\n" * self.tail_bytes)
         while True:
             writer.write(b"\n")
             await writer.drain()
@@ -99,9 +96,9 @@ class KeepAliveGateway:
 
 @contextlib.asynccontextmanager
 async def serving_keep_alive(
-    set_cookie: str | None = None, *, tail: bool = False, tail_bytes: int = 0
+    set_cookie: str | None = None, *, tail: bool = False
 ) -> AsyncIterator[KeepAliveGateway]:
-    gateway = KeepAliveGateway(set_cookie=set_cookie, tail=tail, tail_bytes=tail_bytes)
+    gateway = KeepAliveGateway(set_cookie=set_cookie, tail=tail)
     server = await asyncio.start_server(gateway.serve, "127.0.0.1", 0)
     gateway.port = server.sockets[0].getsockname()[1]
     async with server:
