@@ -124,7 +124,8 @@ Ruled by the operator.
   (HEARING-31), after the hold's rest is dropped, and answers at its start, so a waiting `speak`
   answers late; its line enters after the `cut` line of the held sentence, when one entered. A `speak` naming the hold
   with `keeps_queue` takes the head of the queue as well, and the queue stays behind it: none of it
-  answers `stopped`.
+  answers `stopped`. the app proves
+  where it measures the end of a sound and when it enters a sentence.
 
 - HEARING-15: (L+A) The app's `speak` answers at the sentence's turn, not before: `Spoken` when the
   sentence starts to play, with no length, or `Written` when it enters as a written line (HEARING-25).
@@ -262,7 +263,7 @@ Ruled by the operator.
   or is Stopping or Held, creates no record; the app judges this by the turn's speech start.
 
 - HEARING-65: (L+A) `agents.floor` decides who talks over the member, from each person's turn and
-  the span in which a sentence plays, waits or renders.
+  the span in which a sentence plays, waits or renders, the app proves its bound, its partials and the window's record.
 
 - HEARING-22: (L+A) `stop_speaking(place, interrupted)` cuts the agent's playing sentence in every
   seat and drops its whole queue there, and answers `StoppedSpeaking(cut)` with the text of the cut
@@ -604,7 +605,8 @@ Ruled by the operator.
   again. No timer ends a hold. The agent's own voice is kept out by the app's audio path; the loop does not test partials for
   echoes. A person whose question the speech service splits into two finals wakes the agent on the
   first and holds it on the second, so the first model call is spent for nothing and the hold
-  decision waits for that reply to be written.
+  decision waits for that reply to be written. the
+  app proves its partials and its `pause` and `resume`.
 
 - HEARING-33: (L+A) At a hold the agent is told where its sentence stopped and what waits
   (`told_hold`, HEARING-30's `place`), and the people's words reach it as their partials and lines.
@@ -624,7 +626,8 @@ Ruled by the operator.
   whose `continue_speaking` declares it, and otherwise answers `not served` and sends nothing. It
   leaves `keeps_queue` out of a call to an app whose `speak` does not declare it, listing the tools
   first; the queue then answers `stopped`. It leaves `told_changes` out of a call to an app whose
-  tool declares none, once the tools were listed, and does not list them for it.
+  tool declares none, once the tools were listed, and does not list them for it. an app
+  proves that it serves `finish` and `keeps_queue` where it declares them.
 
 ## When the voice fails
 
