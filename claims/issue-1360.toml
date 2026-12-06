@@ -1,0 +1,8 @@
+claim_id = "fdebb8492a66482da947d5f78657468a"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "42f6e661d0986ae0e2a7505b482cc0a450322d31"
+branch = "claude/issue-1360-tests-wait-on-events"
+scope = ["tests"]
+opened_commit = "485f1c8dee65099f5f9435cf58c00c1efe0aeae3"
+whole_reason = "One wait idea across the test modules and support files that spell it differently or bound it by wall time."
