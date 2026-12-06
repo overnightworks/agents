@@ -46,12 +46,7 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
       - name: Refuse unless the checkout is the commit the gate judged
-        run: |
-          head=$(git rev-parse HEAD)
-          if [ "$head" != "$COMMIT" ]; then
-            echo "Refused: the checkout is $head, not the gated commit $COMMIT." >&2
-            exit 1
-          fi
+        run: scripts/release_check_commit.sh
 
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
@@ -61,47 +56,14 @@ jobs:
         run: uv build
 
       - name: Refuse unless the build holds exactly the client wheel at the version
-        run: |
-          expected="overnightworks_agents-${VERSION}-py3-none-any.whl"
-          built="$(cd dist && ls -- *.whl | sort)"
-          if [ "$built" != "$expected" ]; then
-            echo "Refused: the build must hold exactly this wheel:" >&2
-            echo "$expected" >&2
-            echo "but it holds:" >&2
-            echo "$built" >&2
-            exit 1
-          fi
+        run: scripts/release_check_wheel.sh
 
       - name: Refuse unless the wheel carries the committed agents vocabulary
-        run: |
-          wheel="dist/overnightworks_agents-${VERSION}-py3-none-any.whl"
-          if ! unzip -p "$wheel" agents/agents-vocabulary.json | cmp - src/agents/agents-vocabulary.json; then
-            echo "Refused: the wheel's agents/agents-vocabulary.json must be byte-identical to" >&2
-            echo "src/agents/agents-vocabulary.json, which scripts/generate_agents_vocabulary.py writes." >&2
-            exit 1
-          fi
+        run: scripts/release_check_vocabulary.sh
 
       - name: Write the release note naming the git tag
         id: install
-        run: |
-          previous_tag=$({ git tag --list 'v*'; echo "v${VERSION}"; } | sort -V -u \
-            | awk -v me="v${VERSION}" '$0 == me { print previous; exit } { previous = $0 }')
-          previous_snapshot=
-          if [ -n "$previous_tag" ]; then
-            previous_snapshot=$(git show "${previous_tag}:scripts/member-tool-wire.json" 2> /dev/null || true)
-          fi
-          wire_line=$(printf '%s' "$previous_snapshot" | python3 scripts/member_tool_wire_diff.py)
-          {
-            echo 'install<<INSTALL_LINES'
-            echo '**Install.** Pin the git tag.'
-            echo
-            echo '```'
-            echo "overnightworks-agents @ git+https://github.com/${GITHUB_REPOSITORY}@v${VERSION}"
-            echo '```'
-            echo
-            echo "$wire_line"
-            echo 'INSTALL_LINES'
-          } >> "$GITHUB_OUTPUT"
+        run: scripts/release_note.sh
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

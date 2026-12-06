@@ -27,6 +27,7 @@ from mcp_types import (
 )
 from pydantic import SecretStr, ValidationError
 
+from agents.http_client import is_bearer_value
 from agents.member_outcomes import jsonrpc_code
 
 _MEDIA_TYPE: Final = re.compile(r"[a-z0-9][a-z0-9!#$&^_.+-]*/[a-z0-9][a-z0-9!#$&^_.+-]*")
@@ -84,7 +85,7 @@ class BearerAuth(httpx2.Auth):
         """The current bearer; one that is no header value is refused here, before the header
         exists, so no library error holds the token."""
         token = self._bearer().get_secret_value()
-        if not _is_header_value(token):
+        if not is_bearer_value(token):
             raise ValueError("the bearer is no valid header value")
         return token
 
@@ -125,13 +126,6 @@ class BearerAuth(httpx2.Auth):
         if response.status_code < HTTPStatus.BAD_REQUEST:
             await _strand_an_answer_to_no_request(request, response)
             _withhold_diagnostics(response)
-
-
-def _is_header_value(token: str) -> bool:
-    """Whether the token can be the rest of an ``Authorization`` header: not empty, no control
-    character (newline included) and no trailing space, which the HTTP library refuses by naming the
-    whole value."""
-    return token.isascii() and token.isprintable() and bool(token) and not token.endswith(" ")
 
 
 async def _strand_an_answer_to_no_request(

@@ -31,3 +31,16 @@ def test_a_spoken_line_is_refused_with_act() -> None:
 
     with pytest.raises(ValidationError):
         PlaceEntry.model_validate(spoken_act)
+
+
+@pytest.mark.parametrize(
+    ("line", "said"),
+    [
+        pytest.param(a_line(1, "Ada says"), True, id="a-spoken-line-of-someone-else"),
+        pytest.param(a_line(1, "Ada writes", spoken=False), True, id="a-written-line"),
+        pytest.param(a_line(1, "I say", own=True), False, id="the-members-own-line"),
+        pytest.param(an_act(), False, id="an-act"),
+    ],
+)
+def test_only_a_line_someone_else_said_may_call_the_member(line: PlaceEntry, said: bool) -> None:
+    assert line.said_by_a_person is said

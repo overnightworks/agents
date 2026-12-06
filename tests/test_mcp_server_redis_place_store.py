@@ -186,7 +186,7 @@ def test_a_payload_that_is_no_utf8_is_skipped_and_the_subscription_goes_on(
     assert asyncio.run(scenario()) == [Resynced(), wake]
     (warning,) = caplog.records
     assert warning.levelno == logging.WARNING
-    assert warning.payload_bytes == len(no_utf8_payload)  # type: ignore[attr-defined]
+    assert warning.payload_bytes == len(no_utf8_payload)
     assert no_utf8_payload not in vars(warning).values()
 
 
@@ -698,7 +698,7 @@ def test_a_failing_store_raises_place_store_error_from_every_call_of_the_record(
 ) -> None:
     server.connected = False
     store = a_pod(server)
-    failing_call = call(store)  # type: ignore[operator]
+    failing_call = call(store)
 
     with pytest.raises(PlaceStoreError):
         asyncio.run(failing_call)

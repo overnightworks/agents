@@ -15,13 +15,13 @@ reaches anyone.
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Callable
 from typing import Annotated, Literal
 
 from logline import current_traceparent
 from pydantic import AfterValidator, Field
 
+from agents.mcp_server.place_store import loop_time
 from agents.member import OptionalTraceparent, PlaceRef, Sense
 from agents.turn import NonEmptyUnicodeText, Principal, StrictModel
 
@@ -67,17 +67,13 @@ class Heard(StrictModel):
     line: SpokenLine
 
 
-def _loop_time() -> float:
-    return asyncio.get_running_loop().time()
-
-
 class MemberHearing:
     """The record of who may hear or see whom. ``now`` is the clock of the app's ``began_at``
     values; by default the running loop's time, read when ``allow`` runs, so the record can be
     built before the loop runs."""
 
     def __init__(self, now: Callable[[], float] | None = None) -> None:
-        self._now = _loop_time if now is None else now
+        self._now = loop_time if now is None else now
         self._switched_on_at: dict[PlaceRef, dict[tuple[str, Sense], dict[Principal, float]]] = {}
 
     def allow(

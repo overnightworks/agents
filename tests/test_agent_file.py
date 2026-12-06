@@ -518,7 +518,7 @@ def test_offered_to_refuses_a_role_outside_the_two(tmp_path: Path, role: str) ->
     agent = load(tmp_path, agent_text())
 
     with pytest.raises(ValueError, match="role"):
-        agent.offered_to(role)  # type: ignore[arg-type]
+        agent.offered_to(role)
 
 
 def test_request_carries_the_files_prompt_model_roles_and_tools(tmp_path: Path) -> None:
@@ -541,7 +541,7 @@ def test_request_is_frozen(tmp_path: Path) -> None:
     )
 
     with pytest.raises(ValidationError):
-        request.model = "text/haiku"  # type: ignore[misc]
+        request.model = "text/haiku"
 
 
 def test_request_model_is_the_override_when_given(tmp_path: Path) -> None:
@@ -620,7 +620,7 @@ def test_loaded_definition_is_frozen(tmp_path: Path) -> None:
     agent: AgentDefinition = load(tmp_path, agent_text())
 
     with pytest.raises(ValidationError):
-        agent.name = "other"  # type: ignore[misc]
+        agent.name = "other"
 
 
 def test_a_picture_agent_carries_its_size_into_its_request(tmp_path: Path) -> None:

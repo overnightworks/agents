@@ -935,11 +935,11 @@ session ends.
 
 **The HTTP policy** is the gateway's (`agents.http_client`): no proxy variable, no redirect, no
 cookie, and the keep-alive expiry of a pooled connection. `bearer` is read once for each call, so a
-renewed token reaches the next call; a bearer that is no header value (empty, or holding a control
-character such as a newline) fails the call before its request is sent with a `ValueError` that
-names no bearer. The trace headers of the caller's trace travel with every request. An app's member
-half must not rely on the sticky cookie of a router in front of several pods: the client keeps none,
-so each request may reach another pod.
+renewed token reaches the next call; a bearer that is no header value (empty, holding a space, or
+holding a control character such as a newline) fails the call before its request is sent with a
+`ValueError` that names no bearer. The trace headers of the caller's trace travel with every
+request. An app's member half must not rely on the sticky cookie of a router in front of several
+pods: the client keeps none, so each request may reach another pod.
 
 **Bounds.** `stream_seconds` is the read time of one HTTP answer: it bounds idle time, not a whole
 call, so a caller that wants a total bound wraps the call; `listen` is the exception, whose

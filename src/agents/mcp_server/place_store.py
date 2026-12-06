@@ -27,6 +27,11 @@ class PlaceStoreError(Exception):
     """The store refused or did not answer; whether a publish arrived is uncertain."""
 
 
+def loop_time() -> float:
+    """The running event loop's clock, the default of every place-store clock."""
+    return asyncio.get_running_loop().time()
+
+
 def failure_type(failure: Exception) -> str:
     """The type name a log line carries for a failure: the innermost cause of a
     ``PlaceStoreError``, which is what the store library met (a lost connection, a refusal), else

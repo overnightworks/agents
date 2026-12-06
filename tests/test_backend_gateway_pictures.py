@@ -38,6 +38,7 @@ from tests.support.gateway_turn_support import (
     without_rounds,
 )
 from tests.support.virtual_time import VirtualTimeLoop
+from tests.support.waiting import until
 
 PROVIDER_ERROR = (TurnStopKind.FAILED, FailureCode.PROVIDER_ERROR)
 UNAVAILABLE = (TurnStopKind.FAILED, FailureCode.PROVIDER_UNAVAILABLE)
@@ -272,8 +273,7 @@ def test_closing_the_stream_while_the_call_is_open_cancels_it_and_sends_no_other
     async def close_open_call() -> None:
         stream = backend.run(a_picture_request(), a_person())
         task = asyncio.ensure_future(anext(stream))
-        while not slow.attempts:
-            await asyncio.sleep(0)
+        await until(lambda: slow.attempts)
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task

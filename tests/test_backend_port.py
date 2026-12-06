@@ -21,19 +21,19 @@ async def _no_groups() -> frozenset[str]:
 
 def test_a_turn_person_is_not_constructible_without_a_principal():
     with pytest.raises(TypeError, match="principal"):
-        TurnPerson(role="user", groups=_no_groups)  # type: ignore[call-arg]
+        TurnPerson(role="user", groups=_no_groups)
 
 
 def test_a_turn_person_is_frozen():
     person = TurnPerson(principal=Principal(iss="i", sub="s"), role="user", groups=_no_groups)
 
     with pytest.raises(AttributeError):
-        person.role = "admin"  # type: ignore[misc]
+        person.role = "admin"
 
 
 def test_a_turn_stop_is_not_constructible_without_a_code() -> None:
     with pytest.raises(TypeError, match="code"):
-        TurnStopped(TurnStopKind.REFUSED)  # type: ignore[call-arg]
+        TurnStopped(TurnStopKind.REFUSED)
 
 
 _OUTCOME_OF_CODE = [
@@ -63,13 +63,9 @@ def test_the_outcome_table_covers_every_stop_code() -> None:
 
 def test_an_outcome_is_never_given_apart_from_its_code() -> None:
     with pytest.raises(TypeError, match="outcome"):
-        TurnStopped(  # type: ignore[call-arg]
-            TurnStopKind.REFUSED, RejectionCode.BUSY, outcome=StopOutcome.UNAVAILABLE
-        )
+        TurnStopped(TurnStopKind.REFUSED, RejectionCode.BUSY, outcome=StopOutcome.UNAVAILABLE)
     with pytest.raises(TypeError):
-        DecisionFailed(  # type: ignore[call-arg]
-            TurnStopKind.REFUSED, RejectionCode.BUSY, None, StopOutcome.UNAVAILABLE
-        )
+        DecisionFailed(TurnStopKind.REFUSED, RejectionCode.BUSY, None, StopOutcome.UNAVAILABLE)
 
 
 @pytest.mark.parametrize("code", _ALL_CODES)
