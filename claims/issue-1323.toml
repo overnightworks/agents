@@ -1,7 +1,0 @@
-claim_id = "11e256d92317492d91754652091b692b"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "0a239c7b1da2464c4604b38d3aeb6f17195f865e"
-branch = "claude/issue-1323-the-rule-documents-drop-their-proved-by"
-scope = ["docs/calling.md", "docs/connector.md", "docs/hearing.md"]
-opened_commit = "9dc5a241880ea86968f0c779efc72e6f3894ad5b"
