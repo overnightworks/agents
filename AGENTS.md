@@ -6,7 +6,7 @@
 - `uv run pytest -q <test module...>`, or `-k <behaviour>`: the tests that prove a change; needs no live provider. The full suite and the coverage run (`-n auto`) run in CI, not locally.
 - `scripts/run_redis_tests.sh [pytest argument...]`: the tests of `tests/e2e` (two processes, and one that waits out a claim) against a throwaway Redis; the default suite skips that directory. Run it under `probe-run`.
 - `uv run ruff check src tests scripts`: lint `src`, `tests` and `scripts`.
-- `uv run pyright`: type-check `src`, `scripts` and the test module `tests/test_place_store_adapters.py` in strict mode.
+- `uv run pyright`: type-check `src`, `scripts` and the test modules `[tool.pyright] include` lists in `pyproject.toml`, in strict mode.
 - `uvx --from "git+https://github.com/overnightworks/quality@<sha>" quality check`: the gate's local check; `<sha>` is the one `.github/workflows/ci.yml` pins for quality's gate.
 - `uv run python scripts/generate_figure_vocabulary.py`: regenerate `src/agents/figure_vocabulary.py` from the figure release pinned in `scripts/figure_vocabulary_pin.toml`; CI requires an empty diff. Add `--pin <url> <integrity>` to raise the pin to a newer release.
 - `uv run python scripts/generate_agents_vocabulary.py`: regenerate `src/agents/agents-vocabulary.json` from `StopOutcome`; CI requires an empty diff.

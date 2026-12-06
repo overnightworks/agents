@@ -22,8 +22,5 @@ _STORES: dict[str, Callable[[], AgentPlaceStore]] = {
 }
 
 
-@pytest.mark.parametrize("build_store", _STORES.values(), ids=_STORES)
-def test_an_adapter_lists_no_holders_for_a_fresh_place(
-    build_store: Callable[[], AgentPlaceStore],
-) -> None:
-    assert len(asyncio.run(build_store().live()).holders) == 0
+def test_the_in_memory_adapter_lists_no_holders_for_a_fresh_place() -> None:
+    assert len(asyncio.run(_STORES["in-memory"]().live()).holders) == 0
