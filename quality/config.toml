@@ -11,6 +11,36 @@ allow = [
   { rule = "generic-api-key", file = ".github/workflows/ci.yml", secret_sha256 = "97c7929ce592d4b4ff33087e015faa6948c7ecee9b1e54c5eee600128be26027", reason = "wheel SHA-256 digest in a CI env value (commit d0a85fbd), not a key" },
 ]
 
+[[gate.loosened]]
+what = 'import contract "agents.conformance imports no agents.mcp_server" removed'
+item = "overnightworks/agents#1377"
+date = 2026-12-06
+reason = 'the contract is renamed to "agents.conformance imports no agents.mcp_server but the place store port": the in-memory place store moves into the test kit and imports the place store port alone, an ignored import in the renamed contract; every other agents.mcp_server module stays forbidden'
+
+[[gate.loosened]]
+what = 'import contract "agents.voice imports no HTTP or MCP library, no backend implementation and no anyio" changes forbidden_modules'
+item = "overnightworks/agents#1377"
+date = 2026-12-06
+reason = "backend.fake_gateway leaves the forbidden list: the module moves to agents.conformance.fake_gateway, which is no backend implementation and no base module"
+
+[[gate.loosened]]
+what = 'import contract "the client base modules import neither agents.mcp_client nor its extras" changes source_modules'
+item = "overnightworks/agents#1377"
+date = 2026-12-06
+reason = "backend.fake_gateway leaves the source list: the module moves to agents.conformance.fake_gateway, which is a test kit module and no client base module"
+
+[[gate.loosened]]
+what = 'import contract "the client base modules import neither agents.mcp_server nor its extras" changes source_modules'
+item = "overnightworks/agents#1377"
+date = 2026-12-06
+reason = "backend.fake_gateway leaves the source list: the module moves to agents.conformance.fake_gateway, which is a test kit module and no client base module"
+
+[[gate.loosened]]
+what = 'import contract "the client base modules import neither agents.voice nor its extra" changes source_modules'
+item = "overnightworks/agents#1377"
+date = 2026-12-06
+reason = "backend.fake_gateway leaves the source list: the module moves to agents.conformance.fake_gateway, which is a test kit module and no client base module"
+
 [[spec_citations.implemented]]
 path = "docs/calling.md"
 item = "overnightworks/agents#1142"
