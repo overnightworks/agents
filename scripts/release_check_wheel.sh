@@ -2,7 +2,9 @@
 # Refuses unless dist/ holds exactly the client wheel at the released version: needs VERSION.
 set -eo pipefail
 expected="overnightworks_agents-${VERSION}-py3-none-any.whl"
-built="$(cd dist && ls -- *.whl | sort)"
+shopt -s nullglob
+wheels=(dist/*.whl)
+built="$(printf '%s\n' "${wheels[@]##*/}" | sort)"
 if [[ "$built" != "$expected" ]]; then
   echo "Refused: the build must hold exactly this wheel:" >&2
   echo "$expected" >&2
