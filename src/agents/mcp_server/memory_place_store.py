@@ -40,6 +40,7 @@ class _Resync:
 
 _RESYNC: Final = _Resync()
 _LAPSE_RETRY_AFTER: Final = 5.0
+_LAPSE_RECHECK_EVERY: Final = 1.0
 
 type _Inbound = _Event | _Resync | Exception
 
@@ -205,9 +206,18 @@ class InMemoryPlaceStore:
             lapse = self._take_due_lapse()
             if lapse is None:
                 self._lapse_wake.clear()
-                await self._lapse_wake.wait()
+                await self._wait_for_lapse()
             else:
                 await self._hand_over(lapse, handle)
+
+    async def _wait_for_lapse(self) -> None:
+        """Waits for a wake; while a retry waits for its time, looks again each recheck, as the
+        sweep of ``RedisPlaceStore`` does, so a retry needs no renewal."""
+        if not self._lapses:
+            await self._lapse_wake.wait()
+            return
+        with suppress(TimeoutError):
+            await asyncio.wait_for(self._lapse_wake.wait(), _LAPSE_RECHECK_EVERY)
 
     def unsettle_roster(self) -> None:
         self._settles_at = self._now() + LEASE_SECONDS
