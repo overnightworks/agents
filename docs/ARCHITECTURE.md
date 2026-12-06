@@ -106,8 +106,8 @@ flowchart TB
   tool does not declare and reports it through the host's callback. The session writes no log line
   and decides nothing; the URL, the bearer source and the transport come from the host. It and
   `agents.mcp_server` import each other nowhere.
-- The **`conformance` extra** adds `pytest`, `mcp-client` and `mcp-server` for `agents.conformance`, the shared suite a host runs
-  in its own tests against its own MCP endpoint, as a runner reaches it: the host subclasses
+- The **`conformance` extra** adds `pytest`, `mcp-client` and `mcp-server` for `agents.conformance`, the shared suite a
+  host runs in its own tests against its own MCP endpoint, as a runner reaches it: the host subclasses
   `PlaceScenarios` and supplies a `PlaceHost`, or subclasses `KeepScenarios` and supplies a
   `KeepHost`; both ports extend `EndpointHost`, which reaches the endpoint. The suite uses
   `mcp_client`, `mcp_wire` and `pytest`, and `InProcessTransport` carries its member client into
