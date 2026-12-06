@@ -775,3 +775,26 @@ def test_a_picture_request_with_tools_is_refused() -> None:
             max_tool_calls=5,
             picture_size="1x1",
         )
+
+
+@pytest.mark.parametrize(
+    ("model", "picture_size", "kind"),
+    [("text/opus", "1x1", "image"), ("image/draw", None, "text")],
+    ids=["picture-request-text-model", "text-request-image-model"],
+)
+def test_a_turn_request_of_one_kind_with_a_model_of_the_other_is_refused(
+    model: str, picture_size: str | None, kind: str
+) -> None:
+    turn = Turn(system="s", messages=[TurnMessage(role=TurnRole.USER, text="a")])
+
+    with pytest.raises(ValueError, match=f"must start with {kind}/"):
+        TurnRequest(
+            agent="painter",
+            turn=turn,
+            roles=["admin"],
+            tools=(),
+            model=model,
+            max_duration_seconds=30,
+            max_tool_calls=None,
+            picture_size=picture_size,
+        )

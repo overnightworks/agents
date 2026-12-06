@@ -55,6 +55,13 @@ def _agent_model_kind(*, is_picture: bool) -> ModelKind:
     return ModelKind.IMAGE if is_picture else ModelKind.TEXT
 
 
+def _refuse_model_of_the_wrong_kind(model: GatewayModelName, *, is_picture: bool) -> None:
+    """The one rule: a picture agent's model is ``image/…``, a text agent's ``text/…``."""
+    kind = _agent_model_kind(is_picture=is_picture)
+    if model_kind_of(model) is not kind:
+        raise ValueError(f"must start with {kind}/")
+
+
 class AgentFileError(ValueError):
     """An agent file is refused; the message names the file and the field."""
 
@@ -151,6 +158,14 @@ class TurnRequest(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def _hold_the_model_to_the_kind_of_the_request(self) -> Self:
+        try:
+            _refuse_model_of_the_wrong_kind(self.model, is_picture=self.picture_size is not None)
+        except ValueError as error:
+            raise ValueError(f"model: {error}") from None
+        return self
+
+    @model_validator(mode="after")
     def _hold_a_picture_to_one_message_and_no_tools(self) -> Self:
         if self.picture_size is None:
             return self
@@ -222,7 +237,7 @@ class AgentDefinition(BaseModel):
         into the request unchanged.
         """
         system = self.prompt if appended_system is None else f"{self.prompt}\n\n{appended_system}"
-        request = TurnRequest(
+        return TurnRequest(
             agent=self.name,
             turn=Turn(system=system, messages=list(messages)),
             roles=self.roles,
@@ -233,9 +248,6 @@ class AgentDefinition(BaseModel):
             picture_size=self.picture_size,
             one_call_per_reply=one_call_per_reply,
         )
-        if model_kind_of(request.model) is not self.model_kind:
-            raise ValueError(f"model: must start with {self.model_kind}/")
-        return request
 
 
 def load_agent(source: Traversable, declarations: list[ToolDeclaration]) -> AgentDefinition:
@@ -257,7 +269,12 @@ def load_agent(source: Traversable, declarations: list[ToolDeclaration]) -> Agen
         )
     if not prompt:
         raise AgentFileError(f"{file_name}: prompt is empty")
-    _refuse_model_of_the_wrong_kind(file_name, front_matter)
+    try:
+        _refuse_model_of_the_wrong_kind(
+            front_matter.model, is_picture=front_matter.picture is not None
+        )
+    except ValueError as error:
+        raise AgentFileError(f"{file_name}: model: {error}") from None
     tools = _selected_tools(file_name, front_matter.tools, declarations)
     if front_matter.picture is not None and tools:
         raise AgentFileError(f"{file_name}: tools: a picture agent selects none")
@@ -283,12 +300,6 @@ def load_agent(source: Traversable, declarations: list[ToolDeclaration]) -> Agen
         picture_size=None if front_matter.picture is None else front_matter.picture.size,
         voice_window_bytes=None if front_matter.voice is None else front_matter.voice.window_bytes,
     )
-
-
-def _refuse_model_of_the_wrong_kind(file_name: str, front_matter: _FrontMatter) -> None:
-    kind = _agent_model_kind(is_picture=front_matter.picture is not None)
-    if model_kind_of(front_matter.model) is not kind:
-        raise AgentFileError(f"{file_name}: model: must start with {kind}/")
 
 
 def _refuse_unpaired_call_bound(
