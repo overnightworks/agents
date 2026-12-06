@@ -51,6 +51,7 @@ from tandem import (
     Wake,
     WakeChannel,
     checked_segment,
+    milliseconds,
     wake_channel,
 )
 
@@ -76,7 +77,6 @@ _LEASE_LASTS: Final = timedelta(seconds=LEASE_SECONDS)
 _FACTS_KEY_INFIX: Final = ":v1:member-facts:"
 _FACTS_UNREADABLE: Final = "a stored member's facts are unreadable"
 _LEASE_SWEEP_EVERY: Final = timedelta(seconds=1)
-_MILLISECOND: Final = timedelta(milliseconds=1)
 
 # Every script takes the same KEYS: tandem's due, claimed and claim, then the listens and streams.
 # A member of listens joins the URI, the principal text and the stream by newlines; the principal
@@ -305,10 +305,6 @@ def _principal_from(text: str) -> Principal:
     return Principal(iss=iss, sub=sub)
 
 
-def _milliseconds(span: timedelta) -> int:
-    return span // _MILLISECOND
-
-
 def _place_store_error(failure: StoreError) -> PlaceStoreError:
     refusal = PlaceStoreError(str(failure))
     refusal.__cause__ = failure
@@ -422,7 +418,7 @@ class RedisPlaceStore:
         arguments: list[str | int | bytes] = [
             stream,
             text,
-            _milliseconds(holds_for),
+            milliseconds(holds_for),
             self._origin,
             self._wake_channel,
             record,
@@ -435,7 +431,7 @@ class RedisPlaceStore:
 
     async def ended(self, stream: str, holds_for: timedelta) -> None:
         with _store_errors():
-            await self._ended.run(self._keys, [stream, _milliseconds(holds_for)])
+            await self._ended.run(self._keys, [stream, milliseconds(holds_for)])
 
     async def listens_to(self, principal: Principal, uri: str) -> bool:
         return bool(await self._members_of(f"{uri}\n{_principal_text(principal)}\n", 1))
@@ -459,7 +455,7 @@ class RedisPlaceStore:
             renewal = await self._leases.renew(text)
             await self._facts_kept.run(
                 [self._facts_prefix + text],
-                [facts.model_dump_json(), _milliseconds(self._lease_lasts)],
+                [facts.model_dump_json(), milliseconds(self._lease_lasts)],
             )
         return LeaseRenewal(started=renewal.started, generation=renewal.generation)
 
