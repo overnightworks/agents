@@ -1,7 +1,0 @@
-claim_id = "d3856c9f77144a3bb29978f45b54de7f"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "db13f1d98420e413d94ac88d1b083846b984ff81"
-branch = "claude/issue-1339-render-ended-drops-told-changes"
-scope = [".aco/ahead-of-caller.toml", "src/agents/floor.py", "tests/test_floor_waiting_choice.py"]
-opened_commit = "cffd2b81f1e88fc2538abeea6b2daba230023d8d"
