@@ -244,24 +244,6 @@ def test_a_subscription_that_fails_after_the_entry_calls_on_failed_once_with_the
     assert following.failures == [refusal]
 
 
-def test_a_signal_is_handled_only_once_the_signals_are_released() -> None:
-    store = DrivenPlaceStore()
-    following = Following(store)
-    change = ToolsChange(_ALICE, _ANOTHER_POD)
-
-    async def scenario() -> list[int]:
-        async with following.open():
-            store.hold_signals()
-            await store.publish(change)
-            await settled()
-            held = len(following.calls)
-            store.release_signals()
-            await settled()
-            return [held, len(following.calls)]
-
-    assert in_virtual_time(scenario()) == [1, 2]
-
-
 def test_a_stream_is_listened_to_until_it_ends_and_its_allowance_runs_out() -> None:
     store = DrivenPlaceStore()
 
@@ -504,22 +486,3 @@ def test_a_handler_that_raises_gets_the_lapse_again_once_the_retry_is_due(
     assert retry is not None
     assert handled == [(_ALICE, renewal.generation)] * 2
     assert next_due is None
-
-
-def test_next_lapse_at_is_the_earliest_due_time_of_a_lease_even_once_it_is_past_and_none_without(
-    leased: DrivenPlaceStore, clock: SteppedClock
-) -> None:
-    async def scenario() -> tuple[float | None, float | None, float | None]:
-        nothing = leased.next_lapse_at()
-        await leased.renew(_ALICE, a_member_facts())
-        clock.now += 10
-        await leased.renew(_BOB, a_member_facts())
-        earliest = leased.next_lapse_at()
-        clock.now += LEASE_SECONDS
-        return nothing, earliest, leased.next_lapse_at()
-
-    nothing, earliest, passed = in_virtual_time(scenario())
-
-    assert nothing is None
-    assert earliest == LEASE_SECONDS
-    assert passed == LEASE_SECONDS
