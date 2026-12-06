@@ -36,13 +36,9 @@ Ruled by the operator.
 - HEARING-2: (L) The record is keyed by place, the app's opaque speaker key, member and `Sense`;
   `Sense.HEARING` and `Sense.SEEING` (HEARING-19) are defined, each with its own entries, and `heard`
   reads hearing alone. The speaker key is the app's own, not a `Principal`, so a seat
-  can end while the account goes on; the same key at two places names two speakers. Proved by
-  `test_one_speaker_key_at_two_places_is_two_speakers` and
-  `test_a_switch_on_for_one_speaker_is_not_one_for_another_speaker` and
-  `test_a_seeing_switch_is_its_own_and_lets_no_member_hear`.
+  can end while the account goes on; the same key at two places names two speakers.
 
-- HEARING-3: (L) Nobody is heard before an `allow` is recorded. Proved by
-  `test_nobody_hears_before_an_allow_is_recorded`.
+- HEARING-3: (L) Nobody is heard before an `allow` is recorded.
 
 ## What is heard
 
@@ -52,12 +48,7 @@ Ruled by the operator.
   when `heard` runs and its switch-on time is no later than `Utterance.began_at`. `allow` with
   `allowed` true while on keeps the earlier time; `allowed` false deletes the entry. A switch-on
   in the middle of an utterance therefore loses that whole utterance, and so does a switch-off and
-  on during it: the cost of never delivering words said before the member was switched on. Proved by
-  `test_a_member_hears_an_utterance_only_if_the_switch_on_is_no_later_than_its_start`,
-  `test_a_switch_off_before_heard_runs_loses_the_utterance`,
-  `test_a_switch_off_and_on_again_hides_only_what_began_before_the_second_switch_on`,
-  `test_a_second_allow_while_on_keeps_the_earlier_switch_on_time` and
-  `test_each_member_hears_by_their_own_switch_on_time`.
+  on during it: the cost of never delivering words said before the member was switched on.
 
 - HEARING-5: (A) `began_at` is a lower bound of the sound's start on the clock the record
   reads: the default is the running loop's time, read when `allow` runs, or the callable passed to
@@ -72,10 +63,7 @@ Ruled by the operator.
   reaches a member only through HEARING-21, and the voice loop only through HEARING-32. `heard` builds the line as
   `SpokenLine` (`spoken` true, `own` false) for every hearing member, carrying as `traceparent` the
   trace `heard` runs in, so the app calls it inside the request that heard the utterance and a runner
-  continues that trace in the turn the line wakes; the app appends only finished utterances. Proved
-  by `test_heard_builds_one_spoken_line_of_the_utterance_for_the_hearing_members`,
-  `test_the_heard_line_carries_the_trace_the_utterance_was_heard_in` and
-  `test_the_line_is_spoken_and_not_the_members_own_and_becomes_a_place_entry_once_seq_is_added`.
+  continues that trace in the turn the line wakes; the app appends only finished utterances.
 
 ## Where hearing ends
 
@@ -85,9 +73,7 @@ Ruled by the operator.
   place's end (`place_ended`) each end hearing at once, for an utterance that finishes after it
   included. After a rejoin, only an utterance that began after the new `allow` is heard. The app
   reports every exit path: leaving, removal, an ended lease, the speaker's leaving and the place's
-  ending. Proved by `test_an_end_ends_hearing_at_once_for_an_utterance_that_finishes_after_it`,
-  `test_after_a_rejoin_only_an_utterance_that_began_after_the_new_allow_is_heard` and
-  `test_an_end_reaches_only_its_member_speaker_or_place`.
+  ending.
 
 - HEARING-8: (A) The record does not know who has joined. The app calls `allow` only for a
   member joined at that moment and never after it has reported that member's, that speaker's or
@@ -103,10 +89,7 @@ Ruled by the operator.
 
 - HEARING-10: (L) `allows` and `sensing` answer from the same entries as `heard`, so the app's
   gate and its ear mark agree with what is delivered: `sensing` names every member switched on, one
-  switched on in the middle of a running utterance included, who does not yet hear it. Proved by
-  `test_allows_and_sensing_answer_as_heard_does_for_an_utterance_after_every_switch_on`,
-  `test_allows_and_sensing_answer_nobody_after_an_end` and
-  `test_sensing_names_a_member_whose_switch_on_is_later_than_a_running_utterance`.
+  switched on in the middle of a running utterance included, who does not yet hear it.
 
 ## Where the line goes
 
@@ -124,9 +107,7 @@ Ruled by the operator.
   or through `anyio.from_thread.run_sync`; a call from another thread is not safe.
 
 - HEARING-13: (L) The record is in memory only: nothing is persisted, an utterance's text and
-  name pass through `heard` and are kept nowhere, and no call logs. Proved by
-  `test_no_call_writes_a_log_record` and
-  `test_the_record_keeps_neither_an_utterance_nor_its_line_once_the_caller_lets_go`.
+  name pass through `heard` and are kept nowhere, and no call logs.
 
 ## An agent's sentences
 
@@ -143,10 +124,7 @@ Ruled by the operator.
   (HEARING-31), after the hold's rest is dropped, and answers at its start, so a waiting `speak`
   answers late; its line enters after the `cut` line of the held sentence, when one entered. A `speak` naming the hold
   with `keeps_queue` takes the head of the queue as well, and the queue stays behind it: none of it
-  answers `stopped`. Proved by `test_sentences_start_in_the_order_they_are_entered`,
-  `test_a_sentence_answering_the_hold_starts_first_after_the_held_rest_is_dropped` and
-  `test_a_short_line_cuts_the_held_sentence_and_goes_ahead_of_the_waiting_ones`; the app proves
-  where it measures the end of a sound and when it enters a sentence.
+  answers `stopped`.
 
 - HEARING-15: (L+A) The app's `speak` answers at the sentence's turn, not before: `Spoken` when the
   sentence starts to play, with no length, or `Written` when it enters as a written line (HEARING-25).
@@ -657,12 +635,7 @@ Ruled by the operator.
   again. No timer ends a hold. The agent's own voice is kept out by the app's audio path; the loop does not test partials for
   echoes. A person whose question the speech service splits into two finals wakes the agent on the
   first and holds it on the second, so the first model call is spent for nothing and the hold
-  decision waits for that reply to be written. Proved by `tests/test_voice_hold.py`,
-  `tests/test_voice_hold_ending.py`, `tests/test_voice_hold_place.py`,
-  `tests/test_voice_hold_without_words.py` and, for the reader,
-  `test_a_holding_reader_says_what_follows_continue_and_nothing_after_any_other_opening` and
-  `test_a_bare_continue_decides_at_its_round_end_and_continue_with_words_at_its_first_word`; the
-  app proves its partials and its `pause` and `resume`.
+  decision waits for that reply to be written.
 
 - HEARING-33: (L+A) At a hold the agent is told where its sentence stopped and what waits
   (`told_hold`, HEARING-30's `place`), and the people's words reach it as their partials and lines.
@@ -682,12 +655,7 @@ Ruled by the operator.
   whose `continue_speaking` declares it, and otherwise answers `not served` and sends nothing. It
   leaves `keeps_queue` out of a call to an app whose `speak` does not declare it, listing the tools
   first; the queue then answers `stopped`. It leaves `told_changes` out of a call to an app whose
-  tool declares none, once the tools were listed, and does not list them for it. Proved by
-  `test_a_choice_leaves_the_held_turn_exactly_when_it_drops_the_held_sentence`,
-  `test_continue_with_words_says_them_instead_of_the_held_rest_then_the_rest_of_the_answer`,
-  `test_a_finish_to_an_app_whose_continue_declares_none_sends_nothing_and_is_not_served` and
-  `test_keeps_queue_lists_first_in_a_cold_session_and_is_left_out_of_an_app_declaring_none`; an app
-  proves that it serves `finish` and `keeps_queue` where it declares them.
+  tool declares none, once the tools were listed, and does not list them for it.
 
 ## When the voice fails
 
@@ -830,7 +798,4 @@ Ruled by the operator.
   each time it joins a place; a request to see that the switch does not allow answers a refusal and
   no picture. The app owns the rest: its seeing tool, the capture and what it captures, its bound on
   pictures, the mark at each picture and how long it holds a picture. The library keeps a picture only
-  in the turn that reads it and writes it to no log record. Proved by
-  `test_a_seeing_switch_is_its_own_and_lets_no_member_hear`,
-  `test_nobody_is_seen_before_a_seeing_allow_and_again_after_an_end_and_a_rejoin` and
-  `test_an_end_ends_seeing_as_it_ends_hearing`.
+  in the turn that reads it and writes it to no log record.

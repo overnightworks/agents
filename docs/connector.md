@@ -34,10 +34,6 @@ asks for one tool call per model reply; the backend serves the first call of a r
 the rest as not run, as the tool loop describes, and the setting does nothing for an agent
 without tools. Every further act then takes one more model round. The request's body is the same
 with or without it.
-Proved by `tests/test_agent_file.py`: `test_request_carries_the_files_prompt_model_roles_and_tools`,
-`test_request_model_is_the_override_when_given`, `test_request_is_frozen`,
-`test_request_carries_one_call_per_reply_only_when_asked`; the appended text by
-`tests/test_voice_loop.py`: `test_a_spoken_line_that_wakes_sends_one_request_with_prompt_protocol_context_and_the_line`.
 
 **Deferred tools and tool rounds.** `TurnRequest.deferred_tools` (default none) names tools of
 `tools` that are sent with `"defer_loading": true`, in the order `tools` has; a tool loads when a
@@ -61,11 +57,10 @@ id that appears twice across its rounds, and a replayed id that the model reuses
 gateway mints the ids of a turn; a host that writes a round mints ids from `[A-Za-z0-9_-]`, the
 form the route accepts. Deferral and references need a gateway model that honours them: the adapter
 sends them as they are and does not check the model. A call to a deferred tool that no result
-loaded is served like any offered tool. Proved by `tests/test_backend_gateway_rounds.py`.
+loaded is served like any offered tool.
 
 `person` is a `TurnPerson` (frozen, always a person): `principal` (the verified `(iss, sub)`),
-`role` (the app role) and `groups`, an async callable returning the person's groups. Proved by
-`tests/test_backend_port.py`: `test_a_turn_person_is_not_constructible_without_a_principal`.
+`role` (the app role) and `groups`, an async callable returning the person's groups.
 
 A turn ends short of its answer with one exception, `TurnStopped(kind, code, retry_after_s,
 detail)`: `refused` carries a `RejectionCode`, `failed` a `FailureCode`. A cancel reaches the
@@ -85,12 +80,7 @@ never stored beside it:
 | every `failed` code | `unavailable` | maybe, later, by the person |
 
 `retry_after_s` comes only with `busy`, as the gateway gave it, on `TurnStopped` and on the voice
-loop's `DecisionFailed` alike; the outcome never changes it. Proved
-by `tests/test_backend_port.py`: `test_every_stop_code_has_exactly_its_outcome`,
-`test_the_outcome_table_covers_every_stop_code`,
-`test_a_turn_stop_and_a_failed_decision_of_one_code_give_the_same_outcome`,
-`test_a_busy_refusal_is_busy_with_or_without_a_wait` and
-`test_an_outcome_is_never_given_apart_from_its_code`.
+loop's `DecisionFailed` alike; the outcome never changes it.
 
 Every release's wheel carries `agents/agents-vocabulary.json`, the values of `StopOutcome` in
 declared order, which `scripts/generate_agents_vocabulary.py` writes from the enum. A kit that shows
@@ -126,12 +116,7 @@ its round is judged. Pieces come from every round, including a round that ends i
 pieces come before its `ToolCallEvent`s. `FinalEvent.text` is the last round's judged text only, so
 when tools ran, the turn's pieces joined need not be `FinalEvent.text`; the last round's pieces
 joined are. A turn that ends with `TurnStopped` may have yielded pieces first; nothing withdraws
-them. An app that shows only judged text reads `FinalEvent`. Proved by
-`tests/test_backend_gateway_stream.py`:
-`test_each_text_piece_comes_as_its_own_event_in_order_then_the_joined_answer`,
-`test_a_piece_reaches_the_app_while_its_round_is_still_open`,
-`test_a_tool_rounds_pieces_come_before_its_calls_which_run_after_it_and_echo_whole` and
-`test_a_round_that_streams_text_then_fails_leaves_the_text_shown_and_runs_nothing`.
+them. An app that shows only judged text reads `FinalEvent`.
 
 `FinalEvent.usage` is a `TurnUsage` (`agents.turn`): its non-negative token counts and
 `requests`, all summed over every round of the turn. `requests` is a required positive count of the
@@ -162,39 +147,13 @@ unchecked: it does not verify that `cached_input_tokens` is no larger than `inpu
 held in UTC, and the round's own `usage` (`None` as above). `usage` is their sum, so a host reads the
 last round's `input_tokens` and start from `rounds[-1]`. A naive time from `now` fails the turn
 with a validation error, and a picture turn has no rounds. A turn that ends with `TurnStopped`
-reports none, though its rounds were paid. Proved by
-`tests/test_backend_streamed_round.py`:
-`test_a_usage_chunk_with_no_choice_gives_the_rounds_usage`,
-`test_usage_on_a_chunk_that_carries_a_choice_gives_the_rounds_usage`,
-`test_a_usage_chunk_without_choices_gives_the_rounds_usage`,
-`test_a_later_chunk_with_null_usage_keeps_the_usage_already_read`,
-`test_an_event_that_is_no_chunk_is_malformed_with_no_context` and
-`test_unreadable_usage_gives_a_round_with_no_usage_and_the_same_message` and
-`test_a_turns_usage_refuses_a_missing_or_non_positive_request_count`,
-`test_the_split_of_the_cache_writes_is_read_beside_their_total`,
-`test_a_split_the_record_cannot_hold_gives_a_round_with_no_usage`,
-`test_a_turns_usage_built_without_the_one_hour_part_has_every_write_at_five_minutes`,
-`test_a_turns_usage_refuses_a_one_hour_part_above_its_total_of_writes` and
-`test_two_usages_add_up_in_their_total_and_in_their_one_hour_part`; and by
-`tests/test_backend_gateway_usage.py`: `test_the_final_event_carries_the_usage_the_gateway_sent`,
-`test_a_usage_chunk_without_choices_gives_the_turn_its_usage`,
-`test_the_final_events_usage_sums_the_usage_of_every_round`,
-`test_the_final_events_usage_counts_one_request_per_round`,
-`test_a_turn_whose_round_has_no_readable_usage_ends_with_no_usage_and_the_same_text`,
-`test_a_turn_with_a_round_that_has_no_usage_ends_with_no_usage` and
-`test_a_turn_that_stops_after_a_paid_round_yields_what_it_yields_without_usage`,
-`test_each_round_is_reported_with_the_start_its_request_was_opened_at_and_its_own_usage`,
-`test_a_round_without_usage_is_reported_as_such_and_leaves_the_turns_usage_unset`,
-`test_a_clock_that_reads_a_naive_time_fails_the_turn_with_no_naive_start` and
-`test_a_clock_in_another_zone_gives_the_start_in_utc`.
+reports none, though its rounds were paid.
 
 The app's configuration embeds `agents.config.AgentConfig` as the `agent` section:
 `gateway` and `api_group`, none with a default; any other key, a `backend` one included, is refused.
 `ChatGateway` is `origin` (scheme, host and optional port; no path, query, fragment or
 userinfo), `key_file` and `ca_file`, both absolute paths. `ca_file` is required for HTTPS and
-forbidden for HTTP. A missing or malformed value fails loud. Proved by
-`tests/test_backend_config.py`: `test_a_missing_host_fact_fails_loud`, `test_a_malformed_section_fails_loud`,
-`test_a_malformed_origin_fails_loud`, `test_a_malformed_file_setting_fails_loud`.
+forbidden for HTTP. A missing or malformed value fails loud.
 
 ### What every app does the same
 
@@ -222,41 +181,28 @@ An app declares its agents as Claude Code subagent files, `src/<pkg>/agents/<nam
 body as the prompt.
 
 - `model` is a `text/<model>` name for a text agent (lower-case letters, digits, `.` and `-`)
-  and `maxDurationSeconds` a positive integer; both are required. Proved by
-  `tests/test_agent_file.py`: `test_a_file_without_a_required_key_is_refused_and_names_it`,
-  `test_a_model_that_is_not_a_text_gateway_name_is_refused_and_named`.
+  and `maxDurationSeconds` a positive integer; both are required.
 - `maxToolCalls` is a positive integer, required exactly when `tools` is not empty and refused
-  when it is. Proved by `test_a_missing_tool_call_bound_is_refused_when_there_are_tools` and
-  `test_a_tool_call_bound_is_refused_when_there_are_no_tools` in the same file.
+  when it is.
 - `picture: {size: <width>x<height>}` (positive whole numbers, nothing else in the mapping)
   makes a picture agent: its `model` must be an `image/<model>` name, and it selects no `tools`
-  and carries no `maxToolCalls`. Proved by
-  `test_a_picture_file_that_does_not_fit_a_picture_agent_is_refused_and_named`.
+  and carries no `maxToolCalls`.
 - `voice: {windowBytes: <positive integer>}` (nothing else in the mapping) lets the agent run
   the voice loop and bounds what each of its decisions sends (see *The voice loop*);
   `AgentDefinition.voice_window_bytes` carries it, and a picture agent carries none, neither in
-  its file nor in an `AgentDefinition` built by hand. Proved by
-  `test_a_voice_agent_carries_its_window_and_any_other_agent_none`,
-  `test_a_voice_section_that_is_not_one_positive_window_is_refused_and_named`, the picture
-  test above and `test_a_definition_that_breaks_a_file_rule_is_refused_where_it_is_built`.
-- A tool the file names must be declared, once. Proved by `test_undeclared_tool_is_refused_and_named`
-  and `test_duplicate_tool_in_the_file_is_refused`.
+  its file nor in an `AgentDefinition` built by hand.
+- A tool the file names must be declared, once.
 - The file is read strictly: an unknown or duplicate key, malformed front matter, an unquoted
   type mismatch and a name that differs from the file's stem are refused with the file and the
-  field named, never the value. Proved by `test_unknown_key_is_refused_and_named`,
-  `test_duplicate_key_is_refused_and_named` and
-  `test_formatted_traceback_does_not_show_file_values`.
-- `offered_to(role)` is a display filter, not the security boundary. Proved by
-  `test_offered_to_follows_the_app_roles`.
+  field named, never the value.
+- `offered_to(role)` is a display filter, not the security boundary.
 
 ## The tool contract
 
 `agents.tools.ToolDeclaration` is the one declaration of a tool: name,
 description, arguments and a `ToolEffect`, `read_only` or `side_effecting`. The effect is for the
 host (the person front reads it for the MCP read-only hint) and never reaches a prompt; it defaults
-to side-effecting, because a tool nobody classified must be assumed to change state. Proved by
-`test_the_request_carries_only_model_messages_user_stream_options_and_tools_without_the_effect` in
-`tests/test_backend_gateway_tools.py`.
+to side-effecting, because a tool nobody classified must be assumed to change state.
 
 **Tool facts.** A declaration may carry `facts: ToolFacts | None`, which says what the tool is; a
 tool without facts lists no facts key, and its calls are the same. `ToolFacts` holds:
@@ -274,7 +220,7 @@ tool without facts lists no facts key, and its calls are the same. `ToolFacts` h
 
 A declaration is refused when its facts name a place or filled argument its schema lacks, when an
 `at_place` or `enters_place` tool has no place argument, and when an `enters_place` tool keeps or
-publishes. Proved by `tests/test_tools_facts.py`.
+publishes.
 
 `closed_arguments(parameters)` and `is_closed(declaration)` are the one reading of which arguments
 carry no free content. An argument is closed when its schema is an enumeration, a single `const`, a
@@ -287,8 +233,7 @@ argument is closed. A tool without facts has stated neither, so it is not closed
 argument is one named by the root `properties` or by an `anyOf`, `oneOf` or `allOf` alternative,
 and one open schema of a name opens that argument. The member client reads the alternatives of a
 tool's schema the same way when it decides which arguments a tool declares.
-`route_tools` and a strict record already forbid further arguments. Proved by
-`test_a_tool_is_closed_by_what_its_facts_and_schema_say`.
+`route_tools` and a strict record already forbid further arguments.
 
 A new field of `ToolFacts`, a new `ToolKind` or a new `FillKind` waits for the runner's release
 (see "How the member wire grows").
@@ -303,8 +248,7 @@ names on `ToolResultEvent.loads`. An answer that breaks these rules is a host de
 ends `failed`, the model reads `Error: The tool failed.` and the turn goes on. A `ToolImage` (`agents.turn`, exported by
 `agents.tools`) is one JPEG still picture: its bytes, written as canonical standard base64 in JSON,
 refused when empty or when they do not start with the JPEG start-of-image marker. JPEG is the one
-media type a tool sends, and an outcome without an image is sent as before. Proved by
-`tests/test_turn_tool_image.py`. The module exports `Principal` and `JsonObject` too, so an app's
+media type a tool sends, and an outcome without an image is sent as before. The module exports `Principal` and `JsonObject` too, so an app's
 `agent/tools.py` imports only `agents.tools`. `JsonObject` is a `dict[str, JsonValue]` (pydantic's
 `JsonValue`), so a handler narrows a nested value with `isinstance` before it reads it. The module
 imports neither `mcp_wire` nor anything of the MCP extra (`.importlinter` proves it).
@@ -316,9 +260,6 @@ imports neither `mcp_wire` nor anything of the MCP extra (`.importlinter` proves
 each round's start: it returns an aware time, and the default is the system's UTC time. A tool name given twice
 raises `ValueError` at construction; a selected tool with no handler, or whose request
 declaration differs from its `HandTool`'s, raises `ValueError` at `run`, before any request.
-Proved by `tests/test_backend_gateway_tools.py`: `test_two_tools_with_one_name_are_refused_at_construction`,
-`test_a_selected_tool_without_a_handler_raises_before_any_request`,
-`test_a_request_declaration_that_differs_from_its_handler_s_raises_before_any_request`.
 
 The backend owns one pooled `httpx2` client, built on its first request and reused across
 rounds, pictures and turns, so a later request skips the TCP and TLS handshake. The host closes
@@ -334,16 +275,10 @@ across several.
 
 **Admission,** in order, before any request: a `person.role` outside `request.roles` is
 `refused: forbidden`; `person.groups()` runs once and a refusal it raises reaches the app
-unchanged; an `api_group` the person lacks is `refused: not_enabled`. Proved by
-`tests/test_backend_gateway.py`: `test_a_role_outside_the_agents_roles_is_forbidden_and_sends_nothing`,
-`test_a_group_the_person_lacks_is_not_enabled_and_sends_nothing`,
-`test_a_refusal_the_groups_lookup_raises_reaches_the_app_unchanged`,
-`test_groups_are_asked_once_per_turn`.
+unchanged; an `api_group` the person lacks is `refused: not_enabled`.
 
 **The key** is read per turn after admission: one printable ASCII line of at most 1024 bytes,
-opaque whatever its prefix; any other content is `failed: provider_unavailable`. Proved by
-`test_an_unusable_key_file_is_provider_unavailable_and_sends_nothing` and
-`test_a_key_with_any_prefix_is_sent_as_it_is`. No log record holds it
+opaque whatever its prefix; any other content is `failed: provider_unavailable`. No log record holds it
 (`test_debug_logging_writes_the_key_into_no_record`). However the turn stops, the key and the
 reply's text are in none of the frames the gateway path leaves in the `TurnStopped`'s traceback. A
 stop the gateway path raises leaves `run` as a fresh exception, raised from a frame holding
@@ -357,12 +292,7 @@ traceback
 **The deadline.** `request.max_duration_seconds` is one deadline around the whole turn, every
 round and handler included; past it the turn `failed: limit_exceeded` and a running handler is
 cancelled. A stream that stalls ends at the deadline, and an app that pulls the next event after it
-gets `failed: limit_exceeded` with no further read. Proved by `tests/test_backend_gateway.py`:
-`test_a_transport_that_never_answers_ends_at_the_limit`; in `tests/test_backend_gateway_tools.py`,
-`test_a_deadline_during_a_handler_cancels_it_and_ends_the_turn_at_the_limit`; and in
-`tests/test_backend_gateway_stream.py`,
-`test_a_gateway_that_stalls_after_a_piece_ends_the_turn_at_the_deadline` and
-`test_an_app_that_pulls_after_the_deadline_gets_limit_exceeded_and_nothing_more_is_read`.
+gets `failed: limit_exceeded` with no further read.
 
 What the client sends for a text turn, and nothing else:
 
@@ -377,33 +307,14 @@ What the client sends for a text turn, and nothing else:
 builds the gateway's client; `agents.mcp_client`'s member session sends its requests to an app on
 the same client, so the rules hold for a runner's calls to an app too.
 
-Proved by `tests/test_backend_gateway.py`: `test_the_request_is_one_post_with_the_system_prompt_and_the_messages`,
-`test_no_header_beyond_the_transports_own_defaults_is_sent`, `test_no_pinned_absent_field_is_sent`,
-`test_the_proxy_environment_is_ignored`
-and `test_https_is_trusted_through_the_configured_ca_file_alone`; and by `tests/test_backend_gateway_pooling.py`:
-`test_a_redirect_is_not_followed_and_a_cookie_is_not_kept`,
-`test_a_cookie_the_gateway_sets_is_not_sent_back_over_a_pooled_connection`,
-`test_consecutive_turns_share_one_connection`,
-`test_a_connection_the_gateway_closed_while_idle_still_serves_the_next_turn` and
-`test_closing_the_backend_ends_its_connection_and_refuses_further_turns`; for the member session,
-by `tests/test_mcp_client_session.py`:
-`test_the_proxy_variables_of_the_environment_do_not_reroute_a_request`,
-`test_a_redirect_is_an_unusable_answer_named_by_its_status_and_not_followed` and
-`test_a_cookie_the_app_sets_is_never_sent_back`.
-
 The same values in the same order give the same bytes, and within a turn a round's body begins
 with the round before: its `model`, its `tools` and its messages up to that round's last message
 are byte-identical. The library sorts nothing, so a host that wants the provider's cache to hit
-across turns keeps its tool order and its schemas' key order. Proved by
-`tests/test_backend_gateway_usage.py`:
-`test_a_second_rounds_body_begins_with_the_first_rounds_model_tools_and_messages`.
+across turns keeps its tool order and its schemas' key order.
 
 The fingerprint's prefix, input and algorithm are one contract across apps: a change splits
 every person's budget, so every caller computes it with
-`agents.turn.person_fingerprint`. Proved by
-`test_the_public_fingerprint_and_the_gateway_user_give_the_documented_vectors`,
-`test_a_different_principal_gets_a_different_fingerprint` and
-`test_a_fingerprint_is_67_characters_and_the_same_for_one_principal`.
+`agents.turn.person_fingerprint`.
 
 | The gateway answers | The turn ends |
 | --- | --- |
@@ -417,17 +328,7 @@ every person's budget, so every caller computes it with
 | 1xx, a 2xx other than 200, 3xx or 5xx (a `Retry-After` is ignored) | `failed: provider_unavailable`, detail `gateway_failed`; no body is read |
 | connection refused or reset, or lost while the stream runs, TLS failure, an origin the HTTP library refuses | `failed: provider_unavailable`, detail `connection_failed` |
 
-Proved by `tests/test_backend_gateway.py`: `test_a_text_turn_ends_with_the_answer`,
-`test_a_200_that_is_no_complete_text_is_provider_error`,
-`test_busy_carries_the_standard_header_seconds_capped_or_none`,
-`test_a_refusal_status_is_provider_unavailable_as_gateway_refused`,
-`test_a_server_failure_is_provider_unavailable_and_ignores_retry_after`,
-`test_a_lost_connection_is_provider_unavailable` and
-`test_an_origin_the_http_library_refuses_is_provider_unavailable`; and by `tests/test_backend_gateway_stream.py`:
-`test_a_round_that_streams_text_then_fails_leaves_the_text_shown_and_runs_nothing`,
-`test_an_error_event_ends_the_turn_as_gateway_failed`,
-`test_a_connection_lost_while_the_stream_runs_is_connection_failed` and
-`test_a_stopped_turn_holds_no_text_from_the_wire`. A round is complete only at `[DONE]` after
+A round is complete only at `[DONE]` after
 `stop` or `tool_calls`; the client judges what the gateway sends, so a provider stream the
 gateway cuts and closes with a finish reason of its own reads as complete. A person or app over budget reads as
 `budget_spent`, no outage. `detail` is the reason of the request's line
@@ -441,11 +342,7 @@ request's tool names are offered and accepted, so a call to any other name, argu
 not a JSON object, an empty round, a reply that names one call id twice or a call id used in an
 earlier round refuses the round
 (`failed: provider_error`) with no handler run. A round that would take the turn past
-`max_tool_calls` ends `failed: limit_exceeded` the same way. Proved by
-`tests/test_backend_gateway_tools.py`: `test_a_round_that_is_not_whole_runs_nothing_and_shows_nothing`,
-`test_a_call_to_a_tool_the_agent_did_not_select_is_refused`,
-`test_a_call_id_reused_in_a_later_round_refuses_that_round_after_the_first_call_ran` and
-`test_crossing_max_tool_calls_fails_with_limit_exceeded`.
+`max_tool_calls` ends `failed: limit_exceeded` the same way.
 
 With `one_call_per_reply` on, a reply that carries several calls keeps all of them in its
 message (ids are checked for doubles across all of them, in the round's judgement) and serves
@@ -453,8 +350,7 @@ only the first. Each other call gets an error result, `not run: one call per rep
 model's messages only, after the served call's result and in reply order; the host sees no event
 for it and it does not count against `max_tool_calls`. The model decides again and the turn goes
 on. The backend alone holds the rule: the body never asks the provider for it, and the round's
-`model_request.ended` line carries `calls_not_run`. Proved by
-`tests/test_backend_gateway_one_call.py`.
+`model_request.ended` line carries `calls_not_run`.
 
 Each round is rendered once, by the same function for the turn and for a replay: an assistant
 message whose `content` is the round's text or `null` and whose `tool_calls` carry each call's
@@ -462,7 +358,7 @@ arguments as the text the model sent, then one `tool` message per call in reply 
 answer is the `tool_reference` parts alone.
 
 For each call, in order: `ToolCallEvent`; `await handler(principal, arguments)`; `ToolResultEvent`.
-Proved by `test_two_calls_in_one_round_run_in_order_each_between_its_events`. A call, or the next
+A call, or the next
 request, that the deadline has already passed when its turn comes is not started:
 `failed: limit_exceeded`
 (`test_a_call_event_taken_past_the_deadline_starts_no_handler_and_leaves_no_record`,
@@ -487,11 +383,7 @@ a list: an `image_url` part whose URL is `data:image/jpeg;base64,` followed by t
 `text` part with the text (after `Error: ` for an error) unless the text is blank. Every later
 round of the turn sends that message again, image included, so the model can read the picture after
 its first answer too; each such round's `input_tokens` count it, since the gateway reports no
-separate count. The `ToolResultEvent` carries the same `image`. Proved by
-`test_an_image_result_reaches_the_model_as_an_image_part_inside_its_tool_message`,
-`test_an_image_with_no_text_is_sent_as_the_image_part_alone`,
-`test_an_error_outcome_with_an_image_sends_the_error_text_beside_it` and
-`test_every_later_round_of_the_turn_resends_the_image`.
+separate count. The `ToolResultEvent` carries the same `image`.
 
 A tool's `content` and `image` reach the model, and so the gateway and the provider the model
 names: a tool returns only what that may see.
@@ -504,15 +396,6 @@ names: a tool returns only what that may see.
 | One round's text | `MAX_EVENT_BYTES`, judged per piece | `failed: provider_error`; the crossing piece is not shown |
 | One assembled round | the request bound | `failed: provider_error`; no handler runs |
 
-Proved by `test_a_tool_result_over_the_event_bound_is_replaced_and_the_call_still_ran`,
-`test_repeated_large_results_stop_the_turn_before_a_request_over_the_bound`,
-`test_an_image_result_over_the_event_bound_is_replaced_and_the_call_still_ran`,
-`test_two_full_size_images_and_a_third_stop_the_turn_before_a_request_over_the_bound`,
-`test_a_line_that_never_ends_is_cut_at_the_bound_as_provider_error` and
-`test_a_round_past_the_request_bound_runs_no_handler`; the crossing piece by
-`test_a_round_that_streams_text_then_fails_leaves_the_text_shown_and_runs_nothing`; the reader's
-own bounds by `tests/test_backend_streamed_round.py`.
-
 ### A picture agent
 
 A request with a `picture_size` runs after the same admission and under the same one deadline,
@@ -521,17 +404,11 @@ request bound. The body is exactly `model` (the request's `image/<model>` name),
 agent's prompt, a blank line, the message), `size` and `user` (the fingerprint above, so one
 person has one budget in text and pictures); `n` and `response_format` are never sent. A picture
 request holds exactly one user message and no tools, refused when the `TurnRequest` is built.
-Proved by `tests/test_backend_gateway_pictures.py`: `test_the_call_is_one_post_to_the_images_path_with_the_headers_of_a_text_turn`,
-`test_the_body_holds_exactly_model_prompt_size_and_user` and
-`test_the_user_is_the_fingerprint_a_text_turn_of_the_same_person_sends`.
 
 The reply holds exactly one `data` entry with `b64_json`. A non-null `url` is refused and never
 fetched; `url: null` beside `b64_json` passes. The turn ends with
 `FinalEvent(text="", files=(RunFile(name="picture", content=<the bytes>),))` and no
 `AssistantTextEvent`. No media type travels: `RunFile` holds none, and the app sniffs the bytes.
-Proved by `test_one_picture_ends_the_turn_as_a_file_with_no_other_event`,
-`test_a_null_url_beside_the_picture_passes`, `test_a_non_null_url_is_never_fetched` and
-`test_a_reply_that_is_not_exactly_one_canonical_picture_is_a_provider_error`.
 
 | Bound or reply | Value | Over it or otherwise |
 | --- | --- | --- |
@@ -539,8 +416,7 @@ Proved by `test_one_picture_ends_the_turn_as_a_file_with_no_other_event`,
 | The decoded picture | canonical base64, at most `MAX_RUN_FILES_BYTES` | `failed: provider_error` |
 | 429, another status, a connection or read failure, the deadline | | as for a text turn, with the line `picture_request.ended` |
 
-Proved by `test_a_body_one_byte_over_the_read_bound_is_a_provider_error` and
-`test_a_picture_one_byte_over_its_decoded_bound_is_a_provider_error`. A vendor's moderation
+A vendor's moderation
 refusal is a 400 and so reads as `provider_unavailable`; an app shows that it did not create a
 picture. Closing the stream cancels the HTTP call, and the vendor may still bill it. Which sizes
 exist is the gateway's: the client checks the size's shape only.
@@ -594,8 +470,7 @@ raised from a frame that holds neither the key nor the reply. In a host's
 proof, `backend.fake_gateway.model_info(model_entry(name, prices))` is the scripted answer; a price
 field named in `unpriced=` is written as the gateway writes a missing one, and a field named in
 `absent=` (a price or `context_window_tokens`) has no key. A price that is not a finite number is a
-malformed reply. Proved by `tests/test_backend_model_prices.py` and the `model prices` cases of
-`tests/test_backend_gateway_request_lines.py`.
+malformed reply.
 
 ### Admission without a turn
 
@@ -605,8 +480,7 @@ A turn and a picture request decide through the same rule. The call awaits `pers
 runs no turn, opens no connection, reads no key file and writes no log line, so a missing key is
 still reported by a turn and not by this answer; an error `groups()` raises passes through
 unchanged. A host asks it where a person must learn before the click whether the gateway would serve
-them. It is on the `HeldAgentBackend` port. Proved by the `admission` tests of
-`tests/test_backend_gateway.py`.
+them. It is on the `HeldAgentBackend` port.
 
 ### The log
 
@@ -705,10 +579,7 @@ caller: the host's gate answers every 401 and 403 before routing, so the front a
 The host enters `async with front.running():` once in its own lifespan, the one thing the SDK's
 session manager needs and, with `ResourceChanges`, the place store's subscription; a request
 outside it raises `RuntimeError`. The front runs on `asyncio`:
-the allowance timer of a listen uses the running loop, which `anyio` alone does not offer. Proved by
-`tests/test_mcp_server_person.py`:
-`test_an_exact_starlette_route_serves_discovery_list_and_call_without_a_redirect`,
-`test_a_request_outside_running_fails_loud`.
+the allowance timer of a listen uses the running loop, which `anyio` alone does not offer.
 
 `resolve_person` is a port, `Callable[[Scope], Principal | Caller]`, and the front's one seam to the
 host's authentication: the client imports no authentication library. A `Caller(principal,
@@ -719,9 +590,7 @@ agent account reads a record's party fields ([the party fields](#the-party-field
 every request, before it reads the body. Its failure propagates to the host: no tool runs and the
 front writes no answer, because a front reached without the gate's admission is a host defect. A
 result that is neither a `Principal` nor a `Caller` of one raises `TypeError` the same way, as does
-a `Caller` whose `agent_account` is not a bool. Proved by
-`test_a_resolver_failure_reaches_the_host_before_the_origin_check_and_the_body` and
-`test_a_resolver_result_that_is_not_a_person_reaches_the_host_before_the_body`.
+a `Caller` whose `agent_account` is not a bool.
 
 `admitted` is an optional hook, `AdmittedCall = Callable[[Caller, Scope], Awaitable[None]]`
 (exported by `agents.mcp_server`), for the async step the synchronous `resolve_person` cannot take:
@@ -733,7 +602,7 @@ for a tool call, a listing, a read and the opening of a listen, and for a reques
 refuses. It never runs while the front is dead, when `resolve_person` fails or outside `running()`.
 A `PlaceStoreError` from it answers an empty 503 and dispatches nothing, a listen included; any
 other exception propagates to the host, as a resolver failure does, and the front writes no line
-of its own for either. Proved by `tests/test_mcp_server_admitted.py`.
+of its own for either.
 
 A tool is `PersonTool(declaration, handler)`; the handler is
 `PersonToolHandler = Callable[[PersonRequest, JsonObject], Awaitable[ToolOutcome]]`, and
@@ -742,17 +611,12 @@ ASGI scope, whether the caller is an agent account and, for a call the guard pas
 `CallMeta` ([keeping from a relayed call](#keeping-from-a-relayed-call)); the scope holds the bearer, `Host` and client address a handler replays.
 A handler tells whom its answer to such a call showed with `tell_answer_parties(request.scope, AnswerParties(audience, present))`
 ([KEEP-18](#keeping-from-a-relayed-call)); `agents.mcp_server` exports it with `relayed_call`. A name given twice raises
-`ValueError` at construction. Proved by `test_a_call_hands_the_handler_the_resolved_person_and_the_request_scope`,
-`test_concurrent_calls_each_get_the_person_and_the_scope_of_their_own_request` and
-`test_two_tools_of_one_name_are_refused_at_construction`. An outcome answers one `text` content
+`ValueError` at construction. An outcome answers one `text` content
 block with its `content` and, with an `image`, an `image` content block after it, `mimeType`
 `image/jpeg` and the image as base64 `data`; a text that is blank or only whitespace beside an
 image is left out and the `image` block answers alone. A result whose text's UTF-8 bytes and
 image's bytes together pass `MAX_EVENT_BYTES` answers the one `isError` text block `the tool result was too
-large`, as the gateway backend does. Proved by
-`test_the_sdk_client_gets_an_image_result_as_an_image_block_after_its_text`,
-`test_the_sdk_client_gets_an_image_alone_when_its_text_is_blank` and
-`test_an_image_result_over_the_event_bound_is_replaced_by_a_fixed_error`.
+large`, as the gateway backend does.
 
 Resources and subscriptions, the standard's way for an agent to learn what changed, are one
 more port and one more object on the front: see [the standard path](#the-standard-path). An app
@@ -779,16 +643,7 @@ a skill. A front with skills and no resources port lists no resource and answers
 unknown `resources/read` uri, where a front with neither skills nor port has no handler and answers
 `-32601`
 (`test_a_front_with_skills_and_no_port_lists_no_resource_and_refuses_an_unknown_one`). A front
-without skills declares no extension and serves neither method. Proved by
-`test_the_sdk_client_lists_the_skills_the_front_serves`,
-`test_discovery_declares_the_skills_extension_and_resources`,
-`test_the_skill_file_is_read_as_markdown_with_or_without_a_resources_port`,
-`test_a_uri_that_is_no_served_skill_file_is_invalid_params_without_echoing_it`,
-`test_two_skills_of_one_name_are_refused_at_construction`,
-`test_a_skill_naming_a_tool_the_front_does_not_serve_is_refused_at_construction` and
-`test_a_front_without_skills_declares_no_extension_and_serves_neither_method`;
-`test_the_reader_lists_then_reads_each_skill_the_real_front_serves` runs
-[`MemberSession`'s reader](#reading-an-apps-skills) against it. The front serves single-file
+without skills declares no extension and serves neither method. The front serves single-file
 skills; a `SKILL.md` over the turn's event bound (`MAX_EVENT_BYTES`) fails at the runner's loader.
 
 A thin ASGI shell stands before the SDK and keeps this order. A request with an `Origin` header is
@@ -796,12 +651,7 @@ A thin ASGI shell stands before the SDK and keeps this order. A request with an 
 body over `MAX_EVENT_BYTES` is 413, and a body with a repeated member, `NaN`, `Infinity` or a
 number that overflows is refused before dispatch with the JSON-RPC parse error. Every request that
 is not explicitly revision 2026-07-28, an absent or older `MCP-Protocol-Version` and `initialize`
-included, gets `-32022` naming the served version. Proved by
-`test_a_request_carrying_an_origin_of_any_value_is_forbidden_and_runs_nothing`,
-`test_anything_but_post_is_method_not_allowed_with_the_allowed_method_named`,
-`test_a_body_one_byte_over_the_bound_is_too_large_and_runs_nothing`,
-`test_a_body_with_a_repeated_member_or_a_non_json_number_is_refused_before_dispatch` and
-`test_anything_but_a_request_at_the_served_revision_is_refused_naming_it`. `tools/list` offers every
+included, gets `-32022` naming the served version. `tools/list` offers every
 tool, or with `offered_tools` only the tools of the moment ([the tools of the
 moment](#the-standard-path)), in declaration order, because rights are the route's, each with
 `annotations.readOnlyHint` true for a `READ_ONLY` tool and absent otherwise
@@ -1158,8 +1008,7 @@ line whose speaker's next sentence at the place already waits to play as the lin
 that does not continue dumps without the key; a written line is refused with `continues`, and so is
 a cut line; the library decides nothing on it. `language` is the ISO 639-1 code a spoken line was
 heard in; only a spoken line carries it, absent means the app names none, and a line without it
-dumps without the key; a written line is refused with `language`. Proved by
-`tests/test_member_line_language.py`. An act
+dumps without the key; a written line is refused with `language`. An act
 line is told and never calls the member to act. At a place with a view, `awaits_you` calls the
 member to act. Whether a line that is no act wakes the member stays the runner's wake rule. A
 window's `seq` ascends strictly and may skip; a non-empty window starts at its first `seq`; an
@@ -1185,8 +1034,6 @@ function a change and an added field alike wait for the runner's release. The fa
 `_meta` are read strictly, so a fact, kind or fill kind the runner's release does not know makes
 `declared_tools` refuse the whole listing and waits for that release too; a runner that does not
 know the facts key at all ignores it.
-Proved by `tests/test_member_wire_evolution.py`, `tests/test_mcp_server_resources.py` and
-`tests/scripts/test_member_tool_wire_diff.py`.
 
 **A trace on a line and on a view.** `PlaceEntry` and `PlaceView` carry an optional `traceparent`,
 a W3C trace context the app set when the line entered or the view's `revision` moved: the app writes
@@ -1196,9 +1043,7 @@ trace context is carried, and `logline.unit_trace` is the one reader that starts
 The runner opens the turn a line or revision woke under `unit_trace` of that value, so the turn
 runs in the trace of the change that woke it; the voice loop does so for each decision, under the
 newest line that woke it, and the hearing front's `heard` writes the line's value from the trace the
-utterance was heard in. Proved by
-`tests/test_mcp_server_hearing.py`: `test_the_heard_line_carries_the_trace_the_utterance_was_heard_in`,
-and `tests/test_voice_trace.py`: `test_each_answer_runs_in_the_trace_of_the_line_that_woke_it`.
+utterance was heard in.
 
 **A place's view.** Every place serves the member a window. A place whose state is no
 conversation also serves a `PlaceView(revision, awaits_you, state, traceparent, audience)` beside it: the window carries
@@ -1232,12 +1077,7 @@ than the revision they lead to; a change that adds lines and moves the revision 
 a change of the revision alone signals the view, and a line alone the window. A runner reads the
 view, then the window, so the window may already hold lines past the view's revision. It tells each
 line with its `kind` and `act`, and the per-line sentence of [the member module](#the-member-module)
-holds. Proved by
-`test_an_act_line_survives_the_wire_with_its_marker`,
-`test_a_line_that_is_no_act_dumps_without_the_key` and
-`test_a_spoken_line_is_refused_with_act` in `tests/test_member_act.py`, and by
-`tests/test_mcp_server_resources.py`, `tests/test_mcp_server_listen_view.py` and
-`tests/test_voice_loop.py`.
+holds.
 
 An accept may name the agent's looks, `looks` as a list of `FigureLook(kind, url, sha256, gestures, room)` and
 `VideoLook(kind, name)`, first choice first; its 3D figure, `figure` as `FigureRef(url, sha256, gestures)`;
@@ -1292,7 +1132,7 @@ A `Standing` carries `parent` as `ParentPlace(app, place)`, absent from its JSON
 names the place this one lies inside: `app` is the parent app's MCP resource URL, parsed as an
 absolute http or https URL, never fetched, so two spellings of one address compare equal as parsed
 URLs; `place` is a `PlaceRef`. A malformed parent fails the parse of the standing. An app sets it
-from the invitation on ([calling.md](calling.md), CALLING-27 and CALLING-28). Proved by `tests/test_member.py`.
+from the invitation on ([calling.md](calling.md), CALLING-27 and CALLING-28).
 
 An `accept_invitation` refusal is an `is_error` result whose content is
 `AcceptInvitationRefused(refused)` as JSON, in `speak`'s shape (`SpeakRefused`), with one
@@ -1303,8 +1143,7 @@ inviting one), `sponsor_away` (that person's seat lost its connection and waits 
 (the place has no free seat), `not_everyone_agreed` (someone at the place is not known to share
 places with agents) or `no_sharing_list` (the app holds no valid list of those choices; the
 invitation stands). A code the app adds for every tool alike is its own and not part of
-the record; a runner reading it gets a validation error and decides itself. Proved by
-`tests/test_member.py`.
+the record; a runner reading it gets a validation error and decides itself.
 
 `decline_invitation` takes `DeclineInvitationArguments(place, invitation, epoch, reason)`: the same
 place, invitation id and epoch as an accept, and the required `reason`, a `DeclineInvitationReason`
@@ -1316,7 +1155,7 @@ content is `DeclineInvitationRefused(refused)` as JSON with the one `DeclineInvi
 epoch no longer matches). A decline's `busy` is not an accept's `busy`: the first says the runner
 is at its limit, the second that the place is full. An app that does not serve the tool answers an
 unknown tool, and the runner lets the invitation run out ([calling.md](calling.md), CALLING-8); the
-app's part is CALLING-29 to CALLING-31. Proved by `tests/test_member.py`.
+app's part is CALLING-29 to CALLING-31.
 
 `set_turn_state` takes `SetTurnStateArguments(place, stopped, thinking)`: the place, and `stopped`, a
 `StopOutcome` of `agents.turn` that says why the member's turns there stop; an absent or null
@@ -1329,7 +1168,7 @@ content is `SetTurnStateRefused(refused)` as JSON with the one `SetTurnStateRefu
 answers an unknown tool, and the runner logs it and goes on. The rules for the runner and the app
 are CALLING-33 to CALLING-36, CALLING-48 and CALLING-49 in [calling.md](calling.md). The outcome is
 the coarse word a person sees; the fine code behind it is in the `turn_ended ... code=`
-log line of the host's runner, where the operator finds it. Proved by `tests/test_member.py`.
+log line of the host's runner, where the operator finds it.
 
 **A malformed member-tool call.** The person front checks a call of a member tool against the tool's
 arguments record before the handler runs, by the tool's name: `MEMBER_TOOL_ARGUMENTS` of `agents.member`
@@ -1344,7 +1183,6 @@ out; a key the caller chose, such as a word outside that vocabulary or a field t
 above stands for it, so a host's handler never refuses a call that does not fit, and a host that types its
 own arguments uses `member_arguments` instead of a copy. A call that fits and cannot be served stays the
 host's refusal. A tool that is no member tool, such as one generated from a route, is not checked here.
-Proved by `tests/test_mcp_server_member_arguments.py`.
 
 ### The party fields
 
@@ -1362,18 +1200,14 @@ These fields carry parties, all optional and left out of the JSON while unset:
 The records refuse parties that break one of three rules: `by` is within `audience` and `audience`
 within `present`, no party appears twice in a list, and every party of a record names one issuer.
 How an app fills them is [HEARING-34 to HEARING-36, HEARING-146, HEARING-147 and
-HEARING-150](hearing.md); the window's `generation` of a stay is [HEARING-37](hearing.md). Proved by
-`tests/test_member_party.py`.
+HEARING-150](hearing.md); the window's `generation` of a stay is [HEARING-37](hearing.md).
 
 Only a caller that is an agent account of the realm reads them ([HEARING-148, HEARING-151 and HEARING-152](hearing.md)).
 `without_parties(record)` is the
 one projection that sets every party field and `origin` to none at any depth, a nested
 `PartialSpeech` included, and returns the same record type; the person front runs it on every
 resource a caller reads that is not an agent account, a bare `Principal` included, so a person's
-own agent never learns the account ids of the people it hears. Proved by
-`test_a_caller_that_is_no_agent_account_reads_a_record_without_a_party_field_or_origin` and
-`test_an_agent_account_reads_a_record_with_every_party_field_and_origin` in
-`tests/test_mcp_server_resources.py`. A runner on a release before the fields ignores them
+own agent never learns the account ids of the people it hears. A runner on a release before the fields ignores them
 (`member_resource_from_json`), so the fields are additive.
 
 How a person calls an agent to a place and sends it away is the same in every app:
@@ -1388,136 +1222,91 @@ or a model request drew from people. The person front decides, before the app's 
 whether such a call may go on; the app never sees a call it refused. A person's own agent sends no
 meta and its calls run as always. The meta names neither the place nor the origin: the front takes
 the place from the call's arguments, and the origin is the verified caller as an agent party.
-(L) marks a rule of the library and (A) a rule of each keeping app; each rule's Proved by line
-names its proof.
+(L) marks a rule of the library and (A) a rule of each keeping app.
 
 - KEEP-1: (L) A runner sends a relayed call's `CallMeta` in its `_meta` under `CALL_META_KEY`:
   `told_present`, and `listeners` and `concerned` as stable person ids. The sets are disjoint, hold
   no one twice and share one issuer.
-  Proved by `test_a_call_meta_that_breaks_its_rules_is_refused_keep_1` and
-  `test_a_call_meta_that_keeps_its_rules_reads_back_unchanged_keep_1`.
 
 - KEEP-2: (L) A meta that breaks KEEP-1 answers `-32602` with a fixed text that names only the
   declared fields that failed, never an id, an undeclared key or a validator's words.
-  Proved by `test_a_meta_that_breaks_its_rules_is_invalid_params_naming_only_the_field_keep_2`.
 
 - KEEP-3: (L) A keeping call whose meta lacks `listeners` or `concerned` is refused
   `people_missing`. An empty set is a set: only an absent one is missing.
-  Proved by `test_a_relayed_keeping_call_is_refused_and_the_handler_never_runs_keep_3_5_6_7` and
-  `test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_3_6_8_9`.
 
 - KEEP-4: (L) A tool keeps when its facts say `keeps`; the guard reads no facts for a member tool,
   so a member tool keeps nothing. A call that does not keep needs neither set.
-  Proved by `test_a_call_that_does_not_keep_needs_neither_set_and_a_placeless_one_is_not_marked_keep_4_9`
-  and `test_a_member_tool_keeps_nothing_and_needs_neither_set_keep_4`.
 
 - KEEP-5: (L) A call is refused `not_held` when the app's window read of the place, as the caller,
   is `None`: the caller holds no seat there. It is `SetTurnStateRefusal`'s `not_held` and differs
   from `audience_changed`.
-  Proved by `test_a_relayed_keeping_call_is_refused_and_the_handler_never_runs_keep_3_5_6_7` and
-  `test_a_window_that_is_not_there_and_one_a_party_joined_are_refused_apart_keep_5_6`.
 
 - KEEP-6: (L) A call is refused `audience_changed` when the window's `present` holds a party
   outside `told_present`. A party that left refuses nothing, since `present` errs only wide.
-  Proved by `test_a_relayed_keeping_call_is_refused_and_the_handler_never_runs_keep_3_5_6_7`,
-  `test_a_window_that_is_not_there_and_one_a_party_joined_are_refused_apart_keep_5_6` and
-  `test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_3_6_8_9`.
 
 - KEEP-7: (L) A meta counts only from an agent account (`Caller.agent_account`); from any other
   caller the call is refused `not_an_agent_account`. A call without a meta is judged by none of
   these rules, whoever sends it.
-  Proved by `test_a_relayed_keeping_call_is_refused_and_the_handler_never_runs_keep_3_5_6_7` and
-  `test_a_keeping_call_without_a_meta_runs_for_any_caller_keep_7`.
 
 - KEEP-8: (L) A call that passed after the guard compared the window's `present` with
   `told_present` answers with `_meta` `GUARDED_META_KEY` true, whatever its result.
-  Proved by `test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_3_6_8_9`
-  and `test_a_compared_call_is_marked_whatever_its_result_keep_8`.
 
 - KEEP-9: (L) A window without `present`, a call without a meta, a tool with no place and `speak`
   on a front without `resources` pass without the mark.
-  Proved by `test_a_call_that_passes_runs_and_is_marked_only_when_the_people_were_compared_keep_3_6_8_9`,
-  `test_speak_on_a_front_without_resources_passes_unmarked_keep_9` and
-  `test_a_call_that_does_not_keep_needs_neither_set_and_a_placeless_one_is_not_marked_keep_4_9`.
 
 - KEEP-10: (L) `speak` and `continue_speaking` take their place from their own arguments and are
   guarded with no facts declared. An app's tool that is no `enters_place` tool takes it from its
   facts' `place_argument` and `place_kind`.
-  Proved by `test_speak_and_continue_speaking_are_guarded_with_no_facts_declared_keep_10`.
 
 - KEEP-11: (L) A tool without facts, an `enters_place` tool and the member tools `stop_speaking`,
   `accept_invitation`, `decline_invitation`, `set_turn_state`, `gesture` and `set_framing` are
   never refused or marked and hand the app no call.
-  Proved by `test_a_tool_that_takes_no_meta_is_never_refused_or_guarded_keep_11`.
 
 - KEEP-12: (L) A call that passes reaches the app's handler as `PersonRequest.call`, the
   `CallMeta` with its person ids.
-  Proved by `test_the_sets_a_call_carries_reach_the_handler_as_stable_person_ids_keep_12`.
 
 - KEEP-13: (L) A marked route reads the call's meta from its scope with `relayed_call(scope)`; the
   inner scope carries it, and a request from outside, whose scope a server builds from the
   connection, holds none.
-  Proved by `test_a_marked_route_reads_the_calls_meta_from_the_scope_it_is_called_with_keep_13`,
-  `test_a_marked_route_reads_none_from_the_scope_of_a_call_without_a_meta_keep_13` and
-  `test_an_outside_request_can_set_no_relayed_call_keep_13`.
 
 - KEEP-14: (L) A window read that raises, or answers a record that is no window, gives the
   failed-resource answer `-32603`; the handler does not run and only the exception's type is logged.
-  Proved by `test_a_window_that_cannot_be_read_fails_closed_and_the_handler_never_runs_keep_14`.
 
 - KEEP-15: (L) A missing or malformed place argument of a call that carries a meta answers
   `-32602`, and the handler does not run.
-  Proved by `test_a_bad_place_argument_with_a_meta_is_invalid_params_keep_15`.
 
 - KEEP-16: (L) A front with a keeping app tool needs a `Caller` from `resolve_person`: a bare
   `Principal` raises `TypeError` at the first request, a host defect.
-  Proved by `test_a_bare_principal_with_a_keeping_tool_declared_raises_at_the_first_call_keep_16`
-  and `test_a_bare_principal_is_served_while_no_keeping_tool_is_declared_keep_16`.
 
 - KEEP-17: (L) An app's tool whose facts name a `place_argument` and that is no `enters_place` tool
   is refused with `ValueError` at construction when the front has no `resources` to read its
   window or its facts name no `place_kind`.
-  Proved by `test_a_tool_at_a_place_that_could_never_be_guarded_is_refused_at_construction_keep_17`.
 
 - KEEP-18: (L) A handler or marked route of a passed relayed call tells `AnswerParties` with
   `tell_answer_parties`; the front answers them in the result's `_meta` under
   `ANSWER_PARTIES_META_KEY`, whatever the result, none after a handler raised.
-  Proved by `test_a_relayed_call_answers_the_parties_its_handler_told_keep_18`,
-  `test_a_handler_that_told_parties_and_raised_answers_none_keep_18` and
-  `test_a_marked_route_tells_its_answers_parties_through_the_relayed_call_keep_18`.
 
 - KEEP-19: (L) A call without a meta, a tool that takes none (KEEP-11) and an outside request to the
   same marked route carry no parties; there `tell_answer_parties` changes nothing.
-  Proved by `test_a_call_that_is_no_relayed_call_answers_no_parties_though_its_handler_told_them_keep_19`,
-  `test_an_outside_request_to_the_same_route_answers_unchanged_and_tells_nothing_keep_19` and
-  `test_telling_parties_in_a_scope_without_a_relayed_call_changes_nothing_keep_19`.
 
 - KEEP-20: (L) A call whose meta names a party or person of an issuer other than the caller's is
   refused `another_issuer`: an app keeps bare subs, and another issuer's sub would name a stranger
   here.
-  Proved by `test_a_call_whose_meta_names_another_issuer_is_refused_and_the_handler_never_runs_keep_20`.
 
 - KEEP-21: (A) An app keeps the `listeners` and `concerned` of a keeping call that passed with the
   item the call writes, as the stable person ids the call carried.
-  Proved by `test_each_keep_scenario_fails_against_a_host_that_breaks_its_rule` and `KeepScenarios`.
 
 - KEEP-25: (A) An app's tool whose calls keep an item declares `keeps`, so a relayed call of it whose
   meta lacks either set is refused `people_missing` (KEEP-3) and keeps nothing.
-  Proved by `test_each_keep_scenario_fails_against_a_host_that_breaks_its_rule` and `KeepScenarios`.
 
 - KEEP-26: (A) An app's people erase of a person named in `listeners` or in `concerned` of a call
   that wrote an item deletes the item, past any trash.
-  Proved for the item by `test_each_keep_scenario_fails_against_a_host_that_breaks_its_rule` and
-  `KeepScenarios`.
 
 - KEEP-27: (A) An app's people erase of an agent's account deletes the items that agent's calls kept,
   past any trash, whoever listened.
-  Proved for the items by `test_each_keep_scenario_fails_against_a_host_that_breaks_its_rule` and
-  `KeepScenarios`.
 
 - KEEP-28: (A) A second people erase of the same subject reads zero in both lists, as the people
   contract's Idempotent rule says: what the first deleted is counted no more.
-  Proved by `test_each_keep_scenario_fails_against_a_host_that_breaks_its_rule` and `KeepScenarios`.
 
 `AnswerParties` keeps the party rules: `audience` within `present`, no party twice and one issuer;
 empty sets are valid. What an `at_place` answer tells is [HEARING-149, HEARING-153 and HEARING-154](hearing.md).
@@ -1577,7 +1366,7 @@ row; a call keeps CALLING-60's order. The control's tokens are `ControlRefusal`,
 and `ControlRowState` (the kit's `available`, `inviting`, `here`, `ended`): `control_refusal` maps
 both `not_everyone_agreed` values onto `not-everyone-agreed` and both `no_sharing_list` values onto
 `try-again`, and `control_outcome` maps `CallOutcome.NOT_EVERYONE_AGREED` onto `not-everyone-agreed`
-(CALLING-24). Proved by `tests/test_calling.py` and `tests/test_calling_control.py`.
+(CALLING-24).
 
 ## The sharing module
 
@@ -1605,7 +1394,7 @@ version, after which the app holds no list; keys it does not know are ignored.
 
 `Admission` is no truth value: `bool()` raises `TypeError`, so a caller compares with
 `is Admission.ADMITTED`. The app knows a realm agent at its place from how it seated it, never
-from the list (CALLING-57). Proved by `tests/test_sharing.py`.
+from the list (CALLING-57).
 
 ## The standard path
 
@@ -1672,16 +1461,12 @@ host expects that and relies on the listen's read within `LISTEN_BOUND_SECONDS`.
 current trace and the Lua scripts of the listen record send `logline.current_traceparent()`.
 tandem's `WakeChannel.following` runs each handler inside the trace of the wake's sender, so a
 `listening_changed` of a host runs in the trace of the listen request that turned the answer on
-another pod, and the signals and turns the port hands over carry no trace of their own. Proved
-by `test_a_wake_is_handled_in_the_trace_of_the_pod_that_sent_it` and, on two pods,
-`test_a_listen_on_one_pod_reaches_the_host_of_the_other_in_the_trace_of_its_request`.
+another pod, and the signals and turns the port hands over carry no trace of their own.
 
 Each lapse the listen record serves is handled in a trace tandem opens for that handling
 (DEADLINE-24), so tandem's `deadline_handling.ended` of it, agents' `listening.lapsed` line and the
 `listening-no` wake it writes share one trace id, and a pod that hears that wake handles it in it.
-An idle front writes no line of its own. Proved by
-`test_the_lapsed_line_shares_the_trace_of_its_handling_and_its_wake` and
-`test_the_no_a_lapse_wakes_is_heard_in_the_trace_of_its_handling`.
+An idle front writes no line of its own.
 
 `running()` yields at the first confirmed subscription, so a pod turns ready only once it hears
 changes. The front enters the store's `following(*, on_resync, on_signal, on_failed,
@@ -1706,8 +1491,6 @@ that is no failure of the store: the front writes `listen_lapse_service.stopped`
 because a pod that lapses nothing would answer yes for streams that are gone.
 A host that serves a `ResourceChanges` answers its liveness probe as failed while `dead` is true,
 so that its platform restarts the pod.
-Proved by `tests/test_mcp_server_place_wake.py`, `tests/test_mcp_server_memory_place_store.py`, `tests/test_mcp_server_redis_place_store.py` and
-the tests of `tests/e2e`, which `scripts/run_redis_tests.sh` runs.
 
 **The answers.** `resources/list` answers exactly `current`, sorted (a view only beside its
 window, see [a place's view](#the-member-module)), each entry with the URI as its
@@ -1715,8 +1498,7 @@ window, see [a place's view](#the-member-module)), each entry with the URI as it
 `application/json` and the record's JSON. A `None` answers `-32602` with one fixed text that does
 not echo the URI, so an unknown, a foreign and a non-canonical URI look alike. A port that raises
 answers `-32603` with one fixed text and logs only the exception's type. Both carry `ttlMs: 0` and
-`cacheScope: "private"`. `resources/templates/list` is not served. Proved by
-`tests/test_mcp_server_resources.py`.
+`cacheScope: "private"`. `resources/templates/list` is not served.
 
 **The runner** listens with `resourceSubscriptions`, waits for the acknowledgement, which is the
 first frame and holds the requested URIs in `current(caller)`, retains what arrives and only then
@@ -1740,7 +1522,7 @@ it must be cheap. The check is not at the socket: after a removal, up to two alr
 URI-only frames can still reach a client that stalled, so a host relies on the read for
 revocation, not on the absence of a pulse. A port that raises at the acknowledgement answers
 `-32603` with one fixed text, one that raises later ends the stream with the completion, and both
-log only the exception's type. Proved by `tests/test_mcp_server_listen.py`.
+log only the exception's type.
 
 **Whether a member listens.** `await changes.listens_to(principal, uri)` answers, on every pod
 alike, whether that principal holds a stream, on any pod, whose acknowledgement honored the URI and
@@ -1791,9 +1573,7 @@ deadline passes whichever pod opened it. A pod that dies leaves a stale yes for 
 restart without persistence every answer is no until each runner's next listen, which is at most
 `LISTEN_BOUND_SECONDS` away. When the store fails at a listen's acknowledgement the listen answers
 `-32603` with one fixed text and calls nothing on the request task; the record may still hold the
-stream, which then lapses after the allowance. Proved by `tests/test_mcp_server_listen_liveness.py`,
-`tests/test_mcp_server_redis_place_store.py` and the real-Redis tests of
-`tests/e2e`.
+stream, which then lapses after the allowance.
 
 **The tools of the moment.** A host that offers a member only the tools it can use now passes
 `offered_tools=`, an `OfferedTools` (exported by `agents.mcp_server`): `(caller) ->
@@ -1824,8 +1604,7 @@ honors `toolsListChanged` when asked, and no front honors `promptsListChanged` o
 such a stream's acknowledgement, as it reads resources, so a change between streams is never
 lost; a runner that lists at every turn start needs no notice. The offer is not a right: the
 marks and the host's gate stay the boundary, and a route refuses an act its moment does not
-allow. A stream that honored only `toolsListChanged` counts for no URI in `listens_to`. Proved by
-`tests/test_mcp_server_offered_tools.py`.
+allow. A stream that honored only `toolsListChanged` counts for no URI in `listens_to`.
 
 **The lease.** Every call a member makes is an admitted call, each opening of a stream included,
 and the app renews the member's lease on each with `await leases.renew(caller.principal, facts)` in the front's `admitted` hook, where
@@ -1873,11 +1652,7 @@ service rides out an outage or a refusal of the store (tandem's LEASE-20, told b
 and is never restarted: an exception that is no failure of the store ends it with one
 `lease_lapse_service.stopped` line with its traceback and `MemberLeases.dead` turns true and stays so, because a pod that
 lapses nothing leaves an agent whose runner died seated. A host answers its liveness probe as failed while `leases.dead` is
-true, beside `changes.dead`, so that its platform restarts the pod; the front takes no leases and does not read it. The block's exit cancels the service and waits for it. Proved by
-`tests/test_mcp_server_leases.py`, `tests/test_mcp_server_redis_leases.py` and the real-Redis
-cells of `tests/e2e`: a lease renewed on one pod still holds, with its
-generation, on another after the first was killed, and its lapse reaches `lease_ended` once with that
-generation.
+true, beside `changes.dead`, so that its platform restarts the pod; the front takes no leases and does not read it. The block's exit cancels the service and waits for it.
 
 `await store.end_lease(principal, generation)`, on `InMemoryPlaceStore` and on `RedisPlaceStore`
 and on no other port, ends the lease now when `generation` is the running one, deletes the member's
@@ -2063,18 +1838,6 @@ declares its tools from `ContinueSpeakingArguments` and `SpeakArguments` serves 
 `keeps_queue` in the same change as the pin that brings them; one that does not serve them must not
 declare them.
 
-Proved by `tests/test_member.py` (among them
-`test_speak_arguments_with_a_malformed_language_are_refused`) and `tests/test_member_speaking.py`
-(among them `test_a_malformed_talked_over_record_is_refused`,
-`test_stopped_speaking_names_the_sentence_it_cut`,
-`test_a_speak_answer_reads_spoken_and_written_each_as_its_own_record`,
-`test_a_window_reads_its_voice_state_as_sent` and
-`test_a_cut_mark_on_a_written_line_is_refused`,
-`test_a_window_reads_its_hold_back_from_its_json_unchanged`,
-`test_a_window_reads_the_hold_that_went_on_back_from_its_json_unchanged`,
-`test_continue_speaking_arguments_with_a_malformed_field_are_refused` and
-`test_a_stop_answer_reads_stopped_and_dropped_each_as_its_own_record`).
-
 **What each app that hears and speaks owns**, besides what [hearing.md](hearing.md) gives it:
 
 - It appends the member's own sentences as `own` and `spoken` when they end, a sentence cut before
@@ -2140,21 +1903,13 @@ not a non-blank string, or an extension value that neither function returns, is 
 its operation. An excluded operation is never judged against the profile below: its method,
 parameters, body, responses and description may be anything, which is how an upload, a stream or
 a browser-only route is left out. It still counts as another operation of its method in the
-overlap check. Proved by
-`test_an_operation_with_neither_mark_nor_exclusion_is_refused_naming_every_undecided_one`,
-`test_an_undecided_operation_is_refused_even_when_a_marked_one_breaches_the_profile`,
-`test_an_exclusion_that_not_an_agent_tool_does_not_return_is_refused` and
-`test_an_excluded_route_outside_the_profile_is_accepted_beside_a_marked_tool`.
+overlap check.
 `mcp_server.route_tools(openapi, app, *, mark_route)` reads the host's own `app.openapi()` and
 returns `RouteTools(tools, marks)`: the `PersonTool`s, and a `frozenset` of what
 `mark_route(METHOD, template)` returned for each marked operation, in the host's own mark type.
 `mark_route` runs only on marked operations, never on an excluded one; its `ValueError` becomes
 a `RouteProfileError` naming the operation, with the host's error as its cause, and any other
-exception propagates. Proved by `tests/test_mcp_server_routes.py`:
-`test_a_marked_route_becomes_a_tool_with_its_name_description_and_input_schema`,
-`test_an_excluded_route_is_never_passed_to_the_host_mark_function`,
-`test_the_host_mark_functions_value_error_becomes_a_profile_error_with_it_as_cause` and
-`test_another_exception_from_the_host_mark_function_propagates_unchanged`.
+exception propagates.
 
 The host wires in this order: register every route, read `app.openapi()` (FastAPI caches it),
 run `route_tools`, then build the gate with the marks.
@@ -2176,14 +1931,7 @@ required. Everything else is refused at start with `RouteProfileError`: a mark o
 parameters, a non-JSON or optional body, a success response that is not JSON, an error response
 that is neither JSON nor problem details, a recursive schema, a body object carrying any keyword
 flattening would lose, a `$ref` beside any keyword that is not an annotation, a name shared by two
-inputs, two marks of one name, an integer path parameter and a missing description. Proved by
-`test_a_put_patch_or_delete_marked_read_only_is_refused_naming_the_operation`,
-`test_a_head_options_or_trace_route_may_be_excluded_beside_a_marked_tool`,
-`test_a_marked_route_outside_the_profile_is_refused_naming_the_operation`,
-`test_an_error_status_may_declare_problem_details`,
-`test_a_hand_written_mark_that_agent_tool_does_not_return_is_refused`,
-`test_a_body_object_keyword_that_flattening_would_lose_is_refused`,
-`test_a_constraint_beside_a_reference_is_refused` and `test_two_marks_of_one_name_are_refused`.
+inputs, two marks of one name, an integer path parameter and a missing description.
 
 **Overlap.** Two templates of one method overlap when they have the same number of segments and
 every pair of segments at a position could match one string: two literals only when equal, and
@@ -2198,9 +1946,7 @@ registration of one method and path into one operation, so the overlap check and
 cannot see either: the host proves that no marked route has a converter, a catch-all or a
 second registration.
 Which route falls into an excluded class (deleting for good, deleting in bulk, sharing,
-publishing, sending out) is judged mark by mark in each host's review, not in code. Proved by
-`test_a_marked_template_that_overlaps_another_operation_of_its_method_is_refused_in_either_order`
-and `test_a_marked_template_that_cannot_collide_with_another_operation_is_accepted`.
+publishing, sending out) is judged mark by mark in each host's review, not in code.
 
 **The call.** Each tool call is one in-process ASGI request into `app`, which must be the host's
 whole application, so the request passes every middleware, whatever the method
@@ -2233,9 +1979,7 @@ waits until the response is complete and answers `http.disconnect`
 that returns before its response is complete give a failed result with one fixed text; only the
 status and the closed `reason` are logged (`route_answer.failed`). An exception the app raises
 propagates to the front, which answers its own fixed text and writes the tool call's `failed`
-line. Proved by `test_a_2xx_gives_the_body_and_a_4xx_gives_a_failed_result_with_the_routes_body`,
-`test_an_unusable_response_gives_one_failed_result_that_repeats_nothing_of_the_body`,
-`test_a_body_exactly_at_the_bound_is_given` and `test_an_exception_the_app_raises_propagates`.
+line.
 
 ## The voice loop
 
@@ -2281,7 +2025,7 @@ await run_voice_loop(
   goes on keeps its own language, and one that replaces it takes the language of the interjection
   it answers. An app whose lines carry no language names its language in the prompt or `context`.
   The protocol text tells the model the same rule, so what it writes and what the app speaks
-  agree. Proved by `tests/test_voice_language.py`. `play(audio)` returns when it has ended. A sound is heard only through its
+  agree. `play(audio)` returns when it has ended. A sound is heard only through its
   own `play`, and cancelling or refusing a `play` stops that sound at once. Either raises
   `VoiceRefused` when the app cannot speak now. The loop plays the sentences in order: `play` for
   a sentence starts only after it returned for the one before. While one sentence plays, the loop
@@ -2397,56 +2141,7 @@ whose first partial comes while the ending waits voids it: `Held` follows with n
 nothing plays, and the new hold at the same place is decided as any hold, or goes on by itself
 when no word was said. `HoldEnded(choice)` reports when the choice plays. An ending that plays
 nothing (`stopped`) applies at once. A talk-over that starts after the ending, while its
-sentences play, holds them as any answer. Proved by `tests/test_voice_hold.py`:
-`test_the_first_words_of_a_talk_over_pause_the_playing_sentence_and_start_no_other`,
-`test_a_partial_without_words_of_an_utterance_that_began_during_the_answer_holds_it`,
-`test_an_utterance_that_began_before_the_decision_never_pauses_its_answer`,
-`test_a_second_person_who_starts_during_the_answer_holds_it_while_an_earlier_speaker_goes_on`,
-`test_a_talk_over_while_the_reply_is_still_written_starts_no_sentence_until_the_ending`,
-`test_a_hold_decision_opens_at_the_first_word_and_is_told_what_the_talk_over_says`,
-`test_the_hold_decision_waits_for_the_held_reply_to_be_written_to_its_end`,
-`test_continue_resumes_the_paused_sentence_and_plays_the_rest_of_the_answer`,
-`test_finish_resumes_the_paused_sentence_and_ends_the_answer_without_the_rest`,
-`test_silent_stops_the_paused_sentence_and_says_nothing_more`,
-`test_speech_in_the_hold_decision_replaces_the_rest_with_no_further_request`,
-`test_the_tools_of_a_hold_decision_run_to_their_end_after_its_marker_ended_the_hold`;
-by `tests/test_voice_hold_early_decision.py`:
-`test_a_talk_over_line_that_repeats_what_the_early_decision_was_told_wakes_nothing`,
-`test_a_stale_choice_plays_nothing_and_the_next_decision_opens_once_its_turn_closed` and
-`test_new_words_while_a_choice_waits_void_it_and_the_hold_is_decided_again_at_the_same_place`;
-by `tests/test_voice_hold_ending.py`:
-`test_a_hold_reports_woke_held_woke_and_its_ending_in_this_order`,
-`test_a_newer_talk_over_with_words_during_the_decision_makes_its_choice_stale_and_gets_its_own`,
-`test_a_newer_talk_over_without_words_during_the_decision_delays_its_choice_until_it_ends`,
-`test_a_second_hold_decision_waits_while_the_first_one_is_still_being_written`,
-`test_a_talk_over_that_starts_while_an_ending_resumes_the_sound_holds_it_again`,
-`test_the_next_decision_sees_what_was_said_before_and_after_the_hold`,
-`test_an_utterance_that_begins_only_after_the_answer_ended_holds_nothing`
-and `test_a_newer_talk_over_without_words_after_a_stopping_ending_holds_nothing_and_its_line_wakes`;
-by `tests/test_voice_hold_place.py`:
-`test_a_hold_is_told_in_one_of_four_shapes_beside_the_sentences_not_started`,
-`test_the_hold_decision_is_told_where_the_sentence_stopped_and_its_ending_is_carried_out`,
-`test_while_the_sound_stops_lines_and_partials_enter_and_the_decision_opens_once_it_has`,
-`test_a_sound_that_never_stops_holds_the_decision_while_hearing_goes_on_until_it_ends`,
-`test_a_stop_that_reports_more_than_the_sentence_was_long_fails_loud` and
-`test_a_choice_over_words_its_decision_was_not_told_is_decided_again_at_the_same_place`; and by
-`tests/test_voice_hold_without_words.py`:
-`test_a_talk_over_without_words_goes_on_by_itself_and_the_rest_plays_with_no_decision`,
-`test_a_talk_over_without_words_while_nothing_plays_goes_on_without_waiting_for_the_reading`,
-`test_the_next_waking_decision_is_told_that_the_agent_went_on` and
-`test_a_newer_talk_over_without_words_delays_the_choice_until_it_has_ended`.
-
-Proved by `tests/test_voice_loop.py`:
-`test_a_spoken_line_that_wakes_sends_one_request_with_prompt_protocol_context_and_the_line`,
-`test_sentences_play_in_order_and_the_first_starts_while_the_reply_is_still_written`,
-`test_the_first_line_after_an_answer_that_played_is_the_one_marked_first_after_answer` and
-`test_no_line_after_a_decision_that_played_nothing_is_marked_first_after_answer`; the missing
-`voice` section by `test_an_agent_without_a_voice_section_is_refused_before_hearing_is_read` in
-`tests/test_voice_window.py`; the render ahead by `tests/test_voice_render_ahead.py`:
-`test_the_next_sentence_renders_once_written_while_the_one_before_it_plays`,
-`test_a_sentence_two_ahead_renders_only_after_the_one_playing_has_played`,
-`test_sentences_play_in_written_order_each_started_after_the_one_before_it_played` and
-`test_a_render_taking_no_longer_than_the_sentence_playing_before_it_adds_no_pause`.
+sentences play, holds them as any answer.
 
 **The echo rule.** The agent's own voice, heard back through a person's microphone, arrives as
 that person's spoken line; the loop drops it so the agent does not answer itself. A spoken line
@@ -2463,24 +2158,6 @@ an echo out of order ends the loop like any line, and it never counts in the nex
 `missed_before`. A written line is never an echo. The rule is a text-level guard, so it misses an
 echo mixed with more words of a person, and it drops what a person said when at least half of its
 counted words are the latest answer's; `EchoDropped` lets an app count the drops.
-Proved by `tests/test_voice_echo.py`:
-`test_a_spoken_line_is_an_echo_when_half_its_long_words_are_words_of_the_answer`,
-`test_a_word_counts_and_compares_without_the_punctuation_at_its_edges`,
-`test_only_a_spoken_line_that_is_not_the_agents_own_can_be_an_echo`,
-`test_a_spoken_line_repeating_the_answer_is_dropped_never_asked_and_never_sent`,
-`test_an_echo_heard_while_the_next_decision_is_read_repeats_the_answer_before_it`,
-`test_a_line_repeating_only_an_older_answer_enters_while_the_latest_one_plays`,
-`test_a_line_repeating_only_an_older_answer_enters_while_the_next_decision_is_read`,
-`test_a_written_line_with_the_answers_words_enters_and_is_asked`,
-`test_a_short_spoken_reply_to_the_agents_question_wakes_it_as_the_first_line_after`,
-`test_a_sentence_still_queued_does_not_count_while_the_one_before_it_plays`,
-`test_a_sentence_still_rendering_does_not_count_and_the_one_played_before_it_does`,
-`test_a_refused_sentence_does_not_count_and_the_one_played_before_it_does`,
-`test_after_a_decision_that_played_nothing_the_answer_before_it_is_still_the_latest`,
-`test_an_echo_that_breaks_its_order_ends_the_loop_closed_and_silent` and
-`test_the_line_after_an_echo_counts_only_the_lines_never_heard_as_missed`, and by
-`test_a_line_repeating_only_the_sentence_rendered_ahead_is_no_echo_and_enters` in
-`tests/test_voice_render_ahead.py`.
 
 **The conversation.** Every line enters one running conversation, but an echo and the agent's
 own spoken line: the loop records what it played itself. An act line enters, is never asked of
@@ -2490,11 +2167,7 @@ sends the pairs decided so far and one user message with every line since the la
 JSON object per line with `name`, `kind`, `own`, `spoken` and `text`, `act` only on an act line,
 and `missed_before`, the
 number of `seq` values skipped, after a gap. The assistant message is what played, or
-`[silent]`; a hold decision's is what played after its ending, or its marker. The conversation lives in memory while the loop runs and is stored nowhere. Proved by
-`test_a_line_that_does_not_wake_sends_nothing_and_leads_the_next_decisions_message`,
-`test_an_own_spoken_line_never_enters_and_an_own_written_line_enters_but_never_wakes`,
-`test_a_gap_in_seq_marks_the_next_line_with_how_many_were_missed` and
-`test_a_silent_reply_speaks_nothing_runs_its_tools_and_is_recorded_as_silent`.
+`[silent]`; a hold decision's is what played after its ending, or its marker. The conversation lives in memory while the loop runs and is stored nowhere.
 
 **The window.** Each decision sends only a window of the conversation, so a call does not cost
 more the longer a talk runs. Between drops the messages only grow, so a request's prefix changes
@@ -2515,26 +2188,11 @@ after it was sent.
 The oldest undecided lines a drop takes are the one exception: they may never reach any request, and
 only `WINDOW_NOTE` tells the agent that earlier parts are no longer shown.
 
-Proved by `tests/test_voice_window.py`:
-`test_a_talk_within_the_window_drops_nothing_and_each_request_extends_the_last`,
-`test_a_request_beyond_the_window_drops_the_oldest_whole_pairs_until_a_quarter_is_free`,
-`test_a_long_talk_drops_once_per_quarter_of_the_window_it_grows_never_once_per_line`,
-`test_lines_beyond_the_window_on_their_own_lose_their_oldest_and_keep_the_newest`,
-`test_a_line_larger_than_the_window_still_goes_whole_and_the_agent_answers` and
-`test_pairs_a_decision_dropped_stay_dropped_and_the_note_stays_when_it_played_nothing`; the
-note's sentence in the protocol text by
-`test_the_protocol_text_names_the_note_that_opens_a_window_with_earlier_parts_dropped` in
-`tests/test_voice_reply.py`.
-
 **The order.** At most one decision is in flight and one answer plays. A line that wakes
 meanwhile is held, and once both are done exactly one decision follows. Without a talk-over the
 answer plays uncut; with one, the next decision waits until the chosen ending has played, and
 the hold decision opens over every undecided line and clears a pending wake. The loop has no cap and
-no rate limit; the person's budget at the gateway bounds it. Proved by
-`test_two_lines_heard_while_deciding_of_which_one_wakes_get_exactly_one_more_decision`,
-`test_lines_heard_while_deciding_that_do_not_wake_start_nothing_and_lead_the_next`,
-`test_a_waking_line_heard_while_an_answer_plays_is_decided_after_it_plays_uncut` (which holds nothing) and
-`test_two_hundred_waking_lines_each_after_the_last_answer_get_two_hundred_decisions`.
+no rate limit; the person's budget at the gateway bounds it.
 
 `DecisionEnded` is the last event of a decision a waking line started, its holds included: it
 comes after every other event of that decision (`Woke`, `StayedSilent`, `ReplyUnreadable`,
@@ -2546,13 +2204,7 @@ with `TurnStopped`, or closed after a refused sound. The next `Woke` comes after
 a hold decision and gets no end of its own. `EchoDropped` is hearing's, not a decision's, and may
 come before or after it. When the loop itself ends (hearing ends, an error, the app's cancel), no
 `DecisionEnded` is reported; the app frees what it holds when `run_voice_loop` returns, raises or
-is cancelled. Proved by `tests/test_voice_decision_end.py`:
-`test_a_decision_reports_its_end_once_its_last_sentence_has_played`,
-`test_a_silent_unreadable_or_failed_decision_reports_its_end_once`,
-`test_a_refused_sound_reports_the_end_after_the_turn_was_closed`,
-`test_a_decision_reports_its_end_only_after_its_tools_have_run`,
-`test_an_answer_with_a_hold_reports_two_woke_and_one_end_after_its_ending_has_played` and
-`test_a_stopping_or_dropping_hold_reports_the_end_after_the_paused_sentence_was_stopped`. The loop's
+is cancelled. The loop's
 own end reports no `DecisionEnded`, proved by `test_a_voice_that_raises_another_error_closes_the_turn_and_raises_it`
 in `tests/test_voice_loop.py` and by `test_when_hearing_ends_while_held_the_loop_stops_the_paused_sound_and_returns`
 in `tests/test_voice_hold.py`.
@@ -2567,54 +2219,26 @@ ordinal, and the rest when the round ends. A sentence of a speech round that is 
 `[silent]` (in the case and spacing the opening accepts) is dropped, the sentences before it
 stay spoken, and any other bracket stays text. The reader of a hold decision also reads
 `continue` and `finish` as markers that mute the round; they are the loop's, never speech.
-Proved by `tests/test_voice_reply.py`:
-`test_a_rounds_opening_marker_decides_whether_any_of_it_is_spoken`,
-`test_a_tool_call_ends_a_round_and_the_next_round_is_read_afresh`,
-`test_a_sentence_is_released_only_once_content_follows_it` and
-`test_an_answer_cut_anywhere_releases_each_sentence_once_whole_and_after_content`, by
-`test_a_tool_rounds_text_plays_and_its_rest_is_released_when_the_round_ends` in
-`tests/test_voice_loop.py` and by `test_text_splits_into_sentences_and_an_ordinal_does_not_end_one`
-in `tests/test_voice_sentences.py`.
 
 **Failures.**
 
 - `VoiceRefused` ends the answer: the turn is closed, the queued sentences are dropped, a
   rendered one included, and `SentenceRefused` is reported; a render refused while the sentence
-  before it plays is reported once that one has played. Proved by
-  `test_a_refused_render_ends_the_answer_closes_the_turn_and_keeps_what_played`,
-  `test_a_render_refused_while_the_one_before_it_plays_is_reported_after_that_one_played` and
-  `test_a_refused_play_never_plays_starts_or_records_the_sentence_rendered_after_it`.
+  before it plays is reported once that one has played.
 - `TurnStopped` is reported as `DecisionFailed` with the stop's `retry_after_s`; the sentences
-  already queued play out and the held rest is dropped. Proved by
-  `test_a_turn_stopped_after_a_sentence_played_plays_out_the_queued_one_and_drops_the_rest`,
-  `test_a_turn_stopped_while_a_sentence_plays_still_plays_the_one_rendered_after_it` and
-  `test_a_busy_refusal_reports_its_wait_on_the_failed_decision`.
+  already queued play out and the held rest is dropped.
 - A decision that played nothing and was not silent leaves its lines undecided, and only a new
   waking line starts the next decision, so a spent budget never makes the loop retry on its own.
-  Proved by `test_a_decision_that_played_nothing_leaves_its_lines_undecided_until_a_line_wakes`.
 - The turn is read to its end in its own task while the answer plays, so `maxDurationSeconds`
-  bounds the writing, never the playing. Proved by
-  `test_playing_longer_than_the_turns_limit_plays_every_sentence_without_a_limit_failure`.
+  bounds the writing, never the playing.
 - When hearing ends, the loop closes the turn, stops the sound and returns. Any other error of a
   port or the backend, and a `seq` not above the last, closes the turn, stops the sound and is
   raised inside an `ExceptionGroup`. On the app's cancel `CancelledError` propagates, the sound
   stops, the render ahead is cancelled and nothing more is reported; none of these ends a
-  decision with `DecisionEnded`. Proved by
-  `test_when_hearing_ends_the_loop_closes_the_turn_stops_the_sound_and_returns`,
-  `test_a_backend_error_other_than_a_stopped_turn_is_raised`,
-  `test_a_hearing_that_breaks_its_order_or_raises_ends_the_loop_closed_and_silent`,
-  `test_a_voice_that_raises_another_error_closes_the_turn_and_raises_it`,
-  `test_the_hosts_cancel_closes_the_turn_stops_the_sound_and_reports_nothing_more` and
-  `test_the_hosts_cancel_stops_the_sentence_playing_and_the_render_after_it`.
+  decision with `DecisionEnded`.
 - A hold decision that fails, opens unreadable or opens nothing ends the hold as `dropped`: the
   paused sound stops, the rest is dropped and nothing more is said. A `resume` the app refuses
   reports `SentenceRefused` for the paused sentence and ends the answer, as a refused play does.
   The decision waits for the held turn to be read to its end, which `maxDurationSeconds` bounds.
-  Proved by
-  `test_a_failed_unreadable_or_empty_hold_decision_drops_the_rest_and_says_nothing`,
-  `test_a_resume_refused_ends_the_answer_as_a_refused_play_does` and
-  `test_when_hearing_ends_while_held_the_loop_stops_the_paused_sound_and_returns`.
 - A port that never returns, `pause` included, holds the answer while hearing goes on; the app
-  bounds its own ports. Proved by
-  `test_a_voice_that_never_returns_still_hears_lines_but_starts_no_decision_until_cancelled` and
-  `test_a_sound_that_never_stops_holds_the_decision_while_hearing_goes_on_until_it_ends`.
+  bounds its own ports.
