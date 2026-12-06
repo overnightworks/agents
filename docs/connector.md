@@ -25,7 +25,8 @@ a missing or differing member. `model_prices` is on neither port.
 `request` is a `TurnRequest` (`agents.agent_file`, frozen): `agent`, `turn`, `roles`,
 `tools` (the agent's selected `ToolDeclaration`s), `model`, `max_duration_seconds`,
 `max_tool_calls` (`None` exactly when `tools` is empty), `picture_size` (`None` for a text
-agent) and `deferred_tools` (see "Deferred tools and tool rounds" below).
+agent; the `TurnRequest` refuses a `model` that is not `image/…` with a size or not
+`text/…` without) and `deferred_tools` (see "Deferred tools and tool rounds" below).
 `AgentDefinition.request(messages, *, model=None, appended_system=None,
 one_call_per_reply=False)` builds it; `model` overrides the file's model for that run, with a
 model of the agent's kind, and `appended_system` follows the file's prompt in the system text,
