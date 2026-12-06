@@ -146,17 +146,19 @@ def test_missing_name_is_refused(tmp_path: Path) -> None:
         load_agent(path, DECLARATIONS)
 
 
-def test_undeclared_tool_is_refused_and_named(tmp_path: Path) -> None:
-    path = write(tmp_path, agent_text(tools="[delete_note]"))
+@pytest.mark.parametrize(
+    ("tools", "named"),
+    [
+        pytest.param("[delete_note]", "delete_note", id="undeclared-tool"),
+        pytest.param("[read_note, read_note]", "read_note", id="duplicate-tool"),
+    ],
+)
+def test_undeclared_or_duplicate_tool_in_the_file_is_refused_and_named(
+    tmp_path: Path, tools: str, named: str
+) -> None:
+    path = write(tmp_path, agent_text(tools=tools))
 
-    with pytest.raises(AgentFileError, match="delete_note"):
-        load_agent(path, DECLARATIONS)
-
-
-def test_duplicate_tool_in_the_file_is_refused(tmp_path: Path) -> None:
-    path = write(tmp_path, agent_text(tools="[read_note, read_note]"))
-
-    with pytest.raises(AgentFileError, match="read_note"):
+    with pytest.raises(AgentFileError, match=named):
         load_agent(path, DECLARATIONS)
 
 

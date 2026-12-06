@@ -399,58 +399,59 @@ def tool_line(before: dict[str, object], after: dict[str, object]) -> str:
     return diff.note_line(snapshot({"speak": before}), snapshot({"speak": after}))
 
 
+DESCRIPTIONS_ONLY = "**Member-tool wire:** descriptions only: speak."
+TOOL_CHANGED = "**Member-tool wire:** changed: speak."
+
+
 @pytest.mark.parametrize(
-    ("before", "after"),
+    ("before", "after", "line"),
     [
         pytest.param(
             tool_of(record("A", "Says.", one=(int, ...))),
             tool_of(record("A", "Says it aloud.", one=(int, ...))),
+            DESCRIPTIONS_ONLY,
             id="the arguments' own description",
         ),
         pytest.param(
             tool_of(record("A", one=(int, Field(description="First")))),
             tool_of(record("A", one=(int, Field(description="Other")))),
+            DESCRIPTIONS_ONLY,
             id="an argument's description",
         ),
         pytest.param(
             tool_of(record("A", one=(int, ...)), record("R", "Heard.", two=(int, ...))),
             tool_of(record("A", one=(int, ...)), record("R", "Was heard.", two=(int, ...))),
+            DESCRIPTIONS_ONLY,
             id="an answer's description",
         ),
         pytest.param(
             tool_of(record("A", one=(int, ...))),
             tool_of(record("B", one=(int, ...))),
+            DESCRIPTIONS_ONLY,
             id="a title",
         ),
-    ],
-)
-def test_a_tool_that_differs_only_in_prose_is_named_as_descriptions_only(
-    before: dict[str, object], after: dict[str, object]
-) -> None:
-    assert tool_line(before, after) == "**Member-tool wire:** descriptions only: speak."
-
-
-@pytest.mark.parametrize(
-    ("before", "after"),
-    [
         pytest.param(
             tool_of(record("A", one=(int, ...))),
             tool_of(record("A", one=(str, ...))),
+            TOOL_CHANGED,
             id="a retyped argument",
         ),
         pytest.param(
             tool_of(record("A", one=(int, ...))),
             tool_of(record("A", one=(int, ...), extra=(str | None, None))),
+            TOOL_CHANGED,
             id="an added optional argument",
         ),
         pytest.param(
             tool_of(record("A", one=(int, ...))),
             tool_of(record("A", one=(int, ...), extra=(str, ...))),
+            TOOL_CHANGED,
             id="an added required argument",
         ),
         pytest.param(
             tool_of(record("A", one=(int, ...)), record("R", two=(int, ...))),
             tool_of(record("A", one=(int, ...)), record("R", two=(str, ...))),
+            TOOL_CHANGED,
             id="a retyped answer field",
         ),
         pytest.param(
@@ -459,29 +460,33 @@ def test_a_tool_that_differs_only_in_prose_is_named_as_descriptions_only(
                 record("A", one=(int, ...)),
                 record("R", two=(int, ...), extra=(str | None, None)),
             ),
+            TOOL_CHANGED,
             id="an added optional answer field",
         ),
         pytest.param(
             tool_of(record("A", one=(int, ...)), record("R", two=(int, ...))),
             tool_of(record("A", one=(int, ...))),
+            TOOL_CHANGED,
             id="a removed answer",
         ),
         pytest.param(
             tool_of(record("A", one=(int, ...), mood=(Mood | None, None))),
             tool_of(record("A", one=(int, ...), mood=(MoodWithPanic | None, None))),
+            TOOL_CHANGED,
             id="an added enum value",
         ),
         pytest.param(
             tool_of(record("A", "Says.", one=(int, ...))),
             tool_of(record("A", "Says it aloud.", one=(str, ...))),
+            TOOL_CHANGED,
             id="a new description beside a retyped argument",
         ),
     ],
 )
-def test_a_tool_whose_arguments_or_answers_differ_in_more_than_prose_is_named_as_changed(
-    before: dict[str, object], after: dict[str, object]
+def test_a_tool_difference_is_named_as_descriptions_only_or_changed(
+    before: dict[str, object], after: dict[str, object], line: str
 ) -> None:
-    assert tool_line(before, after) == "**Member-tool wire:** changed: speak."
+    assert tool_line(before, after) == line
 
 
 def test_a_prose_only_release_with_a_gained_record_names_descriptions_only_then_fields_added() -> (
