@@ -208,9 +208,10 @@ bound it: two spellings of one issuer split one person's budget. `busy` may carr
 app's. An app maps only `TurnStopped.outcome` to its wording and keeps `code` and `detail` for its
 logs; a person over budget learns that the budget is spent, never an outage.
 
-Tests use a fake `HeldAgentBackend` (or `AgentBackend` where the code under test only runs turns) that yields `TurnEvent`s and raises `TurnStopped`. A proof
-through the real entry point runs `GatewayBackend` on `backend.fake_gateway.FakeGateway`, a
-scripted transport passed as `transport=`.
+Tests use a fake `HeldAgentBackend` (or `AgentBackend` where the code under test only runs
+turns) that yields `TurnEvent`s and raises `TurnStopped`. A proof through the real entry point
+runs `GatewayBackend` on `backend.fake_gateway.FakeGateway`, a scripted transport passed as
+`transport=`.
 
 ## Agent files
 
@@ -321,14 +322,15 @@ Proved by `tests/test_backend_gateway_tools.py`: `test_two_tools_with_one_name_a
 
 The backend owns one pooled `httpx2` client, built on its first request and reused across
 rounds, pictures and turns, so a later request skips the TCP and TLS handshake. The host closes
-it: `async with GatewayBackend(...)` or `await backend.aclose()`, the `HeldAgentBackend` member; a `run` after that raises
-`RuntimeError`. A pooled connection the gateway closed while idle is dropped before reuse and a
-fresh one serves the turn; the client adds no retry, so a close that lands between that check
-and the write fails the turn as `provider_unavailable: connection_failed`. After `[DONE]` a
-round reads the rest of the reply, up to 1 second and 64 KiB, so the connection can be reused; a
-longer or slower tail closes the connection instead and costs the turn at most that second. The
-pooled client belongs to the event loop of its first request, so a host drives one backend from
-one loop (`asyncio.run` once) and not across several.
+it: `async with GatewayBackend(...)` or `await backend.aclose()`, the `HeldAgentBackend` member;
+a `run` after that raises `RuntimeError`. A pooled connection the gateway closed while idle is
+dropped before reuse and a fresh one serves the turn; the client adds no retry, so a close that
+lands between that check and the write fails the turn as
+`provider_unavailable: connection_failed`. After `[DONE]` a round reads the rest of the reply, up
+to 1 second and 64 KiB, so the connection can be reused; a longer or slower tail closes the
+connection instead and costs the turn at most that second. The pooled client belongs to the event
+loop of its first request, so a host drives one backend from one loop (`asyncio.run` once) and not
+across several.
 
 **Admission,** in order, before any request: a `person.role` outside `request.roles` is
 `refused: forbidden`; `person.groups()` runs once and a refusal it raises reaches the app
@@ -568,7 +570,8 @@ cache-read and five-minute cache-write prices per token (`input_per_token`, `out
 `PriceStep`: `above_prompt_tokens` and the five prices that hold above that many prompt tokens,
 each `None` where the gateway names no price for the step. `steps` is a tuple ordered by threshold,
 empty when the model has none. The record reports; a host's pure decision combines it with
-`TurnUsage`, and no decision lives in the client. `model_prices` is on neither the `AgentBackend` nor the `HeldAgentBackend` port.
+`TurnUsage`, and no decision lives in the client. `model_prices` is on neither the `AgentBackend`
+nor the `HeldAgentBackend` port.
 
 The call is one `GET /v1/model/info` with the app's key over the pooled client, no query, no person
 and no budget, under a deadline of 30 seconds, and it writes one `model_prices_request.ended` line
