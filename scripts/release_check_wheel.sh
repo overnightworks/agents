@@ -3,7 +3,7 @@
 set -e
 expected="overnightworks_agents-${VERSION}-py3-none-any.whl"
 built="$(cd dist && ls -- *.whl | sort)"
-if [ "$built" != "$expected" ]; then
+if [[ "$built" != "$expected" ]]; then
   echo "Refused: the build must hold exactly this wheel:" >&2
   echo "$expected" >&2
   echo "but it holds:" >&2
