@@ -1,4 +1,5 @@
-"""A scripted gateway for an app's real-entry proof: a transport that answers like one.
+"""A scripted gateway for an app's real-entry proof: a transport that answers like one. It is a
+test kit: no production module outside it imports it.
 
 Pass a ``FakeGateway`` as ``GatewayBackend(config, transport=...)``. Each request takes the
 next reply; the last one repeats. ``requests`` holds what the backend sent.

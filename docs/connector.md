@@ -1393,7 +1393,8 @@ pod of the app; `RedisPlaceStore(redis, *, key_prefix)`, imported from
 of an app that runs more than one pod, and is the `LeaseRecord` of [the lease](#the-lease) too.
 `AgentPlaceStore` (exported by `agents.mcp_server`) names that pair: a host that hands one store to
 both `ResourceChanges` and `MemberLeases` types it so, and both adapters satisfy it.
-`InMemoryPlaceStore()`, exported by `agents.mcp_server`, is the one a host's tests give
+`InMemoryPlaceStore()`, imported from `agents.mcp_server.memory_place_store` (a test kit, so
+`agents.mcp_server` does not export it), is the one a host's tests give
 `ResourceChanges` and `MemberLeases`: every one handed the same instance is a pod of one app, it
 keeps its signals, its listen record, its leases and its subscriptions in the object, and it reads
 time from `clock`, a constructor option that is the running loop's time by default, so a virtual

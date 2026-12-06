@@ -1,4 +1,7 @@
-"""The place store in memory, for a host's tests.
+"""The place store in memory, a test kit: for a host's tests.
+
+A host imports it from this module; ``agents.mcp_server`` does not re-export it and no production
+module outside the kit imports it.
 
 ``InMemoryPlaceStore`` is what every pod of an app shares: a ``ResourceChanges`` of each pod takes
 the same instance, as the pods of a Redis app take the same server. Time is read from the clock the

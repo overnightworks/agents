@@ -17,12 +17,12 @@ from pydantic import SecretStr
 from agents.conformance import AtPlaceCall
 from agents.mcp_server import (
     Caller,
-    InMemoryPlaceStore,
     PersonRequest,
     PersonTool,
     ResourceChanges,
     tell_answer_parties,
 )
+from agents.mcp_server.memory_place_store import InMemoryPlaceStore
 from agents.member import (
     ACCEPT_INVITATION_TOOL,
     STANDING_URI,
