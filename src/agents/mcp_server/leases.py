@@ -9,10 +9,10 @@ with more than one pod that is ``agents.mcp_server.redis_place_store.RedisPlaceS
 
 from __future__ import annotations
 
-import asyncio
 import logging
 from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Mapping
 from contextlib import asynccontextmanager
+from functools import partial
 from typing import Final
 
 from agents.mcp_server.asgi import LOGGER_NAME
@@ -22,6 +22,7 @@ from agents.mcp_server.place_store import (
     LeaseRoster,
     LeaseStanding,
     failure_type,
+    lapse_service,
 )
 from agents.member import MemberFacts
 from agents.turn import Principal
@@ -111,23 +112,18 @@ class MemberLeases:
         escape. The block's exit cancels the service and waits for it, so a
         handler still running is cut and its lapse returns after the store's claim has run out.
         """
-        service = asyncio.create_task(self._serve())
-        try:
+        async with lapse_service(
+            partial(self._store.serve_lapses, self._lapsed), on_stopped=self._stopped
+        ):
             yield
-        finally:
-            service.cancel()
-            await asyncio.wait((service,))
 
-    async def _serve(self) -> None:
-        try:
-            await self._store.serve_lapses(self._lapsed)
-        except Exception as failure:
-            _LOG.error(
-                "lease_lapse_service.stopped",
-                extra={"error_type": failure_type(failure)},
-                exc_info=failure,
-            )
-            self._dead = True
+    def _stopped(self, failure: Exception) -> None:
+        _LOG.error(
+            "lease_lapse_service.stopped",
+            extra={"error_type": failure_type(failure)},
+            exc_info=failure,
+        )
+        self._dead = True
 
     async def _lapsed(self, principal: Principal, generation: str) -> None:
         _LOG.info("member_lease.lapsed", extra={"sub": principal.sub})
