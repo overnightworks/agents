@@ -1,0 +1,7 @@
+claim_id = "a016a0a9747545e5bcd84c32c23dacda"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "62ce83a4b94fbdb4ed4cb990657fca414da8baa4"
+branch = "claude/issue-1375-connector-names-no-tests"
+scope = ["docs/connector.md"]
+opened_commit = "160865cdfbfe2bc4e6dd50d0bb8724418ff10dca"
