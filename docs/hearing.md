@@ -87,9 +87,9 @@ Ruled by the operator.
   (HEARING-30); a `talked_over` record that stands keeps following HEARING-21, as it does while the
   member is silent.
 
-- HEARING-10: (L) `sensing` answers from the same entries as `heard`, so the app's
-  gate and its ear mark agree with what is delivered: it names every member switched on, one
-  switched on in the middle of a running utterance included, who does not yet hear it.
+- HEARING-10: (L) `sensing` answers from the same entries as `heard`, so the app's gate and ear
+  mark agree with what is delivered: it names every member switched on, one switched on mid-utterance
+  who does not yet hear it included.
 
 ## Where the line goes
 
