@@ -35,7 +35,7 @@ type _Event = PlaceSignal | ListeningTurn
 
 
 class _Resync:
-    """The store confirmed the subscription, the first time or after a reconnect."""
+    """The store confirmed the subscription."""
 
 
 _RESYNC: Final = _Resync()

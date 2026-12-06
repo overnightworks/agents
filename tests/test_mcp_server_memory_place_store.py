@@ -134,20 +134,39 @@ def test_a_signal_held_before_the_confirmation_is_released_before_it_and_never_h
     assert following.calls == ["resync"]
 
 
-def test_a_signal_held_before_a_subscription_entered_is_never_handed_to_it() -> None:
+@pytest.mark.parametrize(
+    "send",
+    [
+        pytest.param(
+            lambda store: store.publish(ToolsChange(_ALICE, _ANOTHER_POD)),
+            id="a_signal_held_before_a_subscription_entered_is_never_handed_to_it",
+        ),
+        pytest.param(
+            lambda store: _failing(store, PlaceStoreError("the subscription broke")),
+            id="a_failure_held_before_a_subscription_entered_is_never_handed_to_it",
+        ),
+    ],
+)
+def test_a_send_held_before_a_subscription_entered_never_reaches_it(
+    send: Callable[[DrivenPlaceStore], Awaitable[None]],
+) -> None:
     store = DrivenPlaceStore()
     following = Following(store)
 
     async def scenario() -> None:
         store.hold_signals()
-        await store.publish(ToolsChange(_ALICE, _ANOTHER_POD))
+        await send(store)
         async with following.open():
             store.release_signals()
             await settled()
 
     in_virtual_time(scenario())
 
-    assert following.calls == ["resync"]
+    assert (following.calls, following.failures) == (["resync"], [])
+
+
+async def _failing(store: DrivenPlaceStore, failure: Exception) -> None:
+    store.fail_subscriptions(failure)
 
 
 @pytest.mark.parametrize("ready_within", [timedelta(0), timedelta(seconds=-1)])
