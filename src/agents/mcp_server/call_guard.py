@@ -169,7 +169,7 @@ def _place_of(
     """The place the call acts at; ``None`` for a tool with none, an invalid-params answer for a
     place the facts cannot build from the arguments."""
     if declaration.name in _GUARDED_MEMBER_TOOLS:
-        return cast("_AtPlace", member).place
+        return cast(_AtPlace, member).place
     facts = _placed_facts(declaration)
     if facts is None:
         return None
