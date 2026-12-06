@@ -635,7 +635,7 @@ def test_a_failing_tool_gets_the_fixed_text_through_the_sdk_client(
     result = asyncio.run(call_read_note(front))
 
     assert result.is_error is True
-    assert result.content[0].text == "the tool failed"
+    assert result.content[0].text == "The tool failed."
 
 
 @pytest.mark.parametrize("entered_before", [False, True], ids=["never entered", "already exited"])

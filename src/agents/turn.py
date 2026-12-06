@@ -15,7 +15,7 @@ import re
 from collections.abc import Iterator
 from datetime import UTC
 from enum import StrEnum
-from typing import Annotated, Final, Literal
+from typing import Annotated, Final, Literal, Protocol
 
 from pydantic import (
     AfterValidator,
@@ -311,6 +311,27 @@ class ToolRefusal(StrEnum):
 
     TOOL_ERROR = "tool_error"
     RESULT_TOO_LARGE = "result_too_large"
+
+
+TOOL_FAILED_TEXT: Final = "The tool failed."
+TOOL_RESULT_TOO_LARGE_TEXT: Final = "The tool result was too large to return."
+
+
+class RefusableStep(Protocol):
+    """The step of a tool call's line, which ends ``refused`` for a ``ToolRefusal`` value."""
+
+    def refuse(self, reason: str) -> None: ...
+
+
+def refuse_oversized_result(
+    step: RefusableStep, content: str, image: ToolImage | None
+) -> str | None:
+    """The one decider of a tool result too large for an event: it refuses the step and answers
+    the text the model reads instead, or answers ``None`` for a result within the bound."""
+    if is_within_event_bound(content, image):
+        return None
+    step.refuse(ToolRefusal.RESULT_TOO_LARGE)
+    return TOOL_RESULT_TOO_LARGE_TEXT
 
 
 class TurnRole(StrEnum):

@@ -300,7 +300,7 @@ by default). An answer that loads is references alone: its `content` is blank an
 and no image, and it names each tool once, only tools of the request's `deferred_tools`. The next
 round's `tool` message holds one `tool_reference` part per name, in order, and the host gets the
 names on `ToolResultEvent.loads`. An answer that breaks these rules is a host defect: the call
-ends `failed`, the model reads `Error: The tool failed.` and the turn goes on. A `ToolImage` (`agents.turn`, exported by
+ends `failed`, the model reads `Error: The tool failed.` and the turn goes on. The MCP person front answers the same texts, `The tool failed.` and `The tool result was too large to return.` (`agents.turn`), and treats an outcome with `loads` as that failure, since it defers no tool. A `ToolImage` (`agents.turn`, exported by
 `agents.tools`) is one JPEG still picture: its bytes, written as canonical standard base64 in JSON,
 refused when empty or when they do not start with the JPEG start-of-image marker. JPEG is the one
 media type a tool sends, and an outcome without an image is sent as before. Proved by

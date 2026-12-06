@@ -1,8 +1,10 @@
 """Running one tool call of a turn: its handler's outcome as the result event the model is shown.
 
 A handler is the app's code, so what it raises or answers invalidly is a host defect that fails
-the call and not the turn. This module is the one owner of that bound; it writes the call's one
-``tool_call.ended`` line with its name and id, never its arguments, content or a handler's message.
+the call and not the turn. This module is the one owner of that bound for the backend; the size
+bound and the texts it shares with the MCP person front are ``agents.turn``'s. It writes the call's
+one ``tool_call.ended`` line with its name and id, never its arguments, content or a handler's
+message.
 """
 
 from __future__ import annotations
@@ -16,14 +18,17 @@ from logline import StepTimer
 
 from agents.backend import TurnPerson, TurnStopKind, TurnStopped
 from agents.tools import HandToolHandler, JsonObject, ToolOutcome
-from agents.turn import ToolRefusal, is_within_event_bound, refuse_unrenderable_loads
+from agents.turn import (
+    TOOL_FAILED_TEXT,
+    ToolRefusal,
+    refuse_oversized_result,
+    refuse_unrenderable_loads,
+)
 from agents.turn_events import ToolResultEvent
 
 __all__ = ["RequestedCall", "serve"]
 
 _LOGGER: Final = logging.getLogger(__name__)
-_HANDLER_FAILED_TEXT: Final = "The tool failed."
-_RESULT_TOO_LARGE_TEXT: Final = "The tool result was too large to return."
 
 
 @dataclass(frozen=True)
@@ -56,7 +61,7 @@ async def serve(
             step.handled()
             served = await _run(step, handler, person, call, loadable)
     except Exception:  # a handler is the app's code; its failure is a host defect
-        return _failed_event(call, _HANDLER_FAILED_TEXT)
+        return _failed_event(call, TOOL_FAILED_TEXT)
     if isinstance(served, TurnStopped):
         raise served
     return served
@@ -100,9 +105,9 @@ def _result_event(
     refuse_unrenderable_loads(
         content=event.content, is_error=event.is_error, image=event.image, loads=event.loads
     )
-    if not is_within_event_bound(event.content, event.image):
-        step.refuse(ToolRefusal.RESULT_TOO_LARGE)
-        return _failed_event(call, _RESULT_TOO_LARGE_TEXT)
+    too_large_text = refuse_oversized_result(step, event.content, event.image)
+    if too_large_text is not None:
+        return _failed_event(call, too_large_text)
     if event.is_error:
         step.refuse(ToolRefusal.TOOL_ERROR)
     return event
