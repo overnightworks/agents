@@ -222,7 +222,7 @@ class InMemoryPlaceStore:
             follower.inbox.put_nowait(failure)
 
     def _confirm(self, follower: _Follower) -> None:
-        """Tells the follower its subscription is confirmed, the first time or after a reconnect."""
+        """Tells the follower its subscription is confirmed."""
         follower.inbox.put_nowait(_RESYNC)
 
     def _running(self, principal: Principal) -> _Lease | None:
