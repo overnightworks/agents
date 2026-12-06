@@ -23,6 +23,7 @@ from agents.mcp_server.place_store import (
     ListeningTurn,
     PlaceSignal,
     PlaceStoreError,
+    loop_time,
 )
 from agents.member import LEASE_SECONDS, MemberFacts
 from agents.turn import Principal
@@ -61,10 +62,6 @@ class _Lapse:
     due: float
 
 
-def _loop_time() -> float:
-    return asyncio.get_running_loop().time()
-
-
 @dataclass
 class _Follower:
     on_resync: Callable[[], None]
@@ -99,7 +96,7 @@ class InMemoryPlaceStore:
     """
 
     def __init__(
-        self, *, confirms_subscription: bool = True, clock: Callable[[], float] = _loop_time
+        self, *, confirms_subscription: bool = True, clock: Callable[[], float] = loop_time
     ) -> None:
         self._confirms_subscription = confirms_subscription
         self._now = clock
