@@ -127,5 +127,5 @@ class KeepingHost(ExampleEndpoint):
             listeners = ()
         if KeepVariant.FORGETS_THE_CONCERNED in self._variants:
             concerned = ()
-        self._items.append(_Item(listeners, concerned, request.principal))
+        self._items.append(_Item(listeners, concerned, request.caller.principal))
         return ToolOutcome("{}", is_error=False)

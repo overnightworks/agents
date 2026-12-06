@@ -741,13 +741,13 @@ of its own for either. Proved by `tests/test_mcp_server_admitted.py`.
 
 A tool is `PersonTool(declaration, handler)`; the handler is
 `PersonToolHandler = Callable[[PersonRequest, JsonObject], Awaitable[ToolOutcome]]`, and
-`PersonRequest(principal, scope, agent_account, call)` carries the resolved `Principal`, the request's
-ASGI scope, whether the caller is an agent account and, for a call the guard passed, its
-`CallMeta` ([keeping from a relayed call](#keeping-from-a-relayed-call)); the scope holds the bearer, `Host` and client address a handler replays.
+`PersonRequest(caller, scope, call)` carries the request's `Caller` (its `principal` and
+whether it is an `agent_account`, read as `request.caller`), the request's ASGI scope and, for a
+call the guard passed, its `CallMeta` ([keeping from a relayed call](#keeping-from-a-relayed-call)); the scope holds the bearer, `Host` and client address a handler replays.
 A handler tells whom its answer to such a call showed with `tell_answer_parties(request.scope, AnswerParties(audience, present))`
 ([KEEP-18](#keeping-from-a-relayed-call)); `agents.mcp_server` exports it with `relayed_call`. A name given twice raises
 `ValueError` at construction. Proved by `test_a_call_hands_the_handler_the_resolved_person_and_the_request_scope`,
-`test_concurrent_calls_each_get_the_person_and_the_scope_of_their_own_request` and
+`test_a_call_hands_the_handler_the_caller_the_resolver_answered`, `test_concurrent_calls_each_get_the_person_and_the_scope_of_their_own_request` and
 `test_two_tools_of_one_name_are_refused_at_construction`. An outcome answers one `text` content
 block with its `content` and, with an `image`, an `image` content block after it, `mimeType`
 `image/jpeg` and the image as base64 `data`; a text that is blank or only whitespace beside an

@@ -288,8 +288,23 @@ def test_a_call_hands_the_handler_the_resolved_person_and_the_request_scope(
 
     [(name, request, arguments)] = person.calls
     assert reply.json()["result"]["content"] == [{"type": "text", "text": "done"}]
-    assert (name, request.principal.sub, arguments) == ("read_note", "alice", {"note": "n1"})
+    assert (name, request.caller.principal.sub, arguments) == ("read_note", "alice", {"note": "n1"})
     assert request.scope is person.resolved[0]
+
+
+@pytest.mark.parametrize(
+    "agent_account", [True, False], ids=["an agent account", "no agent account"]
+)
+def test_a_call_hands_the_handler_the_caller_the_resolver_answered(
+    person: Person, agent_account: bool
+) -> None:
+    caller = Caller(a_member("alice"), agent_account=agent_account)
+    front = McpPersonFront([person.tool("read_note")], resolve_person=lambda _scope: caller)
+
+    post(front, rpc_body("tools/call", call_params("read_note", note="n1")))
+
+    [(_name, request, _arguments)] = person.calls
+    assert request.caller == caller
 
 
 def _arguments_nested_to_depth(depth: int) -> dict[str, Any]:
@@ -337,7 +352,7 @@ def test_concurrent_calls_each_get_the_person_and_the_scope_of_their_own_request
     asyncio.run(both())
 
     assert sorted(
-        (request.principal.sub, request.scope["marker"]) for _, request, _ in person.calls
+        (request.caller.principal.sub, request.scope["marker"]) for _, request, _ in person.calls
     ) == [
         ("alice", "alice"),
         ("bob", "bob"),

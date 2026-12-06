@@ -1,4 +1,4 @@
-"""What a handler knows of its request: the verified caller, the person, the scope and the ports.
+"""What a handler knows of its request: the verified caller, its scope and the call it carried.
 
 The request of the task that answers is held in a context variable, which the front sets around
 its answer and the tool path and the SDK's handlers read. No mcp library is imported here.
@@ -35,15 +35,14 @@ type AdmittedCall = Callable[[Caller, Scope], Awaitable[None]]
 
 @dataclass(frozen=True)
 class PersonRequest:
-    """What a handler knows of its request: the person, the scope to replay the call from,
-    whether the caller is an agent account of the realm and, for a tool the guard concerns, the
-    ``CallMeta`` the call carried once the guard passed it. The scope carries the same meta for
+    """What a handler knows of its request: the verified ``Caller``, the scope to replay the call
+    from and, for a tool the guard concerns, the ``CallMeta`` the call carried once the guard
+    passed it. The scope carries the same meta for
     a marked route (``relayed_call``). A handler or route tells whom its answer showed with
     ``tell_answer_parties(request.scope, ...)``."""
 
-    principal: Principal
+    caller: Caller
     scope: Scope
-    agent_account: bool = False
     call: CallMeta | None = None
 
 
@@ -66,8 +65,7 @@ def current_request() -> PersonRequest:
 
 def current_caller() -> Caller:
     """The caller of the request this task answers."""
-    request = _CURRENT_REQUEST.get()
-    return Caller(request.principal, request.agent_account)
+    return _CURRENT_REQUEST.get().caller
 
 
 @contextmanager
