@@ -3,6 +3,6 @@ agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
 role = "builder"
 base = "91b86d657b88f6d71524bf26c6c7aa2378f9735f"
 branch = "claude/issue-1370-agent-place-store"
-scope = ["docs/connector.md", "src/agents/mcp_server/__init__.py", "src/agents/mcp_server/place_store.py", "tests"]
+scope = ["AGENTS.md", "docs/connector.md", "pyproject.toml", "src/agents/mcp_server/__init__.py", "src/agents/mcp_server/place_store.py", "tests"]
 opened_commit = "a83d234455c9156ec0f2ea2925c3207e905952dd"
 whole_reason = "One exported Protocol, its doc line and one pyright-checked proof in an existing test; nothing to split."
