@@ -1,8 +1,0 @@
-claim_id = "ebc959fc99d24db2b5a8569b229c22b0"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "4927da10bd5f9bac5c01f29ec4be032af925b875"
-branch = "claude/issue-1316-prune-the-ahead-of-caller-list"
-scope = [".aco/ahead-of-caller.toml", ".importlinter", "docs/ARCHITECTURE.md", "docs/connector.md", "src/agents/voice/wake.py", "tests/test_voice_echo.py", "tests/test_voice_wake.py"]
-opened_commit = "b7e9c4aea0a4a13b14f1adba568a696a7bdab312"
-whole_reason = "Pruning one list, and deleting one module with its test, its import guard lines, its docs and the one test that borrowed it."
