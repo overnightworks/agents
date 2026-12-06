@@ -16,6 +16,12 @@ An app runs a turn through `agents.backend.AgentBackend`, installed as
 `contextlib.aclosing`; closing it runs the backend's cleanup. The base modules import no HTTP
 library; the one implementation, `backend.gateway.GatewayBackend`, needs the `backend` extra.
 
+A host that composes the backend once and holds it types it `agents.backend.HeldAgentBackend`,
+the `AgentBackend` that also answers `admission(person)` and closes with `aclose()`; code that
+only runs turns takes `AgentBackend`. `GatewayBackend` is both, and a host names it only where it
+builds it. `GatewayBackend` is `@final` and derives from the port, so pyright over `src` fails on
+a missing or differing member. `model_prices` is on neither port.
+
 `request` is a `TurnRequest` (`agents.agent_file`, frozen): `agent`, `turn`, `roles`,
 `tools` (the agent's selected `ToolDeclaration`s), `model`, `max_duration_seconds`,
 `max_tool_calls` (`None` exactly when `tools` is empty), `picture_size` (`None` for a text
@@ -202,9 +208,10 @@ bound it: two spellings of one issuer split one person's budget. `busy` may carr
 app's. An app maps only `TurnStopped.outcome` to its wording and keeps `code` and `detail` for its
 logs; a person over budget learns that the budget is spent, never an outage.
 
-Tests use a fake `AgentBackend` that yields `TurnEvent`s and raises `TurnStopped`. A proof
-through the real entry point runs `GatewayBackend` on `backend.fake_gateway.FakeGateway`, a
-scripted transport passed as `transport=`.
+Tests use a fake `HeldAgentBackend` (or `AgentBackend` where the code under test only runs
+turns) that yields `TurnEvent`s and raises `TurnStopped`. A proof through the real entry point
+runs `GatewayBackend` on `backend.fake_gateway.FakeGateway`, a scripted transport passed as
+`transport=`.
 
 ## Agent files
 
@@ -315,14 +322,15 @@ Proved by `tests/test_backend_gateway_tools.py`: `test_two_tools_with_one_name_a
 
 The backend owns one pooled `httpx2` client, built on its first request and reused across
 rounds, pictures and turns, so a later request skips the TCP and TLS handshake. The host closes
-it: `async with GatewayBackend(...)` or `await backend.aclose()`; a `run` after that raises
-`RuntimeError`. A pooled connection the gateway closed while idle is dropped before reuse and a
-fresh one serves the turn; the client adds no retry, so a close that lands between that check
-and the write fails the turn as `provider_unavailable: connection_failed`. After `[DONE]` a
-round reads the rest of the reply, up to 1 second and 64 KiB, so the connection can be reused; a
-longer or slower tail closes the connection instead and costs the turn at most that second. The
-pooled client belongs to the event loop of its first request, so a host drives one backend from
-one loop (`asyncio.run` once) and not across several.
+it: `async with GatewayBackend(...)` or `await backend.aclose()`, the `HeldAgentBackend` member;
+a `run` after that raises `RuntimeError`. A pooled connection the gateway closed while idle is
+dropped before reuse and a fresh one serves the turn; the client adds no retry, so a close that
+lands between that check and the write fails the turn as
+`provider_unavailable: connection_failed`. After `[DONE]` a round reads the rest of the reply, up
+to 1 second and 64 KiB, so the connection can be reused; a longer or slower tail closes the
+connection instead and costs the turn at most that second. The pooled client belongs to the event
+loop of its first request, so a host drives one backend from one loop (`asyncio.run` once) and not
+across several.
 
 **Admission,** in order, before any request: a `person.role` outside `request.roles` is
 `refused: forbidden`; `person.groups()` runs once and a refusal it raises reaches the app
@@ -562,7 +570,8 @@ cache-read and five-minute cache-write prices per token (`input_per_token`, `out
 `PriceStep`: `above_prompt_tokens` and the five prices that hold above that many prompt tokens,
 each `None` where the gateway names no price for the step. `steps` is a tuple ordered by threshold,
 empty when the model has none. The record reports; a host's pure decision combines it with
-`TurnUsage`, and no decision lives in the client. `ModelPrices` is not on the `AgentBackend` port.
+`TurnUsage`, and no decision lives in the client. `model_prices` is on neither the `AgentBackend`
+nor the `HeldAgentBackend` port.
 
 The call is one `GET /v1/model/info` with the app's key over the pooled client, no query, no person
 and no budget, under a deadline of 30 seconds, and it writes one `model_prices_request.ended` line
@@ -596,7 +605,7 @@ A turn and a picture request decide through the same rule. The call awaits `pers
 runs no turn, opens no connection, reads no key file and writes no log line, so a missing key is
 still reported by a turn and not by this answer; an error `groups()` raises passes through
 unchanged. A host asks it where a person must learn before the click whether the gateway would serve
-them. It is not on the `AgentBackend` port. Proved by the `admission` tests of
+them. It is on the `HeldAgentBackend` port. Proved by the `admission` tests of
 `tests/test_backend_gateway.py`.
 
 ### The log

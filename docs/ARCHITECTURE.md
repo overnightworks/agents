@@ -18,7 +18,7 @@ flowchart TB
     agent_file["agent_file<br/>the agent file"]
     tools["tools<br/>declarations, hand tools"]
     config["config<br/>AgentConfig"]
-    backend["backend<br/>the AgentBackend port<br/>gateway, fake_gateway"]
+    backend["backend<br/>the AgentBackend and HeldAgentBackend ports<br/>gateway, fake_gateway"]
     turn["turn, turn_events<br/>the turn vocabulary"]
     mcp["mcp_server, mcp_wire<br/>the MCP person front"]
     member["member<br/>member records, place window, URIs"]

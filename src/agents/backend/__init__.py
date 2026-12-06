@@ -1,8 +1,9 @@
 """How an app runs one agent turn: the port, who asks, and how a turn ends short.
 
 ``AgentBackend`` is the port an app consumes inside ``contextlib.aclosing``:
-closing the generator runs the backend's cleanup. This module imports no HTTP library;
-``backend.gateway`` and ``backend.fake_gateway`` need the ``backend`` extra.
+closing the generator runs the backend's cleanup; ``HeldAgentBackend`` is the port a host
+holds, which also answers ``admission`` and closes with ``aclose``. This module imports no HTTP
+library; ``backend.gateway`` and ``backend.fake_gateway`` need the ``backend`` extra.
 """
 
 from __future__ import annotations
@@ -79,4 +80,16 @@ class TurnStopped(Exception):
 class AgentBackend(Protocol):
     def run(self, request: TurnRequest, person: TurnPerson) -> AsyncGenerator[TurnEvent, None]:
         """Stream the turn's events; raise ``TurnStopped`` when it ends short of its answer."""
+        ...
+
+
+class HeldAgentBackend(AgentBackend, Protocol):
+    """The backend a host composes once and holds: it also answers admission and closes once."""
+
+    async def admission(self, person: TurnPerson) -> RejectionCode | None:
+        """``None`` when a turn of ``person`` would pass the group check, else the rejection."""
+        ...
+
+    async def aclose(self) -> None:
+        """Release the backend's resources; the holder calls it once, after its last turn."""
         ...
