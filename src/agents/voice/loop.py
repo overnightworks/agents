@@ -340,7 +340,7 @@ class _VoiceLoop[Audio]:
             self._report(EchoDropped(line.text))
             return
         self._conversation.hear(line)
-        if line.own or line.act or told_already:
+        if not line.said_by_a_person or told_already:
             return
         first_after_answer, self._first_after_answer = self._first_after_answer, False
         if self._wakes(line, first_after_answer=first_after_answer):

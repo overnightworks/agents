@@ -566,6 +566,11 @@ class PlaceEntry(StrictModel):
     present: Parties | None = Field(default=None, exclude_if=is_none)
     origin: Party | None = Field(default=None, exclude_if=is_none)
 
+    @property
+    def said_by_a_person(self) -> bool:
+        """Whether the line says what someone else said, and so may call the member to answer."""
+        return not (self.own or self.act)
+
     @model_validator(mode="after")
     def _its_parties_keep_the_record_rules(self) -> Self:
         refuse_unsound_parties(
