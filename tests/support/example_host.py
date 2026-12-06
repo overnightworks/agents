@@ -222,7 +222,7 @@ class ExampleHost(ExampleEndpoint):
         )
         by = None if Variant.ENTRY_WITHOUT_BY in self._variants else self._agent_party()
         origin = (
-            Party(principal=request.principal, kind=PartyKind.AGENT)
+            Party(principal=request.caller.principal, kind=PartyKind.AGENT)
             if request.call is not None
             and Variant.RELAYED_ENTRY_WITHOUT_ORIGIN not in self._variants
             else None

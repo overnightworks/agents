@@ -207,7 +207,7 @@ class McpPersonFront:
         if manager is None:
             raise RuntimeError("the person front is not running: enter running() in the lifespan")
         bearers = bearers_of(scope)
-        with answering(PersonRequest(caller.principal, scope, caller.agent_account)):
+        with answering(PersonRequest(caller, scope)):
             answer, document = await self._answer(manager, scope, receive, send, bearers)
         if answer is None:
             return
