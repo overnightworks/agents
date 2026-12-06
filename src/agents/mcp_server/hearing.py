@@ -17,13 +17,12 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
-from enum import StrEnum
 from typing import Annotated, Literal
 
 from logline import current_traceparent
 from pydantic import AfterValidator, Field
 
-from agents.member import OptionalTraceparent, PlaceRef
+from agents.member import OptionalTraceparent, PlaceRef, Sense
 from agents.turn import NonEmptyUnicodeText, Principal, StrictModel
 
 
@@ -35,14 +34,6 @@ def _refuse_blank(text: str) -> str:
 
 SpokenText = Annotated[NonEmptyUnicodeText, AfterValidator(_refuse_blank)]
 """Text of a heard line: unchanged when valid, refused when only whitespace."""
-
-
-class Sense(StrEnum):
-    """What a member may sense of a speaker: hearing, and seeing as the one still picture a tool
-    of the app returns."""
-
-    HEARING = "hearing"
-    SEEING = "seeing"
 
 
 class Utterance(StrictModel):
