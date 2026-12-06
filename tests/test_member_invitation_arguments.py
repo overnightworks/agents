@@ -330,8 +330,6 @@ def test_accept_invitation_arguments_refuse_a_digest_that_is_not_64_lowercase_he
         {"voices": ["nova", 1]},
         {"voice": "nova"},
         {"voice": "nova", "voices": ["nova"]},
-        {"gestures": {"wave": CLIP_WIRE}},
-        {"room": ROOM_WIRE},
     ],
     ids=[
         "empty-list",
@@ -348,14 +346,11 @@ def test_accept_invitation_arguments_refuse_a_digest_that_is_not_64_lowercase_he
         "non-string-name",
         "old-voice-key",
         "old-voice-key-beside-voices",
-        "clips-without-figure",
-        "room-without-figure",
     ],
 )
-def test_accept_invitation_arguments_refuse_invalid_voices_and_unattached_figure_parts(
+def test_accept_invitation_arguments_refuse_voices_outside_the_form(
     fields: dict[str, Any],
 ) -> None:
-    """CALLING-39, CALLING-52."""
     wire_text = json.dumps(ACCEPT_WIRE | fields)
 
     with pytest.raises(ValidationError):
@@ -420,6 +415,28 @@ def test_a_figure_refuses_clips_that_name_no_base_gesture_or_are_no_file_referen
 
     with pytest.raises(ValidationError):
         AcceptInvitationArguments.model_validate_json(wire_text)
+
+
+@pytest.mark.parametrize(
+    ("fields", "failing_path"),
+    [
+        ({"gestures": {"wave": CLIP_WIRE}}, ("gestures",)),
+        ({"room": ROOM_WIRE}, ("room",)),
+    ],
+    ids=["clips", "room"],
+)
+def test_clips_or_a_room_cannot_be_given_without_a_figure(
+    fields: dict[str, Any], failing_path: tuple[str, ...]
+) -> None:
+    """CALLING-39, CALLING-52."""
+    wire_text = json.dumps(ACCEPT_WIRE | fields)
+
+    with pytest.raises(ValidationError) as failed:
+        AcceptInvitationArguments.model_validate_json(wire_text)
+
+    assert [(error["loc"], error["type"]) for error in failed.value.errors()] == [
+        (failing_path, "extra_forbidden")
+    ]
 
 
 def test_the_old_figure_carries_no_room() -> None:

@@ -240,8 +240,8 @@ body as the prompt.
   `test_a_voice_agent_carries_its_window_and_any_other_agent_none`,
   `test_a_voice_section_that_is_not_one_positive_window_is_refused_and_named`, the picture
   test above and `test_a_definition_that_breaks_a_file_rule_is_refused_where_it_is_built`.
-- A tool the file names must be declared, once. Proved by `test_undeclared_tool_is_refused_and_named`
-  and `test_duplicate_tool_in_the_file_is_refused`.
+- A tool the file names must be declared, once. Proved by
+  `test_undeclared_or_duplicate_tool_in_the_file_is_refused_and_named`.
 - The file is read strictly: an unknown or duplicate key, malformed front matter, an unquoted
   type mismatch and a name that differs from the file's stem are refused with the file and the
   field named, never the value. Proved by `test_unknown_key_is_refused_and_named`,
@@ -2470,8 +2470,7 @@ an echo out of order ends the loop like any line, and it never counts in the nex
 echo mixed with more words of a person, and it drops what a person said when at least half of its
 counted words are the latest answer's; `EchoDropped` lets an app count the drops.
 Proved by `tests/test_voice_echo.py`:
-`test_a_spoken_line_is_an_echo_when_half_its_long_words_are_words_of_the_answer`,
-`test_a_word_counts_and_compares_without_the_punctuation_at_its_edges`,
+`test_a_spoken_line_is_an_echo_when_half_its_long_words_match_without_edge_punctuation`,
 `test_only_a_spoken_line_that_is_not_the_agents_own_can_be_an_echo`,
 `test_a_spoken_line_repeating_the_answer_is_dropped_never_asked_and_never_sent`,
 `test_an_echo_heard_while_the_next_decision_is_read_repeats_the_answer_before_it`,
@@ -2574,8 +2573,7 @@ ordinal, and the rest when the round ends. A sentence of a speech round that is 
 stay spoken, and any other bracket stays text. The reader of a hold decision also reads
 `continue` and `finish` as markers that mute the round; they are the loop's, never speech.
 Proved by `tests/test_voice_reply.py`:
-`test_a_rounds_opening_marker_decides_whether_any_of_it_is_spoken`,
-`test_a_tool_call_ends_a_round_and_the_next_round_is_read_afresh`,
+`test_each_rounds_opening_marker_decides_whether_it_is_spoken_and_tool_calls_start_a_new_round`,
 `test_a_sentence_is_released_only_once_content_follows_it` and
 `test_an_answer_cut_anywhere_releases_each_sentence_once_whole_and_after_content`, by
 `test_a_tool_rounds_text_plays_and_its_rest_is_released_when_the_round_ends` in
