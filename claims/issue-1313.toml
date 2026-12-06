@@ -1,8 +1,0 @@
-claim_id = "a7d4e3a7ff2d4744be66556f1935361a"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "ccc088f65b31f899f62d261cdb040aeb5e20f48f"
-branch = "claude/issue-1313-a-stopped-lease-lapse-service-turns-the"
-scope = ["docs/ARCHITECTURE.md", "docs/connector.md", "src/agents/mcp_server/leases.py", "tests/test_mcp_server_leases.py"]
-opened_commit = "a34563293327e2d87602c42b640d9cc75cf7a582"
-whole_reason = "One flag of the lease service, its test module and the two documents that state it."
