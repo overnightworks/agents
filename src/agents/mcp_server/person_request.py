@@ -1,4 +1,4 @@
-"""What a handler knows of its request: the verified caller, the person, the scope and the ports.
+"""What a handler knows of its request: the verified caller, its scope and the call it carried.
 
 The request of the task that answers is held in a context variable, which the front sets around
 its answer and the tool path and the SDK's handlers read. No mcp library is imported here.
