@@ -1,8 +1,0 @@
-claim_id = "0b81c685826541c1b3854df160845574"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "eebe1fc64085573969d3e91dd1d4b04f48a11d79"
-branch = "claude/issue-1363-small-audit-cuts"
-scope = [".github/workflows/release.yml", "docs/connector.md", "scripts", "src/agents/backend", "src/agents/http_client.py", "src/agents/mcp_client/exchange.py", "src/agents/mcp_server", "src/agents/member.py", "src/agents/voice", "tests"]
-opened_commit = "2829fcf44a362edeba9bebbefd2dc48822f772f2"
-whole_reason = "Seven small audit findings, each about ten lines, which together are one reviewable sitting and split only into commits."
