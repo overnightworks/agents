@@ -117,10 +117,24 @@ class DrivenPlaceStore(InMemoryPlaceStore):
         return min(due, default=None)
 
     def fail_subscriptions(self, failure: Exception) -> None:
-        self._hold_or_run(partial(super().fail_subscriptions, failure))
+        self._deliver_to_followers_now_present(failure)
 
     def _broadcast(self, event: PlaceSignal | ListeningTurn) -> None:
-        self._hold_or_run(partial(super()._broadcast, event))
+        self._deliver_to_followers_now_present(event)
+
+    def _deliver_to_followers_now_present(
+        self, message: PlaceSignal | ListeningTurn | Exception
+    ) -> None:
+        """Hands the message to the subscriptions present now, when the hold ends if one is
+        held, and then only to those of them still subscribed, never to a later one."""
+        recipients = tuple(self._followers)
+
+        def deliver() -> None:
+            for follower in recipients:
+                if follower in self._followers:
+                    follower.inbox.put_nowait(message)
+
+        self._hold_or_run(deliver)
 
     def _hold_or_run(self, step: Callable[[], None]) -> None:
         if self._held is None:

@@ -134,6 +134,22 @@ def test_a_signal_held_before_the_confirmation_is_released_before_it_and_never_h
     assert following.calls == ["resync"]
 
 
+def test_a_signal_held_before_a_subscription_entered_is_never_handed_to_it() -> None:
+    store = DrivenPlaceStore()
+    following = Following(store)
+
+    async def scenario() -> None:
+        store.hold_signals()
+        await store.publish(ToolsChange(_ALICE, _ANOTHER_POD))
+        async with following.open():
+            store.release_signals()
+            await settled()
+
+    in_virtual_time(scenario())
+
+    assert following.calls == ["resync"]
+
+
 @pytest.mark.parametrize("ready_within", [timedelta(0), timedelta(seconds=-1)])
 def test_entering_with_a_ready_within_that_is_not_positive_raises_value_error(
     ready_within: timedelta,
