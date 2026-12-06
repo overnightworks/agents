@@ -112,6 +112,28 @@ def test_a_signal_published_while_the_subscription_is_unconfirmed_is_never_handl
     assert following.calls == []
 
 
+def test_a_signal_held_before_the_confirmation_is_released_before_it_and_never_handled() -> None:
+    store = DrivenPlaceStore(confirms_subscription=False)
+    following = Following(store)
+
+    async def scenario() -> None:
+        async def enter() -> None:
+            async with following.open():
+                await settled()
+
+        entering = asyncio.create_task(enter())
+        await settled()
+        store.hold_signals()
+        await store.publish(ToolsChange(_ALICE, _ANOTHER_POD))
+        store.resubscribe()
+        store.release_signals()
+        await entering
+
+    in_virtual_time(scenario())
+
+    assert following.calls == ["resync"]
+
+
 @pytest.mark.parametrize("ready_within", [timedelta(0), timedelta(seconds=-1)])
 def test_entering_with_a_ready_within_that_is_not_positive_raises_value_error(
     ready_within: timedelta,
