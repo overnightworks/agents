@@ -53,19 +53,18 @@ from tests.support.real_redis_pods import (
     WAIT_SECONDS,
     Pod,
     as_user,
-    wait_until,
 )
 from tests.support.redis_listen_support import (
     UNUSUAL_PRINCIPALS,
     UNUSUAL_URIS,
     Resynced,
     delivered_up_to,
-    eventually,
     handling_failed,
     namespace_of,
     snapshots_around_evalsha,
     subscribed,
 )
+from tests.support.waiting import until, wait_until
 
 log_lines = log_lines
 
@@ -281,7 +280,7 @@ def test_two_pods_following_one_store_write_one_opened_line_and_one_lapsed_line(
             async def lapsed() -> bool:
                 return bool(log_lines.of("listening.lapsed"))
 
-            await eventually(
+            await until(
                 lapsed,
                 seconds=LISTEN_ALLOWANCE_SECONDS
                 + CLAIM_FOR.total_seconds()
@@ -321,7 +320,7 @@ def test_the_no_a_lapse_wakes_is_heard_in_the_trace_of_its_handling(
             async def both_heard() -> bool:
                 return bool(traces_heard_by_a) and bool(traces_heard_by_b)
 
-            await eventually(
+            await until(
                 both_heard,
                 seconds=LISTEN_ALLOWANCE_SECONDS
                 + CLAIM_FOR.total_seconds()
@@ -358,13 +357,11 @@ def test_a_claim_its_pod_cannot_finish_is_lapsed_by_another_pod_once_the_claim_r
             await store_b.acknowledged("stream", WRITTEN_MEMBER, [STANDING_URI], _OPEN)
             await store_b.ended("stream", timedelta(0))
             async with lapsing(store_a, every=_EVERY):
-                await eventually(claimed_by_a, seconds=WAIT_SECONDS)
+                await until(claimed_by_a, seconds=WAIT_SECONDS)
                 async with lapsing(store_b, every=_EVERY):
                     listed_while_claimed = await store_b.listeners(STANDING_URI)
                     before = await delivered_up_to(store_b, events, _FIRST_BARRIER)
-                    await eventually(
-                        lapsed, seconds=CLAIM_FOR.total_seconds() + _SECONDS_PAST_THE_CLAIM
-                    )
+                    await until(lapsed, seconds=CLAIM_FOR.total_seconds() + _SECONDS_PAST_THE_CLAIM)
                     return (
                         listed_while_claimed,
                         before,
@@ -394,7 +391,7 @@ def test_a_lapsed_stream_leaves_no_member_whatever_its_principal_and_uri_hold(
         async with subscribed(store) as events:
             await store.acknowledged("stream", principal, [uri], timedelta(0))
             async with lapsing(store, every=_EVERY):
-                await eventually(nothing_left, seconds=WAIT_SECONDS)
+                await until(nothing_left, seconds=WAIT_SECONDS)
             return (
                 await delivered_up_to(store, events, _FIRST_BARRIER),
                 await store.listens_to(principal, uri),
@@ -442,7 +439,7 @@ def test_a_lapse_on_a_record_that_does_not_decode_writes_nothing_and_keeps_its_c
             admin.hset(f"{PREFIX}-agents:v1:streams", "held", record)
             scripts_before = len(around_scripts)
             async with lapsing(store, every=_EVERY) as turns:
-                await eventually(lambda: handling_failed(log_lines), seconds=WAIT_SECONDS)
+                await until(lambda: handling_failed(log_lines), seconds=WAIT_SECONDS)
             scripts_run = around_scripts[scripts_before:]
             return (
                 scripts_run,
@@ -495,10 +492,10 @@ def test_a_pod_whose_user_is_refused_keeps_serving_and_the_other_pod_lapses(
             async with pod_b.following():
                 async with pod_b.opened(WRITTEN_MEMBER) as stream:
                     await pod_b.acknowledged(WRITTEN_MEMBER, stream, [STANDING_URI], tools=False)
-                await eventually(both_heard_the_no, seconds=window)
+                await until(both_heard_the_no, seconds=window)
                 dead = pod_a.dead
                 admin.acl_setuser(pod_a_user, enabled=True, commands=["+evalsha"])
-                await eventually(recovered, seconds=window)
+                await until(recovered, seconds=window)
         return dead
 
     dead = asyncio.run(scenario())

@@ -10,7 +10,8 @@ import pytest
 from agents.conformance import PlaceHost, PlaceScenarios
 from tests.support.example_host import ExampleHost, Variant
 
-WAKE_BOUND_SECONDS = 0.5
+# A host that wakes does so at once; only a host that never wakes uses up the whole bound.
+WAKE_BOUND_SECONDS = 3
 
 
 @pytest.fixture

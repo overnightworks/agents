@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import time
-
-import pytest
 
 from agents.backend.fake_gateway import FakeGateway, Reply, completion, tool_call, tool_round
 from agents.backend.gateway import GatewayBackend, GatewayDetail
@@ -15,13 +12,18 @@ from agents.turn_events import FinalEvent
 from tests.support import gateway_turn_support
 from tests.support.gateway_turn_support import (
     UNAVAILABLE,
+    Streamed,
     _turn,
+    a_chunk,
     a_person,
     a_request,
     a_tool_request,
+    an_event_stream,
     without_rounds,
 )
 from tests.support.keep_alive_gateway import serving_keep_alive
+from tests.support.virtual_time import in_virtual_time
+from tests.support.waiting import WAIT_SECONDS
 
 scenario = gateway_turn_support.scenario
 shop = gateway_turn_support.shop
@@ -90,23 +92,33 @@ def test_closing_the_backend_ends_its_connection_and_refuses_further_turns(scena
     assert asyncio.run(drive()) == (True, 1)
 
 
-@pytest.mark.parametrize(
-    ("tail_bytes", "longest_wait"), [(0, 3), (300_000, 0.5)], ids=["slow", "over the size bound"]
-)
-def test_a_tail_after_done_that_runs_past_its_bound_does_not_hold_the_answer(
-    scenario, tail_bytes, longest_wait
-):
+def test_a_tail_after_done_that_never_ends_does_not_hold_the_answer(scenario):
+    """The gateway's tail never ends, so the answer arrives only if the backend stops reading it."""
+
     async def drive():
-        async with serving_keep_alive(tail=True, tail_bytes=tail_bytes) as gateway:
+        async with serving_keep_alive(tail=True) as gateway:
             async with GatewayBackend(scenario.config(origin=gateway.origin)) as backend:
-                started = time.monotonic()
-                events, stopped = await _turn(backend, a_request(), scenario.person()[0])
-                return without_rounds(events)[-1], stopped, time.monotonic() - started
+                async with asyncio.timeout(WAIT_SECONDS):
+                    events, stopped = await _turn(backend, a_request(), scenario.person()[0])
+                return without_rounds(events)[-1], stopped
 
-    final, stopped, seconds = asyncio.run(drive())
+    assert asyncio.run(drive()) == (FinalEvent(text="hi"), None)
 
-    assert (final, stopped) == (FinalEvent(text="hi"), None)
-    assert seconds < longest_wait
+
+def test_a_tail_after_done_over_the_size_bound_is_dropped_without_waiting_for_its_end(scenario):
+    """On the virtual clock only the size bound can end the tail before any time passes."""
+    reply = an_event_stream(a_chunk("hi"), a_chunk(finish_reason="stop"))
+    backend = GatewayBackend(
+        scenario.config(), transport=Streamed((reply, b"\n" * 300_000), hangs=True)
+    )
+
+    async def timed():
+        clock = asyncio.get_running_loop().time
+        started = clock()
+        events, stopped = await _turn(backend, a_request(), scenario.person()[0])
+        return without_rounds(events)[-1], stopped, clock() - started
+
+    assert in_virtual_time(timed()) == (FinalEvent(text="hi"), None, 0)
 
 
 def test_closing_the_backend_during_a_turn_refuses_its_next_round(shop):

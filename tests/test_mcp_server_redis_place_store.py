@@ -54,10 +54,10 @@ from tests.support.redis_listen_support import (
     a_pod,
     arrived,
     delivered_up_to,
-    eventually,
     key_names,
     subscribed,
 )
+from tests.support.waiting import until
 
 pytestmark = pytest.mark.integration
 
@@ -69,7 +69,6 @@ _PREFIX = "notes"
 _ALICE = a_member("alice")
 _BOB = a_member("bob")
 _EVERY = timedelta(milliseconds=50)
-_WAIT_SECONDS = 10
 _ALLOWANCE = timedelta(seconds=LISTEN_ALLOWANCE_SECONDS)
 _OPEN = timedelta(seconds=LISTEN_BOUND_SECONDS + LISTEN_ALLOWANCE_SECONDS)
 _YES = ListeningTurn(_ALICE, STANDING_URI, listens=True)
@@ -222,9 +221,7 @@ def test_a_change_on_one_front_wakes_a_listen_on_another(server: FakeServer) -> 
     async def scenario() -> None:
         async with front_a.running(), front_b.running(), open_stream(listening):
             await changes_b.changed(_ALICE, STANDING_URI)
-            async with asyncio.timeout(5):
-                while not listening.updated_uris:
-                    await asyncio.sleep(0.01)
+            await until(lambda: bool(listening.updated_uris))
 
     asyncio.run(scenario())
 
@@ -284,7 +281,7 @@ async def lapsed_at(
         async def witness_lapsed() -> bool:
             return no in turns
 
-        await eventually(witness_lapsed, seconds=_WAIT_SECONDS)
+        await until(witness_lapsed)
     return not await store.listens_to(listener, STANDING_URI)
 
 
@@ -395,7 +392,7 @@ def test_ended_on_a_claimed_stream_leaves_the_claim_and_the_lapse_completes(
         still_claimed = await claims.claim_due(limit=1)
         redis_clock.advance(CLAIM_FOR.total_seconds())
         async with lapsing(store, every=_EVERY):
-            await eventually(lambda: no_longer_listens(store, _ALICE), seconds=_WAIT_SECONDS)
+            await until(lambda: no_longer_listens(store, _ALICE))
         return still_claimed, await store.listens_to(_ALICE, STANDING_URI)
 
     assert asyncio.run(scenario()) == ([], False)
@@ -440,10 +437,10 @@ def test_a_lapse_whose_claim_was_never_finished_is_done_again_by_the_next_claim_
             await store_b.acknowledged("stream", _ALICE, [STANDING_URI], _ALLOWANCE)
             redis_clock.advance(_ALLOWANCE.total_seconds())
             async with lapsing(store_a, every=_EVERY) as turns_a:
-                await eventually(lambda: handed_over(turns_a), seconds=_WAIT_SECONDS)
+                await until(lambda: handed_over(turns_a))
             redis_clock.advance(CLAIM_FOR.total_seconds())
             async with lapsing(store_b, every=_EVERY) as turns_b:
-                await eventually(nothing_left, seconds=_WAIT_SECONDS)
+                await until(nothing_left)
             return turns_a, turns_b, await delivered_up_to(store_b, events, _AFTER_EVERYTHING)
 
     turns_a, turns_b, seen = asyncio.run(scenario())
@@ -514,11 +511,11 @@ def test_a_pod_that_claimed_a_stream_and_lost_its_connection_leaves_it_to_the_ne
             await store_b.acknowledged("stream", _ALICE, [STANDING_URI], _ALLOWANCE)
             redis_clock.advance(_ALLOWANCE.total_seconds())
             async with lapsing(store_a, every=_EVERY):
-                await eventually(lambda: claimed(raw), seconds=_WAIT_SECONDS)
+                await until(lambda: claimed(raw))
             still_listed = await store_b.listens_to(_ALICE, STANDING_URI)
             redis_clock.advance(CLAIM_FOR.total_seconds())
             async with lapsing(store_b, every=_EVERY):
-                await eventually(lambda: no_longer_listens(store_b, _ALICE), seconds=_WAIT_SECONDS)
+                await until(lambda: no_longer_listens(store_b, _ALICE))
             return (
                 still_listed,
                 await store_b.listens_to(_ALICE, STANDING_URI),
@@ -604,7 +601,7 @@ def test_a_new_stream_of_the_same_principal_and_uri_decides_whether_an_old_ones_
                 await store_a.acknowledged("new", _ALICE, [STANDING_URI], _OPEN)
                 redis_clock.advance(CLAIM_FOR.total_seconds())
             async with lapsing(store_b, every=_EVERY):
-                await eventually(old_stream_gone, seconds=_WAIT_SECONDS)
+                await until(old_stream_gone)
             if new_stream_comes == "after the lapse":
                 await store_a.acknowledged("new", _ALICE, [STANDING_URI], _OPEN)
             return (
@@ -663,7 +660,7 @@ def test_a_lapsed_stream_leaves_no_key_and_no_member_whatever_its_principal_and_
                 return not await raw.keys("*")
 
             async with lapsing(store, every=_EVERY):
-                await eventually(nothing_left, seconds=_WAIT_SECONDS)
+                await until(nothing_left)
             return (
                 await delivered_up_to(store, events, _AFTER_EVERYTHING),
                 written,

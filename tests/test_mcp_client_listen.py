@@ -50,6 +50,7 @@ from tests.support.scripted_gate import (
     hangs_once_entered,
     listing,
 )
+from tests.support.waiting import until
 
 pytestmark = pytest.mark.anyio
 
@@ -57,7 +58,8 @@ anyio_backend = member_session_support.anyio_backend
 app = member_session_support.app
 bearer = member_session_support.bearer
 
-SHORT_STREAM_SECONDS = 0.3
+# A real socket: the deadline passes in real time, long enough for two reads to fit inside it.
+SHORT_STREAM_SECONDS = 1.0
 
 
 changes = member_session_support.changes
@@ -351,8 +353,7 @@ async def test_a_stream_that_outlasts_its_deadline_by_sending_on_is_unreachable(
         while True:
             await reply.pulse(STANDING_URI)
             reads += 1
-            while gate.count(READ) < reads:
-                await asyncio.sleep(0)
+            await until(lambda: gate.count(READ) >= reads)
 
     gate.script(LISTEN, sends_the_next_once_the_last_was_read)
 
