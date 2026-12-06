@@ -1,0 +1,8 @@
+claim_id = "1ecfbad7f2db46c9b653532b12c0a8a3"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "38dc3f36a40444d4d2d2f15445921137881bf205"
+branch = "claude/issue-1354-one-bounded-tool-outcome"
+scope = ["docs/connector.md", "src/agents/backend/tool_result.py", "src/agents/mcp_server/tool_calls.py", "src/agents/turn.py", "tests"]
+opened_commit = "d9e9ea3b992490b90d1c95dec25dae1cef4e1462"
+whole_reason = "One owner in agents.turn and its two callers, with the tests that pin their texts."
