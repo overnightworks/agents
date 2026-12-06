@@ -1,8 +1,0 @@
-claim_id = "064c978c34544790b2f7e1f25903fa76"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "06bdc8c3a936ebdd24ff3b9af19e4ef3b58d4836"
-branch = "claude/issue-1315-held-agent-backend-port"
-scope = ["docs/ARCHITECTURE.md", "docs/connector.md", "src/agents/backend/__init__.py", "src/agents/backend/gateway.py"]
-opened_commit = "fad61de6c8dac8e38fc39fbf85cb18dabed959b4"
-whole_reason = "One port, its one implementation and the two documents that state it."
