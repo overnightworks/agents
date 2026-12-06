@@ -87,8 +87,8 @@ Ruled by the operator.
   (HEARING-30); a `talked_over` record that stands keeps following HEARING-21, as it does while the
   member is silent.
 
-- HEARING-10: (L) `allows` and `sensing` answer from the same entries as `heard`, so the app's
-  gate and its ear mark agree with what is delivered: `sensing` names every member switched on, one
+- HEARING-10: (L) `sensing` answers from the same entries as `heard`, so the app's
+  gate and its ear mark agree with what is delivered: it names every member switched on, one
   switched on in the middle of a running utterance included, who does not yet hear it.
 
 ## Where the line goes
@@ -183,7 +183,7 @@ Ruled by the operator.
 - HEARING-21: (L+A) The talked-over record follows HEARING-38 to HEARING-65.
 
 - HEARING-38: (L+A) When a person's voice at a place has lasted the app's bound (the speech
-  service's event for a lasting voice, about 0.4 s), and `allows` admits the agent to hear that
+  service's event for a lasting voice, about 0.4 s), and the app's rule admits the agent to hear that
   person at that moment.
 
 - HEARING-39: (L+A) and a sentence of the agent plays or waits then, or the agent is Stopping or
@@ -271,8 +271,7 @@ Ruled by the operator.
   `not_interrupted` and changes nothing. With nothing playing and a queue waiting, a held sentence that never started or that not
   every seat heard a word of, or a playing sentence cut before every seat heard a word of it, the stop
   drops the queue and answers `DroppedSpeaking(dropped: true)`: no cut line entered. Each
-  dropped queued `speak` answers `stopped`, so no call hangs. `StopSpeakingAnswer` is
-  `StoppedSpeaking | DroppedSpeaking`. When the agent is silent it answers `nothing_playing`, and
+  dropped queued `speak` answers `stopped`, so no call hangs. When the agent is silent it answers `nothing_playing`, and
   when the member left, was removed or is paused it answers `not_active`; either way nothing is cut
   or dropped. A stop is not a mute: the agent speaks again at its
   next `speak`. The cut sentence's line enters per HEARING-16 no later than `stop_speaking` answers,

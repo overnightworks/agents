@@ -964,7 +964,7 @@ schema's enum is figure's gestures), `SetFramingArguments(place, framing)` for `
 `SetFramingRefused` (its success is no record, `{}`), `framing_tool()` (the declaration an app offers while the shown
 look plays framings, whose schema's enum is figure's framings), `SpeakArguments(place, text, language, style, mood, interrupted)`,
 and the records of the tools `SPEAK_TOOL`, `STOP_SPEAKING_TOOL` and `CONTINUE_SPEAKING_TOOL`
-(`StopSpeakingArguments(place, interrupted)`, `DroppedSpeaking`, `StopSpeakingAnswer`,
+(`StopSpeakingArguments(place, interrupted)`, `DroppedSpeaking`,
 `ContinueSpeakingArguments(place, interrupted)`, `ContinuedSpeaking`, `ContinueSpeakingRefused`
 with its `ContinueSpeakingRefusal`), and of being talked over and held (`TalkedOver`,
 `Interrupted`, `HoldPlace`) ([hearing and speaking](#hearing-and-speaking)), and `CallMeta(told_present, listeners,
@@ -1627,11 +1627,10 @@ and is never restarted: an exception that is no failure of the store ends it wit
 lapses nothing leaves an agent whose runner died seated. A host answers its liveness probe as failed while `leases.dead` is
 true, beside `changes.dead`, so that its platform restarts the pod; the front takes no leases and does not read it. The block's exit cancels the service and waits for it.
 
-`await store.end_lease(principal, generation)`, on `InMemoryPlaceStore` and on `RedisPlaceStore`
-and on no other port, ends the lease now when `generation` is the running one, deletes the member's
-facts, hands the lapse over once and answers `True`; any other generation changes nothing and
-answers `False`. No production code ends a lease: it is for a host's two-process test, which takes
-the generation from `renew`.
+`await store.end_lease(principal, generation)`, on `InMemoryPlaceStore` alone, ends the lease now when
+`generation` is the running one, deletes the member's facts, hands the lapse over once and answers
+`True`; any other generation changes nothing and answers `False`. No production code ends a lease:
+it is for a host's test, which takes the generation from `renew`.
 
 **What each app owns:** its places and who stands where, and acting on a lapse fenced by its
 generation, and reconciling after a Redis restart where `holds` is false.
@@ -1713,7 +1712,7 @@ when unset. It cuts the member's playing sentence and drops its queue in every s
 `StoppedSpeaking(cut)` as JSON, the text of the cut sentence's line. When no cut line entered (nothing
 playing and a queue waiting, a held sentence that never started or that not every seat heard a word of,
 or a playing one cut before that) it drops the queue and answers `DroppedSpeaking(dropped)`,
-`{"dropped": true}`; `StopSpeakingAnswer` reads either. A refusal is an
+`{"dropped": true}`. A refusal is an
 `is_error` result with `StopSpeakingRefused(refused)` as JSON: `not_active` (the member left, was
 removed or is paused), `nothing_playing` (the member is silent: nothing was cut and nothing
 dropped) `not_interrupted` (`interrupted` is not the standing hold) or `stale` (`told_changes` is below the
