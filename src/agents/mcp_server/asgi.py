@@ -1,17 +1,20 @@
-"""What the person front's ASGI shell needs: header fields, request body, written answer, the
+"""What the person front's ASGI shell needs: header fields, the bearer reader, request body, the
+replayed body, written answer, the framed error answer with the request id it echoes, the
 withheld answer and the closed label a withheld answer is logged under."""
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable, Collection, Container
+from collections.abc import Awaitable, Callable, Collection, Container, Sequence
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Final
 
 import anyio.lowlevel
-from pydantic import JsonValue
+from mcp_types import ErrorData, JSONRPCError
+from pydantic import JsonValue, StrictInt, TypeAdapter, ValidationError
 
 from agents.mcp_wire import (
+    JSON_MEDIA_TYPE,
     PROTOCOL_VERSION_HEADER,
     Message,
     Receive,
@@ -20,7 +23,7 @@ from agents.mcp_wire import (
     carries_signature_of,
 )
 from agents.skills import SKILLS_GET_METHOD, SKILLS_LIST_METHOD
-from agents.turn import MAX_EVENT_BYTES
+from agents.turn import MAX_EVENT_BYTES, UnicodeText
 
 
 @dataclass(frozen=True)
@@ -35,6 +38,8 @@ HEADER_ENCODING: Final = "iso-8859-1"
 _VERSION_SEPARATOR: Final = ", "
 _CONTENT_TYPE_FIELD: Final = b"content-type"
 _CONTENT_LENGTH_FIELD: Final = b"content-length"
+_BEARER_SCHEME: Final = "bearer"
+_ECHOABLE_REQUEST_ID: Final[TypeAdapter[int | str]] = TypeAdapter(StrictInt | UnicodeText)
 _HEADERS_OF_STATUS: Final = {
     HTTPStatus.UNAUTHORIZED: [(b"www-authenticate", b"Bearer")],
     HTTPStatus.METHOD_NOT_ALLOWED: [(b"allow", b"POST")],
@@ -155,3 +160,52 @@ def request_label(document: JsonValue, offered_tools: Container[str]) -> Request
     params = document.get("params")
     name = params.get("name") if isinstance(params, dict) else None
     return RequestLabel(method, name if isinstance(name, str) and name in offered_tools else None)
+
+
+def bearers_of(scope: Scope) -> list[str]:
+    """Every credential the request presents under the ``bearer`` scheme, in the gate's grammar.
+
+    Reads only; whether the request is admitted is the gate's decision, never this front's.
+    """
+    credentials: list[str] = []
+    for value in field_values(scope, b"authorization"):
+        parts = value.decode(HEADER_ENCODING).split()
+        if len(parts) == 2 and parts[0].casefold() == _BEARER_SCHEME:
+            credentials.append(parts[1])
+    return credentials
+
+
+def request_id(document: JsonValue) -> int | str | None:
+    """The id a refusal can echo; a boolean or a non-Unicode string answers as no id at all."""
+    identifier = document.get("id") if isinstance(document, dict) else None
+    try:
+        return _ECHOABLE_REQUEST_ID.validate_python(identifier)
+    except ValidationError:
+        return None
+
+
+def error_answer(request_id: int | str | None, error: ErrorData) -> HttpAnswer:
+    reply = JSONRPCError(jsonrpc="2.0", id=request_id, error=error)
+    return HttpAnswer(
+        HTTPStatus.BAD_REQUEST, JSON_MEDIA_TYPE, reply.model_dump_json(by_alias=True).encode()
+    )
+
+
+def replayed(body: bytes, receive: Receive) -> Receive:
+    """The body the shell already read, once, then the live channel for anything after it."""
+    pending = [{"type": "http.request", "body": body, "more_body": False}]
+
+    async def replay() -> Message:
+        return pending.pop() if pending else await receive()
+
+    return replay
+
+
+def answer_of(sent: Sequence[Message]) -> HttpAnswer:
+    [start, *bodies] = sent
+    content_type = next(
+        (value.decode("ascii") for name, value in start["headers"] if name == b"content-type"),
+        None,
+    )
+    body = b"".join(message.get("body", b"") for message in bodies)
+    return HttpAnswer(HTTPStatus(start["status"]), content_type, body)

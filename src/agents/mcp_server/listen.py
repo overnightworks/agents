@@ -26,6 +26,7 @@ from collections.abc import AsyncGenerator, Callable, Collection, Sequence
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import partial
 from typing import Any, Final
 from uuid import uuid4
 
@@ -49,7 +50,7 @@ from mcp_types import (
 )
 
 from agents.mcp_server.asgi import LISTEN_METHOD, LOGGER_NAME
-from agents.mcp_server.caller import Caller
+from agents.mcp_server.person_request import Caller
 from agents.mcp_server.place_store import (
     ListeningTurn,
     PlaceSignal,
@@ -58,6 +59,7 @@ from agents.mcp_server.place_store import (
     ResourceChange,
     ToolsChange,
     failure_type,
+    lapse_service,
     store_step,
 )
 from agents.mcp_server.resources import MemberResources, failure_answer, served_uris
@@ -249,27 +251,27 @@ class ResourceChanges:
             on_failed=self._die,
             ready_within=_SUBSCRIPTION_READY_WITHIN,
         ):
-            lapsing = asyncio.create_task(self._serve_lapses())
             try:
-                yield
+                async with lapse_service(
+                    partial(
+                        self._store.serve_stream_lapses,
+                        self._lapsed,
+                        every=timedelta(seconds=LAPSE_POLL_SECONDS),
+                    ),
+                    on_stopped=self._lapse_service_stopped,
+                ):
+                    yield
             finally:
-                lapsing.cancel()
-                await asyncio.wait([lapsing])
                 if self._ending:
                     await asyncio.wait(tuple(self._ending))
 
-    async def _serve_lapses(self) -> None:
-        try:
-            await self._store.serve_stream_lapses(
-                self._lapsed, every=timedelta(seconds=LAPSE_POLL_SECONDS)
-            )
-        except Exception as failure:
-            _LOG.error(
-                "listen_lapse_service.stopped",
-                extra={"error_type": failure_type(failure)},
-                exc_info=failure,
-            )
-            self._turn_dead()
+    def _lapse_service_stopped(self, failure: Exception) -> None:
+        _LOG.error(
+            "listen_lapse_service.stopped",
+            extra={"error_type": failure_type(failure)},
+            exc_info=failure,
+        )
+        self._turn_dead()
 
     @staticmethod
     def _lapsed(turn: ListeningTurn) -> None:

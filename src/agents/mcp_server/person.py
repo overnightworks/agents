@@ -24,101 +24,59 @@ declares the skills extension and serves ``skills/list``, ``skills/get`` and eac
 from __future__ import annotations
 
 import logging
-from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Mapping, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
-from contextvars import ContextVar
-from dataclasses import dataclass, replace
-from enum import StrEnum
 from functools import partial
 from http import HTTPStatus
-from typing import Annotated, Any, Final, cast, get_args, get_origin
+from typing import Final
 
 import anyio.lowlevel
-from logline import StepTimer
-from mcp import MCPError
-from mcp.server.context import ServerRequestContext
-from mcp.server.lowlevel import Server
 from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp_types import (
-    INTERNAL_ERROR,
-    INVALID_PARAMS,
     PARSE_ERROR,
     UNSUPPORTED_PROTOCOL_VERSION,
-    CallToolRequestParams,
-    CallToolResult,
-    DiscoverResult,
     ErrorData,
-    JSONRPCError,
-    ListResourcesResult,
-    ListToolsResult,
-    PaginatedRequestParams,
-    ReadResourceRequestParams,
-    ReadResourceResult,
-    RequestParams,
-    ResourcesCapability,
-    ServerCapabilities,
-    SubscriptionsListenRequestParams,
-    SubscriptionsListenResult,
-    Tool,
-    ToolAnnotations,
-    ToolsCapability,
     UnsupportedProtocolVersionErrorData,
 )
-from pydantic import BaseModel, JsonValue, StrictInt, TypeAdapter, ValidationError
+from pydantic import JsonValue
 
 from agents.mcp_server.asgi import (
-    DISCOVER_METHOD,
-    HEADER_ENCODING,
     LISTEN_METHOD,
     LOGGER_NAME,
     UNAVAILABLE,
     WITHHELD,
     HttpAnswer,
+    answer_of,
+    bearers_of,
+    error_answer,
     field_values,
     protocol_version,
     read_body,
+    replayed,
+    request_id,
     request_label,
     write,
     write_stream,
 )
-from agents.mcp_server.call_guard import (
-    Guarded,
-    declares_keeping_tool,
-    guard_call,
-    refuse_unguardable_tools,
+from agents.mcp_server.listen import ResourceChanges
+from agents.mcp_server.person_request import (
+    AdmittedCall,
+    Caller,
+    OfferedTools,
+    PersonRequest,
+    PersonTool,
+    ResolvePerson,
+    answering,
+    current_caller,
 )
-from agents.mcp_server.caller import Caller
-from agents.mcp_server.listen import ResourceChanges, on_subscriptions_listen
 from agents.mcp_server.place_store import PlaceStoreError
-from agents.mcp_server.resources import (
-    MemberResources,
-    list_answer,
-    listed_resources,
-    read_answer,
-    unknown_resource_answer,
-)
-from agents.mcp_server.result_writer import written
-from agents.mcp_server.route_call import (
-    ARGUMENTS_REFUSED_TEXT,
-    told_answer_parties,
-    with_relayed_call,
-)
-from agents.mcp_server.skills import (
-    ServedSkills,
-    SkillsGetRequestParams,
-    SkillsGetResult,
-    SkillsListRequestParams,
-    SkillsListResult,
-    serve_skills,
-    skill_read,
-    skills_get_answer,
-    skills_list_answer,
-)
+from agents.mcp_server.resources import MemberResources
+from agents.mcp_server.sdk_server import sdk_server
+from agents.mcp_server.skills import serve_skills
+from agents.mcp_server.tool_calls import ServedTools
 from agents.mcp_wire import (
-    JSON_MEDIA_TYPE,
     PROTOCOL_VERSION,
-    TOOL_FACTS_META_KEY,
     Message,
     Receive,
     Scope,
@@ -126,94 +84,15 @@ from agents.mcp_wire import (
     carries_signature_of,
     read_strict_json,
 )
-from agents.member import (
-    LISTEN_BOUND_SECONDS,
-    MEMBER_TOOL_ARGUMENTS,
-    CallMeta,
-    member_arguments,
-)
-from agents.skills import SKILLS_EXTENSION, SKILLS_GET_METHOD, SKILLS_LIST_METHOD, SkillFile
-from agents.tools import ToolDeclaration, ToolEffect, ToolOutcome
-from agents.turn import (
-    JsonObject,
-    Principal,
-    ToolRefusal,
-    UnicodeText,
-    is_within_event_bound,
-)
-
-type ResolvePerson = Callable[[Scope], Principal | Caller]
-type OfferedTools = Callable[[Caller], Awaitable[Collection[str]]]
-type AdmittedCall = Callable[[Caller, Scope], Awaitable[None]]
+from agents.member import LISTEN_BOUND_SECONDS
+from agents.skills import SkillFile
+from agents.turn import Principal
 
 _LOG: Final = logging.getLogger(LOGGER_NAME)
-_HANDLER_FAILED_TEXT: Final = "the tool failed"
-_RESULT_TOO_LARGE_TEXT: Final = "the tool result was too large"
-_UNKNOWN_TOOL_TEXT: Final = "Unknown tool"
-_NOT_OFFERED_TEXT: Final = "the tool is not offered now"
-_OFFER_FAILED_TEXT: Final = "the tool offer failed"
-_INVALID_ARGUMENTS_TEXT: Final = "Invalid tool arguments"
-_KEY_PLACEHOLDER: Final = "[key]"
-_BEARER_SCHEME: Final = "bearer"
-_SERVER_NAME: Final = "overnightworks-agents"
-_SERVER_VERSION: Final = "1"
 _INITIALIZE: Final = "initialize"
 _FINAL_FRAME_SECONDS: Final = 5
 _UNSUPPORTED_VERSION_TEXT: Final = "Unsupported protocol version"
 _PARSE_ERROR_TEXT: Final = "Parse error"
-_ECHOABLE_REQUEST_ID: Final[TypeAdapter[int | str]] = TypeAdapter(StrictInt | UnicodeText)
-_TOOL_ARGUMENTS: Final[TypeAdapter[JsonObject]] = TypeAdapter(JsonObject)
-
-
-@dataclass(frozen=True)
-class PersonRequest:
-    """What a handler knows of its request: the person, the scope to replay the call from,
-    whether the caller is an agent account of the realm and, for a tool the guard concerns, the
-    ``CallMeta`` the call carried once the guard passed it. The scope carries the same meta for
-    a marked route (``relayed_call``). A handler or route tells whom its answer showed with
-    ``tell_answer_parties(request.scope, ...)``."""
-
-    principal: Principal
-    scope: Scope
-    agent_account: bool = False
-    call: CallMeta | None = None
-
-
-type PersonToolHandler = Callable[[PersonRequest, JsonObject], Awaitable[ToolOutcome]]
-
-
-@dataclass(frozen=True)
-class PersonTool:
-    declaration: ToolDeclaration
-    handler: PersonToolHandler
-
-
-_CURRENT_REQUEST: Final[ContextVar[PersonRequest]] = ContextVar("agents_person_request")
-
-
-def _current_caller() -> Caller:
-    """The caller of the request this task answers."""
-    request = _CURRENT_REQUEST.get()
-    return Caller(request.principal, request.agent_account)
-
-
-def _listed(declaration: ToolDeclaration) -> Tool:
-    """The listed tool; ``readOnlyHint`` is carried only on a read-only one, and the facts only on a
-    tool that declares them, else absent."""
-    read_only = declaration.effect is ToolEffect.READ_ONLY
-    return Tool(
-        name=declaration.name,
-        description=declaration.description,
-        input_schema=declaration.parameters,
-        annotations=ToolAnnotations(read_only_hint=True) if read_only else None,
-        _meta=None
-        if declaration.facts is None
-        else {TOOL_FACTS_META_KEY: declaration.facts.model_dump(mode="json")},
-    )
-
-
-class _UnusableOfferError(Exception):
-    """The app's offer is no collection of declared tool names; the message names none."""
 
 
 def _refusal(scope: Scope) -> HttpAnswer | None:
@@ -223,35 +102,6 @@ def _refusal(scope: Scope) -> HttpAnswer | None:
     if scope["method"] != "POST":
         return HttpAnswer(HTTPStatus.METHOD_NOT_ALLOWED, None, b"")
     return None
-
-
-def _bearers_of(scope: Scope) -> list[str]:
-    """Every credential the request presents under the ``bearer`` scheme, in the gate's grammar.
-
-    Reads only; whether the request is admitted is the gate's decision, never this front's.
-    """
-    credentials: list[str] = []
-    for value in field_values(scope, b"authorization"):
-        parts = value.decode(HEADER_ENCODING).split()
-        if len(parts) == 2 and parts[0].casefold() == _BEARER_SCHEME:
-            credentials.append(parts[1])
-    return credentials
-
-
-def _request_id(document: JsonValue) -> int | str | None:
-    """The id a refusal can echo; a boolean or a non-Unicode string answers as no id at all."""
-    identifier = document.get("id") if isinstance(document, dict) else None
-    try:
-        return _ECHOABLE_REQUEST_ID.validate_python(identifier)
-    except ValidationError:
-        return None
-
-
-def _error_answer(request_id: int | str | None, error: ErrorData) -> HttpAnswer:
-    reply = JSONRPCError(jsonrpc="2.0", id=request_id, error=error)
-    return HttpAnswer(
-        HTTPStatus.BAD_REQUEST, JSON_MEDIA_TYPE, reply.model_dump_json(by_alias=True).encode()
-    )
 
 
 def _revision_refusal(requested: str | None, document: JsonValue) -> HttpAnswer | None:
@@ -266,34 +116,14 @@ def _revision_refusal(requested: str | None, document: JsonValue) -> HttpAnswer 
     data = UnsupportedProtocolVersionErrorData(
         supported=[PROTOCOL_VERSION], requested=requested or ""
     )
-    return _error_answer(
-        _request_id(document),
+    return error_answer(
+        request_id(document),
         ErrorData(
             code=UNSUPPORTED_PROTOCOL_VERSION,
             message=_UNSUPPORTED_VERSION_TEXT,
             data=data.model_dump(mode="json"),
         ),
     )
-
-
-def _replayed(body: bytes, receive: Receive) -> Receive:
-    """The body the shell already read, once, then the live channel for anything after it."""
-    pending = [{"type": "http.request", "body": body, "more_body": False}]
-
-    async def replay() -> Message:
-        return pending.pop() if pending else await receive()
-
-    return replay
-
-
-def _answer_of(sent: Sequence[Message]) -> HttpAnswer:
-    [start, *bodies] = sent
-    content_type = next(
-        (value.decode("ascii") for name, value in start["headers"] if name == b"content-type"),
-        None,
-    )
-    body = b"".join(message.get("body", b"") for message in bodies)
-    return HttpAnswer(HTTPStatus(start["status"]), content_type, body)
 
 
 class McpPersonFront:
@@ -314,72 +144,18 @@ class McpPersonFront:
             raise ValueError("changes need the resources port they are read from")
         if offered_tools is not None and changes is None:
             raise ValueError("offered tools need the changes that announce them")
-        announces_tools = offered_tools is not None
-        self._tools = {tool.declaration.name: tool for tool in tools}
-        if len(self._tools) != len(tools):
-            raise ValueError("a tool name is declared more than once")
-        self._tool_listings = {
-            name: _listed(tool.declaration) for name, tool in self._tools.items()
-        }
-        self._listing = ListToolsResult(tools=list(self._tool_listings.values()))
-        refuse_unguardable_tools(
-            [tool.declaration for tool in tools], reads_windows=resources is not None
-        )
-        self._demands_agent_account = declares_keeping_tool([tool.declaration for tool in tools])
-        self._offered_tools = offered_tools
+        self._served = ServedTools(tools, offered_tools=offered_tools, resources=resources)
         self._changes = changes
-        self._resources = resources
         self._resolve_person = resolve_person
         self._admitted = admitted
-        self._server = self._sdk_server(
-            resources, serve_skills(skills, self._tools), announces_tools=announces_tools
+        self._server = sdk_server(
+            self._served,
+            resources,
+            serve_skills(skills, self._served.by_name),
+            changes,
+            announces_tools=offered_tools is not None,
         )
         self._manager: StreamableHTTPSessionManager | None = None
-
-    def _sdk_server(
-        self,
-        resources: MemberResources | None,
-        served_skills: ServedSkills,
-        *,
-        announces_tools: bool,
-    ) -> Server[Any]:
-        changes = self._changes
-        serves_resources = resources is not None or bool(served_skills)
-        server: Server[Any] = Server(
-            _SERVER_NAME,
-            version=_SERVER_VERSION,
-            get_tool_input_schema=self._input_schema,
-            on_list_tools=_raising_error_data(self._list_tools),
-            on_call_tool=_raising_error_data(self._call_tool),
-            on_list_resources=(
-                _raising_error_data(partial(_list_resources, resources))
-                if serves_resources
-                else None
-            ),
-            on_read_resource=(
-                _raising_error_data(partial(_read_resource, served_skills, resources))
-                if serves_resources
-                else None
-            ),
-            on_subscriptions_listen=(
-                None
-                if changes is None or resources is None
-                else _raising_error_data(partial(_listen, resources, changes, announces_tools))
-            ),
-        )
-        if served_skills:
-            _add_skills(server, served_skills)
-        if changes is not None:
-            server.add_request_handler(
-                DISCOVER_METHOD,
-                RequestParams,
-                partial(
-                    _discover_with_listen,
-                    announces_tools=announces_tools,
-                    extensions=server.extensions or None,
-                ),
-            )
-        return server
 
     @asynccontextmanager
     async def running(self) -> AsyncGenerator[None, None]:
@@ -413,7 +189,7 @@ class McpPersonFront:
             await write(send, UNAVAILABLE)
             return
         answered = self._resolve_person(scope)
-        if self._demands_agent_account and not isinstance(answered, Caller):
+        if self._served.demands_agent_account and not isinstance(answered, Caller):
             raise TypeError(
                 "a front with a keeping tool needs a Caller that says its agent account"
             )
@@ -430,16 +206,15 @@ class McpPersonFront:
         manager = self._manager
         if manager is None:
             raise RuntimeError("the person front is not running: enter running() in the lifespan")
-        bearers = _bearers_of(scope)
-        current = _CURRENT_REQUEST.set(PersonRequest(caller.principal, scope, caller.agent_account))
-        try:
+        bearers = bearers_of(scope)
+        with answering(PersonRequest(caller.principal, scope, caller.agent_account)):
             answer, document = await self._answer(manager, scope, receive, send, bearers)
-        finally:
-            _CURRENT_REQUEST.reset(current)
         if answer is None:
             return
         if any(carries_signature_of(token, answer.body) for token in bearers):
-            _LOG.warning("answer.withheld", extra=request_label(document, self._tools).fields())
+            _LOG.warning(
+                "answer.withheld", extra=request_label(document, self._served.by_name).fields()
+            )
             answer = WITHHELD
         await write(send, answer)
 
@@ -464,17 +239,17 @@ class McpPersonFront:
         try:
             document = read_strict_json(body)
         except ValueError:
-            return _error_answer(None, ErrorData(code=PARSE_ERROR, message=_PARSE_ERROR_TEXT)), None
+            return error_answer(None, ErrorData(code=PARSE_ERROR, message=_PARSE_ERROR_TEXT)), None
         refused = _revision_refusal(protocol_version(scope), document)
         if refused is not None:
             return refused, document
         if self._admitted is not None:
             try:
-                await self._admitted(_current_caller(), scope)
+                await self._admitted(current_caller(), scope)
             except PlaceStoreError:
                 return UNAVAILABLE, document
-        if request_label(document, self._tools).method == LISTEN_METHOD:
-            respond = partial(manager.handle_request, scope, _replayed(body, receive))
+        if request_label(document, self._served.by_name).method == LISTEN_METHOD:
+            respond = partial(manager.handle_request, scope, replayed(body, receive))
             cut = await write_stream(
                 respond, send, bearers, seconds=LISTEN_BOUND_SECONDS + _FINAL_FRAME_SECONDS
             )
@@ -487,287 +262,5 @@ class McpPersonFront:
             sent.append(message)
             await anyio.lowlevel.checkpoint()
 
-        await manager.handle_request(scope, _replayed(body, receive), capture)
-        return _answer_of(sent), document
-
-    def _input_schema(self, name: str) -> Mapping[str, Any] | None:
-        """The SDK's header check reads the declared schema, so it never asks the offer."""
-        tool = self._tools.get(name)
-        return None if tool is None else tool.declaration.parameters
-
-    async def _list_tools(
-        self, _context: ServerRequestContext[Any], _params: PaginatedRequestParams | None
-    ) -> ListToolsResult | ErrorData:
-        await anyio.lowlevel.checkpoint()
-        if self._offered_tools is None:
-            return self._listing
-        offer = await _offer(self._offered_tools, self._tools, "tools/list")
-        if isinstance(offer, ErrorData):
-            return offer
-        return ListToolsResult(
-            tools=[tool for name, tool in self._tool_listings.items() if name in offer],
-            ttl_ms=0,
-            cache_scope="private",
-        )
-
-    async def _call_tool(
-        self, _context: ServerRequestContext[Any], params: CallToolRequestParams
-    ) -> CallToolResult | ErrorData:
-        tool = self._tools.get(params.name)
-        if tool is None:
-            return ErrorData(code=INVALID_PARAMS, message=_UNKNOWN_TOOL_TEXT)
-        if self._offered_tools is not None:
-            offer = await _offer(self._offered_tools, self._tools, "tools/call")
-            if isinstance(offer, ErrorData):
-                return offer
-            if params.name not in offer:
-                return written(ToolOutcome(_NOT_OFFERED_TEXT, is_error=True))
-        try:
-            arguments = _TOOL_ARGUMENTS.validate_python(params.arguments or {})
-        except ValidationError:
-            return ErrorData(code=INVALID_PARAMS, message=_INVALID_ARGUMENTS_TEXT)
-        return await self._called(tool, arguments, params.meta)
-
-    async def _called(
-        self, tool: PersonTool, arguments: JsonObject, meta: Mapping[str, object] | None
-    ) -> CallToolResult | ErrorData:
-        """The tool's result; every failure answers one fixed text and never raises into the SDK."""
-        try:
-            async with StepTimer("tool_call.ended", _LOG, tool_name=tool.declaration.name) as step:
-                step.handled()
-                request = _CURRENT_REQUEST.get()
-                model = MEMBER_TOOL_ARGUMENTS.get(tool.declaration.name)
-                member = None
-                if model is not None:
-                    try:
-                        member = member_arguments(model, arguments)
-                    except ValidationError as error:
-                        step.refuse(ToolRefusal.TOOL_ERROR)
-                        return written(
-                            ToolOutcome(_arguments_refused_text(model, error), is_error=True)
-                        )
-                verdict = await guard_call(
-                    tool.declaration,
-                    arguments,
-                    member,
-                    meta,
-                    caller=_current_caller(),
-                    resources=self._resources,
-                )
-                if not isinstance(verdict, Guarded):
-                    step.refuse(ToolRefusal.TOOL_ERROR)
-                    return verdict if isinstance(verdict, ErrorData) else written(verdict)
-                if verdict.call is not None:
-                    scope = with_relayed_call(request.scope, verdict.call)
-                    request = replace(request, scope=scope, call=verdict.call)
-                outcome = await tool.handler(request, arguments)
-                if not is_within_event_bound(outcome.content, outcome.image):
-                    step.refuse(ToolRefusal.RESULT_TOO_LARGE)
-                    outcome = ToolOutcome(_RESULT_TOO_LARGE_TEXT, is_error=True)
-                elif outcome.is_error:
-                    step.refuse(ToolRefusal.TOOL_ERROR)
-                return written(
-                    outcome, guarded=verdict.compared, parties=told_answer_parties(request.scope)
-                )
-        except Exception:  # the timer wrote the line; only the class name is ever logged
-            return written(ToolOutcome(_HANDLER_FAILED_TEXT, is_error=True))
-
-
-def _models_in(annotation: object) -> tuple[type[BaseModel], ...]:
-    """The models a field's annotation holds at any depth: the ones its paths continue in."""
-    if isinstance(annotation, type) and issubclass(annotation, BaseModel):
-        return (annotation,)
-    return tuple(model for part in get_args(annotation) for model in _models_in(part))
-
-
-def _key_words(annotation: object) -> frozenset[str] | None:
-    """The words of the enum a field's mapping annotation keys by, at any depth; none when the
-    annotation holds no mapping."""
-    origin = get_origin(annotation)
-    if isinstance(origin, type) and issubclass(origin, Mapping):
-        key_type = get_args(annotation)[0]
-        while get_origin(key_type) is Annotated:
-            key_type = get_args(key_type)[0]
-        return frozenset(word.value for word in cast(type[StrEnum], key_type))
-    return next(
-        (words for part in get_args(annotation) if (words := _key_words(part)) is not None), None
-    )
-
-
-def _declared_path(model: type[BaseModel], location: tuple[int | str, ...]) -> str:
-    """A failing field's path in dots. A name that is no declared field, or that follows a mapping
-    field, is a caller's key and reads `[key]`, never echoed, unless it is a word of the
-    mapping's enum keys: a protocol word the model needs to tell which entry failed."""
-    candidates = (model,)
-    key_words: frozenset[str] | None = None
-    parts: list[str] = []
-    for step in location:
-        if isinstance(step, int):
-            parts.append(str(step))
-            continue
-        if key_words is not None and step in key_words:
-            parts.append(step)
-            key_words = None
-            continue
-        declared = (
-            None
-            if key_words is not None
-            else next((held for held in candidates if step in held.model_fields), None)
-        )
-        if declared is None:
-            key_words = None
-            if not parts or parts[-1] != _KEY_PLACEHOLDER:
-                parts.append(_KEY_PLACEHOLDER)
-            continue
-        parts.append(step)
-        annotation = declared.model_fields[step].annotation
-        key_words = _key_words(annotation)
-        candidates = _models_in(annotation)
-    return ".".join(parts)
-
-
-def _arguments_refused_text(model: type[BaseModel], error: ValidationError) -> str:
-    """Each failing path and its error type, once and sorted, never an input value.
-
-    pydantic reports `too_short` for a list whose every item failed, because it drops the failed
-    items before it counts; a `too_short` above another failure is that artefact and is left out.
-    """
-    reported = [(failure["loc"], failure["type"]) for failure in error.errors()]
-    locations = [loc for loc, _ in reported]
-    failures = {
-        f"{_declared_path(model, loc)} ({kind})"
-        for loc, kind in reported
-        if not (kind == "too_short" and _has_failure_below(loc, locations))
-    }
-    return f"{ARGUMENTS_REFUSED_TEXT}: {', '.join(sorted(failures))}"
-
-
-def _has_failure_below(loc: tuple[int | str, ...], locations: list[tuple[int | str, ...]]) -> bool:
-    return any(other[: len(loc)] == loc and len(other) > len(loc) for other in locations)
-
-
-async def _offer(
-    offered_tools: OfferedTools, declared: Collection[str], method: str
-) -> frozenset[str] | ErrorData:
-    """The declared tool names the app offers the request's principal now, read afresh.
-
-    Anything but a collection of declared names answers one fixed text; only the exception's
-    type is logged, since the app's message may carry what it must not echo.
-    """
-    try:
-        names = cast("object", await offered_tools(_current_caller()))
-        if isinstance(names, str | bytes) or not isinstance(names, Collection):
-            raise _UnusableOfferError("the offer is not a collection of names")
-        offer = frozenset(cast("Collection[str]", names))
-        if not offer.issubset(declared):
-            raise _UnusableOfferError("the offer names an undeclared tool")
-    except Exception as failure:
-        _LOG.error(
-            "tool_offer.failed", extra={"method": method, "error_type": type(failure).__name__}
-        )
-        return ErrorData(code=INTERNAL_ERROR, message=_OFFER_FAILED_TEXT)
-    return offer
-
-
-def _raising_error_data[Context, Params, Result](
-    handler: Callable[[Context, Params], Awaitable[Result | ErrorData]],
-) -> Callable[[Context, Params], Awaitable[Result]]:
-    """The handler as the SDK types it: the ``ErrorData`` it answers is raised, as the SDK does."""
-
-    async def serve(context: Context, params: Params) -> Result:
-        answer = await handler(context, params)
-        if isinstance(answer, ErrorData):
-            raise MCPError.from_error_data(answer)
-        return answer
-
-    return serve
-
-
-def _add_skills(server: Server[Any], served_skills: ServedSkills) -> None:
-    """Declares the skills extension and serves its two methods."""
-    server.extensions[SKILLS_EXTENSION] = {}
-    server.add_request_handler(
-        SKILLS_LIST_METHOD,
-        SkillsListRequestParams,
-        _raising_error_data(partial(_list_skills, served_skills)),
-    )
-    server.add_request_handler(
-        SKILLS_GET_METHOD,
-        SkillsGetRequestParams,
-        _raising_error_data(partial(_get_skill, served_skills)),
-    )
-
-
-async def _list_resources(
-    resources: MemberResources | None,
-    _context: ServerRequestContext[Any],
-    _params: PaginatedRequestParams | None,
-) -> ListResourcesResult | ErrorData:
-    if resources is None:
-        await anyio.lowlevel.checkpoint()
-        return listed_resources(())
-    return await list_answer(resources, _current_caller())
-
-
-async def _read_resource(
-    served_skills: ServedSkills,
-    resources: MemberResources | None,
-    _context: ServerRequestContext[Any],
-    params: ReadResourceRequestParams,
-) -> ReadResourceResult | ErrorData:
-    skill = skill_read(served_skills, params.uri)
-    if skill is not None:
-        return skill
-    if resources is None:
-        return unknown_resource_answer()
-    return await read_answer(resources, _current_caller(), params.uri)
-
-
-async def _list_skills(
-    served_skills: ServedSkills,
-    _context: ServerRequestContext[Any],
-    _params: SkillsListRequestParams,
-) -> SkillsListResult:
-    await anyio.lowlevel.checkpoint()
-    return skills_list_answer(served_skills)
-
-
-async def _get_skill(
-    served_skills: ServedSkills,
-    _context: ServerRequestContext[Any],
-    params: SkillsGetRequestParams,
-) -> SkillsGetResult | ErrorData:
-    await anyio.lowlevel.checkpoint()
-    return skills_get_answer(served_skills, params.uri)
-
-
-async def _listen(
-    resources: MemberResources,
-    changes: ResourceChanges,
-    announces_tools: bool,
-    context: ServerRequestContext[Any],
-    params: SubscriptionsListenRequestParams,
-) -> SubscriptionsListenResult | ErrorData:
-    return await on_subscriptions_listen(
-        resources, changes, _current_caller(), context, params, announces_tools=announces_tools
-    )
-
-
-async def _discover_with_listen(
-    _context: ServerRequestContext[Any],
-    _params: RequestParams | None,
-    *,
-    announces_tools: bool,
-    extensions: dict[str, dict[str, Any]] | None,
-) -> DiscoverResult:
-    """The SDK says every ``listChanged`` is true once listen is served; this front says so of the
-    tool list alone, and only when it announces its offer."""
-    await anyio.lowlevel.checkpoint()
-    return DiscoverResult(
-        supported_versions=[PROTOCOL_VERSION],
-        capabilities=ServerCapabilities(
-            tools=ToolsCapability(list_changed=announces_tools),
-            resources=ResourcesCapability(subscribe=True, list_changed=False),
-            extensions=extensions,
-        ),
-    )
+        await manager.handle_request(scope, replayed(body, receive), capture)
+        return answer_of(sent), document

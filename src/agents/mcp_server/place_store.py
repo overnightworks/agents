@@ -10,6 +10,7 @@ in ``agents.mcp_server.redis_place_store``; a host's tests give both ``InMemoryP
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Mapping
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
@@ -50,6 +51,31 @@ async def store_step(timer: StepTimer, **fields: int | str) -> AsyncGenerator[St
         except Exception as failure:
             step.add(cause_type=failure_type(failure))
             raise
+
+
+@asynccontextmanager
+async def lapse_service(
+    serve: Callable[[], Awaitable[None]], *, on_stopped: Callable[[Exception], None]
+) -> AsyncGenerator[None, None]:
+    """``serve`` as a task for as long as the block runs, then cancelled and waited for.
+
+    An ``Exception`` that ends ``serve`` is handed to ``on_stopped``, which writes the line and
+    turns its owner dead; the service is never restarted. A cancellation or a normal return
+    reaches no one.
+    """
+
+    async def serving() -> None:
+        try:
+            await serve()
+        except Exception as failure:
+            on_stopped(failure)
+
+    service = asyncio.create_task(serving())
+    try:
+        yield
+    finally:
+        service.cancel()
+        await asyncio.wait((service,))
 
 
 @dataclass(frozen=True)

@@ -19,7 +19,7 @@ from typing import Final, Protocol, cast
 from mcp_types import INVALID_PARAMS, ErrorData
 from pydantic import ValidationError
 
-from agents.mcp_server.caller import Caller
+from agents.mcp_server.person_request import Caller
 from agents.mcp_server.resources import MemberResources, failure_answer
 from agents.mcp_wire import CALL_META_KEY
 from agents.member import (
