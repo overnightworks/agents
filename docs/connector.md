@@ -281,16 +281,13 @@ belongs to the event loop of its first request, so a host drives one backend fro
 unchanged; an `api_group` the person lacks is `refused: not_enabled`.
 
 **The key** is read per turn after admission: one printable ASCII line of at most 1024 bytes,
-opaque whatever its prefix; any other content is `failed: provider_unavailable`. No log record holds it
-(`test_debug_logging_writes_the_key_into_no_record`). However the turn stops, the key and the
+opaque whatever its prefix; any other content is `failed: provider_unavailable`. No log record holds it. However the turn stops, the key and the
 reply's text are in none of the frames the gateway path leaves in the `TurnStopped`'s traceback. A
 stop the gateway path raises leaves `run` as a fresh exception, raised from a frame holding
-neither, with no underlying error in its `__context__` or `__cause__`
-(`test_a_stopped_turn_holds_neither_the_key_nor_the_reply_in_any_frame_or_chained_error`). A stop
+neither, with no underlying error in its `__context__` or `__cause__`. A stop
 the host raises, from a handler or the groups lookup, stays the same exception, with the gateway
 path's frames (the gateway's own and the tool call's, which holds the model's arguments) cut from its
-traceback
-(`test_a_handlers_stop_after_a_tool_round_comes_back_the_same_and_holds_no_key_reply_or_arguments`).
+traceback.
 
 **The deadline.** `request.max_duration_seconds` is one deadline around the whole turn, every
 round and handler included; past it the turn `failed: limit_exceeded` and a running handler is
@@ -335,8 +332,7 @@ every person's budget, so every caller computes it with
  A round is complete only at `[DONE]` after
 `stop` or `tool_calls`; the client judges what the gateway sends, so a provider stream the
 gateway cuts and closes with a finish reason of its own reads as complete. A person or app over budget reads as
-`budget_spent`, no outage. `detail` is the reason of the request's line
-(`tests/test_backend_gateway_refusal.py` proves `budget_spent`).
+`budget_spent`, no outage. `detail` is the reason of the request's line.
 
 ### The tool loop
 
@@ -363,19 +359,15 @@ answer is the `tool_reference` parts alone.
 
 For each call, in order: `ToolCallEvent`; `await handler(principal, arguments)`; `ToolResultEvent`. A call, or the next
 request, that the deadline has already passed when its turn comes is not started:
-`failed: limit_exceeded`
-(`test_a_call_event_taken_past_the_deadline_starts_no_handler_and_leaves_no_record`,
-`test_a_deadline_that_passed_while_the_app_took_the_result_event_sends_no_next_request`).
+`failed: limit_exceeded`.
 
 A `ToolOutcome(is_error=True)` goes to the model, which reads it as `Error: ` followed by the
-content, and the turn goes on (`test_an_error_outcome_reaches_the_model_and_the_turn_goes_on`,
-`test_the_model_reads_an_error_outcome_differently_from_a_success_of_the_same_text`). A handler
+content, and the turn goes on. A handler
 that raises is a host defect: the client tells the model the call failed and writes its class name
-only (`test_a_raising_handler_is_a_failed_call_naming_its_class_only_and_the_model_gets_an_error`).
+only.
 The one exception is `TurnStopped`: it ends the turn unchanged, with no result event and no
-further round (`test_a_handler_that_refuses_the_turn_ends_it_with_that_exception_and_no_further_round`). Task
-cancellation reaches the caller unchanged and no later round runs
-(`test_cancelling_between_a_call_and_its_result_reaches_the_caller_unchanged`). Per started call
+further round. Task
+cancellation reaches the caller unchanged and no later round runs. Per started call
 one `tool_call.ended` line is written, as the section "The log" below says. A call
 that started may have written, and a cancelled `asyncio.to_thread` write may still finish;
 nothing implies it was undone. A blocking tool stays the app's: its handler uses
@@ -427,19 +419,16 @@ picture. Closing the stream cancels the HTTP call, and the vendor may still bill
 exist is the gateway's: the client checks the size's shape only.
 
 An app sets an agent's model with `agent.request(messages, model=name)`; without `model` the
-file's model runs. A name of the wrong kind raises `ValueError` before any request
-(`test_request_refuses_an_override_of_the_wrong_kind` in `tests/test_agent_file.py`). The
+file's model runs. A name of the wrong kind raises `ValueError` before any request. The
 gateway may later withdraw a name an app stored: that turn ends `failed: provider_unavailable`
 and the client does not fall back to the file's model.
 
 Every request to the gateway (completions, pictures) carries the host's
-`traceparent` through the host's `logline.configure`, and none outside a trace
-(`test_a_request_inside_a_trace_carries_the_traces_id`,
-`test_a_request_outside_a_trace_carries_no_traceparent`). The client sets no level on the `httpx2`
+`traceparent` through the host's `logline.configure`, and none outside a trace. The client sets no level on the `httpx2`
 or `httpcore2` logger: `logline.configure` caps both at WARNING, so a host without it gets the
 httpx2 INFO line with the gateway URL and httpcore's DEBUG response headers under its own root
 level. The key stays out of the log even under DEBUG, because `httpcore2` prints a request by its
-method only (`test_debug_logging_writes_the_key_into_no_record`).
+method only.
 
 ### Model prices
 
@@ -498,8 +487,7 @@ version range. A field never holds a prompt, reply, arguments, key, a handler's 
 generation; only ids and closed codes.
 
 `tool_call.ended` closes every tool call, with `tool_name`, `duration_ms` and `outcome`; the
-gateway client adds `tool_call_id`, the person front has none
-(`test_a_valid_result_is_one_ok_line`, `test_a_tool_call_writes_one_ended_line_with_its_outcome_and_the_tool_name`):
+gateway client adds `tool_call_id`, the person front has none:
 
 | Case | `outcome`, `reason`, level |
 |---|---|
@@ -526,8 +514,7 @@ at its first text piece and `input_tokens`, `output_tokens`, `cached_input_token
 `cache_write_tokens` and `cache_write_1h_tokens` when the gateway sent a usage; a round that asked
 for calls under `one_call_per_reply` also carries `calls_not_run`, the number of its calls left
 unserved (0 or more). The `reason` is the stop's detail, or its code
-when it has none; a failed line is a WARNING, because the turn reports the stop itself
-(`tests/test_backend_gateway_request_lines.py`):
+when it has none; a failed line is a WARNING, because the turn reports the stop itself:
 
 | Case | `outcome`, `reason`, level |
 |---|---|
@@ -634,8 +621,7 @@ skill is one directory named for the skill that holds one `SKILL.md`; a second f
 name other than the directory's and front matter that is not JSON (a YAML date or alias) are
 refused with a `SkillFileError` naming the file and the field. `metadata.tools` names the tools the
 skill uses, `metadata.load: on-request` marks them as loaded on request (see
-[Reading an app's skills](#reading-an-apps-skills)), and `allowed-tools` is kept in the front matter and ignored
-(`test_an_apps_skill_directory_loads_as_the_entry_its_front_lists_and_the_bytes_it_serves`).
+[Reading an app's skills](#reading-an-apps-skills)), and `allowed-tools` is kept in the front matter and ignored.
 The front declares
 `io.modelcontextprotocol/skills` and resources, whether or not it has a resources port, answers
 `skills/list` (every skill, one page, in the order given) and `skills/get` (`-32602` for a uri that
@@ -645,8 +631,7 @@ learns them from `skills/list`. Construction raises `ValueError` for two skills 
 a skill whose `metadata.tools` names a tool the front does not serve; `offered_tools` never filters
 a skill. A front with skills and no resources port lists no resource and answers `-32602` for an
 unknown `resources/read` uri, where a front with neither skills nor port has no handler and answers
-`-32601`
-(`test_a_front_with_skills_and_no_port_lists_no_resource_and_refuses_an_unknown_one`). A front
+`-32601`. A front
 without skills declares no extension and serves neither method. The front serves single-file
 skills; a `SKILL.md` over the turn's event bound (`MAX_EVENT_BYTES`) fails at the runner's loader.
 
@@ -658,29 +643,21 @@ is not explicitly revision 2026-07-28, an absent or older `MCP-Protocol-Version`
 included, gets `-32022` naming the served version. `tools/list` offers every
 tool, or with `offered_tools` only the tools of the moment ([the tools of the
 moment](#the-standard-path)), in declaration order, because rights are the route's, each with
-`annotations.readOnlyHint` true for a `READ_ONLY` tool and absent otherwise
-(`test_tools_list_shows_every_tool_with_the_read_only_hint_only_on_a_read_only_one` and
-`test_tools_list_answers_only_the_offered_tools_in_declaration_order_per_member`). A tool that
+`annotations.readOnlyHint` true for a `READ_ONLY` tool and absent otherwise. A tool that
 declares facts lists them in its `_meta` under `agents.mcp_wire.TOOL_FACTS_META_KEY`, the
 library's own key prefix `io.github.overnightworks.agents/` followed by `facts`; a tool without
-facts has no such key, and a client that does not know it ignores it
-(`test_the_facts_a_tool_lists_are_the_facts_it_is_declared_with`).
+facts has no such key, and a client that does not know it ignores it.
 The SDK answers the rest of the protocol (`Mcp-Method` mismatch `-32020`, missing `_meta` `-32602`,
-unknown method 404): `test_the_sdk_ladder_answers_a_malformed_request_with_its_standard_error`.
+unknown method 404).
 
 A handler that raises, or returns an outcome that cannot be written, answers a failed tool
 result with one fixed text; its `tool_call.ended` line names the tool and the exception's class,
-and nothing of its message reaches the wire or the log
-(`test_two_tools_failing_differently_answer_one_failed_result_without_their_messages`,
-`test_an_outcome_that_cannot_be_written_answers_the_failed_result_and_leaks_nothing`). An answer
-that carries the signature of the request's own bearer is replaced by an empty 500
-(`test_a_result_carrying_the_request_bearer_is_withheld_and_the_log_names_no_caller_text`).
+and nothing of its message reaches the wire or the log. An answer
+that carries the signature of the request's own bearer is replaced by an empty 500.
 
 The front sets no level on any logger: the SDK's server loggers follow the host's logging setup
-(`logline.configure` caps the `mcp` tree at WARNING), and
-`test_running_leaves_the_level_of_every_sdk_logger_as_the_host_set_it` proves it. The front's own logger names only
-the tool and the exception's class
-(`test_no_credential_marker_reaches_any_log_under_debug_or_normal_logging`).
+(`logline.configure` caps the `mcp` tree at WARNING). The front's own logger names only
+the tool and the exception's class.
 
 ## The member client
 
@@ -906,17 +883,12 @@ holds the params of both requests (`SkillsListParams` with an optional `cursor`,
 is an `UnusableAnswer` whose `entry` is the index of the entry, counting the `listed` entries of
 the pages before. The implicit skill of an app that declares no skills stays the runner's, built
 from `read_discovery()` and `declared_tools()`. Paging is the runner's: it passes `next_cursor`
-back until it is absent
-(`test_a_listing_is_read_page_by_page_in_the_apps_order`).
+back until it is absent.
 
 **What a listing must hold.** A listing validates with unknown keys ignored at every level
-(`ttlMs`, `cacheScope`, `_meta`, `resultType`), and SEP's own examples pass
-(`test_the_published_listing_validates_and_keeps_each_entrys_frontmatter`,
-`test_the_published_answer_validates`, `test_an_entry_at_a_github_uri_validates`,
-`test_unknown_keys_at_every_level_are_ignored_and_the_next_cursor_is_kept`). `next_cursor` is the
+(`ttlMs`, `cacheScope`, `_meta`, `resultType`), and SEP's own examples pass. `next_cursor` is the
 result's `nextCursor`: a runner passes it back until it is absent, since "an entry is atomic". An
-entry that breaks a rule fails the listing whole, and the error's location names the entry
-(`test_an_entry_breaking_a_rule_fails_the_whole_listing_naming_the_entry`): the Agent Skills
+entry that breaks a rule fails the listing whole, and the error's location names the entry: the Agent Skills
 rules for `name` (1 to 64 characters of `a-z`, `0-9` and single hyphens, none at either end; the
 specification says "unicode lowercase alphanumeric", the module narrows it to ASCII),
 `description` (1 to 1024), `compatibility` (at most 500) and `metadata` (string keys, string
@@ -935,8 +907,7 @@ UTF-8 before `read_skill(server, entry, content)`. The function returns the `Ski
 (`SIZE_MISMATCH`), a digest that differs (`DIGEST_MISMATCH`), and front matter that is not UTF-8
 YAML or differs from the entry's `frontmatter` "field-by-field" in value, in JSON type (`true`
 against `1`, `1` against `1.0`, a date against a string) or by a node an alias shares
-(`FRONTMATTER_MISMATCH`)
-(`test_a_file_that_is_not_what_its_entry_promised_is_refused`). The skill's body is the Markdown
+(`FRONTMATTER_MISMATCH`). The skill's body is the Markdown
 after the front matter, trimmed as `load_agent` trims a prompt.
 
 **Its identity.** A `Skill` is keyed on `identity`, the host's label for the server and the
@@ -945,9 +916,7 @@ any of these on the uri alone". The label must identify exactly one server, as t
 configuration does; the name can repeat across servers.
 
 **Its tools.** `metadata.tools` lists the tools a skill uses as tool names separated by single
-spaces (`Skill.tools`, `()` when absent); an empty name, a repeat or a gap fails the entry
-(`test_a_verified_file_becomes_a_skill_keyed_on_the_label_and_uri_with_its_tools`, and the
-`tools-` rows of the entry test). The runner reads them only as a selection, intersected with
+spaces (`Skill.tools`, `()` when absent); an empty name, a repeat or a gap fails the entry. The runner reads them only as a selection, intersected with
 that app's `tools/list` of the moment, so a name the app no longer serves loads nothing.
 
 **When its tools load.** `metadata.load` takes the one value `on-request`: the skill's tools stay
@@ -955,8 +924,7 @@ unloaded at the join and the model loads them when the description says so. Abse
 at the join. Any other value fails the entry like a malformed `metadata.tools`, and an app's
 `load_skill` raises `SkillFileError` naming the file and `metadata.load`. The parsed entry, the
 listing's entries and the `Skill` carry it as `SkillLoad` (`AT_JOIN` or `ON_REQUEST`), never the
-string (`test_a_skills_load_is_read_from_its_metadata_by_the_app_and_the_listing_and_the_runner`,
-and the `load-` rows of the entry test); the runner decides what loading is, the app only marks
+string; the runner decides what loading is, the app only marks
 which skills wait.
 
 **The implicit skill.** An app whose discover answer declares no skills extension still has one
@@ -968,14 +936,12 @@ URL, and `implicit_skill_name(url)` gives it alone, so a runner can write the de
 name without building the skill twice and every runner gives an app the same name without a
 mapping: lowercase, each run of
 characters outside `a-z0-9` one hyphen, hyphens stripped at both ends, cut to 64 characters and
-stripped again (`https://Notes.Example.org:8443/mcp` gives `notes-example-org`)
-(`test_the_implicit_skill_name_is_derived_from_the_urls_host`,
-`test_a_long_host_is_cut_to_a_valid_name_without_a_trailing_hyphen`). The name reaches the model,
+stripped again (`https://Notes.Example.org:8443/mcp` gives `notes-example-org`). The name reaches the model,
 and two servers on one host that differ only in port or path derive one name, which SEP allows;
 only the label keeps their keys apart. The uri, `skill://<name>/SKILL.md`, is a key and is never
 read, since the app serves no such resource. A URL without a host, a host with no a-z0-9
 character raises `ValueError` from `implicit_skill_name`, and no message echoes the URL, which may
-carry userinfo (`test_a_url_without_a_name_is_refused_without_the_url`); a repeated tool, an empty
+carry userinfo; a repeated tool, an empty
 description or an empty label raises it from `implicit_skill`.
 
 **What the runner does.** It tags each skill with its origin, ignores `allowed-tools`, intersects
@@ -1896,8 +1862,7 @@ A host turns the routes of its FastAPI app into person-front tools. `tools.agent
 effect=…)` is the mark and `tools.not_an_agent_tool(reason=…)` the exclusion, each passed as a
 route's `openapi_extra` and each stored under the one extension key `x-agent-tool`, so a route
 holds only one. A mark may carry `facts=`, which become its tool's facts; facts that fail
-validation against the route's arguments are refused with the others of the profile
-(`test_a_route_mark_with_facts_gives_its_tool_those_facts`). The client imports no FastAPI.
+validation against the route's arguments are refused with the others of the profile. The client imports no FastAPI.
 
 **The rule.** Every operation of the document is decided: marked, or excluded with its reason. A
 route becomes a tool only through its own mark; an exclusion yields no tool and no mark.
@@ -1958,18 +1923,13 @@ Which route falls into an excluded class (deleting for good, deleting in bulk, s
 publishing, sending out) is judged mark by mark in each host's review, not in code.
 
 **The call.** Each tool call is one in-process ASGI request into `app`, which must be the host's
-whole application, so the request passes every middleware, whatever the method
-(`test_a_marked_put_patch_or_delete_is_called_with_its_path_query_and_body_arguments`). An
+whole application, so the request passes every middleware, whatever the method. An
 argument the schema does not name, a path value that is missing, not a string, empty, `.`, `..`
-or holding `/`, and an object or array query value fail the call before any inner request
-(`tests/test_mcp_server_route_call.py`:
-`test_a_bad_path_value_or_an_unnamed_argument_is_refused_with_no_inner_request`,
-`test_an_object_or_array_query_value_is_refused_with_no_inner_request`). `path` is the outer
+or holding `/`, and an object or array query value fail the call before any inner request. `path` is the outer
 `root_path` followed by the template with each value as given, and `raw_path` has each value
-percent-encoded as UTF-8; nothing decodes either again
-(`test_path_values_keep_the_decoded_path_apart_from_the_encoded_raw_path`). An absent or `null`
+percent-encoded as UTF-8; nothing decodes either again. An absent or `null`
 query value is omitted, the empty string is sent as `name=`, a string as itself and any other
-scalar as its JSON text (`test_query_values_reach_the_route_as_sent`). The inner scope holds only
+scalar as its JSON text. The inner scope holds only
 `type`, `asgi`, `http_version`, `scheme`, `server`, `client` and `root_path` from the outer one
 and, for a call the guard passed with a `CallMeta`, the key `relayed_call(scope)` reads (KEEP-13)
 and in which the route tells its answer's parties with `tell_answer_parties(scope, ...)` (KEEP-18),
@@ -1977,11 +1937,8 @@ plus the call's own method, path, `raw_path`, query and headers: `Authorization`
 `X-Forwarded-For` line, `X-Forwarded-Proto`, and the generated `Content-Length` (and
 `Content-Type: application/json` with a body). It carries no cookie, `Origin`,
 `Accept-Encoding` or `state`, so the host's gate admits the inner request on its own, and a
-route reading lifespan state from `scope["state"]` fails visibly
-(`test_the_inner_scope_carries_exactly_the_allowlisted_keys`,
-`test_the_inner_request_replays_exactly_the_named_headers`). `receive` gives the body once, then
-waits until the response is complete and answers `http.disconnect`
-(`test_receive_gives_the_body_once_then_blocks_until_the_response_is_complete`).
+route reading lifespan state from `scope["state"]` fails visibly. `receive` gives the body once, then
+waits until the response is complete and answers `http.disconnect`.
 
 **Outcomes.** A 2xx gives the body text, never an image, and a 4xx a failed result with the route's body. A 3xx, a
 5xx, a body over `MAX_EVENT_BYTES` (no byte past it is kept), a body that is not UTF-8 and an app
