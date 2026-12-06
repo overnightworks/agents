@@ -16,7 +16,12 @@ from logline import unit_trace
 from logline.trace import current_trace_id
 from tandem import Deadlines, WakeChannel, wake_channel
 
-from agents.mcp_server import McpPersonFront, ResourceChanges
+from agents.mcp_server import (
+    AgentPlaceStore,
+    InMemoryPlaceStore,
+    McpPersonFront,
+    ResourceChanges,
+)
 from agents.mcp_server.asgi import LOGGER_NAME
 from agents.mcp_server.place_store import (
     ListeningTurn,
@@ -96,6 +101,11 @@ def test_a_signal_one_pod_publishes_reaches_the_subscription_of_another(
             return list(events)
 
     assert asyncio.run(scenario()) == [Resynced(), signal]
+
+
+def test_both_adapters_are_the_store_of_a_place_that_keeps_leases(server: FakeServer) -> None:
+    stores: list[AgentPlaceStore] = [InMemoryPlaceStore(), a_pod(server)]
+    assert len(stores) == 2
 
 
 async def _published_in_a_trace(store: RedisPlaceStore, how: str) -> None:

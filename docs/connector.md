@@ -1637,6 +1637,8 @@ with the port, `resources.subscribe` true with `changes`, and `tools.listChanged
 pod of the app; `RedisPlaceStore(redis, *, key_prefix)`, imported from
 `agents.mcp_server.redis_place_store` and installed with the `redis` extra, is the implementation
 of an app that runs more than one pod, and is the `LeaseRecord` of [the lease](#the-lease) too.
+`AgentPlaceStore` (exported by `agents.mcp_server`) names that pair: a host that hands one store to
+both `ResourceChanges` and `MemberLeases` types it so, and both adapters satisfy it.
 `InMemoryPlaceStore()`, exported by `agents.mcp_server`, is the one a host's tests give
 `ResourceChanges` and `MemberLeases`: every one handed the same instance is a pod of one app, it
 keeps its signals, its listen record, its leases and its subscriptions in the object, and it reads
