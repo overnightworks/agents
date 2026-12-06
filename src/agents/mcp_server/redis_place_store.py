@@ -503,17 +503,6 @@ class RedisPlaceStore:
             settled=roster.settled,
         )
 
-    async def end_lease(self, principal: Principal, generation: str) -> bool:
-        """Ends the principal's lease now, deletes its facts and hands the lapse over, when
-        ``generation`` is the running one, and answers whether it did; any other generation
-        changes nothing. It is for a host's tests: no production code ends a lease."""
-        text = _principal_text(principal)
-        with _store_errors():
-            ended = await self._leases.end(text, generation)
-            if ended:
-                await self._redis.delete(self._facts_prefix + text)
-        return ended
-
     async def serve_lapses(self, handle: Callable[[Principal, str], Awaitable[None]]) -> NoReturn:
         async def hand_over(lapse: Lapse) -> None:
             await handle(_principal_from(lapse.holder), lapse.generation)

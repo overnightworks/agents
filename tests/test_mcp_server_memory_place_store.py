@@ -13,7 +13,7 @@ from datetime import timedelta
 
 import pytest
 
-from agents.mcp_server import InMemoryPlaceStore
+from agents.mcp_server.memory_place_store import InMemoryPlaceStore
 from agents.mcp_server.place_store import (
     LeaseRenewal,
     LeaseRoster,
@@ -26,7 +26,7 @@ from agents.mcp_server.place_store import (
 )
 from agents.member import LEASE_SECONDS, STANDING_URI
 from tests.support.mcp_server_support import a_member, a_member_facts, settled
-from tests.support.place_store_support import lapsing, serving_lapses
+from tests.support.place_store_support import DrivenPlaceStore, lapsing, serving_lapses
 from tests.support.virtual_time import in_virtual_time
 
 _READY_WITHIN = timedelta(seconds=10)
@@ -112,6 +112,63 @@ def test_a_signal_published_while_the_subscription_is_unconfirmed_is_never_handl
     assert following.calls == []
 
 
+def test_a_signal_held_before_the_confirmation_is_released_before_it_and_never_handled() -> None:
+    store = DrivenPlaceStore(confirms_subscription=False)
+    following = Following(store)
+
+    async def scenario() -> None:
+        async def enter() -> None:
+            async with following.open():
+                await settled()
+
+        entering = asyncio.create_task(enter())
+        await settled()
+        store.hold_signals()
+        await store.publish(ToolsChange(_ALICE, _ANOTHER_POD))
+        store.resubscribe()
+        store.release_signals()
+        await entering
+
+    in_virtual_time(scenario())
+
+    assert following.calls == ["resync"]
+
+
+@pytest.mark.parametrize(
+    "send",
+    [
+        pytest.param(
+            lambda store: store.publish(ToolsChange(_ALICE, _ANOTHER_POD)),
+            id="a_signal_held_before_a_subscription_entered_is_never_handed_to_it",
+        ),
+        pytest.param(
+            lambda store: _failing(store, PlaceStoreError("the subscription broke")),
+            id="a_failure_held_before_a_subscription_entered_is_never_handed_to_it",
+        ),
+    ],
+)
+def test_a_send_held_before_a_subscription_entered_never_reaches_it(
+    send: Callable[[DrivenPlaceStore], Awaitable[None]],
+) -> None:
+    store = DrivenPlaceStore()
+    following = Following(store)
+
+    async def scenario() -> None:
+        store.hold_signals()
+        await send(store)
+        async with following.open():
+            store.release_signals()
+            await settled()
+
+    in_virtual_time(scenario())
+
+    assert (following.calls, following.failures) == (["resync"], [])
+
+
+async def _failing(store: DrivenPlaceStore, failure: Exception) -> None:
+    store.fail_subscriptions(failure)
+
+
 @pytest.mark.parametrize("ready_within", [timedelta(0), timedelta(seconds=-1)])
 def test_entering_with_a_ready_within_that_is_not_positive_raises_value_error(
     ready_within: timedelta,
@@ -128,7 +185,7 @@ def test_entering_with_a_ready_within_that_is_not_positive_raises_value_error(
 
 
 def test_every_reconfirmation_calls_on_resync_again() -> None:
-    store = InMemoryPlaceStore()
+    store = DrivenPlaceStore()
     following = Following(store)
 
     async def scenario() -> None:
@@ -245,24 +302,6 @@ def test_a_subscription_that_fails_after_the_entry_calls_on_failed_once_with_the
     assert following.failures == [refusal]
 
 
-def test_a_signal_is_handled_only_once_the_signals_are_released() -> None:
-    store = InMemoryPlaceStore()
-    following = Following(store)
-    change = ToolsChange(_ALICE, _ANOTHER_POD)
-
-    async def scenario() -> list[int]:
-        async with following.open():
-            store.hold_signals()
-            await store.publish(change)
-            await settled()
-            held = len(following.calls)
-            store.release_signals()
-            await settled()
-            return [held, len(following.calls)]
-
-    assert in_virtual_time(scenario()) == [1, 2]
-
-
 def test_a_stream_is_listened_to_until_it_ends_and_its_allowance_runs_out() -> None:
     store = InMemoryPlaceStore()
 
@@ -306,6 +345,11 @@ def clock() -> SteppedClock:
 @pytest.fixture
 def leased(clock: SteppedClock) -> InMemoryPlaceStore:
     return InMemoryPlaceStore(clock=clock)
+
+
+@pytest.fixture
+def driven(clock: SteppedClock) -> DrivenPlaceStore:
+    return DrivenPlaceStore(clock=clock)
 
 
 @pytest.mark.parametrize(
@@ -363,10 +407,6 @@ async def _lapse(store: InMemoryPlaceStore, clock: SteppedClock, renewal: LeaseR
     clock.now += LEASE_SECONDS
 
 
-async def _end(store: InMemoryPlaceStore, clock: SteppedClock, renewal: LeaseRenewal) -> None:
-    await store.end_lease(_ALICE, renewal.generation)
-
-
 async def _lose(store: InMemoryPlaceStore, clock: SteppedClock, renewal: LeaseRenewal) -> None:
     store.lose_leases()
 
@@ -375,7 +415,6 @@ async def _lose(store: InMemoryPlaceStore, clock: SteppedClock, renewal: LeaseRe
     "leave",
     [
         pytest.param(_lapse, id="its lease lapsed"),
-        pytest.param(_end, id="its lease was ended"),
         pytest.param(_lose, id="the store lost its data"),
     ],
 )
@@ -411,19 +450,19 @@ def test_an_unsettled_roster_settles_once_a_lease_span_has_passed(
 
 
 def test_lost_leases_read_as_the_protocol_says_for_lost_data_and_lapse_to_no_one(
-    leased: InMemoryPlaceStore, clock: SteppedClock
+    driven: DrivenPlaceStore, clock: SteppedClock
 ) -> None:
     async def scenario() -> tuple[LeaseStanding, LeaseRoster, LeaseStanding, list[object]]:
-        async with serving_lapses(leased) as handled:
-            await leased.renew(_ALICE, a_member_facts())
-            leased.lose_leases()
+        async with serving_lapses(driven) as handled:
+            await driven.renew(_ALICE, a_member_facts())
+            driven.lose_leases()
             clock.now += LEASE_SECONDS - 1
-            leased.lapse_due()
+            driven.lapse_due()
             await settled()
-            lost = await leased.state(_ALICE)
-            roster = await leased.live()
+            lost = await driven.state(_ALICE)
+            roster = await driven.live()
             clock.now += 1
-            return lost, roster, await leased.state(_ALICE), list(handled)
+            return lost, roster, await driven.state(_ALICE), list(handled)
 
     lost, roster, after, handled = in_virtual_time(scenario())
 
@@ -433,53 +472,16 @@ def test_lost_leases_read_as_the_protocol_says_for_lost_data_and_lapse_to_no_one
     assert handled == []
 
 
-def test_ending_a_lease_by_its_live_generation_ends_it_now_and_hands_the_lapse_over_once(
-    leased: InMemoryPlaceStore,
-) -> None:
-    async def scenario() -> tuple[LeaseRenewal, bool, LeaseStanding, bool, list[object]]:
-        async with serving_lapses(leased) as handled:
-            renewal = await leased.renew(_ALICE, a_member_facts())
-            ended = await leased.end_lease(_ALICE, renewal.generation)
-            await settled()
-            again = await leased.end_lease(_ALICE, renewal.generation)
-            await settled()
-            return renewal, ended, await leased.state(_ALICE), again, list(handled)
-
-    renewal, ended, standing, again, handled = in_virtual_time(scenario())
-
-    assert (ended, again) == (True, False)
-    assert standing == LeaseStanding(holds=False, generation=None)
-    assert handled == [(_ALICE, renewal.generation)]
-
-
-def test_ending_a_lease_by_a_stale_generation_changes_nothing_and_answers_false(
-    leased: InMemoryPlaceStore,
-) -> None:
-    async def scenario() -> tuple[bool, LeaseStanding, object, list[object]]:
-        async with serving_lapses(leased) as handled:
-            await leased.renew(_ALICE, a_member_facts())
-            ended = await leased.end_lease(_ALICE, "another generation")
-            await settled()
-            return ended, await leased.state(_ALICE), await leased.facts([_ALICE]), list(handled)
-
-    ended, standing, facts, handled = in_virtual_time(scenario())
-
-    assert ended is False
-    assert standing.holds
-    assert facts == {_ALICE: a_member_facts()}
-    assert handled == []
-
-
 def test_a_lapse_is_handed_over_when_the_control_runs_and_not_before(
-    leased: InMemoryPlaceStore, clock: SteppedClock
+    driven: DrivenPlaceStore, clock: SteppedClock
 ) -> None:
     async def scenario() -> tuple[LeaseRenewal, list[object], list[object]]:
-        async with serving_lapses(leased) as handled:
-            renewal = await leased.renew(_ALICE, a_member_facts())
+        async with serving_lapses(driven) as handled:
+            renewal = await driven.renew(_ALICE, a_member_facts())
             clock.now += LEASE_SECONDS
             await settled()
             before = list(handled)
-            leased.lapse_due()
+            driven.lapse_due()
             await settled()
             return renewal, before, list(handled)
 
@@ -508,13 +510,13 @@ def test_a_renewal_after_a_lapse_hands_the_lapsed_generation_over(
 
 
 def test_a_lapse_goes_to_exactly_one_of_the_callers_serving_the_instance(
-    leased: InMemoryPlaceStore, clock: SteppedClock
+    driven: DrivenPlaceStore, clock: SteppedClock
 ) -> None:
     async def scenario() -> tuple[LeaseRenewal, list[object], list[object]]:
-        async with serving_lapses(leased) as one, serving_lapses(leased) as another:
-            renewal = await leased.renew(_ALICE, a_member_facts())
+        async with serving_lapses(driven) as one, serving_lapses(driven) as another:
+            renewal = await driven.renew(_ALICE, a_member_facts())
             clock.now += LEASE_SECONDS
-            leased.lapse_due()
+            driven.lapse_due()
             await settled()
             return renewal, list(one), list(another)
 
@@ -524,45 +526,26 @@ def test_a_lapse_goes_to_exactly_one_of_the_callers_serving_the_instance(
 
 
 def test_a_handler_that_raises_gets_the_lapse_again_once_the_retry_is_due(
-    leased: InMemoryPlaceStore, clock: SteppedClock
+    driven: DrivenPlaceStore, clock: SteppedClock
 ) -> None:
     async def scenario() -> tuple[LeaseRenewal, float | None, list[object], float | None]:
-        async with serving_lapses(leased, refusals=1) as handled:
-            renewal = await leased.renew(_ALICE, a_member_facts())
+        async with serving_lapses(driven, refusals=1) as handled:
+            renewal = await driven.renew(_ALICE, a_member_facts())
             clock.now += LEASE_SECONDS
-            leased.lapse_due()
+            driven.lapse_due()
             await settled()
-            retry = leased.next_lapse_at()
-            leased.lapse_due()
+            retry = driven.next_lapse_at()
+            driven.lapse_due()
             await settled()
             assert len(handled) == 1
             assert retry is not None
             clock.now = retry
-            leased.lapse_due()
+            driven.lapse_due()
             await settled()
-            return renewal, retry, list(handled), leased.next_lapse_at()
+            return renewal, retry, list(handled), driven.next_lapse_at()
 
     renewal, retry, handled, next_due = in_virtual_time(scenario())
 
     assert retry is not None
     assert handled == [(_ALICE, renewal.generation)] * 2
     assert next_due is None
-
-
-def test_next_lapse_at_is_the_earliest_due_time_of_a_lease_even_once_it_is_past_and_none_without(
-    leased: InMemoryPlaceStore, clock: SteppedClock
-) -> None:
-    async def scenario() -> tuple[float | None, float | None, float | None]:
-        nothing = leased.next_lapse_at()
-        await leased.renew(_ALICE, a_member_facts())
-        clock.now += 10
-        await leased.renew(_BOB, a_member_facts())
-        earliest = leased.next_lapse_at()
-        clock.now += LEASE_SECONDS
-        return nothing, earliest, leased.next_lapse_at()
-
-    nothing, earliest, passed = in_virtual_time(scenario())
-
-    assert nothing is None
-    assert earliest == LEASE_SECONDS
-    assert passed == LEASE_SECONDS

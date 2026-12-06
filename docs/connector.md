@@ -170,8 +170,8 @@ logs; a person over budget learns that the budget is spent, never an outage.
 
 Tests use a fake `HeldAgentBackend` (or `AgentBackend` where the code under test only runs
 turns) that yields `TurnEvent`s and raises `TurnStopped`. A proof through the real entry point
-runs `GatewayBackend` on `backend.fake_gateway.FakeGateway`, a scripted transport passed as
-`transport=`.
+runs `GatewayBackend` on `backend.fake_gateway.FakeGateway`, a scripted transport (a test kit)
+passed as `transport=`.
 
 ## Agent files
 
@@ -964,7 +964,7 @@ schema's enum is figure's gestures), `SetFramingArguments(place, framing)` for `
 `SetFramingRefused` (its success is no record, `{}`), `framing_tool()` (the declaration an app offers while the shown
 look plays framings, whose schema's enum is figure's framings), `SpeakArguments(place, text, language, style, mood, interrupted)`,
 and the records of the tools `SPEAK_TOOL`, `STOP_SPEAKING_TOOL` and `CONTINUE_SPEAKING_TOOL`
-(`StopSpeakingArguments(place, interrupted)`, `DroppedSpeaking`, `StopSpeakingAnswer`,
+(`StopSpeakingArguments(place, interrupted)`, `DroppedSpeaking`,
 `ContinueSpeakingArguments(place, interrupted)`, `ContinuedSpeaking`, `ContinueSpeakingRefused`
 with its `ContinueSpeakingRefusal`), and of being talked over and held (`TalkedOver`,
 `Interrupted`, `HoldPlace`) ([hearing and speaking](#hearing-and-speaking)), and `CallMeta(told_present, listeners,
@@ -1393,19 +1393,16 @@ pod of the app; `RedisPlaceStore(redis, *, key_prefix)`, imported from
 of an app that runs more than one pod, and is the `LeaseRecord` of [the lease](#the-lease) too.
 `AgentPlaceStore` (exported by `agents.mcp_server`) names that pair: a host that hands one store to
 both `ResourceChanges` and `MemberLeases` types it so, and both adapters satisfy it.
-`InMemoryPlaceStore()`, exported by `agents.mcp_server`, is the one a host's tests give
+`InMemoryPlaceStore()`, imported from `agents.mcp_server.memory_place_store` (a test kit, so
+`agents.mcp_server` does not export it), is the one a host's tests give
 `ResourceChanges` and `MemberLeases`: every one handed the same instance is a pod of one app, it
 keeps its signals, its listen record, its leases and its subscriptions in the object, and it reads
 time from `clock`, a constructor option that is the running loop's time by default, so a virtual
 clock moves a stream's deadline and a lease's expiry. Built with
-`confirms_subscription=False`, it confirms no subscription until `resubscribe()` is called, which
-also confirms every subscription again as after a reconnect; `fail_subscriptions(failure)` ends them for good, and
-`hold_signals()` until `release_signals()` keeps them from handling a signal or a turn. Its leases
-follow [the lease](#the-lease) with no timer: a lapse reaches `serve_lapses` only when
-`lapse_due()` runs, a renewal replaces a lapsed lease, or `end_lease` ends one, and
-`next_lapse_at()` answers the earliest time a lapse is due (a lapse whose handler raised comes back
-after a retry span), or `None`, so a host's scheduler steps its clock there and calls `lapse_due()`.
-`unsettle_roster()` makes `live()` unsettled, and `state()` answer `holds=True` with no generation
+`confirms_subscription=False`, it confirms no subscription, and `fail_subscriptions(failure)` ends
+the subscriptions for good. Its leases follow [the lease](#the-lease) with no timer: a lease lapses
+once `clock` reads past its due time, and the lapse reaches `serve_lapses` at the next renewal of
+any lease. `unsettle_roster()` makes `live()` unsettled, and `state()` answer `holds=True` with no generation
 for a principal without a lease, for `LEASE_SECONDS`, and `lose_leases()` drops every lease and its
 facts without a lapse, after which a principal holds with no generation for `LEASE_SECONDS`.
 Per-call failures stay in a host's own subclass. It imports no store library. `changed` and
@@ -1627,12 +1624,6 @@ and is never restarted: an exception that is no failure of the store ends it wit
 lapses nothing leaves an agent whose runner died seated. A host answers its liveness probe as failed while `leases.dead` is
 true, beside `changes.dead`, so that its platform restarts the pod; the front takes no leases and does not read it. The block's exit cancels the service and waits for it.
 
-`await store.end_lease(principal, generation)`, on `InMemoryPlaceStore` and on `RedisPlaceStore`
-and on no other port, ends the lease now when `generation` is the running one, deletes the member's
-facts, hands the lapse over once and answers `True`; any other generation changes nothing and
-answers `False`. No production code ends a lease: it is for a host's two-process test, which takes
-the generation from `renew`.
-
 **What each app owns:** its places and who stands where, and acting on a lapse fenced by its
 generation, and reconciling after a Redis restart where `holds` is false.
 
@@ -1713,7 +1704,7 @@ when unset. It cuts the member's playing sentence and drops its queue in every s
 `StoppedSpeaking(cut)` as JSON, the text of the cut sentence's line. When no cut line entered (nothing
 playing and a queue waiting, a held sentence that never started or that not every seat heard a word of,
 or a playing one cut before that) it drops the queue and answers `DroppedSpeaking(dropped)`,
-`{"dropped": true}`; `StopSpeakingAnswer` reads either. A refusal is an
+`{"dropped": true}`. A refusal is an
 `is_error` result with `StopSpeakingRefused(refused)` as JSON: `not_active` (the member left, was
 removed or is paused), `nothing_playing` (the member is silent: nothing was cut and nothing
 dropped) `not_interrupted` (`interrupted` is not the standing hold) or `stale` (`told_changes` is below the

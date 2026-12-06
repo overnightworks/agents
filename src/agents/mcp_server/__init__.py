@@ -7,7 +7,6 @@ dependencies, pydantic and ruamel.yaml.
 from agents.mcp_server.hearing import Heard, MemberHearing, Sense, SpokenLine, Utterance
 from agents.mcp_server.leases import MemberLeases
 from agents.mcp_server.listen import ResourceChanges
-from agents.mcp_server.memory_place_store import InMemoryPlaceStore
 from agents.mcp_server.person import McpPersonFront
 from agents.mcp_server.person_request import (
     AdmittedCall,
@@ -39,7 +38,6 @@ __all__ = [
     "AgentPlaceStore",
     "Caller",
     "Heard",
-    "InMemoryPlaceStore",
     "LeaseRenewal",
     "LeaseRoster",
     "LeaseStanding",

@@ -94,7 +94,8 @@ flowchart TB
   ASGI shell before the SDK that serves an app's tools to one signed-in person's agent on MCP
   revision 2026-07-28, with the `MemberResources` port through which a member reads an app's truth
   and `MemberHearing`, the in-memory record of who hears whom ([hearing.md](hearing.md)); the
-  `PlaceStore` port has `InMemoryPlaceStore` for a host's tests and `RedisPlaceStore` for pods;
+  `PlaceStore` port has `InMemoryPlaceStore` (`mcp_server.memory_place_store`, a test kit) for a host's
+  tests and `RedisPlaceStore` for pods;
   `mcp_wire` holds what the SDK does not own (the strict JSON reader, the bearer-reflection check).
 - The **`mcp-client` extra** adds `anyio`, `httpx2`, logline and the official MCP SDK for
   `agents.mcp_client`, what a runner sends an app's endpoint: `open_member_session`, one SDK
@@ -235,6 +236,14 @@ Two processes of a minimal host on real Redis prove the wake, listen record and 
 pods (`scripts/run_redis_tests.sh`). CI measures branch coverage of the default suite and of
 the two pods together, judges the floor once on that sum, and `quality / verdict` holds the
 import contracts and size and clone ratchets.
+
+**Test kits.** Three modules are set apart for other repositories' tests: `agents.conformance`, the
+suite a host runs against its endpoint, and two fakes that stay beside the port each one fakes,
+`agents.backend.fake_gateway` (`FakeGateway`, `completion` and `tool_call`, `model_entry` and
+`model_info`) and `agents.mcp_server.memory_place_store` (`InMemoryPlaceStore`, with `lose_leases`
+and `fail_subscriptions`). No production module outside a kit imports it, so `agents.mcp_server`
+does not re-export `InMemoryPlaceStore`. A module joins the list only by a pull request that names
+it as a kit.
 
 ## Constraints and reasons
 

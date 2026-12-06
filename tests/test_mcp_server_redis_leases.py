@@ -239,53 +239,6 @@ def test_a_lapse_whose_handler_raised_returns_with_the_same_generation_after_the
     assert handled == [(_ALICE, generation)] * 2
 
 
-def test_ending_a_lease_by_its_live_generation_hands_it_over_once_and_its_facts_leave_at_once(
-    server: FakeServer, redis_clock: RedisClock
-) -> None:
-    async def scenario() -> tuple[
-        LeaseRenewal, bool, Mapping[Principal, MemberFacts], list[object]
-    ]:
-        pod = a_pod(server)
-        await a_settled_namespace(pod, redis_clock)
-        renewal = await pod.renew(_ALICE, _FACTS)
-        ended = await pod.end_lease(_ALICE, renewal.generation)
-        facts = await pod.facts([_ALICE])
-        async with serving_lapses(a_pod(server)) as handled:
-            await handed_over(handled, 1)
-            assert not await pod.end_lease(_ALICE, renewal.generation)
-            redis_clock.advance(CLAIM_FOR.total_seconds() + 1)
-            return renewal, ended, facts, list(handled)
-
-    renewal, ended, facts, handled = asyncio.run(scenario())
-
-    assert ended is True
-    assert facts == {}
-    assert handled == [(_ALICE, renewal.generation)]
-
-
-def test_ending_a_lease_by_a_stale_generation_changes_nothing_and_answers_false(
-    server: FakeServer, redis_clock: RedisClock
-) -> None:
-    async def scenario() -> tuple[
-        bool, LeaseStanding, Mapping[Principal, MemberFacts], list[object]
-    ]:
-        pod = a_pod(server)
-        await a_settled_namespace(pod, redis_clock)
-        await pod.renew(_ALICE, _FACTS)
-        ended = await pod.end_lease(_ALICE, "another generation")
-        async with serving_lapses(pod) as handled:
-            redis_clock.advance(CLAIM_FOR.total_seconds())
-            await asyncio.sleep(0)
-            return ended, await pod.state(_ALICE), await pod.facts([_ALICE]), list(handled)
-
-    ended, standing, facts, handled = asyncio.run(scenario())
-
-    assert ended is False
-    assert standing.holds
-    assert facts == {_ALICE: _FACTS}
-    assert handled == []
-
-
 def test_leaving_running_during_a_handler_cuts_it_and_the_lapse_is_handed_over_again(
     server: FakeServer, redis_clock: RedisClock
 ) -> None:

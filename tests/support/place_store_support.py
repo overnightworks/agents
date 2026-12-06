@@ -1,7 +1,9 @@
-"""Test builders around the in-memory ports: a place store that fails on demand and a lapse service.
+"""Test builders around the in-memory ports: a place store a test drives by hand and one that fails
+on demand, and a lapse service.
 
-``PlaceStoreFake`` is the package's ``InMemoryPlaceStore`` with the faults a suite makes it show.
-Time is the running loop's, so the virtual clock moves a stream's or a lease's deadline.
+``DrivenPlaceStore`` is the package's ``InMemoryPlaceStore`` with the steps only this repository's
+tests take; ``PlaceStoreFake`` adds the faults a suite makes it show. Time is the running loop's
+unless given, so the virtual clock moves a stream's or a lease's deadline.
 """
 
 from __future__ import annotations
@@ -10,9 +12,10 @@ import asyncio
 from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Mapping
 from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
+from functools import partial
 from typing import NoReturn
 
-from agents.mcp_server import InMemoryPlaceStore
+from agents.mcp_server.memory_place_store import InMemoryPlaceStore
 from agents.mcp_server.place_store import (
     LeaseRecord,
     LeaseRenewal,
@@ -22,6 +25,7 @@ from agents.mcp_server.place_store import (
     ListenRecord,
     PlaceSignal,
     PlaceStoreError,
+    loop_time,
 )
 from agents.member import MemberFacts
 from agents.turn import Principal
@@ -70,8 +74,77 @@ async def serving_lapses(
             await serving
 
 
-class PlaceStoreFake(InMemoryPlaceStore):
-    """An ``InMemoryPlaceStore`` that fails the calls a test names.
+class DrivenPlaceStore(InMemoryPlaceStore):
+    """An ``InMemoryPlaceStore`` whose subscriptions, signals and lapses a test steps by hand.
+
+    ``resubscribe`` confirms every subscription again, as after a reconnect, and the first
+    confirmation too when ``confirms_subscription`` is false. ``hold_signals`` keeps every
+    subscription from handling signals, turns, reconfirmations and failures until
+    ``release_signals``, which replays them in the order they came, as a slow network does. A
+    lapse reaches ``serve_lapses`` when ``lapse_due`` runs or at the next renewal of any lease;
+    a scheduler steps its clock to ``next_lapse_at()``, the earliest time a lapse is due, a retry
+    after a handler raised included, and calls ``lapse_due()`` there.
+    """
+
+    def __init__(
+        self, *, confirms_subscription: bool = True, clock: Callable[[], float] = loop_time
+    ) -> None:
+        super().__init__(confirms_subscription=confirms_subscription, clock=clock)
+        self._held: list[Callable[[], None]] | None = None
+
+    def resubscribe(self) -> None:
+        for follower in self._followers:
+            self._hold_or_run(partial(self._confirm, follower))
+
+    def hold_signals(self) -> None:
+        self._held = []
+
+    def release_signals(self) -> None:
+        held, self._held = self._held or [], None
+        for step in held:
+            step()
+
+    def lapse_due(self) -> None:
+        """Hands every lapse due at the clock's reading to the callers serving."""
+        self._queue_expired()
+        self._lapse_wake.set()
+
+    def next_lapse_at(self) -> float | None:
+        """The earliest time a lapse is due on the clock, or ``None`` when no lease runs and no
+        lapse waits; a time already past means ``lapse_due`` has a lapse to hand over."""
+        due = [lease.due for lease in self._leases.values()]
+        due.extend(lapse.due for lapse in self._lapses)
+        return min(due, default=None)
+
+    def fail_subscriptions(self, failure: Exception) -> None:
+        self._deliver_to_followers_now_present(failure)
+
+    def _broadcast(self, event: PlaceSignal | ListeningTurn) -> None:
+        self._deliver_to_followers_now_present(event)
+
+    def _deliver_to_followers_now_present(
+        self, message: PlaceSignal | ListeningTurn | Exception
+    ) -> None:
+        """Hands the message to the subscriptions present now, when the hold ends if one is
+        held, and then only to those of them still subscribed, never to a later one."""
+        recipients = tuple(self._followers)
+
+        def deliver() -> None:
+            for follower in recipients:
+                if follower in self._followers:
+                    follower.inbox.put_nowait(message)
+
+        self._hold_or_run(deliver)
+
+    def _hold_or_run(self, step: Callable[[], None]) -> None:
+        if self._held is None:
+            step()
+        else:
+            self._held.append(step)
+
+
+class PlaceStoreFake(DrivenPlaceStore):
+    """A ``DrivenPlaceStore`` that fails the calls a test names.
 
     ``publish_failure`` makes every publish raise; ``ended_takes`` is the seconds the record's
     ``ended`` waits before it answers. A ``*_failure`` raises from that call of the record;

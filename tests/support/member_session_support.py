@@ -16,12 +16,12 @@ from pydantic import SecretStr
 
 from agents.mcp_client import open_member_session
 from agents.mcp_server import (
-    InMemoryPlaceStore,
     PersonRequest,
     PersonTool,
     ResourceChanges,
     tell_answer_parties,
 )
+from agents.mcp_server.memory_place_store import InMemoryPlaceStore
 from agents.member import (
     MEMBER_TOOL_ARGUMENTS,
     SPEAK_TOOL,
