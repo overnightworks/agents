@@ -743,7 +743,7 @@ call the guard passed, its `CallMeta` ([keeping from a relayed call](#keeping-fr
 A handler tells whom its answer to such a call showed with `tell_answer_parties(request.scope, AnswerParties(audience, present))`
 ([KEEP-18](#keeping-from-a-relayed-call)); `agents.mcp_server` exports it with `relayed_call`. A name given twice raises
 `ValueError` at construction. Proved by `test_a_call_hands_the_handler_the_resolved_person_and_the_request_scope`,
-`test_concurrent_calls_each_get_the_person_and_the_scope_of_their_own_request` and
+`test_a_call_hands_the_handler_the_caller_the_resolver_answered`, `test_concurrent_calls_each_get_the_person_and_the_scope_of_their_own_request` and
 `test_two_tools_of_one_name_are_refused_at_construction`. An outcome answers one `text` content
 block with its `content` and, with an `image`, an `image` content block after it, `mimeType`
 `image/jpeg` and the image as base64 `data`; a text that is blank or only whitespace beside an
