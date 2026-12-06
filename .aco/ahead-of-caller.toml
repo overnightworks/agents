@@ -1,9 +1,4 @@
 [[code]]
-path = "src/agents/calling.py"
-item = "overnightworks/hopin#1228"
-reason = "control_refusal, the map of an invite or accept refusal onto the control's refusal tokens; hopin's refusal mapping moves onto it and is deleted."
-
-[[code]]
 path = "src/agents/turn.py"
 item = "overnightworks/personas#394"
 reason = "ModelPrices and PriceStep; personas#394 S6 reads them from GatewayBackend.model_prices. It moves to S6's own item if personas#394 closes when S6 is cut."
