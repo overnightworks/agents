@@ -321,8 +321,10 @@ Proved by `tests/test_backend_gateway_tools.py`: `test_two_tools_with_one_name_a
 `test_a_request_declaration_that_differs_from_its_handler_s_raises_before_any_request`.
 
 The backend owns one pooled `httpx2` client, built on its first request and reused across
-rounds, pictures and turns, so a later request skips the TCP and TLS handshake. The host closes
-it: `async with GatewayBackend(...)` or `await backend.aclose()`, the `HeldAgentBackend` member;
+rounds, pictures and turns, so a later request skips the TCP and TLS handshake. A pooled connection
+idle longer than the keep-alive expiry of `agents.http_client` is not reused: the expiry keeps the
+client below the shortest idle timeout a common server applies, so a request is never written into a
+connection the server is closing. The host closes it: `async with GatewayBackend(...)` or `await backend.aclose()`, the `HeldAgentBackend` member;
 a `run` after that raises `RuntimeError`. A pooled connection the gateway closed while idle is
 dropped before reuse and a fresh one serves the turn; the client adds no retry, so a close that
 lands between that check and the write fails the turn as
@@ -373,8 +375,8 @@ What the client sends for a text turn, and nothing else:
 | Body | exactly `model` (the request's `text/<model>` name), `messages` (the system prompt, then the turn's messages, then the round's calls and results), `user`, `stream` (`true`), `stream_options` (`{"include_usage": true}`, on every round) and, when the agent has tools, `tools` (OpenAI function tools of each declaration's `name`, `description` and `parameters`, and `"defer_loading": true` on each deferred tool); it does not depend on `one_call_per_reply`; no `parallel_tool_calls`, `max_tokens`, `metadata`, `tags`, `fallbacks`, `num_retries`, `mock_response`, `api_key` or cache marker |
 | `user` | `"fp-" + sha256(json.dumps([iss, sub], ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()`, 67 characters |
 
-`agents.http_client` owns those three rules, no proxy variable, no redirect and no cookie, and
-builds the gateway's client; `agents.mcp_client`'s member session sends its requests to an app on
+`agents.http_client` owns those rules, no proxy variable, no redirect and no cookie, and the
+keep-alive expiry of a pooled connection, and builds the gateway's client; `agents.mcp_client`'s member session sends its requests to an app on
 the same client, so the rules hold for a runner's calls to an app too.
 
 Proved by `tests/test_backend_gateway.py`: `test_the_request_is_one_post_with_the_system_prompt_and_the_messages`,
@@ -928,8 +930,8 @@ cancellation. A transport failure of a call, such as a request the app leaves un
 `stream_seconds`, reaches the call as a bare `CancelledError`; the `Unreachable` is raised when the
 session ends.
 
-**The HTTP policy** is the gateway's (`agents.http_client`): no proxy variable, no redirect and no
-cookie. `bearer` is read once for each call, so a renewed token reaches the next call; a bearer that
+**The HTTP policy** is the gateway's (`agents.http_client`): no proxy variable, no redirect, no
+cookie, and the keep-alive expiry of a pooled connection. `bearer` is read once for each call, so a renewed token reaches the next call; a bearer that
 is no header value (empty, or holding a control character such as a newline) fails the call before
 its request is sent with a `ValueError` that names no bearer. The trace headers of the caller's
 trace travel with every request. An app's member half must not rely on the sticky cookie of a router
