@@ -577,7 +577,7 @@ requires-dist = [
     { name = "overnightworks-logline", marker = "extra == 'mcp-client'", specifier = ">=1.11,<2" },
     { name = "overnightworks-logline", marker = "extra == 'mcp-server'", specifier = ">=1.11,<2" },
     { name = "overnightworks-logline", marker = "extra == 'voice'", specifier = ">=1.11,<2" },
-    { name = "overnightworks-tandem", marker = "extra == 'redis'", specifier = ">=0.16,<0.19" },
+    { name = "overnightworks-tandem", marker = "extra == 'redis'", specifier = ">=0.19,<0.20" },
     { name = "pydantic", specifier = ">=2.12,<3" },
     { name = "pyright", marker = "extra == 'dev'", specifier = "==1.1.414" },
     { name = "pytest", marker = "extra == 'conformance'", specifier = ">=9.1,<10" },
@@ -596,7 +596,7 @@ provides-extras = ["backend", "mcp-server", "mcp-client", "conformance", "redis"
 [package.metadata.requires-dev]
 dev = [
     { name = "overnightworks-logline", git = "https://github.com/overnightworks/logline?tag=v1.16.0" },
-    { name = "overnightworks-tandem", git = "https://github.com/overnightworks/tandem?tag=v0.18.0" },
+    { name = "overnightworks-tandem", git = "https://github.com/overnightworks/tandem?tag=v0.19.0" },
 ]
 
 [[package]]
@@ -610,8 +610,8 @@ dependencies = [
 
 [[package]]
 name = "overnightworks-tandem"
-version = "0.18.0"
-source = { git = "https://github.com/overnightworks/tandem?tag=v0.18.0#fc25b35c9f01653473d896b15520b50900b4c97b" }
+version = "0.19.0"
+source = { git = "https://github.com/overnightworks/tandem?tag=v0.19.0#d3a49de9223b1c7ca4ce4a7c46a7ebf10d14dd9f" }
 dependencies = [
     { name = "overnightworks-logline" },
     { name = "redis" },
