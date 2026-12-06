@@ -1,8 +1,0 @@
-claim_id = "5c5762a8f2d74742b8a4df64f1d1b31c"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "b6cea885eba4ef89214df437de2c22c5f7c4abee"
-branch = "claude/issue-1377-dead-code-library-triage"
-scope = [".aco/ahead-of-caller.toml", ".importlinter", "docs/connector.md", "pyproject.toml", "src/agents", "tests", "uv.lock"]
-opened_commit = "d066faa7ca947586e3c8d0f97397d60384d1865e"
-whole_reason = "One triage of 35 public names whose moves change one test kit, two exports and their tests together; split, a moved fake would leave a second copy behind."
