@@ -142,7 +142,8 @@ Ruled by the operator.
   `unavailable` refusals, a social reason or a limit of the app, answer when the app knows, at the
   latest at the sentence's turn; a failed voice at a place without a chat answers `unavailable` at
   the sentence's turn, where `Written` would otherwise have answered. `agents.floor` decides which
-  sentences a stop or an answer drops and which refusal of the hold a `speak` gets.
+  sentences a stop or an answer drops and which refusal of the hold a `speak` gets, the app proves its answers at the
+  sentence's turn and every other refusal.
 
 - HEARING-16: (L+A) An agent's sentence enters the windows at the place once it has been said, as a
   person's line does (HEARING-6): when it ends, as a spoken line in every window at the place, `own`
@@ -162,7 +163,8 @@ Ruled by the operator.
   enters, and copies a fact it holds rather than deciding anything; it never marks a person's line or
   a cut line, and a sentence still being rendered leaves the line unmarked, the safe direction. The
   library decides nothing on the mark: whether a marked line wakes the member stays the runner's wake
-  rule. `agents.floor` decides which line a cut sentence yields (`cut_line`).
+  rule. `agents.floor` decides which line a cut sentence yields (`cut_line`), the app proves when a line
+  enters a window and what every seat heard.
 
 - HEARING-17: (L+A) `agents.floor` orders an agent's sentences at a place, the written ones
   included: which one plays, which is held, which wait and which a stop, an end or a choice drops. The
@@ -274,7 +276,8 @@ Ruled by the operator.
   or dropped. A stop is not a mute: the agent speaks again at its
   next `speak`. The cut sentence's line enters per HEARING-16 no later than `stop_speaking` answers,
   and `cut` is that line's text; the dropped sentences enter no window. `agents.floor` decides
-  the stop's answer.
+  the stop's answer, the app proves the
+  cut of the sound and the line that enters.
 
 - HEARING-140: (L+A) A stop while nothing plays, nothing waits and the member is Stopping answers
   `DroppedSpeaking(dropped: true)`: no cut line entered.
@@ -547,7 +550,9 @@ Ruled by the operator.
   It refuses `not_active`, or `not_interrupted` when no hold or another one stands. The fade and the
   resume belong to the app's speech service. A hold that goes on by itself (HEARING-30) plays the
   same way, with no call and no answer. `agents.floor` decides what plays on, when a choice plays,
-  when it is stale and when it is void.
+  when it is stale and when it is void, the app proves the fade and the
+  resume, and its bound after a choice for a person already speaking at it (`voice_went_on`), which
+  it names deferred until its speech service reports it.
 
 - HEARING-32: (L+A) An app that runs the voice loop gives its hearing, besides each finished
   line, every change of the partial speech at the place as `PartialsChanged`: one `PartialSpeech`
