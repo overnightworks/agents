@@ -240,9 +240,10 @@ import contracts and size and clone ratchets.
 **Test kits.** Three modules are set apart for other repositories' tests: `agents.conformance`, the
 suite a host runs against its endpoint, and two fakes that stay beside the port each one fakes,
 `agents.backend.fake_gateway` (`FakeGateway`, `completion` and `tool_call`, `model_entry` and
-`model_info`) and `agents.mcp_server.memory_place_store` (`InMemoryPlaceStore`). No production
-module outside a kit imports it, so `agents.mcp_server` does not re-export `InMemoryPlaceStore`.
-A module joins the list only by a pull request that names it as a kit.
+`model_info`) and `agents.mcp_server.memory_place_store` (`InMemoryPlaceStore`, with `lose_leases`
+and `fail_subscriptions`). No production module outside a kit imports it, so `agents.mcp_server`
+does not re-export `InMemoryPlaceStore`. A module joins the list only by a pull request that names
+it as a kit.
 
 ## Constraints and reasons
 
