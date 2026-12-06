@@ -46,7 +46,6 @@ _ALLOWANCE = timedelta(seconds=LISTEN_ALLOWANCE_SECONDS)
 _OPEN = timedelta(seconds=LISTEN_BOUND_SECONDS + LISTEN_ALLOWANCE_SECONDS)
 _YES = ListeningTurn(_ALICE, STANDING_URI, listens=True)
 _EVERY = timedelta(milliseconds=50)
-_WAIT_SECONDS = 10
 _AFTER_EVERYTHING = ResourceChange(_BOB, STANDING_URI, "test")
 _BEFORE_THE_LAPSE = ResourceChange(_BOB, STANDING_URI, "before the lapse")
 _AFTER_THE_LAPSE = ResourceChange(_BOB, STANDING_URI, "after the lapse")
@@ -157,7 +156,7 @@ def test_a_lapse_that_cannot_read_the_record_writes_nothing_and_keeps_its_claim(
             redis_clock.advance(_ALLOWANCE.total_seconds())
             scripts_before = len(around_scripts)
             async with lapsing(store, every=_EVERY) as turns:
-                await until(lambda: handling_failed(log_lines), seconds=_WAIT_SECONDS)
+                await until(lambda: handling_failed(log_lines))
             scripts_run = around_scripts[scripts_before:]
             seen = await delivered_up_to(store, events, _AFTER_THE_LAPSE)
             claimed_keys = await raw.zrange(key_names(raw)["claimed"], 0, -1)

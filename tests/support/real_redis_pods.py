@@ -89,6 +89,11 @@ def started(tmp_path: Path, redis_url: str, spans: Spans = Spans()) -> Pod:
                 return True
             return False
 
-        wait_until(listening, seconds=WAIT_SECONDS)
+        try:
+            wait_until(listening, seconds=WAIT_SECONDS)
+        except AssertionError as never_listened:
+            raise AssertionError(
+                f"the pod on port {port} was not ready: {log.read_text()}"
+            ) from never_listened
         killed_unless_ready.pop_all()
         return pod

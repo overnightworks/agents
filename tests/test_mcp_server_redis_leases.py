@@ -26,7 +26,7 @@ from tests.support.log_lines import LogLines, log_lines
 from tests.support.mcp_server_support import a_member, a_member_facts
 from tests.support.place_store_support import serving_lapses
 from tests.support.redis_listen_support import UNUSUAL_PRINCIPALS, RedisClock, namespace_of
-from tests.support.waiting import until
+from tests.support.waiting import WAIT_SECONDS, until
 
 pytestmark = pytest.mark.integration
 
@@ -36,7 +36,6 @@ log_lines = log_lines
 _PREFIX = "notes"
 _ALICE = a_member("alice")
 _FACTS = a_member_facts()
-_WAIT_SECONDS = 5
 
 
 @pytest.fixture
@@ -313,7 +312,7 @@ def test_leaving_running_during_a_handler_cuts_it_and_the_lapse_is_handed_over_a
                 await asyncio.Event().wait()
 
         runner = asyncio.create_task(run_until_cancelled())
-        async with asyncio.timeout(_WAIT_SECONDS):
+        async with asyncio.timeout(WAIT_SECONDS):
             await started.wait()
         runner.cancel()
         await asyncio.wait({runner})

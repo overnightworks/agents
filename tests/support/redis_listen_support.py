@@ -21,7 +21,7 @@ from agents.mcp_server.redis_place_store import CLAIM_FOR, RedisPlaceStore
 from agents.member import STANDING_URI
 from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import a_member
-from tests.support.waiting import until
+from tests.support.waiting import WAIT_SECONDS, until
 
 
 @dataclass(frozen=True)
@@ -31,7 +31,6 @@ class Resynced:
 
 type Event = PlaceSignal | ListeningTurn | Resynced | Exception
 
-_WAIT_SECONDS = 5
 KEY_PREFIX = "notes"
 
 # What a member of the record holds verbatim: a principal and a URI no script may re-encode.
@@ -95,7 +94,7 @@ async def subscribed(
         on_resync=lambda: events.append(Resynced()),
         on_signal=signalled,
         on_failed=events.append,
-        ready_within=timedelta(seconds=_WAIT_SECONDS),
+        ready_within=timedelta(seconds=WAIT_SECONDS),
     ):
         yield events
 
