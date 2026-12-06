@@ -1,62 +1,22 @@
 [[code]]
-path = "src/agents/voice/wake.py"
-item = "#803"
-reason = "The standard wake rule a host passes to the loop."
-
-[[code]]
-path = "src/agents/mcp_server/leases.py"
-item = "#939"
-reason = "MemberLeases; hopin#828 F5 and skat#592 S6 build their lease supervision on it."
-
-[[code]]
-path = "src/agents/member.py"
-item = "overnightworks/skat#581"
-reason = "The set_turn_state tool and its records; Skat shows each agent's stated turn state."
-
-[[code]]
 path = "src/agents/calling.py"
 item = "overnightworks/hopin#1228"
-reason = "offer, control_view, the control's refusal and outcome tokens and row_key; hopin's offer, full, key and mapping spans move onto them and are deleted."
+reason = "control_refusal, the map of an invite or accept refusal onto the control's refusal tokens; hopin's refusal mapping moves onto it and is deleted."
 
 [[code]]
 path = "src/agents/turn.py"
 item = "overnightworks/personas#394"
-reason = "ToolRound and RoundCall in Turn.messages; personas#394 S8 replays a finished turn's tool rounds and writes a skill's join block. ModelPrices and PriceStep; personas#394 S6 reads them from GatewayBackend.model_prices. It moves to S8's and S6's own items if personas#394 closes when they are cut."
-
-[[code]]
-path = "src/agents/agent_file.py"
-item = "overnightworks/personas#394"
-reason = "TurnRequest.deferred_tools; personas#394 S8 defers the apps' tools behind its skill loader. It moves to S8's own item if personas#394 closes when S8 is cut."
-
-[[code]]
-path = "src/agents/tools.py"
-item = "overnightworks/personas#394"
-reason = "ToolOutcome.loads; personas#394 S8's skill loader answers the tools a skill loads. It moves to S8's own item if personas#394 closes when S8 is cut."
+reason = "ModelPrices and PriceStep; personas#394 S6 reads them from GatewayBackend.model_prices. It moves to S6's own item if personas#394 closes when S6 is cut."
 
 [[code]]
 path = "src/agents/turn_events.py"
 item = "overnightworks/personas#394"
-reason = "ToolResultEvent.loads and FinalEvent.tool_rounds; personas#394 S8 records rounds for replay. It moves to S8's own item if personas#394 closes when S8 is cut."
-
-[[code]]
-path = "src/agents/backend/gateway_request.py"
-item = "overnightworks/personas#394"
-reason = "defer_loading and tool_reference rendering and ToolRound replay; personas#394 S8 is their first caller. It moves to S8's own item if personas#394 closes when S8 is cut."
+reason = "FinalEvent.tool_rounds; personas#394 S8 records rounds for replay. It moves to S8's own item if personas#394 closes when S8 is cut."
 
 [[code]]
 path = "src/agents/backend/gateway.py"
 item = "overnightworks/personas#394"
-reason = "the seeding of replayed call ids and FinalEvent.tool_rounds' assembly; personas#394 S8 replays recorded rounds. GatewayBackend.model_prices; personas#394 S6 reads the window and prices. It moves to S8's and S6's own items if personas#394 closes when they are cut."
-
-[[code]]
-path = "src/agents/backend/tool_result.py"
-item = "overnightworks/personas#394"
-reason = "serve's loadable check and ToolResultEvent.loads; personas#394 S8's skill loader answers loads. It moves to S8's own item if personas#394 closes when S8 is cut."
-
-[[code]]
-path = "src/agents/skills.py"
-item = "overnightworks/personas#394"
-reason = "The skill reader: SkillListing, read_skill, implicit_skill and implicit_skill_name; personas#394 S8 reads each app's skills, names the implicit skill and builds it."
+reason = "the assembly of FinalEvent.tool_rounds; personas#394 S8 records rounds for replay. GatewayBackend.model_prices; personas#394 S6 reads the window and prices. It moves to S8's and S6's own items if personas#394 closes when they are cut."
 
 [[code]]
 path = "src/agents/backend/model_prices.py"
@@ -86,17 +46,12 @@ reason = "closed_arguments, is_closed and CLOSED_VALUES_MAX; personas#387's runn
 [[code]]
 path = "src/agents/sharing.py"
 item = "overnightworks/hopin#1226"
-reason = "SharingList, sharing_list_from_json, Admission and shares_with_agents; hopin#1226's join guard reads the admission of a place before it seats an agent or a person."
+reason = "sharing_list_from_json; the host's sharing_list reads the list of who said yes to agents through it."
 
 [[code]]
 path = "src/agents/sharing.py"
 item = "overnightworks/songmaker#3563"
 reason = "is_public; songmaker#3563's public view asks it over an item's wide set at publishing and at every view."
-
-[[code]]
-path = "src/agents/calling.py"
-item = "overnightworks/hopin#1226"
-reason = "CallFacts.present_admission, AcceptFacts.present_admission, the refusals NOT_EVERYONE_AGREED and NO_SHARING_LIST and the not-everyone-agreed token; hopin#1226 passes the admission and maps the refusals."
 
 [[code]]
 path = "src/agents/member_party.py"

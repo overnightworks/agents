@@ -2437,18 +2437,6 @@ Proved by `tests/test_voice_loop.py`:
 `test_sentences_play_in_written_order_each_started_after_the_one_before_it_played` and
 `test_a_render_taking_no_longer_than_the_sentence_playing_before_it_adds_no_pause`.
 
-**The standard wake rule.** `agents.voice.wake.addressed_or_asked(names)` returns
-a `WakeRule`, a cheap local check of which lines cost a decision. It wakes on a line that names
-one of `names` as a whole word in any case, on a line that ends with `?` before its trailing
-spaces and closing quotes, and on the first line after an answer that played. Another agent's
-line wakes by the same rule, and a line that does not wake still enters the conversation.
-`names` without a name or with an empty one raises `ValueError`. Proved by
-`tests/test_voice_wake.py`:
-`test_a_line_naming_one_of_the_names_as_a_whole_word_in_any_case_wakes`,
-`test_a_line_ending_in_a_question_mark_wakes_and_one_asking_only_mid_line_does_not`,
-`test_a_rule_without_a_name_or_with_an_empty_one_is_refused` and
-`test_in_the_loop_a_named_asked_or_first_line_after_a_played_answer_wakes_and_all_are_heard`.
-
 **The echo rule.** The agent's own voice, heard back through a person's microphone, arrives as
 that person's spoken line; the loop drops it so the agent does not answer itself. A spoken line
 that is not the agent's own is an echo when it has counted words and at least half of them are

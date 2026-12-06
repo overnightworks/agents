@@ -3,6 +3,7 @@
 import pytest
 
 from agents.backend.fake_gateway import FakeGateway, completion
+from agents.member import PlaceEntry
 from agents.voice import (
     DecisionEnded,
     EchoDropped,
@@ -12,7 +13,6 @@ from agents.voice import (
     Woke,
 )
 from agents.voice.echo import is_echo
-from agents.voice.wake import addressed_or_asked
 from tests.support import voice_support
 from tests.support.voice_lines import a_line
 from tests.support.voice_support import (
@@ -314,8 +314,14 @@ def test_a_short_spoken_reply_to_the_agents_question_wakes_it_as_the_first_line_
         yield a_line(2, "Ja, ok.")
         await trace.settled()
 
+    def wakes_on_the_question_and_the_first_line_after_an_answer(
+        line: PlaceEntry, *, first_after_answer: bool
+    ) -> bool:
+        return first_after_answer or line.text == QUESTION
+
     assert (
-        place.run(hearing, gateway, wakes=addressed_or_asked(frozenset({"Listener"}))) == RETURNED
+        place.run(hearing, gateway, wakes=wakes_on_the_question_and_the_first_line_after_an_answer)
+        == RETURNED
     )
 
     assert EchoDropped("Ja, ok.") not in place.trace.events

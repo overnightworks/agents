@@ -255,7 +255,6 @@ source_modules =
     agents.voice.echo
     agents.voice.reply
     agents.voice.sentences
-    agents.voice.wake
 forbidden_modules =
     logline
     structlog
@@ -401,7 +400,6 @@ source_modules =
     agents.voice.echo
     agents.voice.loop
     agents.voice.reply
-    agents.voice.wake
 forbidden_modules =
     syntok
 
