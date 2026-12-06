@@ -11,6 +11,7 @@ from pathlib import Path
 
 import httpx2
 import pytest
+import trustme
 from logline import unit_trace
 from logline.trace import current_trace_id
 
@@ -39,8 +40,8 @@ from tests.support.gateway_turn_support import (
     a_picture_request,
     a_request,
     an_event_stream,
+    authority_file,
     read_prices,
-    self_signed_authority,
 )
 from tests.support.keep_alive_gateway import serving_keep_alive
 from tests.support.log_lines import LogLine, LogLines, log_lines
@@ -390,7 +391,9 @@ async def _send_twice_to_a_dropping_server(
 
     server = await asyncio.start_server(drop, "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
-    ca_file = self_signed_authority(scenario.directory, "served")[0] if scheme == "https" else None
+    ca_file = None
+    if scheme == "https":
+        ca_file = authority_file(trustme.CA(), scenario.directory, "served")
     async with server:
         await _send_twice(
             scenario, request_kind, origin=f"{scheme}://127.0.0.1:{port}", ca_file=ca_file

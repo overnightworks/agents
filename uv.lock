@@ -522,7 +522,6 @@ conformance = [
 ]
 dev = [
     { name = "anyio" },
-    { name = "cryptography" },
     { name = "fakeredis", extra = ["lua"] },
     { name = "fastapi" },
     { name = "httpx2" },
@@ -537,6 +536,7 @@ dev = [
     { name = "redis" },
     { name = "ruff" },
     { name = "syntok" },
+    { name = "trustme" },
     { name = "uvicorn" },
 ]
 mcp-client = [
@@ -571,7 +571,6 @@ dev = [
 requires-dist = [
     { name = "anyio", marker = "extra == 'mcp-client'", specifier = ">=4.12,<5" },
     { name = "anyio", marker = "extra == 'mcp-server'", specifier = ">=4.12,<5" },
-    { name = "cryptography", marker = "extra == 'dev'", specifier = ">=50.0.2" },
     { name = "fakeredis", extras = ["lua"], marker = "extra == 'dev'", specifier = ">=2.41,<3" },
     { name = "fastapi", marker = "extra == 'dev'", specifier = ">=0.133,<1" },
     { name = "httpx2", marker = "extra == 'backend'", specifier = ">=2.12,<3" },
@@ -597,6 +596,7 @@ requires-dist = [
     { name = "ruamel-yaml", specifier = ">=0.19.1,<0.20" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.17,<1" },
     { name = "syntok", marker = "extra == 'voice'", specifier = ">=1.4.4,<2" },
+    { name = "trustme", marker = "extra == 'dev'", specifier = ">=1.2.1,<2" },
     { name = "uvicorn", marker = "extra == 'dev'", specifier = ">=0.54,<1" },
 ]
 provides-extras = ["backend", "mcp-server", "mcp-client", "conformance", "redis", "voice", "dev"]
@@ -1098,6 +1098,19 @@ dependencies = [
 ]
 wheels = [
     { url = "https://files.pythonhosted.org/packages/47/0d/e9700408c99275692c57ac786edfbede03cf2a9818bd3ecbc4cbf21a4448/syntok-1.4.4-py3-none-any.whl", hash = "sha256:263546bea559cb693bc23dc436307a44e17a242bb9f2a8c5e39eb86906aaf831", size = 24548, upload-time = "2022-03-12T18:06:11.254Z" },
+]
+
+[[package]]
+name = "trustme"
+version = "1.2.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+    { name = "idna" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4b/c5/931476f4cf1cd9e736f32651005078061a50dc164a2569fb874e00eb2786/trustme-1.2.1.tar.gz", hash = "sha256:6528ba2bbc7f2db41f33825c8dd13e3e3eb9d334ba0f909713c8c3139f4ae47f", size = 26844, upload-time = "2025-01-02T01:55:32.632Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b5/f3/c34dbabf6da5eda56fe923226769d40e11806952cd7f46655dd06e10f018/trustme-1.2.1-py3-none-any.whl", hash = "sha256:d768e5fc57c86dfc5ec9365102e9b092541cd6954b35d8c1eea01a84f35a762a", size = 16530, upload-time = "2025-01-02T01:55:30.181Z" },
 ]
 
 [[package]]
