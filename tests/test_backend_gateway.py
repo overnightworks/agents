@@ -10,6 +10,7 @@ import re
 
 import httpx2
 import pytest
+import trustme
 
 from agents.backend import MAX_RETRY_AFTER_S, TurnPerson, TurnStopKind, TurnStopped
 from agents.backend.fake_gateway import (
@@ -40,9 +41,9 @@ from tests.support.gateway_turn_support import (
     a_handler_raising_from_a_nameless_namespace,
     a_request,
     an_event_stream,
+    authority_file,
     ending,
     next_event,
-    self_signed_authority,
     server_context,
     without_rounds,
 )
@@ -653,24 +654,26 @@ def test_a_turn_advanced_from_a_new_task_per_event_reads_its_stream_over_a_socke
 
 
 def test_https_is_trusted_through_the_configured_ca_file_alone(scenario):
-    served = self_signed_authority(scenario.directory, "served")
-    other = self_signed_authority(scenario.directory, "other")
+    served, other = trustme.CA(), trustme.CA()
     context = server_context(served)
+    served_file = authority_file(served, scenario.directory, "served")
+    other_file = authority_file(other, scenario.directory, "other")
 
-    trusted, trusted_stop = _loopback_turn(scenario, server_context=context, ca_file=served[0])
-    distrusted, distrusted_stop = _loopback_turn(scenario, server_context=context, ca_file=other[0])
+    trusted, trusted_stop = _loopback_turn(scenario, server_context=context, ca_file=served_file)
+    distrusted, distrusted_stop = _loopback_turn(
+        scenario, server_context=context, ca_file=other_file
+    )
 
     assert (trusted_stop, without_rounds(trusted)[-1]) == (None, FinalEvent(text="hi"))
     assert (distrusted, ending(distrusted_stop)) == ([], UNAVAILABLE)
 
 
 def test_an_unusable_ca_file_is_provider_unavailable(scenario):
-    served = self_signed_authority(scenario.directory, "served")
     unusable = scenario.directory / "not-a-ca.pem"
     unusable.write_text("not a certificate")
 
     events, stopped = _loopback_turn(
-        scenario, server_context=server_context(served), ca_file=unusable
+        scenario, server_context=server_context(trustme.CA()), ca_file=unusable
     )
 
     assert (events, ending(stopped)) == ([], UNAVAILABLE)
