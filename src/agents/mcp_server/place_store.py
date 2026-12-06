@@ -268,3 +268,7 @@ class LeaseRecord(Protocol):
 
 class PlaceStore(PlaceSignals, ListenRecord, Protocol):
     """What ``ResourceChanges`` takes: the signals and the listen record of one app."""
+
+
+class AgentPlaceStore(PlaceStore, LeaseRecord, Protocol):
+    """The one store of a place that also keeps its members' leases."""

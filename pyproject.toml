@@ -84,7 +84,7 @@ line-length = 100
 select = ["E", "F", "W", "I"]
 
 [tool.pyright]
-include = ["src", "scripts"]
+include = ["src", "scripts", "tests/test_mcp_server_place_store_adapters.py"]
 typeCheckingMode = "strict"
 pythonVersion = "3.14"
 

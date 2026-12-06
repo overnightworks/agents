@@ -19,6 +19,7 @@ from agents.mcp_server.person_request import (
     ResolvePerson,
 )
 from agents.mcp_server.place_store import (
+    AgentPlaceStore,
     LeaseRenewal,
     LeaseRoster,
     LeaseStanding,
@@ -35,6 +36,7 @@ from agents.mcp_server.routes import RouteProfileError, RouteTools, route_tools
 
 __all__ = [
     "AdmittedCall",
+    "AgentPlaceStore",
     "Caller",
     "Heard",
     "InMemoryPlaceStore",
