@@ -1,0 +1,8 @@
+claim_id = "3fb3b12554704ce199c7d8521339af0d"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "b6cea885eba4ef89214df437de2c22c5f7c4abee"
+branch = "claude/issue-1377-fakes-stay-as-kits"
+scope = [".aco/ahead-of-caller.toml", "docs/ARCHITECTURE.md", "docs/connector.md", "docs/hearing.md", "src/agents", "tests"]
+opened_commit = "ec75310db8310acaeffa3f9c1c92505b07c60ba8"
+whole_reason = "One triage of 35 public names across the library and its kits, with their tests and docs; split, a re-match between the slices would flag the half not yet done."
