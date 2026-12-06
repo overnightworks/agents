@@ -9,6 +9,7 @@ import pytest
 
 from agents.backend.fake_gateway import FakeGateway, Reply, completion, tool_call, tool_round
 from agents.backend.gateway import GatewayBackend, GatewayDetail
+from agents.http_client import KEEPALIVE_EXPIRY_SECONDS
 from agents.tools import ToolOutcome
 from agents.turn_events import FinalEvent
 from tests.support import gateway_turn_support
@@ -50,6 +51,18 @@ def test_consecutive_turns_share_one_connection(scenario):
             return [stopped for _, stopped in outcomes], gateway.accepted
 
     assert asyncio.run(drive()) == ([None, None], 1)
+
+
+def test_a_connection_idle_past_the_keepalive_expiry_is_not_reused(scenario):
+    async def drive():
+        async with serving_keep_alive() as gateway:
+            async with GatewayBackend(scenario.config(origin=gateway.origin)) as backend:
+                await _turn(backend, a_request(), scenario.person()[0])
+                await asyncio.sleep(KEEPALIVE_EXPIRY_SECONDS * 1.5)
+                events, stopped = await _turn(backend, a_request(), scenario.person()[0])
+            return without_rounds(events)[-1], stopped, gateway.accepted
+
+    assert asyncio.run(drive()) == (FinalEvent(text="hi"), None, 2)
 
 
 def test_a_connection_the_gateway_closed_while_idle_still_serves_the_next_turn(scenario):
