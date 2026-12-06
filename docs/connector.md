@@ -1897,7 +1897,9 @@ and a sentence into sound, and an agent sees only through a tool result's image
 
 **Hearing.** Heard speech is a window entry with `spoken` true: its `text` is one finished
 utterance and its `name` the speaker's shown name. Which member hears which speaker, and the
-line a heard utterance becomes, is `MemberHearing`; the rules are in [hearing.md](hearing.md).
+line a heard utterance becomes, is `MemberHearing`; `Sense`, what a member may sense of a
+speaker, is defined in `agents.member` and re-exported by `agents.mcp_server`; the rules are in
+[hearing.md](hearing.md).
 
 **Speaking** is the side-effecting tool `SPEAK_TOOL`, `speak`. Its arguments are
 `SpeakArguments(place, text, language, style, mood, interrupted)`: the `PlaceRef`, as for `accept_invitation`,

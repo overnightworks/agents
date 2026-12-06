@@ -164,6 +164,7 @@ __all__ = [
     "Relayed",
     "RelayedCallRefusal",
     "RelayedCallRefused",
+    "Sense",
     "SetFramingArguments",
     "SetFramingRefusal",
     "SetFramingRefused",
@@ -206,6 +207,14 @@ __all__ = [
 
 LEASE_SECONDS: Final = 120
 """How long a member's lease lasts; each admitted call renews it."""
+
+
+class Sense(StrEnum):
+    """What a member may sense of a speaker: hearing, and seeing as the one still picture a tool
+    of the app returns."""
+
+    HEARING = "hearing"
+    SEEING = "seeing"
 
 
 class MemberFacts(StrictModel):
