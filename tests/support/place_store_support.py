@@ -79,7 +79,7 @@ class DrivenPlaceStore(InMemoryPlaceStore):
     ``resubscribe`` confirms every subscription again, as after a reconnect, and the first
     confirmation too when ``confirms_subscription`` is false. ``hold_signals`` keeps every
     subscription from handling signals and turns until ``release_signals``, as a slow network
-    does. A lapse reaches ``serve_lapses`` when ``lapse_due`` runs or a renewal replaces a lapsed
+    does. A lapse reaches ``serve_lapses`` when ``lapse_due`` runs or at the next renewal of any
     lease; a scheduler steps its clock to ``next_lapse_at()``, the earliest time a lapse is due,
     a retry after a handler raised included, and calls ``lapse_due()`` there.
     """
@@ -88,7 +88,7 @@ class DrivenPlaceStore(InMemoryPlaceStore):
         self, *, confirms_subscription: bool = True, clock: Callable[[], float] = loop_time
     ) -> None:
         super().__init__(confirms_subscription=confirms_subscription, clock=clock)
-        self._held: list[PlaceSignal | ListeningTurn] | None = None
+        self._held: list[tuple[tuple[object, ...], PlaceSignal | ListeningTurn]] | None = None
 
     def resubscribe(self) -> None:
         for follower in self._followers:
@@ -99,8 +99,10 @@ class DrivenPlaceStore(InMemoryPlaceStore):
 
     def release_signals(self) -> None:
         held, self._held = self._held or [], None
-        for event in held:
-            super()._broadcast(event)
+        for recipients, event in held:
+            for follower in self._followers:
+                if follower in recipients:
+                    follower.inbox.put_nowait(event)
 
     def lapse_due(self) -> None:
         """Hands every lapse due at the clock's reading to the callers serving."""
@@ -118,7 +120,7 @@ class DrivenPlaceStore(InMemoryPlaceStore):
         if self._held is None:
             super()._broadcast(event)
         else:
-            self._held.append(event)
+            self._held.append((tuple(self._followers), event))
 
 
 class PlaceStoreFake(DrivenPlaceStore):

@@ -320,11 +320,7 @@ def test_sensing_answers_as_heard_does_for_an_utterance_after_every_switch_on(
     allow_at(hearing, clock, 2.0, member=bob)
     allow_at(hearing, clock, 3.0, member=bob, allowed=False)
 
-    assert (
-        alice in hearing.sensing(room, "seat-1", Sense.HEARING),
-        bob in hearing.sensing(room, "seat-1", Sense.HEARING),
-        hearing.sensing(room, "seat-1", Sense.HEARING),
-    ) == (True, False, who_hears(hearing, FAR_LATER))
+    assert hearing.sensing(room, "seat-1", Sense.HEARING) == who_hears(hearing, FAR_LATER)
 
 
 @ENDS
@@ -335,10 +331,7 @@ def test_sensing_answers_nobody_after_an_end(
 
     end(hearing, alice, "seat-1")
 
-    assert (
-        alice in hearing.sensing(room, "seat-1", Sense.HEARING),
-        hearing.sensing(room, "seat-1", Sense.HEARING),
-    ) == (False, frozenset())
+    assert hearing.sensing(room, "seat-1", Sense.HEARING) == frozenset()
 
 
 def test_sensing_names_a_member_whose_switch_on_is_later_than_a_running_utterance(

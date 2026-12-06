@@ -170,8 +170,8 @@ logs; a person over budget learns that the budget is spent, never an outage.
 
 Tests use a fake `HeldAgentBackend` (or `AgentBackend` where the code under test only runs
 turns) that yields `TurnEvent`s and raises `TurnStopped`. A proof through the real entry point
-runs `GatewayBackend` on `backend.fake_gateway.FakeGateway`, a scripted transport passed as
-`transport=`.
+runs `GatewayBackend` on `backend.fake_gateway.FakeGateway`, a scripted transport (a test kit)
+passed as `transport=`.
 
 ## Agent files
 
@@ -1401,8 +1401,8 @@ time from `clock`, a constructor option that is the running loop's time by defau
 clock moves a stream's deadline and a lease's expiry. Built with
 `confirms_subscription=False`, it confirms no subscription, and `fail_subscriptions(failure)` ends
 the subscriptions for good. Its leases follow [the lease](#the-lease) with no timer: a lease lapses
-once `clock` reads past its due time, and the lapse reaches `serve_lapses` when a renewal replaces
-the lapsed lease. `unsettle_roster()` makes `live()` unsettled, and `state()` answer `holds=True` with no generation
+once `clock` reads past its due time, and the lapse reaches `serve_lapses` at the next renewal of
+any lease. `unsettle_roster()` makes `live()` unsettled, and `state()` answer `holds=True` with no generation
 for a principal without a lease, for `LEASE_SECONDS`, and `lose_leases()` drops every lease and its
 facts without a lapse, after which a principal holds with no generation for `LEASE_SECONDS`.
 Per-call failures stay in a host's own subclass. It imports no store library. `changed` and
