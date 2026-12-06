@@ -113,15 +113,10 @@ BARE_WORDS = [
 ]
 
 
-@pytest.mark.parametrize(("text", "answer", "expected"), COUNTED_WORDS)
-def test_a_spoken_line_is_an_echo_when_half_its_long_words_are_words_of_the_answer(
+@pytest.mark.parametrize(("text", "answer", "expected"), [*COUNTED_WORDS, *BARE_WORDS])
+def test_a_spoken_line_is_an_echo_when_half_its_long_words_match_without_edge_punctuation(
     text, answer, expected
 ):
-    assert is_echo(a_line(1, text), answer) is expected
-
-
-@pytest.mark.parametrize(("text", "answer", "expected"), BARE_WORDS)
-def test_a_word_counts_and_compares_without_the_punctuation_at_its_edges(text, answer, expected):
     assert is_echo(a_line(1, text), answer) is expected
 
 

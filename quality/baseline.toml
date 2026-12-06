@@ -3,8 +3,3 @@
 [clones]
 
 [test_twins]
-"tests/scripts/test_member_tool_wire_diff.py" = { twins = 1 }
-"tests/test_agent_file.py" = { twins = 1 }
-"tests/test_member_invitation_arguments.py" = { twins = 1 }
-"tests/test_voice_echo.py" = { twins = 1 }
-"tests/test_voice_reply.py" = { twins = 1 }
