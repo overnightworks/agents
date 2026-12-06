@@ -1,0 +1,7 @@
+claim_id = "bf5e532b9cd64801a0f424c6cbedfbc7"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "db13f1d98420e413d94ac88d1b083846b984ff81"
+branch = "claude/issue-1321-sense-in-agents-member"
+scope = ["docs/connector.md", "src/agents/mcp_server/hearing.py", "src/agents/member.py"]
+opened_commit = "ef0f4aa62d3a9412aa717df719c4258418bf4ead"
