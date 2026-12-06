@@ -49,7 +49,7 @@ from mcp_types import (
 )
 
 from agents.mcp_server.asgi import LISTEN_METHOD, LOGGER_NAME
-from agents.mcp_server.caller import Caller
+from agents.mcp_server.person_request import Caller
 from agents.mcp_server.place_store import (
     ListeningTurn,
     PlaceSignal,

@@ -4,14 +4,14 @@ No base module of ``agents`` imports this package, so the base keeps its two
 dependencies, pydantic and ruamel.yaml.
 """
 
-from agents.mcp_server.caller import Caller
 from agents.mcp_server.hearing import Heard, MemberHearing, Sense, SpokenLine, Utterance
 from agents.mcp_server.leases import MemberLeases
 from agents.mcp_server.listen import ResourceChanges
 from agents.mcp_server.memory_place_store import InMemoryPlaceStore
-from agents.mcp_server.person import (
+from agents.mcp_server.person import McpPersonFront
+from agents.mcp_server.person_request import (
     AdmittedCall,
-    McpPersonFront,
+    Caller,
     OfferedTools,
     PersonRequest,
     PersonTool,

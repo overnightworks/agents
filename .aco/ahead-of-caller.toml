@@ -54,9 +54,14 @@ item = "overnightworks/personas#487"
 reason = "The guard that refuses a relayed call before the handler and marks it guarded; personas#487's runner sends the meta it judges."
 
 [[code]]
-path = "src/agents/mcp_server/person.py"
+path = "src/agents/mcp_server/person_request.py"
 item = "overnightworks/personas#487"
-reason = "PersonRequest.call and the guard's plumbing; personas#487's runner sends the meta, and board's gates read not_held. The answer's parties the front writes into the result's _meta; personas#487 slice 3 reads them."
+reason = "PersonRequest.call; personas#487's runner sends the meta, and board's gates read not_held."
+
+[[code]]
+path = "src/agents/mcp_server/tool_calls.py"
+item = "overnightworks/personas#487"
+reason = "The guard's plumbing; personas#487's runner sends the meta, and board's gates read not_held. The answer's parties the front writes into the result's _meta; personas#487 slice 3 reads them."
 
 [[code]]
 path = "src/agents/mcp_client/results.py"

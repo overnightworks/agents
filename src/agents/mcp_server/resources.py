@@ -17,7 +17,7 @@ from mcp_types import (
 )
 
 from agents.mcp_server.asgi import LOGGER_NAME
-from agents.mcp_server.caller import Caller
+from agents.mcp_server.person_request import Caller
 from agents.mcp_wire import JSON_MEDIA_TYPE
 from agents.member import (
     MemberResourceRecord,
