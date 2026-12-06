@@ -100,7 +100,7 @@ SEP_LIST_RESULT: JsonObject = {
 }
 SEP_GET_RESULT: JsonObject = {
     "resultType": "complete",
-    "skill": SEP_LIST_RESULT["skills"][2],  # type: ignore[index]
+    "skill": SEP_LIST_RESULT["skills"][2],
 }
 
 

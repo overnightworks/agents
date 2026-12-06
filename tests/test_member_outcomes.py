@@ -37,7 +37,7 @@ def test_a_left_out_argument_is_a_record_that_cannot_change() -> None:
     left_out = ArgumentLeftOut("speak", "style")
 
     with pytest.raises(dataclasses.FrozenInstanceError):
-        left_out.argument = "other"  # type: ignore[misc]
+        left_out.argument = "other"
 
 
 def test_an_unusable_answer_names_the_entry_of_a_listing_only_when_given() -> None:

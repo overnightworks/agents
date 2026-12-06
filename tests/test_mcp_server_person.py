@@ -76,7 +76,7 @@ def test_a_resolver_failure_reaches_the_host_before_the_origin_check_and_the_bod
     [
         lambda: None,
         lambda: asyncio.sleep(0),
-        lambda: Caller(a_member("alice"), agent_account="false"),  # pyright: ignore[reportArgumentType]
+        lambda: Caller(a_member("alice"), agent_account="false"),
     ],
     ids=["none", "coroutine", "a string for agent_account"],
 )

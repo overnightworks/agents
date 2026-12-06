@@ -275,7 +275,7 @@ def test_a_place_window_uri_has_exactly_two_segments_below_places(place: PlaceRe
     ],
 )
 def test_a_uri_that_is_not_the_canonical_place_window_uri_yields_no_place(uri: str | None) -> None:
-    assert place_ref_from_window_uri(uri) is None  # type: ignore[arg-type]
+    assert place_ref_from_window_uri(uri) is None
 
 
 def test_speak_arguments_carry_the_place_and_one_sentence_on_the_wire() -> None:
@@ -545,7 +545,7 @@ def test_a_place_view_uri_is_the_window_uri_and_a_view_segment_and_names_its_pla
     ],
 )
 def test_a_uri_that_is_not_the_canonical_place_view_uri_yields_no_place(uri: str | None) -> None:
-    assert place_ref_from_view_uri(uri) is None  # type: ignore[arg-type]
+    assert place_ref_from_view_uri(uri) is None
 
 
 def test_a_place_named_view_has_a_window_uri_that_is_no_view_uri() -> None:
@@ -587,7 +587,7 @@ def test_a_standing_that_serves_a_view_reads_back_from_its_json() -> None:
 @pytest.mark.parametrize("serves_view", [1, "true", None])
 def test_a_standing_whose_serves_view_is_no_boolean_is_refused(serves_view: object) -> None:
     with pytest.raises(ValidationError):
-        Standing(place=PLACE, state=StandingState.ACTIVE, serves_view=serves_view)  # type: ignore[arg-type]
+        Standing(place=PLACE, state=StandingState.ACTIVE, serves_view=serves_view)
 
 
 PARENT_JSON = {"app": "https://calls.example/mcp", "place": {"kind": "call", "id": "c-9"}}
