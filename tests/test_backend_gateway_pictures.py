@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import base64
-import contextlib
 import json
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,10 +11,9 @@ from pathlib import Path
 import pytest
 
 from agents.agent_file import TurnRequest
-from agents.backend import TurnPerson, TurnStopKind, TurnStopped
+from agents.backend import TurnPerson, TurnStopKind
 from agents.backend.fake_gateway import FakeGateway, Reply, completion, picture
 from agents.backend.gateway import GatewayBackend
-from agents.config import AgentConfig
 from agents.turn import (
     MAX_EVENT_BYTES,
     MAX_RUN_FILES_BYTES,
@@ -32,6 +30,7 @@ from tests.support.gateway_turn_support import (
     FailingTransport,
     HangingTransport,
     Streamed,
+    _turn,
     a_gateway_config,
     a_person,
     a_picture_request,
@@ -61,28 +60,14 @@ class Studio:
 
     directory: Path
 
-    def config(self) -> AgentConfig:
-        return a_gateway_config(self.directory)
-
     def run(self, *replies: Reply, request: TurnRequest | None = None, person=None, transport=None):
         gateway = FakeGateway(*replies) if transport is None else transport
-        backend = GatewayBackend(self.config(), transport=gateway)
+        backend = GatewayBackend(a_gateway_config(self.directory), transport=gateway)
         with asyncio.Runner(loop_factory=VirtualTimeLoop) as runner:
             events, stopped = runner.run(
                 _turn(backend, request or a_picture_request(), person or a_person())
             )
         return events, stopped, gateway
-
-
-async def _turn(backend: GatewayBackend, request: TurnRequest, person: TurnPerson):
-    events = []
-    try:
-        async with contextlib.aclosing(backend.run(request, person)) as stream:
-            async for event in stream:
-                events.append(event)
-    except TurnStopped as stopped:
-        return events, stopped
-    return events, None
 
 
 @pytest.fixture
@@ -282,7 +267,7 @@ def test_a_deadline_passed_during_admission_is_limit_exceeded_with_no_request(st
 
 def test_closing_the_stream_while_the_call_is_open_cancels_it_and_sends_no_other(studio):
     slow = HangingTransport()
-    backend = GatewayBackend(studio.config(), transport=slow)
+    backend = GatewayBackend(a_gateway_config(studio.directory), transport=slow)
 
     async def close_open_call() -> None:
         stream = backend.run(a_picture_request(), a_person())
