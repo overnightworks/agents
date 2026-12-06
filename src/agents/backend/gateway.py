@@ -30,7 +30,7 @@ from functools import partial
 from http import HTTPStatus
 from pathlib import Path
 from types import TracebackType
-from typing import Final
+from typing import Final, final
 
 import httpx2
 from logline import StepTimer
@@ -39,7 +39,7 @@ from pydantic import JsonValue, TypeAdapter
 from agents.agent_file import TurnRequest
 from agents.backend import (
     MAX_RETRY_AFTER_S,
-    AgentBackend,
+    HeldAgentBackend,
     TurnEvent,
     TurnPerson,
     TurnStopKind,
@@ -133,7 +133,8 @@ class GatewayDetail(StrEnum):
     MALFORMED_REPLY = "malformed_reply"
 
 
-class GatewayBackend(AgentBackend):
+@final
+class GatewayBackend(HeldAgentBackend):
     def __init__(
         self,
         config: AgentConfig,

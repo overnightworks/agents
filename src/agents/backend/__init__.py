@@ -80,3 +80,15 @@ class AgentBackend(Protocol):
     def run(self, request: TurnRequest, person: TurnPerson) -> AsyncGenerator[TurnEvent, None]:
         """Stream the turn's events; raise ``TurnStopped`` when it ends short of its answer."""
         ...
+
+
+class HeldAgentBackend(AgentBackend, Protocol):
+    """The backend a host composes once and holds: it also answers admission and closes once."""
+
+    async def admission(self, person: TurnPerson) -> RejectionCode | None:
+        """``None`` when a turn of ``person`` would pass the group check, else the rejection."""
+        ...
+
+    async def aclose(self) -> None:
+        """Release the backend's resources; the holder calls it once, after its last turn."""
+        ...
