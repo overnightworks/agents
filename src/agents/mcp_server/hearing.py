@@ -4,7 +4,7 @@ An app that lets an agent hear or see people at a place records its own rule's d
 ``MemberHearing.allow``, one entry per sense; the standard is ``docs/hearing.md``. ``heard``
 answers which members hear a finished utterance and returns the line to append; the app adds
 ``seq``, appends the line to those members' windows and signals the change. Seeing is read with
-``allows`` and ``sensing``, and an end deletes its entries as it deletes hearing's. The record
+``sensing``, and an end deletes its entries as it deletes hearing's. The record
 lives in memory, in one process, and is called on the front's event loop or through
 ``anyio.from_thread.run_sync``.
 
@@ -118,10 +118,6 @@ class MemberHearing:
     def place_ended(self, place: PlaceRef) -> None:
         """The place ended."""
         self._switched_on_at.pop(place, None)
-
-    def allows(self, place: PlaceRef, speaker: str, member: Principal, sense: Sense) -> bool:
-        """Whether the member's switch is on for the speaker."""
-        return member in self._ear(place, speaker, sense)
 
     def sensing(self, place: PlaceRef, speaker: str, sense: Sense) -> frozenset[Principal]:
         """The members whose switch is on for the speaker."""

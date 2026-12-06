@@ -313,7 +313,7 @@ def test_an_end_with_nothing_recorded_changes_nothing(
     assert who_hears(hearing, 2.0, place=other_room, speaker="seat-2") == {bob}
 
 
-def test_allows_and_sensing_answer_as_heard_does_for_an_utterance_after_every_switch_on(
+def test_sensing_answers_as_heard_does_for_an_utterance_after_every_switch_on(
     hearing: MemberHearing, clock: Clock
 ) -> None:
     allow_at(hearing, clock, 1.0, member=alice)
@@ -321,14 +321,14 @@ def test_allows_and_sensing_answer_as_heard_does_for_an_utterance_after_every_sw
     allow_at(hearing, clock, 3.0, member=bob, allowed=False)
 
     assert (
-        hearing.allows(room, "seat-1", alice, Sense.HEARING),
-        hearing.allows(room, "seat-1", bob, Sense.HEARING),
+        alice in hearing.sensing(room, "seat-1", Sense.HEARING),
+        bob in hearing.sensing(room, "seat-1", Sense.HEARING),
         hearing.sensing(room, "seat-1", Sense.HEARING),
     ) == (True, False, who_hears(hearing, FAR_LATER))
 
 
 @ENDS
-def test_allows_and_sensing_answer_nobody_after_an_end(
+def test_sensing_answers_nobody_after_an_end(
     hearing: MemberHearing, clock: Clock, end: EndOfHearing
 ) -> None:
     allow_at(hearing, clock, 1.0)
@@ -336,7 +336,7 @@ def test_allows_and_sensing_answer_nobody_after_an_end(
     end(hearing, alice, "seat-1")
 
     assert (
-        hearing.allows(room, "seat-1", alice, Sense.HEARING),
+        alice in hearing.sensing(room, "seat-1", Sense.HEARING),
         hearing.sensing(room, "seat-1", Sense.HEARING),
     ) == (False, frozenset())
 
@@ -359,7 +359,6 @@ def test_no_call_writes_a_log_record(
 
     allow_at(hearing, clock, 1.0)
     hearing.heard(utterance(2.0))
-    hearing.allows(room, "seat-1", alice, Sense.HEARING)
     hearing.sensing(room, "seat-1", Sense.HEARING)
     hearing.member_ended(room, alice)
     hearing.speaker_ended(room, "seat-1")
@@ -467,8 +466,8 @@ def test_a_seeing_switch_is_its_own_and_lets_no_member_hear(
     assert who_hears(hearing, 2.0) == {bob}
     assert hearing.sensing(room, "seat-1", Sense.SEEING) == {alice}
     assert hearing.sensing(room, "seat-1", Sense.HEARING) == {bob}
-    assert not hearing.allows(room, "seat-1", bob, Sense.SEEING)
-    assert not hearing.allows(room, "seat-1", alice, Sense.HEARING)
+    assert bob not in hearing.sensing(room, "seat-1", Sense.SEEING)
+    assert alice not in hearing.sensing(room, "seat-1", Sense.HEARING)
 
 
 @ENDS
@@ -477,21 +476,21 @@ def test_an_end_ends_seeing_as_it_ends_hearing(hearing: MemberHearing, end: EndO
 
     end(hearing, alice, "seat-1")
 
-    assert not hearing.allows(room, "seat-1", alice, Sense.SEEING)
+    assert alice not in hearing.sensing(room, "seat-1", Sense.SEEING)
 
 
 def test_nobody_is_seen_before_a_seeing_allow_and_again_after_an_end_and_a_rejoin(
     hearing: MemberHearing, clock: Clock
 ) -> None:
     allow_at(hearing, clock, 1.0)
-    assert not hearing.allows(room, "seat-1", alice, Sense.SEEING)
+    assert alice not in hearing.sensing(room, "seat-1", Sense.SEEING)
 
     hearing.allow(room, "seat-1", alice, Sense.SEEING, True)
-    assert hearing.allows(room, "seat-1", alice, Sense.SEEING)
+    assert alice in hearing.sensing(room, "seat-1", Sense.SEEING)
     hearing.member_ended(room, alice)
     allow_at(hearing, clock, 5.0)
 
-    assert not hearing.allows(room, "seat-1", alice, Sense.SEEING)
+    assert alice not in hearing.sensing(room, "seat-1", Sense.SEEING)
 
 
 def test_the_heard_line_carries_the_trace_the_utterance_was_heard_in(

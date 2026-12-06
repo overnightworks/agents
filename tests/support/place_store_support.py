@@ -1,7 +1,9 @@
-"""Test builders around the in-memory ports: a place store that fails on demand and a lapse service.
+"""Test builders around the in-memory ports: a place store a test drives by hand and one that fails
+on demand, and a lapse service.
 
-``PlaceStoreFake`` is the package's ``InMemoryPlaceStore`` with the faults a suite makes it show.
-Time is the running loop's, so the virtual clock moves a stream's or a lease's deadline.
+``DrivenPlaceStore`` is the package's ``InMemoryPlaceStore`` with the steps only this repository's
+tests take; ``PlaceStoreFake`` adds the faults a suite makes it show. Time is the running loop's
+unless given, so the virtual clock moves a stream's or a lease's deadline.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from agents.mcp_server.place_store import (
     ListenRecord,
     PlaceSignal,
     PlaceStoreError,
+    loop_time,
 )
 from agents.member import MemberFacts
 from agents.turn import Principal
@@ -70,8 +73,56 @@ async def serving_lapses(
             await serving
 
 
-class PlaceStoreFake(InMemoryPlaceStore):
-    """An ``InMemoryPlaceStore`` that fails the calls a test names.
+class DrivenPlaceStore(InMemoryPlaceStore):
+    """An ``InMemoryPlaceStore`` whose subscriptions, signals and lapses a test steps by hand.
+
+    ``resubscribe`` confirms every subscription again, as after a reconnect, and the first
+    confirmation too when ``confirms_subscription`` is false. ``hold_signals`` keeps every
+    subscription from handling signals and turns until ``release_signals``, as a slow network
+    does. A lapse reaches ``serve_lapses`` when ``lapse_due`` runs or a renewal replaces a lapsed
+    lease; a scheduler steps its clock to ``next_lapse_at()``, the earliest time a lapse is due,
+    a retry after a handler raised included, and calls ``lapse_due()`` there.
+    """
+
+    def __init__(
+        self, *, confirms_subscription: bool = True, clock: Callable[[], float] = loop_time
+    ) -> None:
+        super().__init__(confirms_subscription=confirms_subscription, clock=clock)
+        self._held: list[PlaceSignal | ListeningTurn] | None = None
+
+    def resubscribe(self) -> None:
+        for follower in self._followers:
+            self._confirm(follower)
+
+    def hold_signals(self) -> None:
+        self._held = []
+
+    def release_signals(self) -> None:
+        held, self._held = self._held or [], None
+        for event in held:
+            super()._broadcast(event)
+
+    def lapse_due(self) -> None:
+        """Hands every lapse due at the clock's reading to the callers serving."""
+        self._queue_expired()
+        self._lapse_wake.set()
+
+    def next_lapse_at(self) -> float | None:
+        """The earliest time a lapse is due on the clock, or ``None`` when no lease runs and no
+        lapse waits; a time already past means ``lapse_due`` has a lapse to hand over."""
+        due = [lease.due for lease in self._leases.values()]
+        due.extend(lapse.due for lapse in self._lapses)
+        return min(due, default=None)
+
+    def _broadcast(self, event: PlaceSignal | ListeningTurn) -> None:
+        if self._held is None:
+            super()._broadcast(event)
+        else:
+            self._held.append(event)
+
+
+class PlaceStoreFake(DrivenPlaceStore):
+    """A ``DrivenPlaceStore`` that fails the calls a test names.
 
     ``publish_failure`` makes every publish raise; ``ended_takes`` is the seconds the record's
     ``ended`` waits before it answers. A ``*_failure`` raises from that call of the record;

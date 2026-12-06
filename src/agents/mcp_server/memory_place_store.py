@@ -77,22 +77,15 @@ class InMemoryPlaceStore:
     """A ``PlaceStore`` whose signals, listen record and subscriptions live in this object.
 
     A subscription confirms as soon as it is entered, unless ``confirms_subscription`` is false:
-    then none confirms until ``resubscribe``. A signal published before a subscription's
-    confirmation is never handed to it, as a store drops what it sent before the subscription.
-    ``resubscribe`` confirms every subscription again, as after a reconnect, and
-    ``fail_subscriptions`` ends them for good; both let a test drive what a store does that no call
-    asks for. ``hold_signals`` keeps every subscription from handling signals and turns until
-    ``release_signals``, as a slow network does.
+    then none confirms. A signal published before a subscription's confirmation is never handed
+    to it, as a store drops what it sent before the subscription. ``fail_subscriptions`` ends
+    every subscription for good, which lets a test drive what a store does that no call asks for.
 
     It is also the ``LeaseRecord`` of the same app, under the protocol's contract, and keeps no
     timer: a lease expires when ``clock`` reads past its due time, ``clock`` being the running
-    loop's time unless given. A lapse reaches ``serve_lapses`` only when ``lapse_due`` runs, a
-    renewal replaces a lapsed lease, or ``end_lease`` ends one; a host's scheduler steps its clock
-    to ``next_lapse_at()``, the earliest time a lapse is due, a retry after a handler raised
-    included, and calls ``lapse_due()`` there. ``unsettle_roster`` makes ``live`` unsettled for one
-    lease span, and ``lose_leases`` drops every lease and its facts without a lapse, after which a
-    principal reads as holding without a generation for one lease span, as after a lost store.
-    ``end_lease`` is for a host's tests; no production code ends a lease.
+    loop's time unless given. ``unsettle_roster`` makes ``live`` unsettled for one lease span,
+    and ``lose_leases`` drops every lease and its facts without a lapse, after which a principal
+    reads as holding without a generation for one lease span, as after a lost store.
 
     The port's calls are async and this store waits for nothing in most of them, so those carry
     ``NOSONAR(S7503)``.
@@ -109,8 +102,6 @@ class InMemoryPlaceStore:
         self._lapse_wake = asyncio.Event()
         self._streams: dict[str, _StreamRecord] = {}
         self._followers: list[_Follower] = []
-        self._released = asyncio.Event()
-        self._released.set()
 
     async def publish(self, signal: PlaceSignal) -> None:  # NOSONAR(S7503)
         self._broadcast(signal)
@@ -131,7 +122,7 @@ class InMemoryPlaceStore:
         entered = asyncio.Event()
         self._followers.append(follower)
         if self._confirms_subscription:
-            follower.inbox.put_nowait(_RESYNC)
+            self._confirm(follower)
         following = asyncio.create_task(self._follow(follower, ready, entered))
         try:
             deadline = asyncio.timeout(ready_within.total_seconds())
@@ -218,29 +209,6 @@ class InMemoryPlaceStore:
             else:
                 await self._hand_over(lapse, handle)
 
-    async def end_lease(self, principal: Principal, generation: str) -> bool:  # NOSONAR(S7503)
-        """Ends the principal's lease now and hands its lapse over once, when ``generation`` is the
-        running one, and answers whether it did; any other generation changes nothing."""
-        held = self._running(principal)
-        if held is None or held.generation != generation:
-            return False
-        del self._leases[principal]
-        self._lapses.append(_Lapse(principal, generation, self._now()))
-        self._lapse_wake.set()
-        return True
-
-    def lapse_due(self) -> None:
-        """Hands every lapse due at the clock's reading to the callers serving."""
-        self._queue_expired()
-        self._lapse_wake.set()
-
-    def next_lapse_at(self) -> float | None:
-        """The earliest time a lapse is due on the clock, or ``None`` when no lease runs and no
-        lapse waits; a time already past means ``lapse_due`` has a lapse to hand over."""
-        due = [lease.due for lease in self._leases.values()]
-        due.extend(lapse.due for lapse in self._lapses)
-        return min(due, default=None)
-
     def unsettle_roster(self) -> None:
         self._settles_at = self._now() + LEASE_SECONDS
 
@@ -249,19 +217,13 @@ class InMemoryPlaceStore:
         self._lapses.clear()
         self.unsettle_roster()
 
-    def resubscribe(self) -> None:
-        for follower in self._followers:
-            follower.inbox.put_nowait(_RESYNC)
-
     def fail_subscriptions(self, failure: Exception) -> None:
         for follower in self._followers:
             follower.inbox.put_nowait(failure)
 
-    def hold_signals(self) -> None:
-        self._released.clear()
-
-    def release_signals(self) -> None:
-        self._released.set()
+    def _confirm(self, follower: _Follower) -> None:
+        """Tells the follower its subscription is confirmed, the first time or after a reconnect."""
+        follower.inbox.put_nowait(_RESYNC)
 
     def _running(self, principal: Principal) -> _Lease | None:
         held = self._leases.get(principal)
@@ -336,7 +298,6 @@ class InMemoryPlaceStore:
                         ready.set_result(None)
                         await entered.wait()
                 elif confirmed:
-                    await self._released.wait()
                     follower.on_signal(event)
         except Exception as failure:
             if ready.done():

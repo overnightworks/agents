@@ -39,7 +39,6 @@ __all__ = [
     "SpeakRefused",
     "Spoken",
     "SpokenLanguage",
-    "StopSpeakingAnswer",
     "StopSpeakingArguments",
     "StopSpeakingRefusal",
     "StopSpeakingRefused",
@@ -210,11 +209,6 @@ class DroppedSpeaking(StrictModel):
     before that, or the queue; the field is exactly the JSON ``true``."""
 
     dropped: MarkerTrue
-
-
-StopSpeakingAnswer = StoppedSpeaking | DroppedSpeaking
-"""What a ``stop_speaking`` that is not refused answers: a sentence was cut, or only the held or
-waiting ones were dropped."""
 
 
 class StopSpeakingRefusal(StrEnum):

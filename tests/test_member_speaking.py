@@ -24,7 +24,6 @@ from agents.member import (
     SpeakArguments,
     Spoken,
     StoppedSpeaking,
-    StopSpeakingAnswer,
     StopSpeakingArguments,
     TalkedOver,
     VoiceState,
@@ -256,32 +255,6 @@ def test_a_hold_answer_whose_marker_is_not_exactly_true_is_refused(
 
     with pytest.raises(ValidationError):
         record.model_validate_json(json.dumps({field: marker}))
-
-
-@pytest.mark.parametrize(
-    ("wire", "record"),
-    [({"cut": "Shall we"}, StoppedSpeaking), ({"dropped": True}, DroppedSpeaking)],
-    ids=["stopped", "dropped"],
-)
-def test_a_stop_answer_reads_stopped_and_dropped_each_as_its_own_record(
-    wire: dict[str, Any], record: type[StoppedSpeaking | DroppedSpeaking]
-) -> None:
-    answer = TypeAdapter(StopSpeakingAnswer).validate_json(json.dumps(wire))
-
-    assert type(answer) is record
-
-
-@pytest.mark.parametrize(
-    "wire",
-    [{"cut": "Shall we", "dropped": True}, {}],
-    ids=["both", "neither"],
-)
-def test_a_stop_answer_that_is_both_or_neither_is_refused(wire: dict[str, Any]) -> None:
-    answer_adapter = TypeAdapter(StopSpeakingAnswer)
-    payload = json.dumps(wire)
-
-    with pytest.raises(ValidationError):
-        answer_adapter.validate_json(payload)
 
 
 def test_a_window_reads_its_hold_back_from_its_json_unchanged() -> None:
