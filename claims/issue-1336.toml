@@ -3,5 +3,6 @@ agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
 role = "builder"
 base = "7175e4117d145231380ccb8415ed0753ad32ac1f"
 branch = "claude/issue-1336-tandem-milliseconds"
-scope = ["pyproject.toml", "src/agents/mcp_server/redis_place_store.py", "uv.lock"]
+scope = ["README.md", "pyproject.toml", "src/agents/mcp_server/redis_place_store.py", "uv.lock"]
 opened_commit = "60e377215769796cd912dbb5fab9d492217b0235"
+whole_reason = "One dependency range, its lock, the README row that states it and the module that calls the dependency."
