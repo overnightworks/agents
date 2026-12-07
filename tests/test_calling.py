@@ -232,7 +232,7 @@ def test_a_new_invitation_lasts_invitation_seconds_and_keeps_the_epoch_calling_6
         pytest.param(
             entry(invitation=open_invitation()),
             acceptance(),
-            accept_facts(owner="owner-2"),
+            accept_facts(lease_owner="owner-2"),
             id="other owner",
         ),
         pytest.param(
@@ -244,8 +244,8 @@ def test_a_new_invitation_lasts_invitation_seconds_and_keeps_the_epoch_calling_6
         pytest.param(
             entry(invitation=open_invitation()),
             acceptance(),
-            accept_facts(holds_lease=False),
-            id="no lease",
+            accept_facts(lease_owner=None),
+            id="no lease and no owner given",
         ),
         pytest.param(
             entry(invitation=open_invitation(expires_at=now())),
@@ -256,19 +256,19 @@ def test_a_new_invitation_lasts_invitation_seconds_and_keeps_the_epoch_calling_6
         pytest.param(
             entry(invitation=open_invitation()),
             acceptance(),
-            accept_facts(owner_at=OwnerAt.ABSENT, seat_free=False, holds_lease=False),
+            accept_facts(owner_at=OwnerAt.ABSENT, seat_free=False, lease_owner=None),
             id="stale before owner and seat",
         ),
         pytest.param(
             entry(invitation=open_invitation()),
             acceptance(),
-            accept_facts(holds_lease=False, present_admission=Admission.NOT_KNOWN_YES),
+            accept_facts(lease_owner=None, present_admission=Admission.NOT_KNOWN_YES),
             id="stale before not everyone agreed",
         ),
         pytest.param(
             entry(invitation=open_invitation()),
             acceptance(),
-            accept_facts(holds_lease=False, present_admission=Admission.NO_LIST),
+            accept_facts(lease_owner=None, present_admission=Admission.NO_LIST),
             id="stale before no sharing list",
         ),
     ],
