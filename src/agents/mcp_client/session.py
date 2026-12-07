@@ -562,18 +562,19 @@ async def open_member_session(
     transport: httpx2.AsyncBaseTransport | None = None,
     stream_seconds: float = READ_SECONDS,
 ) -> AsyncGenerator[MemberSession]:
-    """A session at the app's revision; the failures a call raises are the ones ``MemberSession``
-    names.
+    """A session at the app's revision; its calls raise the failures ``MemberSession`` names.
 
     ``bearer`` is read once for each call, so a renewed token reaches the next call; a token that is
     no header value fails the call before its request is sent. ``on_argument_left_out`` is told once
     per session of each optional argument the app's tool does not declare. A bare ``ClientSession``
     discovers the revision: the SDK's own client would fall back to ``initialize`` on any error, so
     a 401 on the probe would enter a path this runner does not have. Several leaves, failures or
-    defects, leave as one ``ExceptionGroup`` holding each of them. A session whose task was being
-    cancelled while it discovered the revision or when the body left, and that closes with late
-    answers alone, raises the cancellation: the SDK's task groups lower the task's cancellation
-    count and turn it into those answers.
+    defects, leave as one ``ExceptionGroup``. A session whose task was being cancelled while it
+    discovered the revision or when the body left, and that closes with late answers alone, raises
+    the cancellation: the SDK's task groups lower the task's cancellation count and turn it into
+    those answers. A ``transport`` passed in brings its own pool: its keepalive expiry is the
+    caller's to set below the server's idle timeout, as ``KEEPALIVE_EXPIRY_SECONDS`` of
+    ``agents.http_client`` does.
     """
     auth = BearerAuth(bearer)
     timeout = httpx2.Timeout(CONNECT_SECONDS, read=stream_seconds)
