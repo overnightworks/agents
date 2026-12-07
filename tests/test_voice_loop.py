@@ -18,6 +18,7 @@ from agents.voice import (
 from agents.voice.reply import PROTOCOL_TEXT
 from tests.support import voice_support
 from tests.support.backend_fake import (
+    Raises,
     ScriptedBackend,
     completion,
     finish,
@@ -508,7 +509,9 @@ def test_a_turn_stopped_after_a_sentence_played_plays_out_the_queued_one_and_dro
 
 
 def test_a_backend_error_other_than_a_stopped_turn_is_raised(place):
-    ending = place.run(the_first_line_settles, ScriptedBackend([RuntimeError("broken")]))
+    ending = place.run(
+        the_first_line_settles, ScriptedBackend([Raises(lambda: RuntimeError("broken"))])
+    )
 
     assert ending.raised.subgroup(RuntimeError) is not None
     assert place.trace.events == [Woke()]

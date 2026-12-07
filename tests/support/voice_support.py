@@ -24,6 +24,7 @@ from agents.turn import FailureCode
 from agents.voice import DecisionFailed, HearingEvent, Held, HoldEnded, VoiceEvent, WakeRule, Woke
 from agents.voice.loop import run_voice_loop
 from tests.support.backend_fake import (
+    Raises,
     Script,
     ScriptedBackend,
     ScriptPart,
@@ -42,10 +43,12 @@ CONTEXT: Final = "Im Raum sind Ada und Ben."
 _SETTLE_SECONDS: Final = 1.0
 _VOICE_EVENTS: Final = VoiceEvent.__value__
 
-A_LIMIT_STOP: Final = TurnStopped(TurnStopKind.FAILED, FailureCode.LIMIT_EXCEEDED)
+A_LIMIT_STOP: Final = Raises(lambda: TurnStopped(TurnStopKind.FAILED, FailureCode.LIMIT_EXCEEDED))
 """A turn that stops at its time limit."""
-A_CONNECTION_STOP: Final = TurnStopped(
-    TurnStopKind.FAILED, FailureCode.PROVIDER_UNAVAILABLE, detail="connection_failed"
+A_CONNECTION_STOP: Final = Raises(
+    lambda: TurnStopped(
+        TurnStopKind.FAILED, FailureCode.PROVIDER_UNAVAILABLE, detail="connection_failed"
+    )
 )
 """A turn that stops failed after it started writing, as a cut connection ends one."""
 A_CONNECTION_STOPPED: Final = DecisionFailed(
@@ -54,7 +57,11 @@ A_CONNECTION_STOPPED: Final = DecisionFailed(
 """What the loop reports for a decision whose turn raises ``A_CONNECTION_STOP``."""
 A_REFUSAL_DETAIL: Final = "refused"
 A_REFUSING_TURN: Final = [
-    TurnStopped(TurnStopKind.FAILED, FailureCode.PROVIDER_UNAVAILABLE, detail=A_REFUSAL_DETAIL)
+    Raises(
+        lambda: TurnStopped(
+            TurnStopKind.FAILED, FailureCode.PROVIDER_UNAVAILABLE, detail=A_REFUSAL_DETAIL
+        )
+    )
 ]
 """A turn that stops failed at once: a spent budget is not this, the loop reports a failure."""
 A_REFUSED_TURN: Final = DecisionFailed(
