@@ -1,0 +1,8 @@
+claim_id = "f260ecd0d6bd41598929e54818229ff3"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "221f762c61636cb70de75bddde6e293d3a86aaed"
+branch = "claude/issue-1389-accept-lease-owner"
+scope = ["docs/connector.md", "src/agents/calling.py", "tests/support/calling_facts.py", "tests/test_calling.py"]
+opened_commit = "bd50c755cf350cab44ec168afd2605c8d49f8b8f"
+whole_reason = "One field merge in calling, its test builder and its doc row."
