@@ -1,0 +1,8 @@
+claim_id = "7762d7ed8caa49bc82afebb54ee2324d"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "8c2d8bab03f26f328c2c344e55f9f3b22aeb81b9"
+branch = "claude/issue-1395-fresh-scripted-exceptions"
+scope = ["tests", "tests/support/backend_fake.py", "tests/support/voice_support.py"]
+opened_commit = "552e7c2f238cd50e35eafda8090a198df442897a"
+whole_reason = "The fake, its builders and the tests that script a raise."
