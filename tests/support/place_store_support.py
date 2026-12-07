@@ -83,7 +83,7 @@ class DrivenPlaceStore(InMemoryPlaceStore):
     ``release_signals``, which replays them in the order they came, as a slow network does. A
     lapse reaches ``serve_lapses`` when ``lapse_due`` runs or at the next renewal of any lease;
     a scheduler steps its clock to ``next_lapse_at()``, the earliest time a lapse is due, a retry
-    after a handler raised included, and calls ``lapse_due()`` there.
+    after a handler raised included, and calls ``lapse_due()`` there; a retry needs no call.
     """
 
     def __init__(

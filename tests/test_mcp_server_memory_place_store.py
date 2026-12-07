@@ -525,7 +525,7 @@ def test_a_lapse_goes_to_exactly_one_of_the_callers_serving_the_instance(
     assert sorted([one, another]) == [[], [(_ALICE, renewal.generation)]]
 
 
-def test_a_handler_that_raises_gets_the_lapse_again_once_the_retry_is_due(
+def test_a_handler_that_raises_gets_the_lapse_again_once_the_retry_is_due_with_no_renewal(
     driven: DrivenPlaceStore, clock: SteppedClock
 ) -> None:
     async def scenario() -> tuple[LeaseRenewal, float | None, list[object], float | None]:
@@ -540,7 +540,6 @@ def test_a_handler_that_raises_gets_the_lapse_again_once_the_retry_is_due(
             assert len(handled) == 1
             assert retry is not None
             clock.now = retry
-            driven.lapse_due()
             await settled()
             return renewal, retry, list(handled), driven.next_lapse_at()
 
