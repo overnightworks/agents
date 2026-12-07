@@ -395,11 +395,17 @@ source_modules =
     agents.floor
     agents.front_matter
     agents.mcp_client.arguments
+    agents.mcp_client.member_session
     agents.mcp_client.results
+    agents.mcp_server.call_guard
     agents.mcp_server.hearing
+    agents.mcp_server.leases
+    agents.mcp_server.logger_name
     agents.mcp_server.memory_place_store
     agents.mcp_server.person_request
     agents.mcp_server.place_store
+    agents.mcp_server.resources
+    agents.mcp_server.skills
     agents.mcp_wire
     agents.member
     agents.member_outcomes

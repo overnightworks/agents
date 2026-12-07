@@ -20,10 +20,8 @@ import anyio
 import anyio.lowlevel
 from logline import outgoing_headers
 
-from agents.mcp_server.asgi import (
-    LOGGER_NAME,
-    field_values,
-)
+from agents.mcp_server.asgi import field_values
+from agents.mcp_server.logger_name import LOGGER_NAME
 from agents.mcp_wire import AsgiApp, Message, Scope
 from agents.member import AnswerParties, CallMeta
 from agents.tools import JsonObject, ToolOutcome

@@ -28,13 +28,13 @@ from mcp_types import (
 )
 from pydantic import BaseModel, TypeAdapter, ValidationError
 
-from agents.mcp_server.asgi import LOGGER_NAME
 from agents.mcp_server.call_guard import (
     Guarded,
     declares_keeping_tool,
     guard_call,
     refuse_unguardable_tools,
 )
+from agents.mcp_server.logger_name import LOGGER_NAME
 from agents.mcp_server.person_request import (
     OfferedTools,
     PersonTool,

@@ -16,7 +16,7 @@ from typing import Any
 import pytest
 
 from agents.mcp_server import McpPersonFront, ResourceChanges
-from agents.mcp_server.asgi import LOGGER_NAME
+from agents.mcp_server.logger_name import LOGGER_NAME
 from agents.mcp_server.place_store import PlaceStoreError, ResourceChange
 from agents.member import STANDING_URI
 from agents.tools import Principal

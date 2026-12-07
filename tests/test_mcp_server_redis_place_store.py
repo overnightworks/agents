@@ -17,7 +17,7 @@ from logline.trace import current_trace_id
 from tandem import Deadlines, WakeChannel, wake_channel
 
 from agents.mcp_server import McpPersonFront, ResourceChanges
-from agents.mcp_server.asgi import LOGGER_NAME
+from agents.mcp_server.logger_name import LOGGER_NAME
 from agents.mcp_server.place_store import (
     ListeningTurn,
     PlaceSignal,

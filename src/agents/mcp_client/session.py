@@ -47,7 +47,7 @@ from agents.mcp_client.fold import (
     leaves_of,
     task_is_being_cancelled,
 )
-from agents.mcp_client.member_session import AppDiscovery, MemberSession
+from agents.mcp_client.member_session import AppDiscovery, MemberSession, MemberWake
 from agents.mcp_client.results import (
     Relayed,
     accept_refusal_of,
@@ -63,7 +63,7 @@ from agents.mcp_client.results import (
     speak_answer_of,
     text_of,
 )
-from agents.mcp_client.wakes import MemberWake, wakes_of
+from agents.mcp_client.wakes import wakes_of
 from agents.member import (
     ACCEPT_INVITATION_TOOL,
     CONTINUE_SPEAKING_TOOL,

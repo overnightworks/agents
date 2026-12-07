@@ -49,7 +49,8 @@ from mcp_types import (
     SubscriptionsListenResult,
 )
 
-from agents.mcp_server.asgi import LISTEN_METHOD, LOGGER_NAME
+from agents.mcp_server.asgi import LISTEN_METHOD
+from agents.mcp_server.logger_name import LOGGER_NAME
 from agents.mcp_server.person_request import Caller
 from agents.mcp_server.place_store import (
     ListeningTurn,
