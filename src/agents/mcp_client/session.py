@@ -573,8 +573,7 @@ async def open_member_session(
     discovered the revision or when the body left, and that closes with late answers alone, raises
     the cancellation: the SDK's task groups lower the task's cancellation count and turn it into
     those answers. A ``transport`` passed in brings its own pool: its keepalive expiry is the
-    caller's to set below the server's idle timeout, as ``KEEPALIVE_EXPIRY_SECONDS`` of
-    ``agents.http_client`` does.
+    caller's to set below the server's idle timeout (``http_client.KEEPALIVE_EXPIRY_SECONDS``).
     """
     auth = BearerAuth(bearer)
     timeout = httpx2.Timeout(CONNECT_SECONDS, read=stream_seconds)
