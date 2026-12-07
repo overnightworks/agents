@@ -1,8 +1,0 @@
-claim_id = "fed57f8b663140e89b1a2f0bb609f0a1"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "221f762c61636cb70de75bddde6e293d3a86aaed"
-branch = "claude/issue-1391-voice-port-fake"
-scope = ["tests"]
-opened_commit = "af78ec5261a8cd4c30502929a7e18dbfae79d3f2"
-whole_reason = "Test-only move of the voice tests and four builder users onto a port fake; one support refactor every moved test shares."
