@@ -663,7 +663,8 @@ the tool and the exception's class.
 
 `agents.mcp_client` (the `mcp-client` extra) is what a runner sends an app's member endpoint, the
 counterpart of [the person front](#the-person-front). `open_member_session(url, bearer, *,
-on_argument_left_out=None, transport=None, stream_seconds=READ_SECONDS)` opens one SDK session at
+on_argument_left_out=None, transport=None, stream_seconds=READ_SECONDS,
+stream_timeout=asyncio.timeout)` opens one SDK session at
 the app's protocol revision and yields a `MemberSession`. A `transport` passed in brings its own
 connection pool, so its keepalive expiry is the caller's to set below the server's idle timeout
 (`KEEPALIVE_EXPIRY_SECONDS` of `agents.http_client`):
@@ -771,7 +772,10 @@ pods: the client keeps none, so each request may reach another pod.
 
 **Bounds.** `stream_seconds` is the read time of one HTTP answer: it bounds idle time, not a whole
 call, so a caller that wants a total bound wraps the call; `listen` is the exception, whose
-`stream_seconds` is a total deadline that cuts a stream even while it wakes. A request whose
+`stream_seconds` is a total deadline that cuts a stream even while it wakes. `stream_timeout`
+makes that deadline: it takes the seconds and returns an async context manager with `expired()`,
+so a host's fake clock can own it in tests; the socket's read time stays a real-time backstop
+against a silent peer, whatever the host's clock says. A request whose
 complete JSON answer names another request ends as `Unreachable`; the SDK would drop that answer and
 leave the request waiting; a stream reconnect inside a call that the app answers with JSON ends the
 call as `Unreachable`. A 200 answer that is no JSON-RPC carries the SDK's local parse codes

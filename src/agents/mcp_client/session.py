@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Coroutine
-from contextlib import AsyncExitStack, asynccontextmanager
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass, field
-from typing import Final, Literal, overload, override
+from typing import Final, Literal, Protocol, overload, override
 
 import httpx2
 from mcp import ClientSession
@@ -158,12 +158,25 @@ class _ValidatingSession(ClientSession):
             raise InvalidToolResult from None
 
 
+class StreamDeadline(AbstractAsyncContextManager[object], Protocol):
+    """What bounds a stream: a scope that cancels its body when the time is up.
+
+    ``asyncio.timeout`` returns one; a host's fake clock returns its own.
+    """
+
+    def expired(self) -> bool: ...
+
+
+type StreamTimeout = Callable[[float], StreamDeadline]
+
+
 @dataclass
 class _McpMemberSession:
     session: ClientSession
     auth: BearerAuth = field(repr=False)
     url: str
     stream_seconds: float
+    stream_timeout: StreamTimeout
     on_argument_left_out: Callable[[ArgumentLeftOut], None] | None
     _honoured: bool = False
     """Whether the open stream was acknowledged with the tools notice honoured."""
@@ -181,7 +194,7 @@ class _McpMemberSession:
     @asynccontextmanager
     async def listen(self) -> AsyncGenerator[AsyncIterator[MemberWake]]:
         self.auth.last_answer = None
-        deadline = asyncio.timeout(self.stream_seconds)
+        deadline = self.stream_timeout(self.stream_seconds)
         raised_in_body: Exception | None = None
         try:
             async with deadline, AsyncExitStack() as opened:
@@ -561,6 +574,7 @@ async def open_member_session(
     on_argument_left_out: Callable[[ArgumentLeftOut], None] | None = None,
     transport: httpx2.AsyncBaseTransport | None = None,
     stream_seconds: float = READ_SECONDS,
+    stream_timeout: StreamTimeout = asyncio.timeout,
 ) -> AsyncGenerator[MemberSession]:
     """A session at the app's revision; its calls raise the failures ``MemberSession`` names.
 
@@ -574,6 +588,8 @@ async def open_member_session(
     the cancellation: the SDK's task groups lower the task's cancellation count and turn it into
     those answers. A ``transport`` passed in brings its own pool: its keepalive expiry is the
     caller's to set below the server's idle timeout (``http_client.KEEPALIVE_EXPIRY_SECONDS``).
+    ``stream_timeout`` makes the deadline of ``listen``, ``stream_seconds`` long, so a host's clock
+    can own it; the socket's read time stays a real-time backstop against a peer that goes silent.
     """
     auth = BearerAuth(bearer)
     timeout = httpx2.Timeout(CONNECT_SECONDS, read=stream_seconds)
@@ -592,7 +608,9 @@ async def open_member_session(
                 cancelled_in_body = task_is_being_cancelled()
                 raise
             try:
-                yield _McpMemberSession(session, auth, url, stream_seconds, on_argument_left_out)
+                yield _McpMemberSession(
+                    session, auth, url, stream_seconds, stream_timeout, on_argument_left_out
+                )
             except Exception as error:
                 raised_in_body = error
                 raise
@@ -606,13 +624,17 @@ async def open_member_session(
         outcome = folded_error
     finally:
         if outcome is not None:
-            # Raised outside the handler, a leaf the body raised keeps its cause and its context;
-            # the group of the caller's exit that is being handled would otherwise replace it.
-            context = outcome.__context__
-            try:
-                raise outcome
-            finally:
-                outcome.__context__ = context
+            _raise_outside_handler(outcome)
+
+
+def _raise_outside_handler(outcome: Exception | asyncio.CancelledError) -> None:
+    """Raised outside the handler, a leaf the body raised keeps its cause and its context; the group
+    of the caller's exit that is being handled would otherwise replace it."""
+    context = outcome.__context__
+    try:
+        raise outcome
+    finally:
+        outcome.__context__ = context
 
 
 def _is_leaf_of(
