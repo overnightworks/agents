@@ -161,9 +161,9 @@ class CallFacts(StrictModel):
 
 
 class AcceptFacts(StrictModel):
-    """What an app reads when an agent accepts: ``lease_owner`` is the agent's owner as its lease now
-    carries it, ``None`` when the agent holds no lease, and ``present_admission`` as ``CallFacts``
-    has it."""
+    """What an app reads when an agent accepts: ``lease_owner`` is the agent's owner as its lease
+    now carries it, ``None`` when the agent holds no lease, and ``present_admission`` as
+    ``CallFacts`` has it."""
 
     lease_owner: NonEmptyUnicodeText | None
     owner_at: OwnerAt
