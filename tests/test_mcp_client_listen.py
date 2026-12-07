@@ -342,6 +342,31 @@ async def test_traffic_with_no_acknowledgement_until_past_the_deadline_is_unreac
         await listens(gate, bearer, stream_seconds=SHORT_STREAM_SECONDS)
 
 
+async def test_a_stream_is_cut_when_the_hosts_own_deadline_expires_though_no_time_passed(
+    gate: ScriptedGate, bearer: SecretStr
+) -> None:
+    gate.script(LISTEN, acknowledging(tools=False))
+    asked_for: list[float] = []
+    hosts_deadline = asyncio.timeout(None)
+
+    def hosts_timeout(seconds: float) -> asyncio.Timeout:
+        asked_for.append(seconds)
+        return hosts_deadline
+
+    async def waits_for_a_wake_the_host_cuts() -> None:
+        async with (
+            opened(gate, bearer, stream_seconds=60, stream_timeout=hosts_timeout) as session,
+            session.listen() as wakes,
+        ):
+            hosts_deadline.reschedule(asyncio.get_running_loop().time())
+            await wake_of(wakes)
+
+    with pytest.raises(Unreachable):
+        await waits_for_a_wake_the_host_cuts()
+
+    assert asked_for == [60]
+
+
 async def test_a_stream_that_outlasts_its_deadline_by_sending_on_is_unreachable(
     app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
