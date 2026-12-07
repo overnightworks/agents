@@ -79,8 +79,7 @@ def call_facts(**changes: object) -> CallFacts:
 
 def accept_facts(**changes: object) -> AcceptFacts:
     fields: dict[str, object] = {
-        "holds_lease": True,
-        "owner": "owner-1",
+        "lease_owner": "owner-1",
         "owner_at": OwnerAt.AT_BINDING,
         "agent_seated": False,
         "seat_free": True,
