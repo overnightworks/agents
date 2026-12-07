@@ -1,8 +1,0 @@
-claim_id = "49647206a8dd4ec3924df0fea4ded0f3"
-agent = "Claude 438c7db6-70af-4c1c-bed8-52623790290c"
-role = "builder"
-base = "1f7809f32e3598c88ae457a676dce39668ba4073"
-branch = "claude/issue-1402-a-host-s-clock-owns-the-member-session-s"
-scope = ["docs/connector.md", "src/agents/conformance/session.py", "src/agents/mcp_client/member_session.py", "src/agents/mcp_client/session.py", "tests/support/member_session_support.py", "tests/test_mcp_client_session.py"]
-opened_commit = "080477742be2790a62ac865f665014a314045fbe"
-whole_reason = "the injected timeout runs from open_member_session through the member session and its conformance caller to the connector document and the session tests"
