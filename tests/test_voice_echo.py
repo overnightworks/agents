@@ -2,7 +2,6 @@
 
 import pytest
 
-from agents.backend.fake_gateway import FakeGateway, completion
 from agents.member import PlaceEntry
 from agents.voice import (
     DecisionEnded,
@@ -14,16 +13,14 @@ from agents.voice import (
 )
 from agents.voice.echo import is_echo
 from tests.support import voice_support
+from tests.support.backend_fake import ScriptedBackend, completion, finish, piece
 from tests.support.voice_lines import a_line
 from tests.support.voice_support import (
-    A_GATEWAY_REFUSAL,
+    A_REFUSING_TURN,
     RETURNED,
-    PacedGateway,
     RecordingVoice,
-    finish,
     hang,
     messages_of,
-    piece,
     rows_of,
 )
 
@@ -184,7 +181,7 @@ async def after_it_ended(trace, voice) -> None:
 )
 def test_a_spoken_line_repeating_the_answer_is_dropped_never_asked_and_never_sent(place, moment):
     voice = RecordingVoice(place.trace, held={FIRST})
-    gateway = FakeGateway(completion(f"{FIRST} {SECOND}"), completion("Gern."))
+    backend = ScriptedBackend(completion(f"{FIRST} {SECOND}"), completion("Gern."))
 
     async def hearing(trace):
         yield a_line(1, QUESTION)
@@ -195,17 +192,17 @@ def test_a_spoken_line_repeating_the_answer_is_dropped_never_asked_and_never_sen
         yield a_line(3, "Danke.")
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert EchoDropped(FIRST_HEARD_BACK) in place.trace.events
     assert place.trace.asked == [(QUESTION, False), ("Danke.", True)]
-    assert lines_sent(gateway.requests[-1]) == [QUESTION, "Danke."]
+    assert lines_sent(backend.requests[-1]) == [QUESTION, "Danke."]
 
 
 def test_an_echo_heard_while_the_next_decision_is_read_repeats_the_answer_before_it(place):
     trace = place.trace
-    gateway = PacedGateway(
-        trace, [piece(f"{FIRST} {SECOND}"), finish()], [trace.settled, piece("Gern."), finish()]
+    backend = ScriptedBackend(
+        [piece(f"{FIRST} {SECOND}"), finish()], [trace.settled, piece("Gern."), finish()]
     )
 
     async def hearing(trace):
@@ -217,7 +214,7 @@ def test_an_echo_heard_while_the_next_decision_is_read_repeats_the_answer_before
         await trace.until(lambda: "Gern." in trace.played)
         await trace.settled()
 
-    assert place.run(hearing, gateway) == RETURNED
+    assert place.run(hearing, backend) == RETURNED
 
     assert trace.events == [
         Woke(),
@@ -234,7 +231,7 @@ def test_an_echo_heard_while_the_next_decision_is_read_repeats_the_answer_before
 
 def test_a_line_repeating_only_an_older_answer_enters_while_the_latest_one_plays(place):
     voice = RecordingVoice(place.trace, held={"Gern geschehen."})
-    gateway = FakeGateway(
+    backend = ScriptedBackend(
         completion(FIRST), completion("Gern geschehen. Bis gleich."), completion("Ja.")
     )
 
@@ -248,18 +245,17 @@ def test_a_line_repeating_only_an_older_answer_enters_while_the_latest_one_plays
         voice.release("Gern geschehen.")
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert place.trace.asked == [(QUESTION, False), ("Danke.", True), (FIRST_HEARD_BACK, False)]
     assert EchoDropped("gern geschehen") in place.trace.events
     assert EchoDropped(FIRST_HEARD_BACK) not in place.trace.events
-    assert lines_sent(gateway.requests[-1]) == [QUESTION, "Danke.", FIRST_HEARD_BACK]
+    assert lines_sent(backend.requests[-1]) == [QUESTION, "Danke.", FIRST_HEARD_BACK]
 
 
 def test_a_line_repeating_only_an_older_answer_enters_while_the_next_decision_is_read(place):
     trace = place.trace
-    gateway = PacedGateway(
-        trace,
+    backend = ScriptedBackend(
         [piece(FIRST), finish()],
         [piece("Gern geschehen."), finish()],
         [trace.settled, piece("Ja."), finish()],
@@ -276,14 +272,14 @@ def test_a_line_repeating_only_an_older_answer_enters_while_the_next_decision_is
         await trace.until(lambda: "Ja." in trace.played)
         await trace.settled()
 
-    assert place.run(hearing, gateway) == RETURNED
+    assert place.run(hearing, backend) == RETURNED
 
     assert EchoDropped(FIRST_HEARD_BACK) not in trace.events
     assert (FIRST_HEARD_BACK, False) in trace.asked
 
 
 def test_a_written_line_with_the_answers_words_enters_and_is_asked(place):
-    gateway = FakeGateway(completion(FIRST), completion("Gern."))
+    backend = ScriptedBackend(completion(FIRST), completion("Gern."))
 
     async def hearing(trace):
         yield a_line(1, QUESTION)
@@ -292,16 +288,16 @@ def test_a_written_line_with_the_answers_words_enters_and_is_asked(place):
         yield a_line(3, FIRST_HEARD_BACK, spoken=False)
         await trace.settled()
 
-    assert place.run(hearing, gateway) == RETURNED
+    assert place.run(hearing, backend) == RETURNED
 
     assert place.trace.events.count(EchoDropped(FIRST_HEARD_BACK)) == 1
     assert place.trace.asked == [(QUESTION, False), (FIRST_HEARD_BACK, True)]
-    assert lines_sent(gateway.requests[-1]) == [QUESTION, FIRST_HEARD_BACK]
+    assert lines_sent(backend.requests[-1]) == [QUESTION, FIRST_HEARD_BACK]
 
 
 def test_a_short_spoken_reply_to_the_agents_question_wakes_it_as_the_first_line_after(place):
     asking = "Ist das so ok für dich?"
-    gateway = FakeGateway(completion(asking), completion("Gut."))
+    backend = ScriptedBackend(completion(asking), completion("Gut."))
 
     async def hearing(trace):
         yield a_line(1, QUESTION)
@@ -315,18 +311,18 @@ def test_a_short_spoken_reply_to_the_agents_question_wakes_it_as_the_first_line_
         return first_after_answer or line.text == QUESTION
 
     assert (
-        place.run(hearing, gateway, wakes=wakes_on_the_question_and_the_first_line_after_an_answer)
+        place.run(hearing, backend, wakes=wakes_on_the_question_and_the_first_line_after_an_answer)
         == RETURNED
     )
 
     assert EchoDropped("Ja, ok.") not in place.trace.events
     assert place.trace.asked == [(QUESTION, False), ("Ja, ok.", True)]
-    assert lines_sent(gateway.requests[-1]) == [QUESTION, "Ja, ok."]
+    assert lines_sent(backend.requests[-1]) == [QUESTION, "Ja, ok."]
 
 
 def test_a_sentence_still_queued_does_not_count_while_the_one_before_it_plays(place):
     voice = RecordingVoice(place.trace, held={FIRST})
-    gateway = FakeGateway(completion(f"{FIRST} {SECOND}"), completion("Gern."))
+    backend = ScriptedBackend(completion(f"{FIRST} {SECOND}"), completion("Gern."))
 
     async def hearing(trace):
         yield a_line(1, QUESTION)
@@ -337,16 +333,16 @@ def test_a_sentence_still_queued_does_not_count_while_the_one_before_it_plays(pl
         voice.release(FIRST)
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert place.trace.asked == [(QUESTION, False), (SECOND_HEARD_BACK, False)]
     assert EchoDropped(FIRST_HEARD_BACK) in place.trace.events
-    assert lines_sent(gateway.requests[-1]) == [QUESTION, SECOND_HEARD_BACK]
+    assert lines_sent(backend.requests[-1]) == [QUESTION, SECOND_HEARD_BACK]
 
 
 def test_a_sentence_still_rendering_does_not_count_and_the_one_played_before_it_does(place):
     voice = RecordingVoice(place.trace, hangs={("render", SECOND)})
-    gateway = FakeGateway(completion(f"{FIRST} {SECOND}"), completion("Gern."))
+    backend = ScriptedBackend(completion(f"{FIRST} {SECOND}"), completion("Gern."))
 
     async def hearing(trace):
         yield a_line(1, QUESTION)
@@ -357,7 +353,7 @@ def test_a_sentence_still_rendering_does_not_count_and_the_one_played_before_it_
         await trace.settled()
         await trace.host_cancels()
 
-    assert place.run(hearing, gateway, voice=voice).cancelled
+    assert place.run(hearing, backend, voice=voice).cancelled
 
     assert place.trace.asked == [(QUESTION, False), (SECOND_HEARD_BACK, False)]
     assert EchoDropped(FIRST_HEARD_BACK) in place.trace.events
@@ -366,7 +362,7 @@ def test_a_sentence_still_rendering_does_not_count_and_the_one_played_before_it_
 @pytest.mark.parametrize("call", ["render", "play"])
 def test_a_refused_sentence_does_not_count_and_the_one_played_before_it_does(place, call):
     voice = RecordingVoice(place.trace, raises={(call, SECOND): VoiceRefused()})
-    gateway = FakeGateway(completion(f"{FIRST} {SECOND}"), completion("Gern."))
+    backend = ScriptedBackend(completion(f"{FIRST} {SECOND}"), completion("Gern."))
 
     async def hearing(trace):
         yield a_line(1, QUESTION)
@@ -375,7 +371,7 @@ def test_a_refused_sentence_does_not_count_and_the_one_played_before_it_does(pla
         yield a_line(3, FIRST_HEARD_BACK)
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert SentenceRefused(SECOND) in place.trace.events
     assert place.trace.asked == [(QUESTION, False), (SECOND_HEARD_BACK, True)]
@@ -386,7 +382,7 @@ def test_a_refused_sentence_does_not_count_and_the_one_played_before_it_does(pla
     ("reply", "voice_raises"),
     [
         pytest.param(completion("[silent]"), {}, id="it stayed silent"),
-        pytest.param(A_GATEWAY_REFUSAL, {}, id="its turn failed"),
+        pytest.param(A_REFUSING_TURN, {}, id="its turn failed"),
         pytest.param(
             completion("Gern geschehen."),
             {("render", "Gern geschehen."): VoiceRefused()},
@@ -403,7 +399,7 @@ def test_after_a_decision_that_played_nothing_the_answer_before_it_is_still_the_
     place, reply, voice_raises
 ):
     voice = RecordingVoice(place.trace, raises=voice_raises)
-    gateway = FakeGateway(completion(FIRST), reply, completion("Ja."))
+    backend = ScriptedBackend(completion(FIRST), reply, completion("Ja."))
 
     async def hearing(trace):
         yield a_line(1, QUESTION)
@@ -413,7 +409,7 @@ def test_after_a_decision_that_played_nothing_the_answer_before_it_is_still_the_
         yield a_line(3, FIRST_HEARD_BACK)
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert EchoDropped(FIRST_HEARD_BACK) in place.trace.events
     assert place.trace.asked == [(QUESTION, False), ("Danke.", True)]
@@ -424,7 +420,7 @@ def test_after_a_decision_that_played_nothing_the_answer_before_it_is_still_the_
 )
 def test_an_echo_that_breaks_its_order_ends_the_loop_closed_and_silent(place, echo_seq):
     trace = place.trace
-    gateway = PacedGateway(trace, [piece(f"{FIRST} {SECOND}"), hang])
+    backend = ScriptedBackend([piece(f"{FIRST} {SECOND}"), hang])
     voice = RecordingVoice(trace, held={FIRST})
 
     async def hearing(trace):
@@ -432,7 +428,7 @@ def test_an_echo_that_breaks_its_order_ends_the_loop_closed_and_silent(place, ec
         await while_its_first_sentence_plays(trace, voice)
         yield a_line(echo_seq, FIRST_HEARD_BACK)
 
-    ending = place.run(hearing, gateway, voice=voice)
+    ending = place.run(hearing, backend, voice=voice)
 
     assert ending.raised.subgroup(ValueError) is not None
     assert ("stopped", FIRST) in trace.calls
@@ -455,7 +451,7 @@ def test_an_echo_that_breaks_its_order_ends_the_loop_closed_and_silent(place, ec
 def test_the_line_after_an_echo_counts_only_the_lines_never_heard_as_missed(
     place, after_the_answer, missed_before
 ):
-    gateway = FakeGateway(completion(FIRST), completion("Gern."))
+    backend = ScriptedBackend(completion(FIRST), completion("Gern."))
 
     async def hearing(trace):
         yield a_line(1, QUESTION)
@@ -464,7 +460,7 @@ def test_the_line_after_an_echo_counts_only_the_lines_never_heard_as_missed(
             yield line
         await trace.settled()
 
-    assert place.run(hearing, gateway) == RETURNED
+    assert place.run(hearing, backend) == RETURNED
 
-    thanks = next(row for row in rows_sent(gateway.requests[-1]) if row["text"] == "Danke.")
+    thanks = next(row for row in rows_sent(backend.requests[-1]) if row["text"] == "Danke.")
     assert thanks.get("missed_before") == missed_before

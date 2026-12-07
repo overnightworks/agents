@@ -1,9 +1,9 @@
-"""What the voice loop's tests share: a trace, a recording voice, a paced gateway and a run.
+"""What the voice loop's tests share: a trace, a recording voice, scripted turns and a run.
 
-Every run drives ``run_voice_loop`` with the real ``GatewayBackend`` over a scripted transport.
-The trace holds, in order, what the loop reported, what it called on the voice, what it asked
-the wake rule and what the paced gateway saw, so a test waits on and asserts outcomes only. The
-lines and answers live in ``voice_lines``, which every test imports directly.
+Every run drives ``run_voice_loop`` on the virtual clock with a ``ScriptedBackend``, the port the
+loop depends on. The trace holds, in order, what the loop reported, what it called on the voice,
+what it asked the wake rule and what the backend's turns did, so a test waits on and asserts
+outcomes only. The lines and answers live in ``voice_lines``, which every test imports directly.
 """
 
 from __future__ import annotations
@@ -11,94 +11,87 @@ from __future__ import annotations
 import asyncio
 import functools
 import json
-import re
-from collections.abc import AsyncIterator, Awaitable, Callable, Collection, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Final
 
-import httpx2
 import pytest
 
-from agents.agent_file import AgentDefinition
-from agents.backend import TurnStopKind
-from agents.backend.fake_gateway import FakeGateway, Reply, completion, tool_call, tool_round
-from agents.backend.gateway import GatewayBackend, GatewayDetail
+from agents.agent_file import AgentDefinition, TurnRequest
+from agents.backend import AgentBackend, TurnStopKind, TurnStopped
 from agents.member import PlaceEntry
-from agents.tools import HandTool, ToolDeclaration, ToolEffect, ToolOutcome
 from agents.turn import FailureCode
 from agents.voice import DecisionFailed, HearingEvent, Held, HoldEnded, VoiceEvent, WakeRule, Woke
 from agents.voice.loop import run_voice_loop
-from tests.support.gateway_turn_support import a_gateway_config
-from tests.support.provider_stream import a_chunk, a_person, an_event_stream
+from tests.support.backend_fake import (
+    Script,
+    ScriptedBackend,
+    ScriptPart,
+    completion,
+    finish,
+    piece,
+    tool_call,
+    tool_round,
+)
+from tests.support.provider_stream import a_person
 from tests.support.virtual_time import VirtualTimeLoop
 from tests.support.voice_lines import a_line, speaking
 
 PROMPT: Final = "Du hörst zu und antwortest kurz."
 CONTEXT: Final = "Im Raum sind Ada und Ben."
 _SETTLE_SECONDS: Final = 1.0
-_REAL_TIME_BOUND_SECONDS: Final = 10.0
 _VOICE_EVENTS: Final = VoiceEvent.__value__
 
-A_GATEWAY_REFUSAL: Final = Reply(status=400, body=b'{"error": {"type": "budget_exceeded"}}')
-"""A decision the gateway refuses with a 400: the turn ends failed, not as a spent budget."""
-A_REFUSED_TURN: Final = DecisionFailed(
-    TurnStopKind.FAILED, FailureCode.PROVIDER_UNAVAILABLE, GatewayDetail.GATEWAY_REFUSED
+A_LIMIT_STOP: Final = TurnStopped(TurnStopKind.FAILED, FailureCode.LIMIT_EXCEEDED)
+"""A turn that stops at its time limit."""
+A_CONNECTION_STOP: Final = TurnStopped(
+    TurnStopKind.FAILED, FailureCode.PROVIDER_UNAVAILABLE, detail="connection_failed"
 )
-"""What the loop reports for a decision answered with ``A_GATEWAY_REFUSAL``."""
-A_SILENT_ROUND: Final = tool_round(tool_call("call-1", "look_up", {}), content="[silent]")
-"""A tool round that calls ``look_up`` and says ``[silent]``."""
+"""A turn that stops failed after it started writing, as a cut connection ends one."""
+A_CONNECTION_STOPPED: Final = DecisionFailed(
+    TurnStopKind.FAILED, FailureCode.PROVIDER_UNAVAILABLE, "connection_failed"
+)
+"""What the loop reports for a decision whose turn raises ``A_CONNECTION_STOP``."""
+A_REFUSAL_DETAIL: Final = "refused"
+A_REFUSING_TURN: Final = [
+    TurnStopped(TurnStopKind.FAILED, FailureCode.PROVIDER_UNAVAILABLE, detail=A_REFUSAL_DETAIL)
+]
+"""A turn that stops failed at once: a spent budget is not this, the loop reports a failure."""
+A_REFUSED_TURN: Final = DecisionFailed(
+    TurnStopKind.FAILED, FailureCode.PROVIDER_UNAVAILABLE, A_REFUSAL_DETAIL
+)
+"""What the loop reports for a decision whose turn is ``A_REFUSING_TURN``."""
+A_SILENT_ROUND: Final = tool_round(tool_call(), content="[silent]")
+"""A tool round that calls ``look_up`` and says ``[silent]``; its turn goes on after it."""
 THE_FIRST_ANSWER: Final = completion("Eins. Zwei.")
 HELD_AT_ONE: Final = {"held": {"heard": "unknown", "sentence": "Eins.", "unsaid": ["Zwei."]}}
 """The row that tells a decision the answer was held at ``Eins.`` with ``Zwei.`` unsaid."""
-
-type Wait = Callable[[], Awaitable[object]]
-type StreamPart = bytes | Wait | Exception
-
-
-def piece(text: str) -> bytes:
-    """One content chunk of a streamed round."""
-    return an_event_stream(a_chunk(text), done=False)
-
-
-def a_look_up_call() -> bytes:
-    """A streamed round's chunk that asks for the ``look_up`` tool; ``finish("tool_calls")`` ends
-    the round."""
-    call = {"index": 0, **tool_call("call-1", "look_up", {})}
-    return an_event_stream(a_chunk(tool_calls=[call]), done=False)
-
-
-def finish(reason: str = "stop") -> bytes:
-    """The finish chunk and ``[DONE]``."""
-    return an_event_stream(a_chunk(finish_reason=reason))
 
 
 async def hang() -> None:
     await asyncio.Event().wait()
 
 
-def a_lookup_tool(
-    trace: Trace, *, takes_a_moment: bool = False, waits_for: Callable[[], bool] | None = None
-) -> HandTool:
-    """A tool that records ``("tool", "look_up")`` when called; slow, also when it has answered,
-    or held until ``waits_for`` holds."""
+def a_look_up_round(
+    trace: Trace,
+    content: str | None = None,
+    *,
+    call_id: str = "call-1",
+    takes_a_moment: bool = False,
+    waits_for: Callable[[], bool] | None = None,
+) -> Script:
+    """A tool round that calls ``look_up``; the tool records ``("tool", "look_up")`` when it runs;
+    slow, also when it has answered, or held until ``waits_for`` holds."""
 
-    async def look_up(principal, arguments):
+    async def look_up() -> None:
         trace.record(("tool", "look_up"))
         if waits_for is not None:
             await trace.until(waits_for)
         if takes_a_moment:
             await trace.settled()
             trace.record(("tool", "answered"))
-        return ToolOutcome(content="gefunden", is_error=False)
 
-    declaration = ToolDeclaration(
-        name="look_up",
-        description="Looks something up.",
-        parameters={"type": "object", "properties": {}},
-        effect=ToolEffect.READ_ONLY,
-    )
-    return HandTool(declaration=declaration, handler=look_up)
+    return tool_round(tool_call(call_id), content=content, between=look_up)
 
 
 class Trace:
@@ -306,81 +299,21 @@ class RecordingVoice:
             await hang()
 
 
-class PacedGateway(httpx2.AsyncBaseTransport):
-    """Answers each request with its next streamed reply, the last one repeating.
-
-    A reply is a sequence of parts: event-stream bytes, sent as one chunk; a wait, awaited before
-    the next part; or an exception, which breaks the stream. The trace records ``closed`` when a
-    reply's body is closed, whether it ended or the turn was closed.
-    """
-
-    def __init__(self, trace: Trace, *replies: Sequence[StreamPart]) -> None:
-        self._trace = trace
-        self._replies = list(replies)
-        self.requests: list[httpx2.Request] = []
-
-    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
-        await request.aread()
-        self.requests.append(request)
-        parts = self._replies.pop(0) if len(self._replies) > 1 else self._replies[0]
-        headers = {"content-type": "text/event-stream"}
-        return httpx2.Response(200, headers=headers, stream=_PacedBody(parts, self._trace))
-
-
-class _PacedBody(httpx2.AsyncByteStream):
-    def __init__(self, parts: Sequence[StreamPart], trace: Trace) -> None:
-        self._parts = parts
-        self._trace = trace
-
-    async def __aiter__(self) -> AsyncIterator[bytes]:
-        for part in self._parts:
-            if isinstance(part, bytes):
-                yield part
-            elif isinstance(part, Exception):
-                raise part
-            else:
-                await part()
-
-    async def aclose(self) -> None:
-        self._trace.record(("closed",))
-
-
-def written_piece_by_piece(trace: Trace, texts: Sequence[str]) -> list[StreamPart]:
+def written_piece_by_piece(trace: Trace, texts: Sequence[str]) -> list[ScriptPart]:
     """A reply that traces each piece as written, sends it and lets the loop settle on it."""
-    parts: list[StreamPart] = []
+    parts: list[ScriptPart] = []
     for text in texts:
         parts += [functools.partial(trace.written, text), piece(text), trace.settled]
     return [*parts, finish()]
 
 
-async def _stream_one_reply(
-    parts: Sequence[StreamPart], reader: asyncio.StreamReader, writer: asyncio.StreamWriter
-) -> None:
-    """Answer one request with ``parts`` as one chunked event stream, then close."""
-    head = await reader.readuntil(b"\r\n\r\n")
-    length = re.search(rb"content-length: *(\d+)", head, re.IGNORECASE)
-    await reader.readexactly(int(length[1]) if length else 0)
-    writer.write(
-        b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
-        b"Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
-    )
-    for part in parts:
-        if isinstance(part, bytes):
-            writer.write(b"%x\r\n%s\r\n" % (len(part), part))
-            await writer.drain()
-        elif isinstance(part, Exception):
-            raise part
-        else:
-            await part()
-    writer.write(b"0\r\n\r\n")
-    await writer.drain()
-    writer.close()
-    await writer.wait_closed()
-
-
-def messages_of(request: httpx2.Request) -> list[dict]:
-    """The messages a request sent the gateway: the system message first."""
-    return json.loads(request.content)["messages"]
+def messages_of(request: TurnRequest) -> list[dict[str, str]]:
+    """The messages a request holds, as role and text: the system message first."""
+    system = {"role": "system", "content": request.turn.system}
+    return [system] + [
+        {"role": message.role.value, "content": message.text}
+        for message in request.turn.conversation
+    ]
 
 
 def rows_of(message: dict) -> list[dict]:
@@ -393,7 +326,7 @@ def texts_of(message: dict) -> list[str | dict]:
     return [row.get("text", row) for row in rows_of(message)]
 
 
-def conversation_of(request: httpx2.Request) -> list[tuple[str, list[str | dict] | str]]:
+def conversation_of(request: TurnRequest) -> list[tuple[str, list[str | dict] | str]]:
     """A request's messages after the system one: a user message as its lines' texts."""
     return [
         (message["role"], texts_of(message) if message["role"] == "user" else message["content"])
@@ -416,84 +349,59 @@ type Hearing = Callable[[Trace], AsyncIterator[HearingEvent]]
 
 @dataclass
 class VoicePlace:
-    """The agent, its person and gateway configuration, and the trace of one loop run.
+    """The agent and the trace of one loop run.
 
     ``window_bytes`` is the agent's voice window, ``None`` for an agent without a voice section;
     the default is wider than any conversation a test here holds.
     """
 
-    directory: Path
     trace: Trace = field(default_factory=Trace)
     window_bytes: int | None = 1_000_000
 
-    def agent(self, tools: Sequence[HandTool] = ()) -> AgentDefinition:
+    def agent(self) -> AgentDefinition:
         return AgentDefinition(
             name="listener",
             description="Hears a conversation and answers by voice.",
             roles=["admin", "user"],
-            tools=tuple(tool.declaration for tool in tools),
+            tools=(),
             prompt=PROMPT,
             model="text/standin",
             max_duration_seconds=60,
-            max_tool_calls=3 if tools else None,
+            max_tool_calls=None,
             voice_window_bytes=self.window_bytes,
         )
 
     def run(
         self,
         hearing: Hearing,
-        transport: httpx2.AsyncBaseTransport,
+        backend: AgentBackend,
         *,
         waking: Collection[str] | None = None,
         wakes: WakeRule | None = None,
         voice: RecordingVoice | None = None,
-        tools: Sequence[HandTool] = (),
     ) -> Ending:
         """Run the loop to its end in virtual time; ``waking`` names the texts that wake.
 
         A ``wakes`` rule given decides instead, and giving both raises ``ValueError``; with
         neither, every line wakes. Either way the trace records every line the loop asks.
         """
-        config = a_gateway_config(self.directory)
-        backend = GatewayBackend(config, tools=tools, transport=transport)
-        rule = self._wake_rule(waking, wakes)
+        if isinstance(backend, ScriptedBackend):
+            backend.traced_by(self.trace.record)
+        rule = self.wake_rule(waking, wakes)
         with asyncio.Runner(loop_factory=VirtualTimeLoop) as runner:
-            return runner.run(self._ended(hearing, backend, rule, voice, tools))
+            return runner.run(self.ended(hearing, backend, rule, voice))
 
-    def run_over_a_socket(self, hearing: Hearing, parts: Sequence[StreamPart]) -> Ending:
-        """Run the loop on the wall clock against a loopback gateway that streams ``parts``."""
-
-        async def main() -> Ending:
-            server = await asyncio.start_server(
-                functools.partial(_stream_one_reply, parts), "127.0.0.1", 0
-            )
-            port = server.sockets[0].getsockname()[1]
-            config = a_gateway_config(self.directory)
-            gateway = config.gateway.model_copy(update={"origin": f"http://127.0.0.1:{port}"})
-            async with (
-                server,
-                GatewayBackend(config.model_copy(update={"gateway": gateway})) as backend,
-            ):
-                try:
-                    return await self._ended(
-                        hearing, backend, self._wake_rule(None, None), None, ()
-                    )
-                finally:
-                    server.close_clients()
-
-        return asyncio.run(asyncio.wait_for(main(), _REAL_TIME_BOUND_SECONDS))
-
-    async def _ended(
+    async def ended(
         self,
         hearing: Hearing,
-        backend: GatewayBackend,
+        backend: AgentBackend,
         wakes: WakeRule,
-        voice: RecordingVoice | None,
-        tools: Sequence[HandTool],
+        voice: RecordingVoice | None = None,
     ) -> Ending:
+        """Run the loop on the running event loop until it ends; the trace records its end."""
         loop = asyncio.create_task(
             run_voice_loop(
-                self.agent(tools),
+                self.agent(),
                 backend,
                 a_person(),
                 hearing(self.trace),
@@ -513,7 +421,7 @@ class VoicePlace:
             return Ending(cancelled=True)
         return Ending(raised=loop.exception())
 
-    def _wake_rule(self, waking: Collection[str] | None, rule: WakeRule | None) -> WakeRule:
+    def wake_rule(self, waking: Collection[str] | None, rule: WakeRule | None) -> WakeRule:
         if waking is not None and rule is not None:
             raise ValueError("a run takes the texts that wake or a wake rule, not both")
 
@@ -526,13 +434,13 @@ class VoicePlace:
         return wakes
 
 
-def an_answer_of_two_that_is_playing(place, *later_replies, hangs=()):
-    """A voice that plays ``Eins.`` until released and a gateway whose first reply has both.
+def an_answer_of_two_that_is_playing(place, *later_turns, hangs=()):
+    """A voice that plays ``Eins.`` until released and a backend whose first turn has both.
 
     A ``(call, sentence)`` pair in ``hangs`` is a voice call that never returns.
     """
     voice = RecordingVoice(place.trace, held={"Eins."}, hangs=hangs)
-    return voice, FakeGateway(THE_FIRST_ANSWER, *later_replies)
+    return voice, ScriptedBackend(THE_FIRST_ANSWER, *later_turns)
 
 
 async def interjection_while_playing(trace, *, words="Moment"):
@@ -601,14 +509,14 @@ async def the_talk_over_settles(trace):
     await trace.settled()
 
 
-def run_hold(place, gateway, voice) -> Ending:
-    """Run ``place`` against ``gateway`` through the talk-over that ``the_hold_ends`` ends."""
+def run_hold(place, backend, voice) -> Ending:
+    """Run ``place`` against ``backend`` through the talk-over that ``the_hold_ends`` ends."""
 
     async def hearing(trace):
         async for event in the_hold_ends(trace, voice):
             yield event
 
-    return place.run(hearing, gateway, voice=voice)
+    return place.run(hearing, backend, voice=voice)
 
 
 async def the_hold_ends_and_its_tools_settle(trace, voice):
@@ -619,12 +527,11 @@ async def the_hold_ends_and_its_tools_settle(trace, voice):
     await trace.settled()
 
 
-def run_a_talk_over_before_the_first_sentence_is_complete(place, decision: str) -> PacedGateway:
+def run_a_talk_over_before_the_first_sentence_is_complete(place, decision: str) -> ScriptedBackend:
     """A person talks over and finishes while the reply's first sentence is still being written;
-    the hold's decision is ``decision``. Returns the gateway the place ran against."""
+    the hold's decision is ``decision``. Returns the backend the place ran against."""
     trace = place.trace
-    gateway = PacedGateway(
-        trace,
+    backend = ScriptedBackend(
         [
             piece("Ein"),
             lambda: trace.until(lambda: Held() in trace.entries),
@@ -643,10 +550,10 @@ def run_a_talk_over_before_the_first_sentence_is_complete(place, decision: str) 
             yield event
         await trace.settled()
 
-    assert place.run(hearing, gateway) == RETURNED
-    return gateway
+    assert place.run(hearing, backend) == RETURNED
+    return backend
 
 
 @pytest.fixture
-def place(tmp_path) -> VoicePlace:
-    return VoicePlace(tmp_path)
+def place() -> VoicePlace:
+    return VoicePlace()
