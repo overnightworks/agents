@@ -14,14 +14,12 @@ from tests.support.gateway_turn_support import (
     UNAVAILABLE,
     Streamed,
     _turn,
-    a_chunk,
-    a_person,
     a_request,
     a_tool_request,
-    an_event_stream,
     without_rounds,
 )
 from tests.support.keep_alive_gateway import serving_keep_alive
+from tests.support.provider_stream import a_chunk, a_person, an_event_stream
 from tests.support.virtual_time import in_virtual_time
 from tests.support.waiting import WAIT_SECONDS
 

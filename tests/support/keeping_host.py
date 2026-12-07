@@ -17,7 +17,8 @@ from agents.member import Party, PartyKind, PlaceRef, PlaceWindow
 from agents.tools import JsonObject, Principal, ToolEffect, ToolKind, ToolOutcome
 from tests.support.example_endpoint import ExampleEndpoint
 from tests.support.mcp_person_support import declared_with
-from tests.support.mcp_server_support import MemberApp, a_member, window_uri
+from tests.support.mcp_server_support import MemberApp, window_uri
+from tests.support.place_store_support import a_member
 from tests.support.tool_facts import facts_of
 
 KEEP_TOOL = "pin"

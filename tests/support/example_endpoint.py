@@ -14,14 +14,9 @@ from pydantic import SecretStr
 from agents.mcp_server import OfferedTools, PersonTool, ResourceChanges
 from agents.mcp_wire import AsgiApp
 from agents.tools import Principal
-from tests.support.mcp_server_support import (
-    HOST_MCP_URL,
-    MemberApp,
-    a_member,
-    served_app,
-    serving,
-)
+from tests.support.mcp_server_support import HOST_MCP_URL, MemberApp, served_app, serving
 from tests.support.member_session_support import SUBJECT, a_bearer_let_in
+from tests.support.place_store_support import a_member
 from tests.support.scripted_gate import ScriptedGate
 
 

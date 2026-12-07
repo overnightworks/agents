@@ -32,11 +32,11 @@ from tests.support.gateway_turn_support import (
     Streamed,
     _turn,
     a_gateway_config,
-    a_person,
     a_picture_request,
     ending,
     without_rounds,
 )
+from tests.support.provider_stream import a_person
 from tests.support.virtual_time import VirtualTimeLoop
 from tests.support.waiting import until
 

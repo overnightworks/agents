@@ -29,7 +29,8 @@ from agents.tools import HandTool, ToolDeclaration, ToolEffect, ToolOutcome
 from agents.turn import FailureCode
 from agents.voice import DecisionFailed, HearingEvent, Held, HoldEnded, VoiceEvent, WakeRule, Woke
 from agents.voice.loop import run_voice_loop
-from tests.support.gateway_turn_support import a_chunk, a_gateway_config, a_person, an_event_stream
+from tests.support.gateway_turn_support import a_gateway_config
+from tests.support.provider_stream import a_chunk, a_person, an_event_stream
 from tests.support.virtual_time import VirtualTimeLoop
 from tests.support.voice_lines import a_line, speaking
 

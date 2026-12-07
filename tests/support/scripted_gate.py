@@ -37,12 +37,8 @@ from agents.mcp_server import Caller, McpPersonFront, OfferedTools, PersonTool, 
 from agents.mcp_wire import MCP_ENDPOINT_PATH
 from agents.member import STANDING_URI
 from agents.tools import Principal
-from tests.support.mcp_server_support import (
-    ISSUER,
-    MemberApp,
-    loopback_origin,
-    loopback_server,
-)
+from tests.support.mcp_server_support import MemberApp, loopback_origin, loopback_server
+from tests.support.place_store_support import ISSUER
 
 DISCOVER = "server/discover"
 READ = "resources/read"

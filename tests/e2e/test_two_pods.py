@@ -36,8 +36,8 @@ from agents.member import LISTEN_ALLOWANCE_SECONDS, LISTEN_BOUND_SECONDS, STANDI
 from agents.turn import Principal
 from tests.support.faulty_redis import EvalshaStopsAfter
 from tests.support.log_lines import LogLines, log_lines
-from tests.support.mcp_server_support import a_member, member_scope, rpc_body
-from tests.support.place_store_support import lapsing
+from tests.support.mcp_server_support import member_scope, rpc_body
+from tests.support.place_store_support import a_member, lapsing
 from tests.support.real_redis_pod import (
     LISTENERS_PATH,
     LISTENING_CHANGES_PATH,

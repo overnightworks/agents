@@ -13,7 +13,7 @@ from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Map
 from contextlib import asynccontextmanager, suppress
 from datetime import timedelta
 from functools import partial
-from typing import NoReturn
+from typing import Final, NoReturn
 
 from agents.mcp_server.memory_place_store import InMemoryPlaceStore
 from agents.mcp_server.place_store import (
@@ -29,6 +29,21 @@ from agents.mcp_server.place_store import (
 )
 from agents.member import MemberFacts
 from agents.turn import Principal
+
+ISSUER: Final = "https://issuer.test"
+
+
+def a_member(sub: str = "alice", iss: str = ISSUER) -> Principal:
+    return Principal(iss=iss, sub=sub)
+
+
+def a_member_facts(owner: str = "owner", name: str = "Alice") -> MemberFacts:
+    return MemberFacts(owner=owner, name=name)
+
+
+async def settled() -> None:
+    """One virtual second: every task that can run has run, and no real time passed."""
+    await asyncio.sleep(1)
 
 
 def refused_with_a_cause() -> PlaceStoreError:

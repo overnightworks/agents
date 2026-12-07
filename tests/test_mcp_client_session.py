@@ -50,14 +50,7 @@ from agents.member_outcomes import (
     status_code,
 )
 from tests.support import member_session_support
-from tests.support.mcp_server_support import (
-    MemberApp,
-    a_member,
-    a_standing,
-    a_view,
-    view_uri,
-    window_uri,
-)
+from tests.support.mcp_server_support import MemberApp, a_standing, a_view, view_uri, window_uri
 from tests.support.member_session_support import (
     LIMIT_SECONDS,
     ROOM,
@@ -69,6 +62,7 @@ from tests.support.member_session_support import (
     reads_the_window,
     stands,
 )
+from tests.support.place_store_support import a_member
 from tests.support.scripted_gate import (
     DISCOVER,
     NO_METHOD,

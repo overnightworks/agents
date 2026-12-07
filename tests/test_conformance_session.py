@@ -23,12 +23,12 @@ from tests.support.mcp_server_support import (
     HOST_MCP_URL,
     MemberApp,
     ToolOffer,
-    a_member,
     a_person_tool,
     an_empty_record,
     served_app,
     serving,
 )
+from tests.support.place_store_support import a_member
 from tests.support.skill_support import a_skill_file
 
 changes = member_session_support.changes

@@ -25,8 +25,14 @@ from agents.mcp_server.place_store import (
     ToolsChange,
 )
 from agents.member import LEASE_SECONDS, STANDING_URI
-from tests.support.mcp_server_support import a_member, a_member_facts, settled
-from tests.support.place_store_support import DrivenPlaceStore, lapsing, serving_lapses
+from tests.support.place_store_support import (
+    DrivenPlaceStore,
+    a_member,
+    a_member_facts,
+    lapsing,
+    serving_lapses,
+    settled,
+)
 from tests.support.virtual_time import in_virtual_time
 
 _READY_WITHIN = timedelta(seconds=10)

@@ -15,15 +15,13 @@ from agents.tools import Principal
 from tests.support.mcp_server_support import (
     ListenConnection,
     MemberApp,
-    a_member,
     do_nothing,
     open_stream,
     readable_uris,
     resolve_member,
-    settled,
     window_uri,
 )
-from tests.support.place_store_support import PlaceStoreFake
+from tests.support.place_store_support import PlaceStoreFake, a_member, settled
 from tests.support.virtual_time import in_virtual_time
 
 

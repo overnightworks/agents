@@ -18,8 +18,7 @@ from agents.mcp_server.place_store import (
 from agents.member import LEASE_SECONDS, MemberFacts
 from agents.turn import Principal
 from tests.support.log_lines import LogLines, log_lines
-from tests.support.mcp_server_support import a_member, a_member_facts, settled
-from tests.support.place_store_support import PlaceStoreFake
+from tests.support.place_store_support import PlaceStoreFake, a_member, a_member_facts, settled
 from tests.support.virtual_time import in_virtual_time
 
 _PAST_THE_LEASE = LEASE_SECONDS + 2

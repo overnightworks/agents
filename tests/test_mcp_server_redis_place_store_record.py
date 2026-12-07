@@ -17,8 +17,7 @@ from agents.mcp_server.redis_place_store import RedisPlaceStore
 from agents.member import LISTEN_ALLOWANCE_SECONDS, LISTEN_BOUND_SECONDS, STANDING_URI
 from tests.support import redis_listen_support
 from tests.support.log_lines import LogLines, log_lines
-from tests.support.mcp_server_support import a_member
-from tests.support.place_store_support import lapsing
+from tests.support.place_store_support import a_member, lapsing
 from tests.support.redis_listen_support import (
     Event,
     RedisClock,

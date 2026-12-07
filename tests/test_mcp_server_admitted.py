@@ -27,9 +27,8 @@ from tests.support.mcp_server_support import (
     open_stream,
     resolve_member,
     rpc_body,
-    settled,
 )
-from tests.support.place_store_support import PlaceStoreFake
+from tests.support.place_store_support import PlaceStoreFake, settled
 
 alice = listen_support.alice
 bob = listen_support.bob

@@ -46,7 +46,8 @@ from agents.tools import (
     tool_parameters,
 )
 from tests.support.mcp_person_support import declared_with
-from tests.support.mcp_server_support import MemberApp, a_member, a_standing
+from tests.support.mcp_server_support import MemberApp, a_standing
+from tests.support.place_store_support import a_member
 from tests.support.scripted_gate import GateReply, ScriptedGate
 
 SUBJECT = "agent-subject"

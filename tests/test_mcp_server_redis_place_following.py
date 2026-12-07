@@ -14,7 +14,7 @@ from agents.mcp_server.place_store import ListeningTurn, PlaceSignal, PlaceStore
 from agents.mcp_server.redis_place_store import RedisPlaceStore
 from tests.support import redis_listen_support
 from tests.support.faulty_redis import RefusedAfterConfirmationRedis
-from tests.support.mcp_server_support import a_member
+from tests.support.place_store_support import a_member
 from tests.support.redis_listen_support import (
     KEY_PREFIX,
     Event,
