@@ -92,8 +92,3 @@ reason = "PlaceScenarios and InProcessTransport; hopin#1235 runs the suite as it
 path = "src/agents/conformance"
 item = "overnightworks/skat#965"
 reason = "PlaceScenarios, InProcessTransport and open_portal_session; skat#965 runs the suite as its must-pass proof, deletes InProcessApp and _Streamed for the transport, and MemberClient, MemberCalls and MemberEvents for the session."
-
-[[code]]
-path = "src/agents/conformance/keep.py"
-item = "overnightworks/board#17"
-reason = "KeepScenarios and KeepHost; board#17's gate names the shared suite's keep and erase job as must-pass once it exists, and board runs it for its ask tool and its people erase."
