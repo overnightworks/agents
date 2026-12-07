@@ -1,0 +1,7 @@
+claim_id = "988f61659ade48d2b6b5efd153843afa"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "b12b8c67bb3fd9444e8dd7a04094d5c6042c0e25"
+branch = "fix/release-0-106-0"
+scope = ["pyproject.toml", "uv.lock"]
+opened_commit = "257d417400affc97aa8cc51c09b4b6d8b9eeccf9"
