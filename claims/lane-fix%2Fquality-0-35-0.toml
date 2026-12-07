@@ -1,0 +1,8 @@
+claim_id = "b1f53e456cee4e6bbb3dc01a9c94ee8c"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "2cddbba874b6c0c286ef3da7b6ec00bc95bcdfb4"
+branch = "fix/quality-0-35-0"
+scope = [".github/workflows/ci.yml", ".github/workflows/code-scanning.yml", ".github/workflows/release.yml", "quality"]
+opened_commit = "72e33fb55694b8ed5b291b795ea15ca5cbd08f8c"
+whole_reason = "One pin move across quality's three workflow uses and its config; nothing to split."
