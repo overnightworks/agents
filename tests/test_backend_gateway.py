@@ -48,6 +48,8 @@ from tests.support.gateway_turn_support import (
 from tests.support.provider_stream import a_chunk, an_event_stream
 from tests.support.virtual_time import in_virtual_time
 
+pytestmark = pytest.mark.integration
+
 scenario = gateway_turn_support.scenario
 
 FINGERPRINT_VECTORS = [

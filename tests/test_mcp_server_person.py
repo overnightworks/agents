@@ -52,6 +52,8 @@ from tests.support.mcp_server_support import (
 )
 from tests.support.place_store_support import a_member
 
+pytestmark = pytest.mark.integration
+
 _MARKER = "credential-marker-7f3a"
 
 log_lines = log_lines

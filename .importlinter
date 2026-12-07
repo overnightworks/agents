@@ -374,6 +374,72 @@ forbidden_modules =
     agents.backend.gateway_round
     agents.backend.gateway_transport
 
+# R11: core tests import no adapter. A module is an adapter when it owns IO, a socket, a process or a
+# clock of its own, or imports httpx2, httpx, mcp, tandem, redis, starlette, fastapi or uvicorn. IO
+# through a seam the caller passes in, logline instrumentation and the mcp_types protocol models do not
+# make one. Every module on neither list reaches an adapter, the facades and composition modules included.
+[importlinter:contract:core-imports-no-adapter]
+name = the core imports no adapter
+type = forbidden
+source_modules =
+    agents.agent_file
+    agents.backend.gateway_request
+    agents.backend.model_prices
+    agents.backend.streamed_round
+    agents.backend.tool_result
+    agents.calling
+    agents.config
+    agents.conformance.host
+    agents.errors
+    agents.figure_vocabulary
+    agents.floor
+    agents.front_matter
+    agents.mcp_client.arguments
+    agents.mcp_client.results
+    agents.mcp_server.hearing
+    agents.mcp_server.memory_place_store
+    agents.mcp_server.person_request
+    agents.mcp_server.place_store
+    agents.mcp_wire
+    agents.member
+    agents.member_outcomes
+    agents.member_party
+    agents.member_place
+    agents.member_presentation
+    agents.member_speaking
+    agents.sharing
+    agents.skills
+    agents.talk_over
+    agents.tools
+    agents.turn
+    agents.turn_events
+    agents.voice
+forbidden_modules =
+    agents.http_client
+    agents.backend.fake_gateway
+    agents.backend.gateway
+    agents.backend.gateway_round
+    agents.backend.gateway_transport
+    agents.conformance.transport
+    agents.mcp_client.exchange
+    agents.mcp_client.fold
+    agents.mcp_client.session
+    agents.mcp_client.wakes
+    agents.mcp_server.asgi
+    agents.mcp_server.listen
+    agents.mcp_server.person
+    agents.mcp_server.redis_place_store
+    agents.mcp_server.sdk_server
+    agents.mcp_server.tool_calls
+    fastapi
+    httpx
+    httpx2
+    mcp
+    redis
+    starlette
+    tandem
+    uvicorn
+
 # Sound stays with the app and the speech service: the client carries no sound.
 [importlinter:contract:client-imports-no-speech-library]
 name = agents imports no speech library

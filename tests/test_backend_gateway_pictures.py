@@ -40,6 +40,8 @@ from tests.support.provider_stream import a_person
 from tests.support.virtual_time import VirtualTimeLoop
 from tests.support.waiting import until
 
+pytestmark = pytest.mark.integration
+
 PROVIDER_ERROR = (TurnStopKind.FAILED, FailureCode.PROVIDER_ERROR)
 UNAVAILABLE = (TurnStopKind.FAILED, FailureCode.PROVIDER_UNAVAILABLE)
 LIMIT_EXCEEDED = (TurnStopKind.FAILED, FailureCode.LIMIT_EXCEEDED)

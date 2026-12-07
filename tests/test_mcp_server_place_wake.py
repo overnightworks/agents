@@ -35,6 +35,8 @@ from tests.support.mcp_server_support import (
 )
 from tests.support.place_store_support import PlaceStoreFake, refused_with_a_cause, settled
 
+pytestmark = pytest.mark.integration
+
 alice = listen_support.alice
 bob = listen_support.bob
 app = listen_support.app

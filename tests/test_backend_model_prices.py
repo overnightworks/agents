@@ -20,6 +20,8 @@ from tests.support.gateway_turn_support import (
     a_price_step,
 )
 
+pytestmark = pytest.mark.integration
+
 scenario = gateway_turn_support.scenario
 
 MODEL = "text/sonnet-medium"

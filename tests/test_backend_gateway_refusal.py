@@ -13,6 +13,8 @@ from agents.turn import MAX_EVENT_BYTES, RejectionCode
 from tests.support import gateway_turn_support
 from tests.support.gateway_turn_support import UNAVAILABLE, a_picture_request, ending
 
+pytestmark = pytest.mark.integration
+
 scenario = gateway_turn_support.scenario
 
 

@@ -45,6 +45,8 @@ from tests.support.log_lines import LogLine, LogLines, log_lines
 from tests.support.provider_stream import a_chunk, a_fragment, an_event_stream
 from tests.support.virtual_time import VirtualTimeLoop
 
+pytestmark = pytest.mark.integration
+
 scenario = gateway_turn_support.scenario
 shop = gateway_turn_support.shop
 log_lines = log_lines

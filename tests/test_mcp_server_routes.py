@@ -21,6 +21,8 @@ from agents.tools import Principal, ToolEffect
 from tests.support.mcp_server_support import routing_headers, rpc_body, served_app
 from tests.support.route_registration import Registration, application, generated, nothing, refused
 
+pytestmark = pytest.mark.integration
+
 type Mark = tuple[str, str]
 
 

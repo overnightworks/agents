@@ -60,7 +60,7 @@ from tests.support import member_session_support
 from tests.support.member_session_support import MemberTools, a_figure, accepting, opened
 from tests.support.scripted_gate import CALL, LIST_TOOLS, GateReply, ScriptedGate
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.integration]
 
 anyio_backend = member_session_support.anyio_backend
 app = member_session_support.app

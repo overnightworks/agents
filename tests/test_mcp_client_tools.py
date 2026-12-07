@@ -26,7 +26,7 @@ from tests.support.member_wire import speak_wire
 from tests.support.scripted_gate import CALL, LIST_TOOLS, GateReply, ScriptedGate
 from tests.support.tool_images import a_tool_image
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.integration]
 
 anyio_backend = member_session_support.anyio_backend
 app = member_session_support.app

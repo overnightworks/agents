@@ -34,6 +34,8 @@ from tests.support.member_wire import (
     turn_state_wire,
 )
 
+pytestmark = pytest.mark.integration
+
 log_lines = log_lines
 
 _REFUSED = "the arguments do not fit the tool: "

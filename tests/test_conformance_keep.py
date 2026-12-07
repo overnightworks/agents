@@ -10,6 +10,8 @@ import pytest
 from agents.conformance import KeepHost, KeepScenarios
 from tests.support.keeping_host import KeepingHost, KeepVariant
 
+pytestmark = pytest.mark.integration
+
 
 @pytest.fixture
 def keep_host() -> Iterator[KeepingHost]:

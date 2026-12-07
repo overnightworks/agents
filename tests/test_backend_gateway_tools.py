@@ -49,6 +49,8 @@ from tests.support.log_lines import log_lines
 from tests.support.provider_stream import a_person
 from tests.support.tool_images import a_tool_image
 
+pytestmark = pytest.mark.integration
+
 shop = gateway_turn_support.shop
 log_lines = log_lines
 

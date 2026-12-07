@@ -31,6 +31,8 @@ from tests.support.mcp_server_support import (
 from tests.support.place_store_support import a_member
 from tests.support.skill_support import a_skill_file
 
+pytestmark = pytest.mark.integration
+
 changes = member_session_support.changes
 
 WAKE_BOUND_SECONDS = 10
