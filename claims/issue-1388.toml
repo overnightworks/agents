@@ -1,0 +1,8 @@
+claim_id = "50931d2c0cc4467884c66f69e96adc59"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "e95a0548f3a8ae3a139a121dec975379a41febaf"
+branch = "claude/issue-1388-r11-core-contract"
+scope = [".importlinter", "AGENTS.md", "docs/ARCHITECTURE.md", "tests"]
+opened_commit = "309c0157cef796ddf2d12a67b1c5078824647c8e"
+whole_reason = "One contract and the integration marks it turns on across the test modules; the marks without the contract judge nothing, the contract without the marks is red."
