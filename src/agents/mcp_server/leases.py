@@ -15,7 +15,7 @@ from contextlib import asynccontextmanager
 from functools import partial
 from typing import Final
 
-from agents.mcp_server.asgi import LOGGER_NAME
+from agents.mcp_server.logger_name import LOGGER_NAME
 from agents.mcp_server.place_store import (
     LeaseRecord,
     LeaseRenewal,

@@ -43,7 +43,6 @@ from pydantic import JsonValue
 
 from agents.mcp_server.asgi import (
     LISTEN_METHOD,
-    LOGGER_NAME,
     UNAVAILABLE,
     WITHHELD,
     HttpAnswer,
@@ -60,6 +59,7 @@ from agents.mcp_server.asgi import (
     write_stream,
 )
 from agents.mcp_server.listen import ResourceChanges
+from agents.mcp_server.logger_name import LOGGER_NAME
 from agents.mcp_server.person_request import (
     AdmittedCall,
     Caller,

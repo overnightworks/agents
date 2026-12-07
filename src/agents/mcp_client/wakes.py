@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass
 
 from mcp.client.subscriptions import (
     ResourceUpdated,
@@ -14,21 +13,7 @@ from mcp.client.subscriptions import (
 
 from agents.mcp_client.exchange import BearerAuth
 from agents.mcp_client.fold import failure_of
-
-
-@dataclass(frozen=True)
-class ResourceWake:
-    """The resource at ``uri`` changed and may need to be read again."""
-
-    uri: str
-
-
-@dataclass(frozen=True)
-class ToolsWake:
-    """The tools the app offers this member changed and may need to be listed again."""
-
-
-type MemberWake = ResourceWake | ToolsWake
+from agents.mcp_client.member_session import MemberWake, ResourceWake, ToolsWake
 
 
 async def wakes_of(

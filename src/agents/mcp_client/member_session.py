@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from typing import Literal, Protocol, overload
 
 from agents.mcp_client.results import Relayed
-from agents.mcp_client.wakes import MemberWake
 from agents.member import (
     AcceptInvitationArguments,
     AcceptInvitationRefusal,
@@ -34,6 +33,21 @@ from agents.member import (
 from agents.member_outcomes import Delivery, UnrecognisedRefusal
 from agents.skills import Skill, SkillListing
 from agents.tools import JsonObject, ToolDeclaration, ToolOutcome
+
+
+@dataclass(frozen=True)
+class ResourceWake:
+    """The resource at ``uri`` changed and may need to be read again."""
+
+    uri: str
+
+
+@dataclass(frozen=True)
+class ToolsWake:
+    """The tools the app offers this member changed and may need to be listed again."""
+
+
+type MemberWake = ResourceWake | ToolsWake
 
 
 @dataclass(frozen=True)

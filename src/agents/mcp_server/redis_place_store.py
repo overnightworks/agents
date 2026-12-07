@@ -55,7 +55,7 @@ from tandem import (
     wake_channel,
 )
 
-from agents.mcp_server.asgi import LOGGER_NAME
+from agents.mcp_server.logger_name import LOGGER_NAME
 from agents.mcp_server.place_store import (
     LeaseRenewal,
     LeaseRoster,

@@ -18,7 +18,7 @@ import pytest
 from mcp.client.subscriptions import SubscriptionLost
 
 from agents.mcp_server import Caller, McpPersonFront, ResourceChanges
-from agents.mcp_server.asgi import LOGGER_NAME as LOGGER
+from agents.mcp_server.logger_name import LOGGER_NAME as LOGGER
 from agents.member import LISTEN_BOUND_SECONDS, STANDING_URI
 from agents.tools import Principal
 from tests.support import listen_support

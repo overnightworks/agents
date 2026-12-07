@@ -33,7 +33,6 @@ class HttpAnswer:
     body: bytes
 
 
-LOGGER_NAME: Final = "agents.mcp_server"
 HEADER_ENCODING: Final = "iso-8859-1"
 _VERSION_SEPARATOR: Final = ", "
 _CONTENT_TYPE_FIELD: Final = b"content-type"
