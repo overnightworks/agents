@@ -1,0 +1,7 @@
+claim_id = "4dcf46f3d87f458f89ff2c3ec863bbbe"
+agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
+role = "builder"
+base = "4b06600c02a12f1f6c7e08a911a76984ed4856ed"
+branch = "fix/keep-reached-by-board"
+scope = [".aco/ahead-of-caller.toml"]
+opened_commit = "fd06a6cc743cfe39bf23f3c993f2867a96bd2cf3"
