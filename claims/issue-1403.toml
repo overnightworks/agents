@@ -1,0 +1,8 @@
+claim_id = "ec51f33efef448aea79b244332b428b4"
+agent = "Claude 438c7db6-70af-4c1c-bed8-52623790290c"
+role = "builder"
+base = "1f7809f32e3598c88ae457a676dce39668ba4073"
+branch = "claude/issue-1403-agents-pins-quality-v0-36-0"
+scope = [".github/dependabot.yml", ".github/workflows/ci.yml", ".github/workflows/code-scanning.yml", ".github/workflows/release.yml", "pyproject.toml", "tests"]
+opened_commit = "ec33e1b45af1f7551a3f6075f14a56828526f1ed"
+whole_reason = "a pin move touches the four quality pins across three workflows, the Dependabot entry and the core tests the adapter-import rule names"
