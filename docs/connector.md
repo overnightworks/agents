@@ -664,7 +664,9 @@ the tool and the exception's class.
 `agents.mcp_client` (the `mcp-client` extra) is what a runner sends an app's member endpoint, the
 counterpart of [the person front](#the-person-front). `open_member_session(url, bearer, *,
 on_argument_left_out=None, transport=None, stream_seconds=READ_SECONDS)` opens one SDK session at
-the app's protocol revision and yields a `MemberSession`:
+the app's protocol revision and yields a `MemberSession`. A `transport` passed in brings its own
+connection pool, so its keepalive expiry is the caller's to set below the server's idle timeout
+(`KEEPALIVE_EXPIRY_SECONDS` of `agents.http_client`):
 
 - reads: `read_standing`, `read_place`, `read_view` (`None` for a place the app shows the member no
   more) and `read_discovery` (the app's instructions and whether it declares skills; no request);
