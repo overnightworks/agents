@@ -3,7 +3,7 @@
 import asyncio
 import functools
 import re
-from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from collections.abc import AsyncIterator, Sequence
 
 import httpx2
 import pytest
@@ -11,6 +11,7 @@ import pytest
 from agents.backend.gateway import GatewayBackend
 from agents.voice import DecisionFailed, SentenceStarted
 from tests.support import voice_support
+from tests.support.backend_fake import Wait
 from tests.support.gateway_turn_support import a_gateway_config
 from tests.support.provider_stream import a_chunk, an_event_stream
 from tests.support.voice_lines import a_line
@@ -22,7 +23,6 @@ place = voice_support.place
 
 _REAL_TIME_BOUND_SECONDS = 10.0
 
-type Wait = Callable[[], Awaitable[object]]
 type StreamPart = bytes | Wait
 
 
