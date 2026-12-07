@@ -1306,7 +1306,7 @@ open while `now < expires_at`. A missing row counts as epoch 0.
 | Decision | Answers | Order and rule |
 | --- | --- | --- |
 | `invite(entry, CallFacts, invitation_id, now)` | `Invited(entry, invitation)` or an `InviteRefusal` | `not_present`, `not_a_member`, then the admission, `not_everyone_agreed` or `no_sharing_list` (CALLING-60, CALLING-63), then `already_there`, `not_listening`, `invited_by_another`; then an open invitation by the same inviter is returned unchanged; then `owner_absent`, `owner_away`, `owner_elsewhere`, `no_free_seat` (CALLING-1 to 6). The first that holds wins |
-| `check_accept(entry, AcceptInvitationArguments, AcceptFacts, now)` | `Accepted(entry)` or `AcceptRefused(refusal, ended)` | `stale_invitation` (no open invitation, another id, epoch or owner, already seated, no lease) changes nothing; then the admission, `not_everyone_agreed` ending the call and `no_sharing_list` changing nothing (CALLING-61, CALLING-64); then `two_seats`, `sponsor_away`, `busy`, each ending the call (CALLING-7) |
+| `check_accept(entry, AcceptInvitationArguments, AcceptFacts, now)` | `Accepted(entry)` or `AcceptRefused(refusal, ended)` | `stale_invitation` (no open invitation, another id, epoch or owner, already seated, no lease: `lease_owner` is `None`) changes nothing; then the admission, `not_everyone_agreed` ending the call and `no_sharing_list` changing nothing (CALLING-61, CALLING-64); then `two_seats`, `sponsor_away`, `busy`, each ending the call (CALLING-7) |
 | `check_decline(entry, DeclineInvitationArguments, now)` | `Ended` or `DeclineInvitationRefusal` | `stale_invitation` when no invitation is open or its id or epoch differs; otherwise the call ends busy (CALLING-30, 31) |
 | `expired(entry, now)` | `Ended` or `None` | an invitation no longer open ends with `no_answer` at its `expires_at` (CALLING-8) |
 | `owner_left(entry, now)` | `Ended` or `None` | an open invitation ends with `owner_away` at `now` (CALLING-6) |
@@ -1330,8 +1330,9 @@ keeps the ended call, and so the inviter's id, for its page; how long the row sh
 the kit's (`outcomeMilliseconds`, `onOutcomeEnd`). The app keeps the ended call at least the kit's
 duration plus its read interval, or its row drops the outcome early. An app stores the ended call in
 its own nullable columns; the field is optional, so a stored entry without one stays valid.
-`CallFacts.present_admission` and `AcceptFacts.present_admission` carry the `Admission` (re-exported by
-`agents.calling`) of everyone present (`shares_with_agents`); `None` is an app that has not
+`AcceptFacts.lease_owner` is the agent's owner as its lease carries it, `None` when it holds no lease,
+which is stale. `CallFacts.present_admission` and `AcceptFacts.present_admission` carry the `Admission`
+(re-exported by `agents.calling`) of everyone present (`shares_with_agents`); `None` is an app that has not
 adopted it and keeps the decisions without it. `offer` applies CALLING-1 to 5 before the admission:
 an agent those rules do not offer is refused for that and lists no row, the viewer's own open
 invitation is `inviting`, and otherwise the offer carries the admission refusal on an `available`

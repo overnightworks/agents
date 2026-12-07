@@ -161,11 +161,11 @@ class CallFacts(StrictModel):
 
 
 class AcceptFacts(StrictModel):
-    """What an app reads when an agent accepts: ``owner`` is the agent's owner as its lease now
-    carries it and ``present_admission`` as ``CallFacts`` has it."""
+    """What an app reads when an agent accepts: ``lease_owner`` is the agent's owner as its lease now
+    carries it, ``None`` when the agent holds no lease, and ``present_admission`` as ``CallFacts``
+    has it."""
 
-    holds_lease: bool
-    owner: NonEmptyUnicodeText
+    lease_owner: NonEmptyUnicodeText | None
     owner_at: OwnerAt
     agent_seated: bool
     seat_free: bool
@@ -564,9 +564,8 @@ def _accept_is_stale(
     return (
         invitation.id != acceptance.invitation
         or epoch != acceptance.epoch
-        or invitation.owner != facts.owner
+        or invitation.owner != facts.lease_owner
         or facts.agent_seated
-        or not facts.holds_lease
     )
 
 
