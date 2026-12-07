@@ -19,7 +19,7 @@ import pytest
 from logline import current_traceparent, unit_trace
 from pydantic import ValidationError
 
-from agents.mcp_server import Heard, MemberHearing, Sense, SpokenLine, Utterance
+from agents.mcp_server.hearing import Heard, MemberHearing, Sense, SpokenLine, Utterance
 from agents.member import PlaceEntry, PlaceRef
 from agents.turn import Principal
 from tests.support.place_store_support import a_member
