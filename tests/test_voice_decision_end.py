@@ -16,7 +16,7 @@ from agents.voice import (
     Woke,
 )
 from tests.support import voice_support
-from tests.support.backend_fake import ScriptedBackend, completion, finish, piece
+from tests.support.backend_fake import Raises, ScriptedBackend, completion, finish, piece
 from tests.support.voice_lines import a_line
 from tests.support.voice_support import (
     A_REFUSED_TURN,
@@ -113,7 +113,7 @@ def test_a_decision_reports_its_end_only_after_its_tools_have_run(place):
     [7, None],
 )
 def test_a_busy_refusal_reports_its_wait_on_the_failed_decision(place, wait):
-    busy = TurnStopped(TurnStopKind.REFUSED, RejectionCode.BUSY, retry_after_s=wait)
+    busy = Raises(lambda: TurnStopped(TurnStopKind.REFUSED, RejectionCode.BUSY, retry_after_s=wait))
 
     assert place.run(the_first_line_settles, ScriptedBackend([busy])) == RETURNED
 

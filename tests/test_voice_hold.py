@@ -20,6 +20,7 @@ from agents.voice import (
 )
 from tests.support import voice_support
 from tests.support.backend_fake import (
+    Raises,
     ScriptedBackend,
     completion,
     finish,
@@ -494,8 +495,10 @@ def test_the_tools_of_a_hold_decision_finish_after_the_held_turn_failed_followin
         (completion("[shout] Hallo."), [ReplyUnreadable()]),
         (
             [
-                TurnStopped(
-                    TurnStopKind.FAILED, FailureCode.PROVIDER_ERROR, detail="malformed_reply"
+                Raises(
+                    lambda: TurnStopped(
+                        TurnStopKind.FAILED, FailureCode.PROVIDER_ERROR, detail="malformed_reply"
+                    )
                 )
             ],
             [DecisionFailed(TurnStopKind.FAILED, FailureCode.PROVIDER_ERROR, "malformed_reply")],
