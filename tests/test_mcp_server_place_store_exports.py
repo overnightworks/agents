@@ -7,6 +7,8 @@ import pytest
 import agents.mcp_server
 from agents.mcp_server import PlaceStore
 
+pytestmark = pytest.mark.integration
+
 
 def _named_types(annotation: object) -> set[object]:
     if isinstance(annotation, typing.TypeAliasType):

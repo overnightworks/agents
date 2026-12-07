@@ -8,7 +8,7 @@ from collections.abc import Awaitable, Callable, Mapping
 
 import pytest
 
-from agents.mcp_server import MemberLeases
+from agents.mcp_server.leases import MemberLeases
 from agents.mcp_server.place_store import (
     LeaseRenewal,
     LeaseRoster,

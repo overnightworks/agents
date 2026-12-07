@@ -12,4 +12,9 @@ updates:
   - package-ecosystem: uv
     directory: /
     schedule:
-      interval: daily
+      interval: cron
+      cronjob: "0 5 * * *"
+    groups:
+      fleet:
+        patterns:
+          - "overnightworks-*"
