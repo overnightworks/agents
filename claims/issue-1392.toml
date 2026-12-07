@@ -1,8 +1,0 @@
-claim_id = "bdace5fffb4d4c84809edb0ef17e0428"
-agent = "Claude 548649dc-9509-45f0-a293-ada4fe72ab76"
-role = "builder"
-base = "8c2d8bab03f26f328c2c344e55f9f3b22aeb81b9"
-branch = "claude/issue-1392-logger-name-wake-types"
-scope = [".importlinter", "src/agents/mcp_client", "src/agents/mcp_server", "tests"]
-opened_commit = "e10fa337370cf38c827d952bf9607d989c8f4c4a"
-whole_reason = "Two name moves and the contract and marks they free."
