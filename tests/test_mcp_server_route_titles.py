@@ -9,6 +9,8 @@ from pydantic import BaseModel, Field
 from agents.mcp_server import route_tools
 from agents.tools import ToolEffect, agent_tool
 
+pytestmark = pytest.mark.integration
+
 
 class Stamp(BaseModel):
     label: str = Field(description="What it says.")

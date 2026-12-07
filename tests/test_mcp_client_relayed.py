@@ -51,7 +51,7 @@ from tests.support.place_store_support import a_member
 from tests.support.scripted_gate import CALL, ScriptedGate
 from tests.support.tool_facts import facts_of
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.integration]
 
 anyio_backend = member_session_support.anyio_backend
 app = member_session_support.app

@@ -44,6 +44,8 @@ from tests.support.skill_support import (
     skill_markdown,
 )
 
+pytestmark = pytest.mark.integration
+
 alice = listen_support.alice
 app = listen_support.app
 bob = listen_support.bob

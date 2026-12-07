@@ -61,6 +61,8 @@ from tests.support.member_wire import (
 from tests.support.place_store_support import a_member
 from tests.support.tool_facts import facts_of
 
+pytestmark = pytest.mark.integration
+
 THE_PLACE = {"kind": "room", "id": "r-1"}
 THE_PLACE_URI = place_window_uri(PlaceRef(kind="room", id="r-1"))
 THE_CALLER = Principal(iss=THE_MEMBER["principal"]["iss"], sub=THE_MEMBER["principal"]["sub"])

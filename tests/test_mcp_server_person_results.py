@@ -14,6 +14,8 @@ from tests.support.mcp_person_support import Person, call_read_note, front, pers
 from tests.support.mcp_server_support import call_params, rpc_body
 from tests.support.tool_images import a_tool_image
 
+pytestmark = pytest.mark.integration
+
 front = front
 person = person
 

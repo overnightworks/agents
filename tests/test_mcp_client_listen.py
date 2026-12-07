@@ -53,7 +53,7 @@ from tests.support.scripted_gate import (
 )
 from tests.support.waiting import until
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.integration]
 
 anyio_backend = member_session_support.anyio_backend
 app = member_session_support.app

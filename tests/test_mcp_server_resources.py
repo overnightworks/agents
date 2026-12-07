@@ -46,6 +46,8 @@ from tests.support.member_wire import (
 )
 from tests.support.place_store_support import a_member
 
+pytestmark = pytest.mark.integration
+
 _FAILED = "the resource failed"
 
 log_lines = log_lines

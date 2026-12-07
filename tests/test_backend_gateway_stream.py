@@ -35,6 +35,8 @@ from tests.support.gateway_turn_support import (
 from tests.support.provider_stream import a_chunk, a_fragment, an_event_stream
 from tests.support.virtual_time import VirtualTimeLoop, in_virtual_time
 
+pytestmark = pytest.mark.integration
+
 scenario = gateway_turn_support.scenario
 
 PROVIDER_ERROR = (TurnStopKind.FAILED, FailureCode.PROVIDER_ERROR)

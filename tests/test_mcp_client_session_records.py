@@ -22,7 +22,7 @@ from tests.support.member_session_support import ROOM, opened
 from tests.support.member_wire import entry, window_from
 from tests.support.scripted_gate import READ, GateReply, ScriptedGate
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.integration]
 
 anyio_backend = member_session_support.anyio_backend
 app = member_session_support.app

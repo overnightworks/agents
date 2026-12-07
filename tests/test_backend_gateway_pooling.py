@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
+
 from agents.backend.fake_gateway import FakeGateway, Reply, completion, tool_call, tool_round
 from agents.backend.gateway import GatewayBackend, GatewayDetail
 from agents.http_client import KEEPALIVE_EXPIRY_SECONDS
@@ -22,6 +24,8 @@ from tests.support.keep_alive_gateway import serving_keep_alive
 from tests.support.provider_stream import a_chunk, a_person, an_event_stream
 from tests.support.virtual_time import in_virtual_time
 from tests.support.waiting import WAIT_SECONDS
+
+pytestmark = pytest.mark.integration
 
 scenario = gateway_turn_support.scenario
 shop = gateway_turn_support.shop

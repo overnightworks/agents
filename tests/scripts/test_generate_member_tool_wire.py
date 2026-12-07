@@ -18,6 +18,8 @@ from agents.member import (
 )
 from tests.support.generator_script import assert_script_writes_its_file_under_the_root
 
+pytestmark = pytest.mark.integration
+
 
 def test_the_committed_snapshot_is_what_the_code_renders() -> None:
     committed = (generator.ROOT / generator.WIRE_PATH).read_text(encoding="utf-8")

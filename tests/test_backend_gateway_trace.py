@@ -12,6 +12,8 @@ from agents.backend.fake_gateway import FakeGateway, Reply, completion, picture
 from agents.backend.gateway import GatewayBackend
 from tests.support.gateway_turn_support import Scenario, a_picture_request, scenario
 
+pytestmark = pytest.mark.integration
+
 scenario = scenario
 
 

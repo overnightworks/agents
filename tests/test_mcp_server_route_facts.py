@@ -9,6 +9,8 @@ import pytest
 from agents.tools import FillKind, ToolEffect, ToolFacts, ToolKind
 from tests.support.route_registration import Registration, application, generated, refused
 
+pytestmark = pytest.mark.integration
+
 MOVE_FACTS = ToolFacts(
     kind=ToolKind.AT_PLACE,
     place_argument="table",

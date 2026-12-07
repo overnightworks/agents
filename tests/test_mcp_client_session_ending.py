@@ -43,7 +43,7 @@ from tests.support.sdk_transport import (
     transport_whose_close_loses_a_child,
 )
 
-pytestmark = pytest.mark.anyio
+pytestmark = [pytest.mark.anyio, pytest.mark.integration]
 
 anyio_backend = member_session_support.anyio_backend
 app = member_session_support.app

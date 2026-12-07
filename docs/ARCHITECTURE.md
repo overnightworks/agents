@@ -237,6 +237,11 @@ pods (`scripts/run_redis_tests.sh`). CI measures branch coverage of the default 
 the two pods together, judges the floor once on that sum, and `quality / verdict` holds the
 import contracts and size and clone ratchets.
 
+**Core and adapters.** Core modules are pure and adapters own IO, a socket, a process or a clock of
+their own, or import an HTTP, web or MCP library. A core test imports no adapter: a test module that
+reaches one carries `pytest.mark.integration`. The `core-imports-no-adapter` contract in
+`.importlinter` names the core modules and the adapters.
+
 **Test kits.** Three modules are set apart for other repositories' tests: `agents.conformance`, the
 suite a host runs against its endpoint, and two fakes that stay beside the port each one fakes,
 `agents.backend.fake_gateway` (`FakeGateway`, `completion` and `tool_call`, `model_entry` and
