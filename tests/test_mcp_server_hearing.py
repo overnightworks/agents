@@ -22,7 +22,7 @@ from pydantic import ValidationError
 from agents.mcp_server import Heard, MemberHearing, Sense, SpokenLine, Utterance
 from agents.member import PlaceEntry, PlaceRef
 from agents.turn import Principal
-from tests.support.mcp_server_support import a_member
+from tests.support.place_store_support import a_member
 
 FAR_LATER = 1000.0
 

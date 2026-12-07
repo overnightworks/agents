@@ -25,10 +25,9 @@ from tests.support.mcp_server_support import (
     post,
     resolve_member,
     rpc_body,
-    settled,
     window_uri,
 )
-from tests.support.place_store_support import PlaceStoreFake, refused_with_a_cause
+from tests.support.place_store_support import PlaceStoreFake, refused_with_a_cause, settled
 
 alice = listen_support.alice
 bob = listen_support.bob

@@ -38,13 +38,8 @@ from agents.mcp_server.redis_place_store import RedisPlaceStore
 from agents.mcp_wire import MCP_ENDPOINT_PATH
 from agents.member import STANDING_URI
 from agents.turn import Principal
-from tests.support.mcp_server_support import (
-    MemberApp,
-    a_member,
-    a_member_facts,
-    readable_uris,
-    resolve_member,
-)
+from tests.support.mcp_server_support import MemberApp, readable_uris, resolve_member
+from tests.support.place_store_support import a_member, a_member_facts
 
 WRITE_PATH = "/write"
 LISTENERS_PATH = "/listeners"

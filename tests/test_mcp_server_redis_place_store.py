@@ -37,14 +37,13 @@ from tests.support.faulty_redis import (
 from tests.support.log_lines import LogLines, log_lines
 from tests.support.mcp_server_support import (
     MemberApp,
-    a_member,
     listen_connection,
     open_stream,
     readable_uris,
     resolve_member,
     window_uri,
 )
-from tests.support.place_store_support import lapsing
+from tests.support.place_store_support import a_member, lapsing
 from tests.support.redis_listen_support import (
     UNUSUAL_PRINCIPALS,
     UNUSUAL_URIS,

@@ -41,7 +41,6 @@ from tests.support.mcp_person_support import (
 )
 from tests.support.mcp_server_support import (
     ObservedChannel,
-    a_member,
     call_params,
     declaration,
     drive,
@@ -51,6 +50,7 @@ from tests.support.mcp_server_support import (
     sdk_client,
     served_app,
 )
+from tests.support.place_store_support import a_member
 
 _MARKER = "credential-marker-7f3a"
 

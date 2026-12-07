@@ -34,17 +34,15 @@ from tests.support.gateway_turn_support import (
     Scenario,
     Streamed,
     _turn,
-    a_chunk,
-    a_fragment,
     a_model_prices,
     a_picture_request,
     a_request,
-    an_event_stream,
     authority_file,
     read_prices,
 )
 from tests.support.keep_alive_gateway import serving_keep_alive
 from tests.support.log_lines import LogLine, LogLines, log_lines
+from tests.support.provider_stream import a_chunk, a_fragment, an_event_stream
 from tests.support.virtual_time import VirtualTimeLoop
 
 scenario = gateway_turn_support.scenario

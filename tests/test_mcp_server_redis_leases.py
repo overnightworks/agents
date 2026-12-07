@@ -23,8 +23,7 @@ from agents.turn import Principal
 from tests.support import redis_listen_support
 from tests.support.faulty_redis import FakeEvalshaStopsAfter
 from tests.support.log_lines import LogLines, log_lines
-from tests.support.mcp_server_support import a_member, a_member_facts
-from tests.support.place_store_support import serving_lapses
+from tests.support.place_store_support import a_member, a_member_facts, serving_lapses
 from tests.support.redis_listen_support import UNUSUAL_PRINCIPALS, RedisClock, namespace_of
 from tests.support.waiting import WAIT_SECONDS, until
 

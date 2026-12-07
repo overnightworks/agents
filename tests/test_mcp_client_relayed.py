@@ -36,7 +36,7 @@ from agents.member import (
 from agents.member_outcomes import INVALID_ANSWER_CODE, Delivery, UnusableAnswer
 from agents.tools import ToolKind, ToolOutcome
 from tests.support import member_session_support
-from tests.support.mcp_server_support import MemberApp, a_member
+from tests.support.mcp_server_support import MemberApp
 from tests.support.member_session_support import (
     SUBJECT,
     MemberTools,
@@ -47,6 +47,7 @@ from tests.support.member_session_support import (
 from tests.support.member_wire import ADA as ADA_WIRE
 from tests.support.member_wire import BOB as BOB_WIRE
 from tests.support.member_wire import answer_parties_wire
+from tests.support.place_store_support import a_member
 from tests.support.scripted_gate import CALL, ScriptedGate
 from tests.support.tool_facts import facts_of
 

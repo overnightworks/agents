@@ -18,10 +18,10 @@ from tests.support.mcp_server_support import (
     listen_connection,
     open_stream,
     readable_uris,
-    settled,
     view_uri,
     window_uri,
 )
+from tests.support.place_store_support import settled
 
 alice = listen_support.alice
 bob = listen_support.bob

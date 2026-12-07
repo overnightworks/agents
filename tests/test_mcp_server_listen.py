@@ -26,7 +26,6 @@ from tests.support.log_lines import LogLines, log_lines
 from tests.support.mcp_server_support import (
     ListenConnection,
     MemberApp,
-    a_member,
     a_person_tool,
     an_empty_record,
     call_params,
@@ -43,9 +42,9 @@ from tests.support.mcp_server_support import (
     resolve_member,
     routing_headers,
     rpc_body,
-    settled,
     window_uri,
 )
+from tests.support.place_store_support import a_member, settled
 
 alice = listen_support.alice
 bob = listen_support.bob

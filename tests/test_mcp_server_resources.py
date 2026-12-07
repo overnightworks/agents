@@ -25,7 +25,6 @@ from tests.support.log_lines import LogLines, log_lines
 from tests.support.mcp_server_support import (
     UNKNOWN_RESOURCE,
     MemberApp,
-    a_member,
     a_standing,
     a_view,
     answered,
@@ -45,6 +44,7 @@ from tests.support.member_wire import (
     stamped_window_wire,
     without_keys,
 )
+from tests.support.place_store_support import a_member
 
 _FAILED = "the resource failed"
 

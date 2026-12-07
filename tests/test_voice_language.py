@@ -2,19 +2,16 @@
 
 import pytest
 
-from agents.backend.fake_gateway import FakeGateway, completion
 from agents.voice import Held, Woke
 from tests.support import voice_support
+from tests.support.backend_fake import ScriptedBackend, completion, finish, piece
 from tests.support.voice_lines import a_line, speaking
 from tests.support.voice_support import (
     RETURNED,
     THE_FIRST_ANSWER,
-    PacedGateway,
     RecordingVoice,
     an_answer_of_two_that_is_playing,
-    finish,
     messages_of,
-    piece,
     rows_of,
     the_person_finishes,
 )
@@ -29,7 +26,7 @@ def rendered_in(place, sentence):
 def a_second_answer_over(place, *lines):
     """Lines heard while a first answer plays wake one more decision; what it rendered in."""
     voice = RecordingVoice(place.trace, held={"Eins."})
-    gateway = FakeGateway(completion("Eins."), completion("Gern."))
+    backend = ScriptedBackend(completion("Eins."), completion("Gern."))
 
     async def hearing(trace):
         yield a_line(1, "Erzähl.")
@@ -39,7 +36,7 @@ def a_second_answer_over(place, *lines):
         voice.release("Eins.")
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
     return rendered_in(place, "Gern.")
 
 
@@ -64,7 +61,7 @@ def test_an_answer_renders_in_the_language_of_the_line_it_answers(place, languag
         yield a_line(1, "Erzähl.", language=language)
         await trace.settled()
 
-    assert place.run(hearing, FakeGateway(THE_FIRST_ANSWER)) == RETURNED
+    assert place.run(hearing, ScriptedBackend(THE_FIRST_ANSWER)) == RETURNED
 
     assert place.trace.rendered_languages == [("Eins.", language), ("Zwei.", language)]
 
@@ -75,7 +72,7 @@ def test_an_answer_to_a_line_that_names_no_language_renders_with_none(place, spo
         yield a_line(1, "Erzähl.", spoken=spoken)
         await trace.settled()
 
-    assert place.run(hearing, FakeGateway(THE_FIRST_ANSWER)) == RETURNED
+    assert place.run(hearing, ScriptedBackend(THE_FIRST_ANSWER)) == RETURNED
 
     assert place.trace.rendered_languages == [("Eins.", None), ("Zwei.", None)]
 
@@ -109,10 +106,10 @@ def test_a_window_drop_that_leaves_no_line_with_a_language_renders_with_none(pla
 def test_an_answer_that_replaces_a_held_one_renders_in_the_language_of_the_interjection_it_answers(
     place, interjection, expected
 ):
-    voice, gateway = an_answer_of_two_that_is_playing(place, completion("Klar, ich höre zu."))
+    voice, backend = an_answer_of_two_that_is_playing(place, completion("Klar, ich höre zu."))
 
     assert (
-        place.run(a_talk_over_the_held_answer("de", interjection, voice), gateway, voice=voice)
+        place.run(a_talk_over_the_held_answer("de", interjection, voice), backend, voice=voice)
         == RETURNED
     )
 
@@ -125,8 +122,7 @@ def test_a_held_answer_that_goes_on_renders_its_later_sentences_in_its_own_langu
 ):
     trace = place.trace
     voice = RecordingVoice(trace, held={"Eins."})
-    gateway = PacedGateway(
-        trace,
+    backend = ScriptedBackend(
         [
             piece("Eins. Zwei."),
             lambda: trace.until(lambda: Held() in trace.entries),
@@ -137,7 +133,7 @@ def test_a_held_answer_that_goes_on_renders_its_later_sentences_in_its_own_langu
     )
 
     assert (
-        place.run(a_talk_over_the_held_answer("de", interjection, voice), gateway, voice=voice)
+        place.run(a_talk_over_the_held_answer("de", interjection, voice), backend, voice=voice)
         == RETURNED
     )
 
@@ -145,7 +141,7 @@ def test_a_held_answer_that_goes_on_renders_its_later_sentences_in_its_own_langu
 
 
 def test_a_replacing_answer_over_no_new_line_renders_with_none_once_a_sentence_started(place):
-    voice, gateway = an_answer_of_two_that_is_playing(place, completion("Klar, ich höre zu."))
+    voice, backend = an_answer_of_two_that_is_playing(place, completion("Klar, ich höre zu."))
 
     async def hearing(trace):
         yield a_line(1, "Erzähl.", language="de")
@@ -156,7 +152,7 @@ def test_a_replacing_answer_over_no_new_line_renders_with_none_once_a_sentence_s
         voice.release("Eins.")
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert rendered_in(place, "Klar, ich höre zu.") == [None]
 
@@ -165,8 +161,7 @@ def test_a_replacing_answer_over_no_new_line_before_a_sentence_started_renders_i
     place,
 ):
     trace = place.trace
-    gateway = PacedGateway(
-        trace,
+    backend = ScriptedBackend(
         [
             piece("Ein"),
             lambda: trace.until(lambda: Held() in trace.entries),
@@ -184,13 +179,13 @@ def test_a_replacing_answer_over_no_new_line_before_a_sentence_started_renders_i
         yield speaking()
         await trace.settled()
 
-    assert place.run(hearing, gateway) == RETURNED
+    assert place.run(hearing, backend) == RETURNED
 
     assert rendered_in(place, "Klar, ich höre zu.") == ["de"]
 
 
 def test_a_line_reaches_the_model_with_its_language_only_when_it_names_one(place):
-    gateway = FakeGateway(completion("Gut."))
+    backend = ScriptedBackend(completion("Gut."))
 
     async def hearing(trace):
         yield a_line(1, "Erzähl.", language="de")
@@ -198,8 +193,8 @@ def test_a_line_reaches_the_model_with_its_language_only_when_it_names_one(place
         yield a_line(2, "Und?")
         await trace.settled()
 
-    assert place.run(hearing, gateway) == RETURNED
+    assert place.run(hearing, backend) == RETURNED
 
-    sent = [rows_of(messages_of(request)[-1]) for request in gateway.requests]
+    sent = [rows_of(messages_of(request)[-1]) for request in backend.requests]
     assert sent[0][0]["language"] == "de"
     assert "language" not in sent[1][0]

@@ -5,10 +5,10 @@ from itertools import pairwise
 
 import pytest
 
-from agents.backend.fake_gateway import FakeGateway, completion
 from agents.voice.conversation import WINDOW_NOTE
+from tests.support.backend_fake import ScriptedBackend, completion
 from tests.support.voice_lines import a_line
-from tests.support.voice_support import A_GATEWAY_REFUSAL, RETURNED, VoicePlace, messages_of
+from tests.support.voice_support import A_REFUSING_TURN, RETURNED, VoicePlace, messages_of
 
 QUIET = [f"Leise {number:02d}, schön." for number in range(1, 13)]
 
@@ -45,7 +45,7 @@ def heard_texts(request) -> list[str]:
 
 def a_talk(place: VoicePlace, decisions: int) -> list:
     """Waking lines of one size, each heard once the last answer played; the requests sent."""
-    gateway = FakeGateway(completion("Gut."))
+    backend = ScriptedBackend(completion("Gut."))
 
     async def hearing(trace):
         for seq in range(1, decisions + 1):
@@ -53,13 +53,13 @@ def a_talk(place: VoicePlace, decisions: int) -> list:
             await trace.until(lambda: len(trace.played) == seq)
         await trace.settled()
 
-    assert place.run(hearing, gateway) == RETURNED
-    return gateway.requests
+    assert place.run(hearing, backend) == RETURNED
+    return backend.requests
 
 
 def a_question_then_quiet_lines(place: VoicePlace) -> list:
     """A question answered, quiet lines that wake nothing, then a second question."""
-    gateway = FakeGateway(completion("Gut."))
+    backend = ScriptedBackend(completion("Gut."))
 
     async def hearing(trace):
         yield a_line(1, "Frage?")
@@ -69,15 +69,15 @@ def a_question_then_quiet_lines(place: VoicePlace) -> list:
         yield a_line(len(QUIET) + 2, "Noch eine Frage?")
         await trace.settled()
 
-    assert place.run(hearing, gateway, waking={"Frage?", "Noch eine Frage?"}) == RETURNED
-    return gateway.requests
+    assert place.run(hearing, backend, waking={"Frage?", "Noch eine Frage?"}) == RETURNED
+    return backend.requests
 
 
-def test_a_talk_within_the_window_drops_nothing_and_each_request_extends_the_last(tmp_path):
-    unbounded = a_talk(VoicePlace(tmp_path), 12)
+def test_a_talk_within_the_window_drops_nothing_and_each_request_extends_the_last():
+    unbounded = a_talk(VoicePlace(), 12)
     window = sent_bytes(unbounded[-1])
 
-    bounded = a_talk(VoicePlace(tmp_path, window_bytes=window), 12)
+    bounded = a_talk(VoicePlace(window_bytes=window), 12)
 
     assert [messages_of(request) for request in bounded] == [
         messages_of(request) for request in unbounded
@@ -85,13 +85,11 @@ def test_a_talk_within_the_window_drops_nothing_and_each_request_extends_the_las
     assert all(extends(later, earlier) for earlier, later in pairwise(bounded))
 
 
-def test_a_request_beyond_the_window_drops_the_oldest_whole_pairs_until_a_quarter_is_free(
-    tmp_path,
-):
-    unbounded = a_talk(VoicePlace(tmp_path), 12)
+def test_a_request_beyond_the_window_drops_the_oldest_whole_pairs_until_a_quarter_is_free():
+    unbounded = a_talk(VoicePlace(), 12)
     window = sent_bytes(unbounded[-1]) - 1
 
-    bounded = a_talk(VoicePlace(tmp_path, window_bytes=window), 12)
+    bounded = a_talk(VoicePlace(window_bytes=window), 12)
 
     assert [messages_of(request) for request in bounded[:-1]] == [
         messages_of(request) for request in unbounded[:-1]
@@ -109,10 +107,10 @@ def test_a_request_beyond_the_window_drops_the_oldest_whole_pairs_until_a_quarte
     assert (sent_bytes(bounded[-1]) + bytes_of(youngest_dropped_pair)) * 4 > window * 3
 
 
-def test_a_long_talk_drops_once_per_quarter_of_the_window_it_grows_never_once_per_line(tmp_path):
+def test_a_long_talk_drops_once_per_quarter_of_the_window_it_grows_never_once_per_line():
     window = 1000
 
-    requests = a_talk(VoicePlace(tmp_path, window_bytes=window), 40)
+    requests = a_talk(VoicePlace(window_bytes=window), 40)
 
     drops = [
         index
@@ -129,13 +127,13 @@ def test_a_long_talk_drops_once_per_quarter_of_the_window_it_grows_never_once_pe
         assert opens_with_the_note(requests[drop])
 
 
-def test_lines_beyond_the_window_on_their_own_lose_their_oldest_and_keep_the_newest(tmp_path):
-    unbounded = a_question_then_quiet_lines(VoicePlace(tmp_path))
+def test_lines_beyond_the_window_on_their_own_lose_their_oldest_and_keep_the_newest():
+    unbounded = a_question_then_quiet_lines(VoicePlace())
     full_message = messages_of(unbounded[-1])[-1]["content"]
     full_lines = full_message.split("\n")
     window = len(full_message.encode()) // 2
 
-    bounded = a_question_then_quiet_lines(VoicePlace(tmp_path, window_bytes=window))
+    bounded = a_question_then_quiet_lines(VoicePlace(window_bytes=window))
 
     _system, only = messages_of(bounded[-1])
     note, *kept = only["content"].split("\n")
@@ -148,12 +146,10 @@ def test_lines_beyond_the_window_on_their_own_lose_their_oldest_and_keep_the_new
 
 
 @pytest.mark.parametrize(("earlier", "noted"), [([], False), (["Frage?"], True)])
-def test_a_line_larger_than_the_window_still_goes_whole_and_the_agent_answers(
-    tmp_path, earlier, noted
-):
+def test_a_line_larger_than_the_window_still_goes_whole_and_the_agent_answers(earlier, noted):
     long_text = "Ein langer Satz über Größe " * 40
     texts = [*earlier, long_text]
-    gateway = FakeGateway(completion("Gut."))
+    backend = ScriptedBackend(completion("Gut."))
 
     async def hearing(trace):
         for seq, text in enumerate(texts, start=1):
@@ -161,43 +157,45 @@ def test_a_line_larger_than_the_window_still_goes_whole_and_the_agent_answers(
             await trace.until(lambda: len(trace.played) == seq)
         await trace.settled()
 
-    place = VoicePlace(tmp_path, window_bytes=len(long_text.encode()))
-    assert place.run(hearing, gateway) == RETURNED
+    place = VoicePlace(window_bytes=len(long_text.encode()))
+    assert place.run(hearing, backend) == RETURNED
 
-    _system, only = messages_of(gateway.requests[-1])
+    _system, only = messages_of(backend.requests[-1])
     *opening, line = only["content"].split("\n")
     assert json.loads(line)["text"] == long_text
     assert opening == ([WINDOW_NOTE] if noted else [])
     assert place.trace.played == ["Gut."] * len(texts)
 
 
-def test_an_agent_without_a_voice_section_is_refused_before_hearing_is_read(tmp_path):
-    gateway = FakeGateway(completion("Gut."))
+def test_an_agent_without_a_voice_section_is_refused_before_hearing_is_read():
+    backend = ScriptedBackend(completion("Gut."))
 
     async def hearing(trace):
         trace.record(("read",))
         yield a_line(1, "Frage?")
 
-    place = VoicePlace(tmp_path, window_bytes=None)
-    ending = place.run(hearing, gateway)
+    place = VoicePlace(window_bytes=None)
+    ending = place.run(hearing, backend)
 
     assert isinstance(ending.raised, ValueError)
     assert "voice" in str(ending.raised)
     assert ("read",) not in place.trace.entries
-    assert gateway.requests == []
+    assert backend.requests == []
 
 
 @pytest.mark.parametrize(
-    "failing_reply", [A_GATEWAY_REFUSAL, completion("[shout] Hallo.")], ids=["failed", "unreadable"]
+    "failing_reply", [A_REFUSING_TURN, completion("[shout] Hallo.")], ids=["failed", "unreadable"]
 )
 def test_pairs_a_decision_dropped_stay_dropped_and_the_note_stays_when_it_played_nothing(
-    tmp_path, failing_reply
+    failing_reply,
 ):
     long_question = " ".join(
         ["Wie schön ist es, dass wir heute über die Größe der Gärten reden?"] * 4
     )
     waking = [long_question, "Und die Bäume?", "Noch eine Frage?", "Und?"]
-    gateway = FakeGateway(completion("Gut."), completion("Gut."), failing_reply, completion("Gut."))
+    backend = ScriptedBackend(
+        completion("Gut."), completion("Gut."), failing_reply, completion("Gut.")
+    )
 
     async def hearing(trace):
         for seq, text in enumerate(waking[:2], start=1):
@@ -211,10 +209,10 @@ def test_pairs_a_decision_dropped_stay_dropped_and_the_note_stays_when_it_played
         await trace.settled()
 
     window = 880
-    place = VoicePlace(tmp_path, window_bytes=window)
-    assert place.run(hearing, gateway, waking=set(waking)) == RETURNED
+    place = VoicePlace(window_bytes=window)
+    assert place.run(hearing, backend, waking=set(waking)) == RETURNED
 
-    _first, _second, dropping, after = gateway.requests
+    _first, _second, dropping, after = backend.requests
     assert opens_with_the_note(dropping)
     assert heard_texts(dropping)[0] == waking[1]
     # Beyond three quarters, a window that got the dropped pair back would drop two pairs now.

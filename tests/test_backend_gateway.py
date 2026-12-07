@@ -36,17 +36,16 @@ from tests.support.gateway_turn_support import (
     FailingTransport,
     Streamed,
     _turn,
-    a_chunk,
     a_handler_raising,
     a_handler_raising_from_a_nameless_namespace,
     a_request,
-    an_event_stream,
     authority_file,
     ending,
     next_event,
     server_context,
     without_rounds,
 )
+from tests.support.provider_stream import a_chunk, an_event_stream
 from tests.support.virtual_time import in_virtual_time
 
 scenario = gateway_turn_support.scenario

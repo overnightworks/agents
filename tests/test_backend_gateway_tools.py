@@ -39,7 +39,6 @@ from agents.turn_events import (
 from tests.support import gateway_turn_support
 from tests.support.gateway_turn_support import (
     TURN_BUDGET_SECONDS,
-    a_person,
     a_tool_request,
     ending,
     sent,
@@ -47,6 +46,7 @@ from tests.support.gateway_turn_support import (
     without_rounds,
 )
 from tests.support.log_lines import log_lines
+from tests.support.provider_stream import a_person
 from tests.support.tool_images import a_tool_image
 
 shop = gateway_turn_support.shop

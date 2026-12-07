@@ -8,7 +8,7 @@ import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 
-from tests.support.gateway_turn_support import a_chunk, an_event_stream
+from tests.support.provider_stream import a_chunk, an_event_stream
 
 _CONTENT_LENGTH = re.compile(rb"content-length:\s*(\d+)", re.IGNORECASE)
 

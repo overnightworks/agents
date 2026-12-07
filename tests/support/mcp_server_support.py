@@ -40,7 +40,6 @@ from agents.mcp_server.skills import SkillsListRequestParams
 from agents.mcp_wire import MCP_ENDPOINT_PATH, PROTOCOL_VERSION
 from agents.member import (
     Invitation,
-    MemberFacts,
     MemberStanding,
     PlaceRef,
     PlaceView,
@@ -53,8 +52,8 @@ from agents.member import (
 from agents.skills import SKILLS_LIST_METHOD
 from agents.tools import Principal, ToolDeclaration, ToolEffect, ToolOutcome
 from agents.turn import JsonObject
+from tests.support.place_store_support import a_member, settled
 
-ISSUER = "https://issuer.test"
 HOST_ORIGIN = "http://host.test"
 HOST_MCP_URL = f"{HOST_ORIGIN}{MCP_ENDPOINT_PATH}"
 UNKNOWN_RESOURCE = "Unknown resource"
@@ -99,14 +98,6 @@ def declaration(name: str, effect: ToolEffect = ToolEffect.READ_ONLY) -> ToolDec
 
 def now() -> float:
     return asyncio.get_running_loop().time()
-
-
-def a_member(sub: str = "alice", iss: str = ISSUER) -> Principal:
-    return Principal(iss=iss, sub=sub)
-
-
-def a_member_facts(owner: str = "owner", name: str = "Alice") -> MemberFacts:
-    return MemberFacts(owner=owner, name=name)
 
 
 def resolve_member(scope: dict[str, Any]) -> Principal:
@@ -387,11 +378,6 @@ async def sdk_client(front: McpPersonFront) -> AsyncIterator[Client]:
         Client(streamable_http_client(url, http_client=http)) as client,
     ):
         yield client
-
-
-async def settled() -> None:
-    """One virtual second: every task that can run has run, and no real time passed."""
-    await asyncio.sleep(1)
 
 
 @dataclass

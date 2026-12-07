@@ -27,14 +27,12 @@ from tests.support.gateway_turn_support import (
     UNAVAILABLE,
     Streamed,
     _turn,
-    a_chunk,
-    a_fragment,
     a_request,
-    an_event_stream,
     ending,
     next_event,
     without_rounds,
 )
+from tests.support.provider_stream import a_chunk, a_fragment, an_event_stream
 from tests.support.virtual_time import VirtualTimeLoop, in_virtual_time
 
 scenario = gateway_turn_support.scenario

@@ -37,13 +37,7 @@ from agents.member import (
 )
 from agents.tools import Principal, ToolFacts, ToolKind, ToolOutcome
 from tests.support.mcp_person_support import Person, call_tool, call_tool_error
-from tests.support.mcp_server_support import (
-    MemberApp,
-    a_member,
-    an_empty_record,
-    drive,
-    http_scope,
-)
+from tests.support.mcp_server_support import MemberApp, an_empty_record, drive, http_scope
 from tests.support.member_session_support import MemberTools
 from tests.support.member_wire import (
     ADA,
@@ -64,6 +58,7 @@ from tests.support.member_wire import (
     turn_state_wire,
     window_from,
 )
+from tests.support.place_store_support import a_member
 from tests.support.tool_facts import facts_of
 
 THE_PLACE = {"kind": "room", "id": "r-1"}

@@ -10,8 +10,6 @@ from agents.member import hold_place
 from agents.turn_events import (
     AssistantTextEvent,
     FinalEvent,
-    ToolCallEvent,
-    ToolResultEvent,
 )
 from agents.voice import ReplyUnreadable, StayedSilent
 from agents.voice.conversation import Conversation, told_went_on
@@ -27,26 +25,12 @@ from agents.voice.reply import (
     SentenceRelease,
 )
 from agents.voice.sentences import split_sentences
+from tests.support.backend_fake import completion, pieces, tool_call, tool_round
 from tests.support.member_wire import keys_at_any_depth
 from tests.support.voice_lines import STREAMED_ANSWERS, a_line, random_pieces
 
 SILENT = (StayedSilent(),)
 UNREADABLE = (ReplyUnreadable(),)
-
-
-def pieces(*texts: str) -> list:
-    return [AssistantTextEvent(text=text) for text in texts]
-
-
-def a_final(*texts: str) -> list:
-    return [*pieces(*texts), FinalEvent(text="".join(texts))]
-
-
-def a_tool_call() -> list:
-    return [
-        ToolCallEvent(tool_use_id="call-1", name="look_up", input={}),
-        ToolResultEvent(tool_use_id="call-1", content="found"),
-    ]
 
 
 def read_turn(events: list, *, holding: bool = False) -> tuple[tuple, list[str]]:
@@ -69,126 +53,132 @@ def released_by(release: SentenceRelease, *texts: str) -> list[str]:
     ("events", "openings", "spoken"),
     [
         pytest.param(
-            a_final("  [ Silent ] Nichts zu sagen."),
+            completion("  [ Silent ] Nichts zu sagen."),
             SILENT,
             [],
             id="silent-marker-with-spaces-and-case-drops-rest",
         ),
-        pytest.param(a_final("[SILENT]"), SILENT, [], id="uppercase-silent-marker"),
+        pytest.param(completion("[SILENT]"), SILENT, [], id="uppercase-silent-marker"),
         pytest.param(
-            a_final("\n[sil", "ent]", " Auch das nicht."),
+            completion("\n[sil", "ent]", " Auch das nicht."),
             SILENT,
             [],
             id="silent-marker-after-newline-split-across-pieces",
         ),
         pytest.param(
-            a_final("[", " " * 5 + "silent" + " " * 4 + "]"),
+            completion("[", " " * 5 + "silent" + " " * 4 + "]"),
             SILENT,
             [],
             id="silent-marker-at-maximum-padded-width",
         ),
         pytest.param(
-            a_final("[shout] Hallo."), UNREADABLE, [], id="unknown-opening-marker-is-unreadable"
+            completion("[shout] Hallo."), UNREADABLE, [], id="unknown-opening-marker-is-unreadable"
         ),
         pytest.param(
-            a_final("[", " " * 5 + "silent" + " " * 5 + "] Hallo."),
+            completion("[", " " * 5 + "silent" + " " * 5 + "] Hallo."),
             UNREADABLE,
             [],
             id="silent-marker-past-maximum-padded-width-is-unreadable",
         ),
         pytest.param(
-            a_final("[" + " " * 5 + "silent" + " " * 4, "]"),
+            completion("[" + " " * 5 + "silent" + " " * 4, "]"),
             SILENT,
             [],
             id="silent-marker-closing-bracket-in-next-piece",
         ),
         pytest.param(
-            a_final("[\tsilent] Hallo."), UNREADABLE, [], id="tab-inside-marker-is-unreadable"
+            completion("[\tsilent] Hallo."), UNREADABLE, [], id="tab-inside-marker-is-unreadable"
         ),
         pytest.param(
-            a_final("[" + "x" * 16, "] Hallo."),
+            completion("[" + "x" * 16, "] Hallo."),
             UNREADABLE,
             [],
             id="overlong-opening-marker-is-unreadable",
         ),
-        pytest.param(a_final("[sile"), UNREADABLE, [], id="unclosed-opening-marker-is-unreadable"),
         pytest.param(
-            a_final("Ja [silent] gut."), (), ["Ja [silent] gut."], id="inline-silent-marker"
+            completion("[sile"), UNREADABLE, [], id="unclosed-opening-marker-is-unreadable"
         ),
         pytest.param(
-            a_final("Gut. ", "[silent]"), (), ["Gut."], id="trailing-silent-marker-is-dropped"
+            completion("Ja [silent] gut."), (), ["Ja [silent] gut."], id="inline-silent-marker"
         ),
         pytest.param(
-            a_final("Gut. Danke. ", "[ SILENT ]"),
+            completion("Gut. ", "[silent]"), (), ["Gut."], id="trailing-silent-marker-is-dropped"
+        ),
+        pytest.param(
+            completion("Gut. Danke. ", "[ SILENT ]"),
             (),
             ["Gut.", "Danke."],
             id="trailing-padded-silent-marker-is-dropped",
         ),
         pytest.param(
-            a_final("Gut. ", "[silent] Danke."),
+            completion("Gut. ", "[silent] Danke."),
             (),
             ["Gut.", "[silent] Danke."],
             id="silent-marker-followed-by-sentence-is-spoken",
         ),
         pytest.param(
-            a_final("Gut. ", "[shout]"), (), ["Gut.", "[shout]"], id="trailing-unknown-marker"
+            completion("Gut. ", "[shout]"), (), ["Gut.", "[shout]"], id="trailing-unknown-marker"
         ),
         pytest.param(
-            a_final("Gut. [sil", "ent]"),
+            completion("Gut. [sil", "ent]"),
             (),
             ["Gut."],
             id="trailing-silent-marker-split-across-pieces-is-dropped",
         ),
         pytest.param(
-            a_final("Gut.\n\n[silent]\n\nDanke."),
+            completion("Gut.\n\n[silent]\n\nDanke."),
             (),
             ["Gut.", "Danke."],
             id="standalone-silent-paragraph-is-dropped",
         ),
         pytest.param(
-            a_final("Gut.\n\n[sil", "ent]\n\nDanke."),
+            completion("Gut.\n\n[sil", "ent]\n\nDanke."),
             (),
             ["Gut.", "Danke."],
             id="standalone-silent-paragraph-split-across-pieces-is-dropped",
         ),
         pytest.param(
-            a_final("Gut. [silent]. Danke."),
+            completion("Gut. [silent]. Danke."),
             (),
             ["Gut.", "[silent]. Danke."],
             id="silent-marker-with-period-is-spoken",
         ),
         pytest.param(
-            a_final("  ", " Gut. Danke."),
+            completion("  ", " Gut. Danke."),
             (),
             ["Gut.", "Danke."],
             id="leading-whitespace-before-speech-is-trimmed",
         ),
         pytest.param(
-            a_final("Das habe ich vergessen."),
+            completion("Das habe ich vergessen."),
             (),
             ["Das habe ich vergessen."],
             id="plain-sentence-is-spoken",
         ),
         pytest.param(
-            [*pieces("Einen Moment. Ich schaue"), *a_tool_call(), *a_final("[silent]")],
+            [
+                *pieces("Einen Moment. Ich schaue"),
+                *tool_round(tool_call()),
+                *completion("[silent]"),
+            ],
             SILENT,
             ["Einen Moment.", "Ich schaue"],
             id="speech-then-tool-call-then-silent-round",
         ),
         pytest.param(
-            [*pieces("[silent]"), *a_tool_call(), *a_final("Gefunden.")],
+            [*pieces("[silent]"), *tool_round(tool_call()), *completion("Gefunden.")],
             SILENT,
             ["Gefunden."],
             id="silent-round-then-tool-call-then-speech",
         ),
         pytest.param(
-            [*pieces("[sil"), *a_tool_call(), *a_final("ent] Gefunden.")],
+            [*pieces("[sil"), *tool_round(tool_call()), *completion("ent] Gefunden.")],
             UNREADABLE,
             ["ent] Gefunden."],
             id="unclosed-marker-ended-by-tool-call-then-fresh-speech-round",
         ),
         pytest.param(
-            [*a_tool_call(), *a_final("Gefunden.")],
+            [*tool_round(tool_call()), *completion("Gefunden.")],
             (),
             ["Gefunden."],
             id="tool-call-first-then-speech-round",
@@ -203,7 +193,7 @@ def test_each_rounds_opening_marker_decides_whether_it_is_spoken_and_tool_calls_
 
 def test_the_protocol_text_names_the_marker_the_reader_takes_as_silence():
     assert SILENT_REPLY in PROTOCOL_TEXT
-    assert read_turn(a_final(SILENT_REPLY)) == (SILENT, [])
+    assert read_turn(completion(SILENT_REPLY)) == (SILENT, [])
 
 
 def test_the_protocol_text_ends_with_the_reply_rules_and_holds_each_of_their_lines_once():
@@ -278,7 +268,7 @@ def test_the_protocol_text_names_each_hold_marker_the_holding_reader_takes(marke
 def test_the_holding_reader_reads_hold_markers_and_the_default_reader_reads_them_unreadable(
     marker, readings
 ):
-    events = a_final(f"[{marker}] Weiter.")
+    events = completion(f"[{marker}] Weiter.")
     holding = ReplyReader(holding=True)
 
     assert [(read.opening, read.sentences) for read in map(holding.read, events)] == readings
@@ -288,61 +278,64 @@ def test_the_holding_reader_reads_hold_markers_and_the_default_reader_reads_them
 @pytest.mark.parametrize(
     ("events", "openings", "spoken"),
     [
-        pytest.param(a_final("[continue]"), (Marker.CONTINUE,), [], id="a-bare-continue"),
+        pytest.param(completion("[continue]"), (Marker.CONTINUE,), [], id="a-bare-continue"),
         pytest.param(
-            a_final("[ Continue ]", "  "), (Marker.CONTINUE,), [], id="a-continue-then-only-space"
+            completion("[ Continue ]", "  "),
+            (Marker.CONTINUE,),
+            [],
+            id="a-continue-then-only-space",
         ),
         pytest.param(
-            a_final("[continue] Also, wie gesagt."),
+            completion("[continue] Also, wie gesagt."),
             (ContinueSaying(),),
             ["Also, wie gesagt."],
             id="continue-then-words-say-them",
         ),
         pytest.param(
-            a_final("[continue]", " Also.", " Gut. Danke"),
+            completion("[continue]", " Also.", " Gut. Danke"),
             (ContinueSaying(),),
             ["Also.", "Gut.", "Danke"],
             id="continue-then-words-in-a-later-piece",
         ),
         pytest.param(
-            a_final("[continue]\n\nAlso."), (ContinueSaying(),), ["Also."], id="newline-between"
+            completion("[continue]\n\nAlso."), (ContinueSaying(),), ["Also."], id="newline-between"
         ),
         pytest.param(
-            a_final("[finish] Danke."), (Marker.FINISH,), [], id="finish-says-nothing-after-it"
+            completion("[finish] Danke."), (Marker.FINISH,), [], id="finish-says-nothing-after-it"
         ),
-        pytest.param(a_final("[silent] Danke."), SILENT, [], id="silent-says-nothing-after-it"),
+        pytest.param(completion("[silent] Danke."), SILENT, [], id="silent-says-nothing-after-it"),
         pytest.param(
-            [*pieces("[continue]"), *a_tool_call(), *a_final("Gefunden.")],
+            [*pieces("[continue]"), *tool_round(tool_call()), *completion("Gefunden.")],
             (Marker.CONTINUE,),
             [],
             id="a-round-after-a-bare-continue-says-nothing",
         ),
         pytest.param(
-            [*pieces("[continue] Also."), *a_tool_call(), *a_final("Gefunden.")],
+            [*pieces("[continue] Also."), *tool_round(tool_call()), *completion("Gefunden.")],
             (ContinueSaying(),),
             ["Also."],
             id="a-round-after-continue-with-words-says-nothing",
         ),
         pytest.param(
-            [*pieces("[finish]"), *a_tool_call(), *a_final("Gefunden.")],
+            [*pieces("[finish]"), *tool_round(tool_call()), *completion("Gefunden.")],
             (Marker.FINISH,),
             [],
             id="a-round-after-finish-says-nothing",
         ),
         pytest.param(
-            [*pieces("[silent]"), *a_tool_call(), *a_final("Gefunden.")],
+            [*pieces("[silent]"), *tool_round(tool_call()), *completion("Gefunden.")],
             SILENT,
             [],
             id="a-round-after-silent-says-nothing",
         ),
         pytest.param(
-            [*pieces("[shout] Hallo."), *a_tool_call(), *a_final("Gefunden.")],
+            [*pieces("[shout] Hallo."), *tool_round(tool_call()), *completion("Gefunden.")],
             UNREADABLE,
             [],
             id="a-round-after-an-unreadable-opening-says-nothing",
         ),
         pytest.param(
-            [*pieces("Einen Moment."), *a_tool_call(), *a_final("Gefunden.")],
+            [*pieces("Einen Moment."), *tool_round(tool_call()), *completion("Gefunden.")],
             (),
             ["Einen Moment.", "Gefunden."],
             id="speech-then-a-tool-round-then-speech-says-both",
@@ -358,18 +351,20 @@ def test_a_holding_reader_says_what_follows_continue_and_nothing_after_any_other
 @pytest.mark.parametrize(
     ("events", "decides_at"),
     [
-        pytest.param(a_final("[continue]"), 1, id="a-bare-continue-at-the-final"),
+        pytest.param(completion("[continue]"), 1, id="a-bare-continue-at-the-final"),
         pytest.param(
-            [*pieces("[continue]"), *a_tool_call()], 1, id="a-bare-continue-at-the-tool-call"
+            [*pieces("[continue]"), *tool_round(tool_call())],
+            1,
+            id="a-bare-continue-at-the-tool-call",
         ),
         pytest.param(
-            a_final("[continue] Also."), 0, id="continue-with-words-at-its-piece-with-the-words"
+            completion("[continue] Also."), 0, id="continue-with-words-at-its-piece-with-the-words"
         ),
         pytest.param(
-            a_final("[continue]", " Also."), 1, id="continue-with-words-at-the-first-later-word"
+            completion("[continue]", " Also."), 1, id="continue-with-words-at-the-first-later-word"
         ),
         pytest.param(
-            a_final("[continue]", "  ", " Also."), 2, id="whitespace-after-continue-is-no-word"
+            completion("[continue]", "  ", " Also."), 2, id="whitespace-after-continue-is-no-word"
         ),
     ],
 )
@@ -393,9 +388,9 @@ def test_a_turn_that_ends_before_the_round_of_a_bare_continue_ends_still_reads_c
 @pytest.mark.parametrize(
     "events",
     [
-        pytest.param(a_final("[continue] Also."), id="continue-with-words"),
-        pytest.param(a_final("[continue]"), id="continue-whose-round-ended"),
-        pytest.param(a_final("Gut."), id="speech"),
+        pytest.param(completion("[continue] Also."), id="continue-with-words"),
+        pytest.param(completion("[continue]"), id="continue-whose-round-ended"),
+        pytest.param(completion("Gut."), id="speech"),
         pytest.param(pieces("[sil"), id="a-marker-still-open"),
     ],
 )

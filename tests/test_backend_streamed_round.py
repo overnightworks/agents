@@ -17,7 +17,7 @@ from agents.backend.streamed_round import (
     read_round,
 )
 from agents.turn import MAX_EVENT_BYTES, TurnUsage
-from tests.support.gateway_turn_support import a_chunk, a_fragment, a_turn_usage, an_event_stream
+from tests.support.provider_stream import a_chunk, a_fragment, a_turn_usage, an_event_stream
 
 ROUND_LIMIT = 4 * MAX_EVENT_BYTES
 DATA_BOUND = 6 * MAX_EVENT_BYTES + 65_536

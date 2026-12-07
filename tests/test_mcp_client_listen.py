@@ -30,7 +30,7 @@ from agents.member_outcomes import (
     UnusableAnswer,
 )
 from tests.support import member_session_support
-from tests.support.mcp_server_support import MemberApp, ToolOffer, a_member
+from tests.support.mcp_server_support import MemberApp, ToolOffer
 from tests.support.member_session_support import (
     LIMIT_SECONDS,
     ROOM,
@@ -40,6 +40,7 @@ from tests.support.member_session_support import (
     served,
     stands,
 )
+from tests.support.place_store_support import a_member
 from tests.support.scripted_gate import (
     LIST_TOOLS,
     LISTEN,

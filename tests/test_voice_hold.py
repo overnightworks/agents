@@ -3,12 +3,9 @@
 import asyncio
 from functools import partial
 
-import httpx2
 import pytest
 
-from agents.backend import TurnStopKind
-from agents.backend.fake_gateway import FakeGateway, completion, tool_call, tool_round
-from agents.backend.gateway import GatewayDetail
+from agents.backend import TurnStopKind, TurnStopped
 from agents.turn import FailureCode
 from agents.voice import (
     DecisionEnded,
@@ -22,22 +19,29 @@ from agents.voice import (
     Woke,
 )
 from tests.support import voice_support
+from tests.support.backend_fake import (
+    ScriptedBackend,
+    completion,
+    finish,
+    piece,
+    tool_call,
+    tool_round,
+)
 from tests.support.voice_lines import a_line, speaking
 from tests.support.voice_support import (
-    A_GATEWAY_REFUSAL,
+    A_CONNECTION_STOP,
+    A_REFUSED_TURN,
+    A_REFUSING_TURN,
     HELD_AT_ONE,
     RETURNED,
     THE_FIRST_ANSWER,
-    PacedGateway,
     RecordingVoice,
-    a_lookup_tool,
+    a_look_up_round,
     a_second_person_talks_over_beside_one_who_began_before_the_answer,
     an_answer_of_two_that_is_playing,
     conversation_of,
-    finish,
     interjection_while_playing,
     messages_of,
-    piece,
     rows_of,
     run_a_talk_over_before_the_first_sentence_is_complete,
     run_hold,
@@ -51,7 +55,7 @@ place = voice_support.place
 
 
 def test_the_first_words_of_a_talk_over_pause_the_playing_sentence_and_start_no_other(place):
-    voice, gateway = an_answer_of_two_that_is_playing(place)
+    voice, backend = an_answer_of_two_that_is_playing(place)
 
     async def hearing(trace):
         async for event in interjection_while_playing(trace):
@@ -60,18 +64,18 @@ def test_the_first_words_of_a_talk_over_pause_the_playing_sentence_and_start_no_
         voice.release("Eins.")
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert place.trace.calls[:3] == [("render", "Eins."), ("play", "Eins."), ("render", "Zwei.")]
     assert ("pause", "Eins.") in place.trace.calls
     assert ("play", "Zwei.") not in place.trace.calls
     assert place.trace.events == [Woke(), SentenceStarted("Eins."), Held(), Woke()]
-    assert len(gateway.requests) == 2
+    assert len(backend.requests) == 2
 
 
 @pytest.mark.parametrize("text", ["", "…", " ?! "])
 def test_a_partial_without_words_of_an_utterance_that_began_during_the_answer_holds_it(place, text):
-    voice, gateway = an_answer_of_two_that_is_playing(place)
+    voice, backend = an_answer_of_two_that_is_playing(place)
 
     async def hearing(trace):
         yield a_line(1, "Erzähl.")
@@ -80,7 +84,7 @@ def test_a_partial_without_words_of_an_utterance_that_began_during_the_answer_ho
         voice.release("Eins.")
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert place.trace.events == [Woke(), SentenceStarted("Eins."), Held()]
     assert ("pause", "Eins.") in place.trace.calls
@@ -88,7 +92,7 @@ def test_a_partial_without_words_of_an_utterance_that_began_during_the_answer_ho
 
 
 def test_an_utterance_that_began_before_the_decision_never_pauses_its_answer(place):
-    voice, gateway = an_answer_of_two_that_is_playing(place)
+    voice, backend = an_answer_of_two_that_is_playing(place)
 
     async def hearing(trace):
         yield speaking(("Ben", "Ich glaube"))
@@ -98,7 +102,7 @@ def test_an_utterance_that_began_before_the_decision_never_pauses_its_answer(pla
         voice.release("Eins.")
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert place.trace.played == ["Eins.", "Zwei."]
     assert Held() not in place.trace.events
@@ -107,7 +111,7 @@ def test_an_utterance_that_began_before_the_decision_never_pauses_its_answer(pla
 def test_a_second_person_who_starts_during_the_answer_holds_it_while_an_earlier_speaker_goes_on(
     place,
 ):
-    voice, gateway = an_answer_of_two_that_is_playing(place)
+    voice, backend = an_answer_of_two_that_is_playing(place)
 
     async def hearing(trace):
         async for event in a_second_person_talks_over_beside_one_who_began_before_the_answer(
@@ -116,7 +120,7 @@ def test_a_second_person_who_starts_during_the_answer_holds_it_while_an_earlier_
             yield event
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert ("pause", "Eins.") in place.trace.calls
     assert place.trace.events == [Woke(), SentenceStarted("Eins."), Held(), Woke()]
@@ -139,26 +143,25 @@ def test_a_talk_over_while_the_reply_is_still_written_starts_no_sentence_until_t
 
 
 def test_a_persons_finished_line_ends_their_part_of_the_talk_over_before_their_partial_goes(place):
-    voice, gateway = an_answer_of_two_that_is_playing(place, completion("[continue]"))
+    voice, backend = an_answer_of_two_that_is_playing(place, completion("[continue]"))
 
     async def hearing(trace):
         async for event in interjection_while_playing(trace):
             yield event
         yield a_line(2, "Moment mal.", name="Ben")
         await trace.settled()
-        assert len(gateway.requests) == 2
+        assert len(backend.requests) == 2
         yield speaking()
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert place.trace.events.count(Woke()) == 2
 
 
 def test_the_hold_decision_waits_for_the_held_reply_to_be_written_to_its_end(place):
     trace = place.trace
-    gateway = PacedGateway(
-        trace,
+    backend = ScriptedBackend(
         [
             piece("Eins. Zw"),
             lambda: trace.until(lambda: ("tail",) in trace.entries),
@@ -175,22 +178,22 @@ def test_the_hold_decision_waits_for_the_held_reply_to_be_written_to_its_end(pla
         async for event in the_person_finishes(trace):
             yield event
         await trace.settled()
-        assert len(gateway.requests) == 1
+        assert len(backend.requests) == 1
         trace.record(("tail",))
-        await trace.until(lambda: len(gateway.requests) == 2)
+        await trace.until(lambda: len(backend.requests) == 2)
         voice.release("Eins.")
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
-    assert rows_of(messages_of(gateway.requests[1])[-1])[-1] == HELD_AT_ONE
+    assert rows_of(messages_of(backend.requests[1])[-1])[-1] == HELD_AT_ONE
     assert trace.played == ["Eins.", "Zwei."]
 
 
 def test_continue_resumes_the_paused_sentence_and_plays_the_rest_of_the_answer(place):
-    voice, gateway = an_answer_of_two_that_is_playing(place, completion("[continue]"))
+    voice, backend = an_answer_of_two_that_is_playing(place, completion("[continue]"))
 
-    assert run_hold(place, gateway, voice) == RETURNED
+    assert run_hold(place, backend, voice) == RETURNED
 
     assert place.trace.played == ["Eins.", "Zwei."]
     pauses = [call for call in place.trace.calls if call[0] in {"pause", "resume", "play"}]
@@ -205,7 +208,7 @@ def test_continue_resumes_the_paused_sentence_and_plays_the_rest_of_the_answer(p
 def test_continue_with_words_says_them_instead_of_the_held_rest_then_the_rest_of_the_answer(
     place,
 ):
-    voice, gateway = an_answer_of_two_that_is_playing(
+    voice, backend = an_answer_of_two_that_is_playing(
         place, completion("[continue] Also, wie gesagt."), completion("Gern.")
     )
 
@@ -215,7 +218,7 @@ def test_continue_with_words_says_them_instead_of_the_held_rest_then_the_rest_of
         yield a_line(3, "Und jetzt?")
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     trace = place.trace
     assert trace.events[:8] == [
@@ -231,7 +234,7 @@ def test_continue_with_words_says_them_instead_of_the_held_rest_then_the_rest_of
     assert ("stopped", "Eins.") in trace.calls
     assert ("resume", "Eins.") not in trace.calls
     assert trace.played == ["Also, wie gesagt.", "Zwei.", "Gern."]
-    assert conversation_of(gateway.requests[2]) == [
+    assert conversation_of(backend.requests[2]) == [
         ("user", ["Erzähl."]),
         ("assistant", "Eins."),
         ("user", ["Moment, wie meinst du das?", HELD_AT_ONE]),
@@ -243,8 +246,7 @@ def test_continue_with_words_says_them_instead_of_the_held_rest_then_the_rest_of
 def test_continue_with_words_still_being_written_when_chosen_plays_them_before_the_rest(place):
     trace = place.trace
     voice = RecordingVoice(trace, held={"Eins."})
-    gateway = PacedGateway(
-        trace,
+    backend = ScriptedBackend(
         [piece("Eins. Zwei."), finish()],
         [
             piece("[continue] Also, wie gesagt. Noch"),
@@ -254,7 +256,7 @@ def test_continue_with_words_still_being_written_when_chosen_plays_them_before_t
         ],
     )
 
-    assert run_hold(place, gateway, voice) == RETURNED
+    assert run_hold(place, backend, voice) == RETURNED
 
     assert trace.played == ["Also, wie gesagt.", "Noch ein Satz.", "Zwei."]
 
@@ -262,13 +264,12 @@ def test_continue_with_words_still_being_written_when_chosen_plays_them_before_t
 def test_a_bare_continue_whose_turn_fails_before_its_round_ends_goes_on(place):
     trace = place.trace
     voice = RecordingVoice(trace, held={"Eins."})
-    gateway = PacedGateway(
-        trace,
+    backend = ScriptedBackend(
         [piece("Eins. Zwei."), finish()],
-        [piece("[continue]"), httpx2.ReadError("cut")],
+        [piece("[continue]"), A_CONNECTION_STOP],
     )
 
-    assert run_hold(place, gateway, voice) == RETURNED
+    assert run_hold(place, backend, voice) == RETURNED
 
     assert HoldEnded(HoldEnding.CONTINUED) in trace.events
     assert any(isinstance(event, DecisionFailed) for event in trace.events)
@@ -278,9 +279,9 @@ def test_a_bare_continue_whose_turn_fails_before_its_round_ends_goes_on(place):
 
 def test_continue_after_a_pause_that_met_the_sounds_end_plays_the_rest_at_once(place):
     voice = RecordingVoice(place.trace, held={"Eins."}, ends_at_pause={"Eins."})
-    gateway = FakeGateway(THE_FIRST_ANSWER, completion("[continue]"))
+    backend = ScriptedBackend(THE_FIRST_ANSWER, completion("[continue]"))
 
-    assert place.run(the_talk_over_settles, gateway, voice=voice) == RETURNED
+    assert place.run(the_talk_over_settles, backend, voice=voice) == RETURNED
 
     assert place.trace.played == ["Eins.", "Zwei."]
 
@@ -293,9 +294,9 @@ def test_continue_after_a_pause_that_met_the_sounds_end_plays_the_rest_at_once(p
     ],
 )
 def test_finish_resumes_the_paused_sentence_and_ends_the_answer_without_the_rest(place, hangs):
-    voice, gateway = an_answer_of_two_that_is_playing(place, completion("[finish]"), hangs=hangs)
+    voice, backend = an_answer_of_two_that_is_playing(place, completion("[finish]"), hangs=hangs)
 
-    assert run_hold(place, gateway, voice) == RETURNED
+    assert run_hold(place, backend, voice) == RETURNED
 
     assert place.trace.played == ["Eins."]
     assert ("resume", "Eins.") in place.trace.calls
@@ -314,7 +315,7 @@ def test_finish_resumes_the_paused_sentence_and_ends_the_answer_without_the_rest
 def test_a_hold_between_sentences_never_plays_the_sentence_rendered_ahead(place, decision, played):
     trace = place.trace
     voice = RecordingVoice(trace, seconds_per_render=3.0)
-    gateway = FakeGateway(THE_FIRST_ANSWER, completion(decision))
+    backend = ScriptedBackend(THE_FIRST_ANSWER, completion(decision))
 
     async def hearing(trace):
         yield a_line(1, "Erzähl.")
@@ -333,7 +334,7 @@ def test_a_hold_between_sentences_never_plays_the_sentence_rendered_ahead(place,
         await trace.until(lambda: trace.events[-1] == DecisionEnded())
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice, waking={"Erzähl."}) == RETURNED
+    assert place.run(hearing, backend, voice=voice, waking={"Erzähl."}) == RETURNED
 
     assert trace.played == played
     assert ("play", "Zwei.") not in trace.calls
@@ -343,7 +344,7 @@ def test_a_hold_between_sentences_never_plays_the_sentence_rendered_ahead(place,
 def test_an_answer_between_sentences_stops_the_held_turns_render_ahead_once(place):
     trace = place.trace
     voice = RecordingVoice(trace, seconds_per_render=3.0)
-    gateway = FakeGateway(THE_FIRST_ANSWER, completion("Klar."))
+    backend = ScriptedBackend(THE_FIRST_ANSWER, completion("Klar."))
 
     async def hearing(trace):
         yield a_line(1, "Erzähl.")
@@ -355,7 +356,7 @@ def test_an_answer_between_sentences_stops_the_held_turns_render_ahead_once(plac
         await trace.until(lambda: trace.events[-1] == DecisionEnded())
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert trace.count(("unrendered", "Zwei.")) == 1
     assert ("rendered", "Zwei.") not in trace.entries
@@ -374,7 +375,7 @@ def test_a_talk_over_while_the_next_sentence_renders_starts_no_sentence_and_tell
 ):
     trace = place.trace
     voice = RecordingVoice(trace, hangs={("render", rendering)})
-    gateway = FakeGateway(THE_FIRST_ANSWER, completion("[silent]"))
+    backend = ScriptedBackend(THE_FIRST_ANSWER, completion("[silent]"))
 
     async def hearing(trace):
         yield a_line(1, "Erzähl.")
@@ -385,18 +386,18 @@ def test_a_talk_over_while_the_next_sentence_renders_starts_no_sentence_and_tell
             yield event
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert trace.played == played
     assert all(call[0] not in {"pause", "resume"} for call in trace.calls)
     assert ("play", rendering) not in trace.calls
-    assert conversation_of(gateway.requests[1])[-1][1][-1] == {"held": {"unsaid": unsaid}}
+    assert conversation_of(backend.requests[1])[-1][1][-1] == {"held": {"unsaid": unsaid}}
 
 
 def test_silent_stops_the_paused_sentence_and_says_nothing_more(place):
-    voice, gateway = an_answer_of_two_that_is_playing(place, completion("[silent]"))
+    voice, backend = an_answer_of_two_that_is_playing(place, completion("[silent]"))
 
-    assert run_hold(place, gateway, voice) == RETURNED
+    assert run_hold(place, backend, voice) == RETURNED
 
     assert ("stopped", "Eins.") in place.trace.calls
     assert place.trace.played == []
@@ -408,14 +409,14 @@ def test_silent_stops_the_paused_sentence_and_says_nothing_more(place):
 
 
 def test_speech_in_the_hold_decision_replaces_the_rest_with_no_further_request(place):
-    voice, gateway = an_answer_of_two_that_is_playing(place, completion("Klar, ich höre zu."))
+    voice, backend = an_answer_of_two_that_is_playing(place, completion("Klar, ich höre zu."))
 
-    assert run_hold(place, gateway, voice) == RETURNED
+    assert run_hold(place, backend, voice) == RETURNED
 
     assert place.trace.played == ["Klar, ich höre zu."]
     assert ("stopped", "Eins.") in place.trace.calls
     assert ("play", "Zwei.") not in place.trace.calls
-    assert len(gateway.requests) == 2
+    assert len(backend.requests) == 2
 
 
 @pytest.mark.parametrize(
@@ -430,16 +431,13 @@ def test_speech_in_the_hold_decision_replaces_the_rest_with_no_further_request(p
 def test_a_round_after_the_one_whose_opening_was_read_says_nothing_in_a_hold_decision(
     place, opening, played
 ):
-    voice, gateway = an_answer_of_two_that_is_playing(
-        place,
-        tool_round(tool_call("call-1", "look_up", {}), content=opening),
-        completion("Gefunden."),
+    voice, backend = an_answer_of_two_that_is_playing(
+        place, [*tool_round(tool_call(), content=opening), *completion("Gefunden.")]
     )
-    tools = [a_lookup_tool(place.trace)]
 
     hearing = partial(the_hold_ends_and_its_tools_settle, voice=voice)
 
-    assert place.run(hearing, gateway, voice=voice, tools=tools) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert place.trace.played == played
 
@@ -448,14 +446,17 @@ def test_a_round_after_the_one_whose_opening_was_read_says_nothing_in_a_hold_dec
 def test_the_tools_of_a_hold_decision_run_to_their_end_after_its_marker_ended_the_hold(
     place, marker
 ):
-    voice, gateway = an_answer_of_two_that_is_playing(
-        place, tool_round(tool_call("call-1", "look_up", {}), content=marker), completion()
+    voice, backend = an_answer_of_two_that_is_playing(
+        place,
+        [
+            *a_look_up_round(place.trace, marker, takes_a_moment=True),
+            *completion(),
+        ],
     )
-    tools = [a_lookup_tool(place.trace, takes_a_moment=True)]
 
     hearing = partial(the_hold_ends_and_its_tools_settle, voice=voice)
 
-    assert place.run(hearing, gateway, voice=voice, tools=tools) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert place.trace.count(("tool", "answered")) == 1
 
@@ -465,17 +466,20 @@ def test_the_tools_of_a_hold_decision_finish_after_the_held_turn_failed_followin
     place, marker
 ):
     voice = RecordingVoice(place.trace, held={"Eins."})
-    gateway = FakeGateway(
-        tool_round(tool_call("call-1", "look_up", {}), content="Eins. Zwei."),
-        A_GATEWAY_REFUSAL,
-        tool_round(tool_call("call-2", "look_up", {}), content=marker),
-        completion(),
+    backend = ScriptedBackend(
+        [
+            *a_look_up_round(place.trace, "Eins. Zwei.", takes_a_moment=True),
+            *A_REFUSING_TURN,
+        ],
+        [
+            *a_look_up_round(place.trace, marker, call_id="call-2", takes_a_moment=True),
+            *completion(),
+        ],
     )
-    tools = [a_lookup_tool(place.trace, takes_a_moment=True)]
 
     hearing = partial(the_hold_ends_and_its_tools_settle, voice=voice)
 
-    assert place.run(hearing, gateway, voice=voice, tools=tools) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert place.trace.count(("tool", "answered")) == 2
 
@@ -484,32 +488,24 @@ def test_the_tools_of_a_hold_decision_finish_after_the_held_turn_failed_followin
     ("hold_reply", "decision_events"),
     [
         (
-            A_GATEWAY_REFUSAL,
-            [
-                DecisionFailed(
-                    TurnStopKind.FAILED,
-                    FailureCode.PROVIDER_UNAVAILABLE,
-                    GatewayDetail.GATEWAY_REFUSED,
-                )
-            ],
+            A_REFUSING_TURN,
+            [A_REFUSED_TURN],
         ),
         (completion("[shout] Hallo."), [ReplyUnreadable()]),
         (
-            completion(""),
             [
-                DecisionFailed(
-                    TurnStopKind.FAILED,
-                    FailureCode.PROVIDER_ERROR,
-                    GatewayDetail.MALFORMED_REPLY,
+                TurnStopped(
+                    TurnStopKind.FAILED, FailureCode.PROVIDER_ERROR, detail="malformed_reply"
                 )
             ],
+            [DecisionFailed(TurnStopKind.FAILED, FailureCode.PROVIDER_ERROR, "malformed_reply")],
         ),
     ],
 )
 def test_a_failed_unreadable_or_empty_hold_decision_drops_the_rest_and_says_nothing(
     place, hold_reply, decision_events
 ):
-    voice, gateway = an_answer_of_two_that_is_playing(place, hold_reply, completion("Gern."))
+    voice, backend = an_answer_of_two_that_is_playing(place, hold_reply, completion("Gern."))
 
     async def hearing(trace):
         async for event in the_hold_ends(trace, voice):
@@ -517,7 +513,7 @@ def test_a_failed_unreadable_or_empty_hold_decision_drops_the_rest_and_says_noth
         yield a_line(3, "Und jetzt?")
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert place.trace.events == [
         Woke(),
@@ -533,7 +529,7 @@ def test_a_failed_unreadable_or_empty_hold_decision_drops_the_rest_and_says_noth
     ]
     assert ("stopped", "Eins.") in place.trace.calls
     assert place.trace.played == ["Gern."]
-    assert conversation_of(gateway.requests[2]) == [
+    assert conversation_of(backend.requests[2]) == [
         ("user", ["Erzähl."]),
         ("assistant", "Eins."),
         ("user", ["Moment, wie meinst du das?", "Und jetzt?"]),
@@ -541,7 +537,7 @@ def test_a_failed_unreadable_or_empty_hold_decision_drops_the_rest_and_says_noth
 
 
 def test_a_talk_over_whose_partials_go_without_a_line_still_gets_a_decision(place):
-    voice, gateway = an_answer_of_two_that_is_playing(place, completion("[continue]"))
+    voice, backend = an_answer_of_two_that_is_playing(place, completion("[continue]"))
 
     async def hearing(trace):
         async for event in interjection_while_playing(trace):
@@ -550,14 +546,14 @@ def test_a_talk_over_whose_partials_go_without_a_line_still_gets_a_decision(plac
         voice.release("Eins.")
         await trace.settled()
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert HoldEnded(HoldEnding.CONTINUED) in place.trace.events
     assert place.trace.played == ["Eins.", "Zwei."]
 
 
 def test_a_hold_stands_while_any_person_of_the_talk_over_still_speaks_and_no_timer_ends_it(place):
-    voice, gateway = an_answer_of_two_that_is_playing(place)
+    voice, backend = an_answer_of_two_that_is_playing(place)
 
     async def hearing(trace):
         async for event in interjection_while_playing(trace):
@@ -566,20 +562,20 @@ def test_a_hold_stands_while_any_person_of_the_talk_over_still_speaks_and_no_tim
         yield speaking(("Ben", "Moment, ich meine"), ("Cy", "Halt"))
         await asyncio.sleep(3600)
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert not any(isinstance(event, HoldEnded) for event in place.trace.events)
     assert [call for call in place.trace.calls if call[0] == "resume"] == []
 
 
 def test_when_hearing_ends_while_held_the_loop_stops_the_paused_sound_and_returns(place):
-    voice, gateway = an_answer_of_two_that_is_playing(place)
+    voice, backend = an_answer_of_two_that_is_playing(place)
 
     async def hearing(trace):
         async for event in interjection_while_playing(trace):
             yield event
 
-    assert place.run(hearing, gateway, voice=voice) == RETURNED
+    assert place.run(hearing, backend, voice=voice) == RETURNED
 
     assert ("stopped", "Eins.") in place.trace.calls
     assert place.trace.events == [Woke(), SentenceStarted("Eins."), Held()]

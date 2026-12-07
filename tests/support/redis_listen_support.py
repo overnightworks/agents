@@ -20,7 +20,7 @@ from agents.mcp_server.place_store import ListeningTurn, PlaceSignal
 from agents.mcp_server.redis_place_store import CLAIM_FOR, RedisPlaceStore
 from agents.member import STANDING_URI
 from tests.support.log_lines import LogLines
-from tests.support.mcp_server_support import a_member
+from tests.support.place_store_support import a_member
 from tests.support.waiting import WAIT_SECONDS, until
 
 
