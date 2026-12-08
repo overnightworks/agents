@@ -10,8 +10,8 @@ from http import HTTPStatus
 
 import pytest
 
-from agents.mcp_server import McpPersonFront, ResourceChanges
-from agents.mcp_server.listen import LAPSE_POLL_SECONDS
+from agents.mcp_server.listen import LAPSE_POLL_SECONDS, ResourceChanges
+from agents.mcp_server.person import McpPersonFront
 from agents.mcp_server.place_store import PlaceStoreError
 from agents.member import LISTEN_ALLOWANCE_SECONDS, LISTEN_BOUND_SECONDS, STANDING_URI
 from agents.tools import Principal

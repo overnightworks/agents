@@ -11,11 +11,8 @@ from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.testclient import TestClient
 
-from agents.mcp_server import (
-    McpPersonFront,
-    RouteProfileError,
-    route_tools,
-)
+from agents.mcp_server.person import McpPersonFront
+from agents.mcp_server.routes import RouteProfileError, route_tools
 from agents.mcp_wire import MCP_ENDPOINT_PATH
 from agents.tools import Principal, ToolEffect
 from tests.support.mcp_server_support import routing_headers, rpc_body, served_app

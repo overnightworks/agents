@@ -11,7 +11,8 @@ import pytest
 from pydantic import SecretStr
 
 from agents.mcp_client.session import open_member_session
-from agents.mcp_server import McpPersonFront, ResourceChanges
+from agents.mcp_server.listen import ResourceChanges
+from agents.mcp_server.person import McpPersonFront
 from agents.skills import (
     SKILLS_EXTENSION,
     Skill,

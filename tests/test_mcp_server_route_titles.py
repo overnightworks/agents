@@ -6,7 +6,7 @@ import pytest
 from fastapi import FastAPI
 from pydantic import BaseModel, Field
 
-from agents.mcp_server import route_tools
+from agents.mcp_server.routes import route_tools
 from agents.tools import ToolEffect, agent_tool
 
 pytestmark = pytest.mark.integration

@@ -27,8 +27,7 @@ from redis.asyncio import Redis as AsyncRedis
 from tandem import wake_channel
 from tandem.keys import deadline_keys
 
-from agents.mcp_server import ResourceChanges
-from agents.mcp_server.listen import LAPSE_POLL_SECONDS
+from agents.mcp_server.listen import LAPSE_POLL_SECONDS, ResourceChanges
 from agents.mcp_server.place_store import ListeningTurn, ResourceChange
 from agents.mcp_server.redis_place_store import CLAIM_FOR, RedisPlaceStore
 from agents.mcp_wire import MCP_ENDPOINT_PATH

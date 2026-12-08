@@ -35,7 +35,8 @@ from starlette.routing import Route
 from starlette.testclient import TestClient
 from starlette.types import ASGIApp
 
-from agents.mcp_server import Caller, McpPersonFront, PersonRequest, PersonTool
+from agents.mcp_server import Caller, PersonRequest, PersonTool
+from agents.mcp_server.person import McpPersonFront
 from agents.mcp_server.skills import SkillsListRequestParams
 from agents.mcp_wire import MCP_ENDPOINT_PATH, PROTOCOL_VERSION
 from agents.member import (

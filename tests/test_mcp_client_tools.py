@@ -13,7 +13,7 @@ from mcp_types import ListToolsResult, Tool, ToolAnnotations
 from pydantic import SecretStr
 
 from agents.mcp_client import MemberSession
-from agents.mcp_server import ResourceChanges
+from agents.mcp_server.listen import ResourceChanges
 from agents.mcp_wire import TOOL_FACTS_META_KEY
 from agents.member import MEMBER_TOOL_ARGUMENTS, SPEAK_TOOL
 from agents.member_outcomes import INVALID_ANSWER_CODE, StatusFailure, UnusableAnswer

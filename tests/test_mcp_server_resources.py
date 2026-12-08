@@ -10,7 +10,8 @@ import pytest
 from mcp_types import TextResourceContents
 from pydantic import ValidationError
 
-from agents.mcp_server import Caller, McpPersonFront
+from agents.mcp_server import Caller
+from agents.mcp_server.person import McpPersonFront
 from agents.member import (
     STANDING_URI,
     MemberStanding,

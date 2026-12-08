@@ -14,7 +14,8 @@ from pydantic import SecretStr
 
 from agents.conformance import PortalSession, PortalWakes, open_portal_session
 from agents.mcp_client import ResourceWake, ToolsWake
-from agents.mcp_server import McpPersonFront, ResourceChanges
+from agents.mcp_server.listen import ResourceChanges
+from agents.mcp_server.person import McpPersonFront
 from agents.member import STANDING_URI, PlaceRef, place_window_uri
 from agents.skills import SkillFile
 from agents.tools import Principal

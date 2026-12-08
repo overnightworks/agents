@@ -14,8 +14,9 @@ from typing import Any
 import pytest
 from mcp_types import INTERNAL_ERROR, INVALID_PARAMS, CallToolResult, TextContent
 
-from agents.mcp_server import Caller, McpPersonFront, PersonTool
+from agents.mcp_server import Caller, PersonTool
 from agents.mcp_server.call_guard import CALL_META_REFUSED_TEXT
+from agents.mcp_server.person import McpPersonFront
 from agents.mcp_server.route_call import relayed_call
 from agents.mcp_wire import ANSWER_PARTIES_META_KEY, GUARDED_META_KEY
 from agents.member import (
