@@ -37,7 +37,7 @@ LATE_ANSWER_ERRORS: Final = (anyio.BrokenResourceError, anyio.ClosedResourceErro
 """What the transport's task raises when an answer lands after its session ended."""
 
 
-class InvalidToolResult(Exception):  # noqa: N818
+class InvalidToolResult(Exception):
     """The app's result does not meet the output schema it advertised; carries none of its
     content."""
 

@@ -53,7 +53,7 @@ class RouteProfileError(ValueError):
     """
 
 
-class _Breach(Exception):  # noqa: N818 - internal; carries the reason an operation is refused
+class _Breach(Exception):
     pass
 
 

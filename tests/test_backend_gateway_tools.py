@@ -27,6 +27,7 @@ from agents.turn import (
     MAX_EVENT_BYTES,
     MAX_TOOL_INPUT_DEPTH,
     TOOL_IMAGE_MEDIA_TYPE,
+    TOOL_RESULT_TOO_LARGE_TEXT,
     FailureCode,
     RejectionCode,
 )
@@ -528,6 +529,7 @@ def test_a_tool_result_over_the_event_bound_is_replaced_and_the_call_still_ran(
     assert observed == expected
     assert (result.content == "a" * MAX_EVENT_BYTES) is reaches_the_model
     assert result.is_error is (not reaches_the_model)
+    assert (result.content == TOOL_RESULT_TOO_LARGE_TEXT) is (not reaches_the_model)
     assert result.content in sent(gateway, 1)["messages"][-1]["content"]
     assert len(shop.seen) == 1
 

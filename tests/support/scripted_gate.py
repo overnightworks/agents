@@ -54,7 +54,7 @@ _JSON = "application/json"
 _EVENT_STREAM = "text/event-stream"
 
 
-class ConnectionCut(Exception):  # noqa: N818 - raised in the app to make the server drop the connection
+class ConnectionCut(Exception):
     """Ends the answer without its end, so the client sees a lost connection."""
 
 

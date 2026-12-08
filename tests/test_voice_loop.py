@@ -651,7 +651,7 @@ def test_a_reply_cut_anywhere_plays_each_sentence_once_whole_and_after_content(
     place, text, sentences, opening
 ):
     trace = place.trace
-    chooser = random.Random(text)  # noqa: S311 - seeded cut points that repeat on every run
+    chooser = random.Random(text)
     cuts = [random_pieces(text, chooser) for _ in range(8)]
     backend = ScriptedBackend(*(written_piece_by_piece(trace, texts) for texts in cuts))
 

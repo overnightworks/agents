@@ -1,4 +1,3 @@
-# ruff: noqa: T201 - the command line's one output owner; it prints the note line
 """Prints the release-note line that says whether the member wire changed.
 
 Compares the snapshot beside this script (``member-tool-wire.json``) with the previous release's,

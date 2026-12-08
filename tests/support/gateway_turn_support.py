@@ -35,6 +35,7 @@ from agents.turn import (
     TurnRole,
 )
 from agents.turn_events import FinalEvent
+from tests.support.backend_fake import Wait
 from tests.support.provider_stream import API_GROUP, a_person
 from tests.support.virtual_time import VirtualTimeLoop, in_virtual_time
 
@@ -76,12 +77,13 @@ class HangingTransport(httpx2.AsyncBaseTransport):
 class Streamed(httpx2.AsyncBaseTransport):
     """Answers with a streamed body, recording whether it was read and whether it was closed.
 
-    After its chunks it hangs, raises ``breaks_with`` or ends; its close raises ``closes_with``.
+    A chunk is bytes or a wait awaited before the next one. After its chunks it hangs, raises
+    ``breaks_with`` or ends; its close raises ``closes_with``.
     """
 
     def __init__(
         self,
-        chunks: tuple[bytes, ...],
+        chunks: tuple[bytes | Wait, ...],
         *,
         status: int = 200,
         headers: dict[str, str] | None = None,
@@ -106,7 +108,10 @@ class Streamed(httpx2.AsyncBaseTransport):
             async def __aiter__(self) -> AsyncIterator[bytes]:
                 transport.read = True
                 for chunk in transport._chunks:
-                    yield chunk
+                    if isinstance(chunk, bytes):
+                        yield chunk
+                    else:
+                        await chunk()
                 transport.started.set()
                 if transport._breaks_with is not None:
                     raise transport._breaks_with
@@ -182,13 +187,13 @@ def ending(stopped: TurnStopped | None):
     return None if stopped is None else (stopped.kind, stopped.code)
 
 
-def a_gateway_config(directory: Path) -> AgentConfig:
+def a_gateway_config(directory: Path, *, origin: str = GATEWAY_ORIGIN) -> AgentConfig:
     key_file = directory / "key"
     key_file.write_text(f"{GATEWAY_KEY}\n")
     return AgentConfig.model_validate(
         {
             "api_group": API_GROUP,
-            "gateway": {"origin": GATEWAY_ORIGIN, "key_file": str(key_file)},
+            "gateway": {"origin": origin, "key_file": str(key_file)},
         }
     )
 

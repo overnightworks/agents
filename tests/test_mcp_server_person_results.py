@@ -9,7 +9,7 @@ import pytest
 
 from agents.mcp_server import McpPersonFront
 from agents.tools import ToolOutcome
-from agents.turn import MAX_EVENT_BYTES, TOOL_IMAGE_MEDIA_TYPE
+from agents.turn import MAX_EVENT_BYTES, TOOL_IMAGE_MEDIA_TYPE, TOOL_RESULT_TOO_LARGE_TEXT
 from tests.support.mcp_person_support import Person, call_read_note, front, person, post
 from tests.support.mcp_server_support import call_params, rpc_body
 from tests.support.tool_images import a_tool_image
@@ -94,7 +94,7 @@ def test_an_image_result_over_the_event_bound_is_replaced_by_a_fixed_error(
     )
     assert result["isError"] is (not reaches_the_client)
     if not reaches_the_client:
-        assert result["content"][0]["text"] == "The tool result was too large to return."
+        assert result["content"][0]["text"] == TOOL_RESULT_TOO_LARGE_TEXT
 
 
 @pytest.mark.parametrize("blank", ["", "  \n\t "], ids=["empty", "whitespace only"])
