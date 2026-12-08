@@ -519,6 +519,21 @@ forbidden_modules =
 ignore_imports =
     agents.mcp_server.redis_place_store -> tandem
 
+# The package __init__ and the in-memory place store need logline only, so a host's tests import
+# them without the MCP SDK; the SDK-bound names come from their own modules. as_packages = False
+# keeps these two modules the sources, not the SDK-bound modules beside them.
+[importlinter:contract:mcp-server-init-and-memory-place-store-need-no-sdk]
+name = the agents.mcp_server init and its in-memory place store import no anyio, mcp or mcp_types
+type = forbidden
+as_packages = False
+source_modules =
+    agents.mcp_server
+    agents.mcp_server.memory_place_store
+forbidden_modules =
+    anyio
+    mcp
+    mcp_types
+
 # redis reaches agents through tandem's Client alone: no agents module imports it, the place store
 # included.
 [importlinter:contract:agents-imports-no-redis-library]

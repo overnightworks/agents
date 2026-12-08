@@ -12,8 +12,9 @@ from typing import Any
 
 import pytest
 
-from agents.mcp_server import Caller, McpPersonFront, PlaceStoreError, ResourceChanges
-from agents.mcp_server.listen import LAPSE_POLL_SECONDS
+from agents.mcp_server import Caller, PlaceStoreError
+from agents.mcp_server.listen import LAPSE_POLL_SECONDS, ResourceChanges
+from agents.mcp_server.person import McpPersonFront
 from agents.member import STANDING_URI
 from agents.tools import Principal
 from agents.turn import MAX_EVENT_BYTES

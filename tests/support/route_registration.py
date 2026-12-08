@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 
-from agents.mcp_server import RouteProfileError, route_tools
+from agents.mcp_server.routes import RouteProfileError, route_tools
 from agents.tools import ToolEffect, ToolFacts, agent_tool, not_an_agent_tool
 
 

@@ -9,7 +9,8 @@ from typing import Any, Literal
 
 import pytest
 
-from agents.mcp_server import McpPersonFront, ResourceChanges
+from agents.mcp_server.listen import ResourceChanges
+from agents.mcp_server.person import McpPersonFront
 from agents.member import STANDING_URI
 from agents.tools import Principal
 from tests.support.mcp_server_support import (

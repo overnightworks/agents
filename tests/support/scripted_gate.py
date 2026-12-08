@@ -33,7 +33,9 @@ from mcp_types import (
 )
 from pydantic import BaseModel
 
-from agents.mcp_server import Caller, McpPersonFront, OfferedTools, PersonTool, ResourceChanges
+from agents.mcp_server import Caller, OfferedTools, PersonTool
+from agents.mcp_server.listen import ResourceChanges
+from agents.mcp_server.person import McpPersonFront
 from agents.mcp_wire import MCP_ENDPOINT_PATH
 from agents.member import STANDING_URI
 from agents.tools import Principal

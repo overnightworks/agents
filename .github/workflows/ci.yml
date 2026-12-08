@@ -140,6 +140,26 @@ jobs:
               print("imported", module.name)
           '
 
+      - name: The client wheel with logline alone imports the server's pure half
+        run: |
+          proof="$(mktemp -d "$RUNNER_TEMP/client-mcp-server-pure.XXXXXX")"
+          uv venv "$proof/venv"
+          client_wheel="$(ls "$GITHUB_WORKSPACE"/dist/overnightworks_agents-*-py3-none-any.whl)"
+          # runtime-install: the proof venv installs the built wheel alone, so it cannot come from the lockfile
+          uv pip install --python "$proof/venv/bin/python" "$client_wheel" "$LOGLINE_SOURCE"
+          cd "$proof"
+          "$proof/venv/bin/python" -I -c '
+          import importlib.util
+
+          for library in ("anyio", "mcp", "mcp_types"):
+              assert importlib.util.find_spec(library) is None, library + " leaked in"
+
+          import agents.mcp_server
+          import agents.mcp_server.memory_place_store
+
+          print("imported", agents.mcp_server.__name__, agents.mcp_server.memory_place_store.__name__)
+          '
+
       - name: The client wheel with the mcp-server extra imports its server half
         run: |
           proof="$(mktemp -d "$RUNNER_TEMP/client-mcp-server.XXXXXX")"

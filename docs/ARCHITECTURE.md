@@ -90,7 +90,7 @@ flowchart TB
   implementation, and `backend.fake_gateway`, its test transport. `http_client` builds the
   `httpx2` client of the gateway and of the member client: no proxy variable read, no redirect
   followed, no cookie kept.
-- The **`mcp-server` extra** adds `anyio` and the official MCP SDK for `agents.mcp_server`, a thin
+- The **`mcp-server` extra** adds `anyio`, logline and the official MCP SDK for `agents.mcp_server`, a thin
   ASGI shell before the SDK that serves an app's tools to one signed-in person's agent on MCP
   revision 2026-07-28, with the `MemberResources` port through which a member reads an app's truth
   and `MemberHearing`, the in-memory record of who hears whom ([hearing.md](hearing.md)); the
@@ -123,8 +123,10 @@ flowchart TB
   claim after `claim_for`. The `LeaseRecord` port keeps a member's lease on tandem's `Leases`, and beside it the
   member's owner and name for the lease's span, so a lease and its facts survive the pod that
   renewed them; `MemberLeases` (`mcp_server.leases`) runs the lapse
-  service. `agents.mcp_server` does not re-export `RedisPlaceStore`, so an app without
-  `ResourceChanges` or `MemberLeases` never loads tandem. `docs/connector.md` owns the contract.
+  service. `agents.mcp_server` re-exports only the names of its modules that need logline alone
+  (`hearing`, `leases`, `person_request`, `place_store`), so importing it or `memory_place_store`
+  loads neither the SDK nor tandem; the person front, `ResourceChanges`, `MemberResources`, the
+  route tools and `RedisPlaceStore` come from their own modules. `docs/connector.md` owns the contract.
   `InMemoryPlaceStore` is both ports for a host's tests.
 - The **`voice` extra** adds `syntok` and logline's `unit_trace` for `agents.voice`: the voice loop
   (`voice.loop.run_voice_loop`) on the `AgentBackend` port, its ports `VoiceOut` and `WakeRule`,

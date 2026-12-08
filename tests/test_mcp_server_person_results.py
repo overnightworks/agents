@@ -7,7 +7,7 @@ import base64
 
 import pytest
 
-from agents.mcp_server import McpPersonFront
+from agents.mcp_server.person import McpPersonFront
 from agents.tools import ToolOutcome
 from agents.turn import MAX_EVENT_BYTES, TOOL_IMAGE_MEDIA_TYPE
 from tests.support.mcp_person_support import Person, call_read_note, front, person, post

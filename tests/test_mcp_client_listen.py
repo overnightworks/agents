@@ -21,7 +21,7 @@ from agents.mcp_client import (
     ResourceWake,
     ToolsWake,
 )
-from agents.mcp_server import ResourceChanges
+from agents.mcp_server.listen import ResourceChanges
 from agents.member import STANDING_URI
 from agents.member_outcomes import (
     LISTEN_NOT_HONORED_CODE,
