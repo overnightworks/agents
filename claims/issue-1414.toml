@@ -1,8 +1,0 @@
-claim_id = "c162b441fff84a1a9d89afd03dab17e3"
-agent = "Claude 438c7db6-70af-4c1c-bed8-52623790290c"
-role = "builder"
-base = "5cf4a38665b023db6c9ec337bd30d565b88bcb81"
-branch = "claude/issue-1414-mcp-server-reexports-only-pure-names"
-scope = [".github/workflows/ci.yml", ".importlinter", "docs/ARCHITECTURE.md", "docs/connector.md", "src/agents/mcp_server/__init__.py", "tests"]
-opened_commit = "4c6b27fecb67bd65a4e13c7b76f7965651808a14"
-whole_reason = "The package init, the import contract, the CI proof, the tests that import the 8 names and the two documents change together."
