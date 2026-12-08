@@ -783,7 +783,7 @@ def _turn_request(**fields: object) -> TurnRequest:
 
 
 def test_a_picture_request_with_tools_is_refused() -> None:
-    with pytest.raises(ValueError, match="tools"):
+    with pytest.raises(ValueError, match="a picture agent selects none"):
         _turn_request(tools=(READ_NOTE,), max_tool_calls=5)
 
 
