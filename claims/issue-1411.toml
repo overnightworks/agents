@@ -1,8 +1,0 @@
-claim_id = "f1214eaf4f444f9fade77b0045c3b8d2"
-agent = "Claude 438c7db6-70af-4c1c-bed8-52623790290c"
-role = "builder"
-base = "5cf4a38665b023db6c9ec337bd30d565b88bcb81"
-branch = "claude/issue-1411-tests-own-deadline-fakes-outcomes"
-scope = ["pyproject.toml", "tests"]
-opened_commit = "2f98292b5bab117c80c2c2c00dd4c0b29015c007"
-whole_reason = "three test-only cleanups from one audit touch test modules across the suite and tests/support, plus one ruff selection"
