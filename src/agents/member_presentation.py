@@ -53,7 +53,7 @@ class HttpsFileRef(StrictModel):
             raise ValueError(message)
         try:
             parts = urlsplit(url)
-            parts.port  # noqa: B018 - reading the port is what validates it
+            parts.port
         except ValueError as error:
             raise ValueError(message) from error
         if (

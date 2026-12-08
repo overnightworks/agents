@@ -59,8 +59,22 @@ anyio_backend = member_session_support.anyio_backend
 app = member_session_support.app
 bearer = member_session_support.bearer
 
-# A real socket: the deadline passes in real time, long enough for two reads to fit inside it.
-SHORT_STREAM_SECONDS = 1.0
+# The deadline is the test's, expired once the traffic it needs has passed; the socket read
+# timeout stays the backstop behind it.
+LONG_STREAM_SECONDS = 60
+
+
+class HostDeadline:
+    """A stream deadline the test expires itself; the session takes it as its ``stream_timeout``."""
+
+    def __init__(self) -> None:
+        self.scope = asyncio.timeout(None)
+
+    def __call__(self, seconds: float) -> asyncio.Timeout:
+        return self.scope
+
+    def expire(self) -> None:
+        self.scope.reschedule(asyncio.get_running_loop().time())
 
 
 changes = member_session_support.changes
@@ -330,8 +344,13 @@ async def test_a_stream_the_app_cuts_ends_the_iteration_as_unreachable(
 async def test_traffic_with_no_acknowledgement_until_past_the_deadline_is_unreachable(
     gate: ScriptedGate, bearer: SecretStr
 ) -> None:
+    deadline = HostDeadline()
+
     async def talks_without_acknowledging(reply: GateReply) -> None:
         await reply.open_stream()
+        for _ in range(2):
+            await reply.keep_alive()
+        deadline.expire()
         while True:
             await reply.keep_alive()
             await asyncio.sleep(0.01)
@@ -339,7 +358,7 @@ async def test_traffic_with_no_acknowledgement_until_past_the_deadline_is_unreac
     gate.script(LISTEN, talks_without_acknowledging)
 
     with pytest.raises(Unreachable):
-        await listens(gate, bearer, stream_seconds=SHORT_STREAM_SECONDS)
+        await listens(gate, bearer, stream_seconds=LONG_STREAM_SECONDS, stream_timeout=deadline)
 
 
 async def test_a_stream_is_cut_when_the_hosts_own_deadline_expires_though_no_time_passed(
@@ -372,6 +391,8 @@ async def test_a_stream_that_outlasts_its_deadline_by_sending_on_is_unreachable(
 ) -> None:
     stands(app)
 
+    deadline = HostDeadline()
+
     async def sends_the_next_once_the_last_was_read(reply: GateReply) -> None:
         await reply.open_stream()
         await reply.acknowledge([STANDING_URI])
@@ -380,12 +401,16 @@ async def test_a_stream_that_outlasts_its_deadline_by_sending_on_is_unreachable(
             await reply.pulse(STANDING_URI)
             reads += 1
             await until(lambda: gate.count(READ) >= reads)
+            if reads == 2:
+                deadline.expire()
 
     gate.script(LISTEN, sends_the_next_once_the_last_was_read)
 
     async def reads_the_standing_for_each_pulse() -> None:
         async with (
-            opened(gate, bearer, stream_seconds=SHORT_STREAM_SECONDS) as session,
+            opened(
+                gate, bearer, stream_seconds=LONG_STREAM_SECONDS, stream_timeout=deadline
+            ) as session,
             session.listen() as stream,
         ):
             async for _ in stream:

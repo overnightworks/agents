@@ -1,18 +1,14 @@
 """The voice loop over ``GatewayBackend``: what only the gateway's own deadline and wire decide."""
 
 import asyncio
-import functools
-import re
-from collections.abc import AsyncIterator, Sequence
 
-import httpx2
 import pytest
 
 from agents.backend.gateway import GatewayBackend
 from agents.voice import DecisionFailed, SentenceStarted
 from tests.support import voice_support
-from tests.support.backend_fake import Wait
-from tests.support.gateway_turn_support import a_gateway_config
+from tests.support.gateway_turn_support import Streamed, a_gateway_config
+from tests.support.keep_alive_gateway import serving_keep_alive
 from tests.support.provider_stream import a_chunk, an_event_stream
 from tests.support.voice_lines import a_line
 from tests.support.voice_support import RETURNED, RecordingVoice
@@ -23,7 +19,7 @@ place = voice_support.place
 
 _REAL_TIME_BOUND_SECONDS = 10.0
 
-type StreamPart = bytes | Wait
+EVENT_STREAM = {"content-type": "text/event-stream"}
 
 
 def piece(text: str) -> bytes:
@@ -36,65 +32,20 @@ def finish() -> bytes:
     return an_event_stream(a_chunk(finish_reason="stop"))
 
 
-class PacedGateway(httpx2.AsyncBaseTransport):
-    """Answers every request with one streamed reply: event-stream bytes are sent as one chunk
-    and a wait is awaited before the next part."""
-
-    def __init__(self, *parts: StreamPart) -> None:
-        self._parts = parts
-
-    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
-        await request.aread()
-        headers = {"content-type": "text/event-stream"}
-        return httpx2.Response(200, headers=headers, stream=_PacedBody(self._parts))
-
-
-class _PacedBody(httpx2.AsyncByteStream):
-    def __init__(self, parts: Sequence[StreamPart]) -> None:
-        self._parts = parts
-
-    async def __aiter__(self) -> AsyncIterator[bytes]:
-        for part in self._parts:
-            if isinstance(part, bytes):
-                yield part
-            else:
-                await part()
-
-
-async def _stream_one_reply(
-    parts: Sequence[StreamPart], reader: asyncio.StreamReader, writer: asyncio.StreamWriter
-) -> None:
-    """Answer one request with ``parts`` as one chunked event stream, then close."""
-    head = await reader.readuntil(b"\r\n\r\n")
-    length = re.search(rb"content-length: *(\d+)", head, re.IGNORECASE)
-    await reader.readexactly(int(length[1]) if length else 0)
-    writer.write(
-        b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
-        b"Transfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
-    )
-    for part in parts:
-        if isinstance(part, bytes):
-            writer.write(b"%x\r\n%s\r\n" % (len(part), part))
-            await writer.drain()
-        else:
-            await part()
-    writer.write(b"0\r\n\r\n")
-    await writer.drain()
-    writer.close()
-    await writer.wait_closed()
-
-
 def test_playing_longer_than_the_turns_limit_plays_every_sentence_without_a_limit_failure(
     place, tmp_path
 ):
     trace = place.trace
-    transport = PacedGateway(
-        lambda: asyncio.sleep(1),
-        piece("Eins. Zw"),
-        lambda: asyncio.sleep(1),
-        piece("ei. Dr"),
-        piece("ei."),
-        finish(),
+    transport = Streamed(
+        (
+            lambda: asyncio.sleep(1),
+            piece("Eins. Zw"),
+            lambda: asyncio.sleep(1),
+            piece("ei. Dr"),
+            piece("ei."),
+            finish(),
+        ),
+        headers=EVENT_STREAM,
     )
     backend = GatewayBackend(a_gateway_config(tmp_path), transport=transport)
     voice = RecordingVoice(trace, seconds_per_sentence=30)
@@ -128,20 +79,11 @@ def test_a_reply_streamed_slowly_over_a_real_socket_plays_the_same_sentences(pla
         await trace.until(lambda: len(trace.played) == 3)
 
     async def main():
-        server = await asyncio.start_server(
-            functools.partial(_stream_one_reply, parts), "127.0.0.1", 0
-        )
-        port = server.sockets[0].getsockname()[1]
-        config = a_gateway_config(tmp_path)
-        gateway = config.gateway.model_copy(update={"origin": f"http://127.0.0.1:{port}"})
         async with (
-            server,
-            GatewayBackend(config.model_copy(update={"gateway": gateway})) as backend,
+            serving_keep_alive(parts=tuple(parts)) as gateway,
+            GatewayBackend(a_gateway_config(tmp_path, origin=gateway.origin)) as backend,
         ):
-            try:
-                return await place.ended(hearing, backend, place.wake_rule(None, None))
-            finally:
-                server.close_clients()
+            return await place.ended(hearing, backend, place.wake_rule(None, None))
 
     ending = asyncio.run(asyncio.wait_for(main(), _REAL_TIME_BOUND_SECONDS))
 
