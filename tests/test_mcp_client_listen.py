@@ -69,8 +69,10 @@ class HostDeadline:
 
     def __init__(self) -> None:
         self.scope = asyncio.timeout(None)
+        self.asked_for: list[float] = []
 
     def __call__(self, seconds: float) -> asyncio.Timeout:
+        self.asked_for.append(seconds)
         return self.scope
 
     def expire(self) -> None:
@@ -365,25 +367,20 @@ async def test_a_stream_is_cut_when_the_hosts_own_deadline_expires_though_no_tim
     gate: ScriptedGate, bearer: SecretStr
 ) -> None:
     gate.script(LISTEN, acknowledging(tools=False))
-    asked_for: list[float] = []
-    hosts_deadline = asyncio.timeout(None)
-
-    def hosts_timeout(seconds: float) -> asyncio.Timeout:
-        asked_for.append(seconds)
-        return hosts_deadline
+    deadline = HostDeadline()
 
     async def waits_for_a_wake_the_host_cuts() -> None:
         async with (
-            opened(gate, bearer, stream_seconds=60, stream_timeout=hosts_timeout) as session,
+            opened(gate, bearer, stream_seconds=60, stream_timeout=deadline) as session,
             session.listen() as wakes,
         ):
-            hosts_deadline.reschedule(asyncio.get_running_loop().time())
+            deadline.expire()
             await wake_of(wakes)
 
     with pytest.raises(Unreachable):
         await waits_for_a_wake_the_host_cuts()
 
-    assert asked_for == [60]
+    assert deadline.asked_for == [60]
 
 
 async def test_a_stream_that_outlasts_its_deadline_by_sending_on_is_unreachable(
