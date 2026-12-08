@@ -1,0 +1,7 @@
+claim_id = "81a0368cb92d4c248e9f2555a2e1660e"
+agent = "Claude 438c7db6-70af-4c1c-bed8-52623790290c"
+role = "builder"
+base = "5cf4a38665b023db6c9ec337bd30d565b88bcb81"
+branch = "claude/issue-1417-place-store-names-its-protocols"
+scope = ["src/agents/mcp_server/memory_place_store.py"]
+opened_commit = "b30af02c4de765c667c8c3c1b0d987f6ce1cbb35"
