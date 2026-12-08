@@ -5,6 +5,10 @@ updates:
     schedule:
       interval: cron
       cronjob: "0 5 * * *"
+    cooldown:
+      default-days: 7
+      exclude:
+        - "overnightworks/quality*"
     groups:
       quality:
         patterns:
@@ -14,6 +18,10 @@ updates:
     schedule:
       interval: cron
       cronjob: "0 5 * * *"
+    cooldown:
+      default-days: 7
+      exclude:
+        - "overnightworks-*"
     groups:
       fleet:
         patterns:
