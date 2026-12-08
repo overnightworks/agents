@@ -169,8 +169,7 @@ class TurnRequest(BaseModel):
     def _hold_a_picture_to_one_message_and_no_tools(self) -> Self:
         if self.picture_size is None:
             return self
-        if self.tools:
-            raise ValueError("a picture request selects no tools")
+        _refuse_tools_on_a_picture_agent(is_picture=True, has_tools=bool(self.tools))
         messages = self.turn.messages
         if (
             len(messages) != 1
@@ -200,6 +199,13 @@ class AgentDefinition(BaseModel):
     @model_validator(mode="after")
     def _pair_tools_with_their_call_bound(self) -> Self:
         _refuse_unpaired_call_bound(self.tools, self.max_tool_calls)
+        return self
+
+    @model_validator(mode="after")
+    def _keep_a_picture_agent_without_tools(self) -> Self:
+        _refuse_tools_on_a_picture_agent(
+            is_picture=self.picture_size is not None, has_tools=bool(self.tools)
+        )
         return self
 
     @model_validator(mode="after")
@@ -272,8 +278,12 @@ def load_agent(source: Traversable, declarations: list[ToolDeclaration]) -> Agen
     except ValueError as error:
         raise AgentFileError(f"{file_name}: model: {error}") from None
     tools = _selected_tools(file_name, front_matter.tools, declarations)
-    if front_matter.picture is not None and tools:
-        raise AgentFileError(f"{file_name}: tools: a picture agent selects none")
+    try:
+        _refuse_tools_on_a_picture_agent(
+            is_picture=front_matter.picture is not None, has_tools=bool(tools)
+        )
+    except ValueError as error:
+        raise AgentFileError(f"{file_name}: tools: {error}") from None
     try:
         _refuse_voice_on_a_picture_agent(
             is_picture=front_matter.picture is not None, has_voice=front_matter.voice is not None
@@ -306,6 +316,12 @@ def _refuse_unpaired_call_bound(
         raise ValueError("required when tools is not empty")
     if not tools and max_tool_calls is not None:
         raise ValueError("must be absent when tools is empty")
+
+
+def _refuse_tools_on_a_picture_agent(*, is_picture: bool, has_tools: bool) -> None:
+    """The one rule: a picture agent selects no tools."""
+    if is_picture and has_tools:
+        raise ValueError("a picture agent selects none")
 
 
 def _refuse_voice_on_a_picture_agent(*, is_picture: bool, has_voice: bool) -> None:
