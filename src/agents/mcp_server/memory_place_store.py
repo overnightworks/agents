@@ -174,18 +174,14 @@ class InMemoryPlaceStore(AgentPlaceStore):
             for turn in self._lapse_round():
                 lapsed(turn)
 
-    async def renew(
-        self, principal: Principal, facts: MemberFacts
-    ) -> LeaseRenewal:
+    async def renew(self, principal: Principal, facts: MemberFacts) -> LeaseRenewal:
         self._queue_expired()
         held = self._running(principal)
         generation = uuid4().hex if held is None else held.generation
         self._leases[principal] = _Lease(generation, self._now() + LEASE_SECONDS, facts)
         return LeaseRenewal(started=held is None, generation=generation)
 
-    async def facts(
-        self, principals: Collection[Principal]
-    ) -> Mapping[Principal, MemberFacts]:
+    async def facts(self, principals: Collection[Principal]) -> Mapping[Principal, MemberFacts]:
         running = {principal: self._running(principal) for principal in principals}
         return {principal: held.facts for principal, held in running.items() if held is not None}
 
