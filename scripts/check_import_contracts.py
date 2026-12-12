@@ -64,17 +64,21 @@ BASE_CONTRACTS: Final = {
 }
 
 
-def contract_names(contracts_text: str, section: str, option: str) -> tuple[str, ...]:
-    """The names a contract lists under an option, in order."""
+def parsed_contracts(contracts_text: str) -> configparser.ConfigParser:
     contracts = configparser.ConfigParser()
     contracts.read_string(contracts_text)
+    return contracts
+
+
+def contract_names(contracts_text: str, section: str, option: str) -> tuple[str, ...]:
+    """The names a contract lists under an option, in order."""
+    contracts = parsed_contracts(contracts_text)
     return tuple(contracts.get(f"importlinter:contract:{section}", option).split())
 
 
 def forbidden_packages(contracts_text: str) -> frozenset[str]:
     """The top-level package of every external module a contract forbids."""
-    contracts = configparser.ConfigParser()
-    contracts.read_string(contracts_text)
+    contracts = parsed_contracts(contracts_text)
     names = (
         name
         for section in contracts.sections()
@@ -171,9 +175,15 @@ def base_contract_problems(
     return problems
 
 
-def main(*, root: Path) -> int:
+def main(
+    *,
+    root: Path,
+    base_contracts: Mapping[str, Mapping[str, str]],
+    plain_words: Mapping[str, str],
+    environment_modules: Iterable[str],
+) -> int:
     contracts_text = (root / CONTRACTS_PATH).read_text(encoding="utf-8")
-    provided = set(packages_distributions()) | locked_modules(
+    provided = set(environment_modules) | locked_modules(
         (root / LOCK_PATH).read_text(encoding="utf-8")
     )
     hosts = host_packages(contracts_text)
@@ -190,21 +200,28 @@ def main(*, root: Path) -> int:
         vocabulary_problems(
             hosts,
             vocabulary_hosts((root / WORKFLOW_PATH).read_text(encoding="utf-8")),
-            PLAIN_WORDS.keys(),
+            plain_words.keys(),
         )
     )
     problems.extend(
-        base_contract_problems(contracts_text, base_modules(root / SOURCE_PATH), BASE_CONTRACTS)
+        base_contract_problems(contracts_text, base_modules(root / SOURCE_PATH), base_contracts)
     )
     for problem in problems:
         print(problem, file=sys.stderr)
     exempted = forbidden & (hosts | REPLACED_PACKAGES)
     print(
         f"judged {len(forbidden)} forbidden packages, exempted {len(exempted)}; "
-        f"judged {len(BASE_CONTRACTS)} base contracts"
+        f"judged {len(base_contracts)} base contracts"
     )
     return 1 if problems else 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main(root=ROOT))
+    raise SystemExit(
+        main(
+            root=ROOT,
+            base_contracts=BASE_CONTRACTS,
+            plain_words=PLAIN_WORDS,
+            environment_modules=packages_distributions(),
+        )
+    )

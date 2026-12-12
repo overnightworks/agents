@@ -165,6 +165,15 @@ def repository(tmp_path: Path, *, forbidden: str, provided: str, vocabulary: str
     return tmp_path
 
 
+def run_check(root: Path, base_contracts: dict[str, dict[str, str]] | None = None) -> int:
+    return check.main(
+        root=root,
+        base_contracts={"base": {}} if base_contracts is None else base_contracts,
+        plain_words={},
+        environment_modules=(),
+    )
+
+
 @pytest.mark.parametrize(
     ("provided", "vocabulary", "exit_code"),
     [
@@ -174,31 +183,24 @@ def repository(tmp_path: Path, *, forbidden: str, provided: str, vocabulary: str
     ],
     ids=["a consistent repository", "a host that is provided", "a vocabulary word without a host"],
 )
-def test_the_check_exits_nonzero_for_a_host_that_is_provided_or_a_vocabulary_that_differs(
+def test_the_check_exits_with_one_only_when_a_host_is_provided_or_the_vocabulary_differs(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
     provided: str,
     vocabulary: str,
     exit_code: int,
 ) -> None:
-    monkeypatch.setattr(check, "BASE_CONTRACTS", {"base": {}})
-    monkeypatch.setattr(check, "PLAIN_WORDS", {})
-    monkeypatch.setattr(check, "packages_distributions", dict)
     root = repository(tmp_path, forbidden="acme", provided=provided, vocabulary=vocabulary)
 
-    assert check.main(root=root) == exit_code
+    assert run_check(root) == exit_code
     assert "judged 1 forbidden packages, exempted 1; judged 1 base contracts" in (
         capsys.readouterr().out
     )
 
 
-def test_the_check_exits_nonzero_for_a_forbidden_package_that_nothing_provides(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_the_check_exits_with_one_for_a_forbidden_package_that_nothing_provides(
+    tmp_path: Path,
 ) -> None:
-    monkeypatch.setattr(check, "BASE_CONTRACTS", {"base": {}})
-    monkeypatch.setattr(check, "PLAIN_WORDS", {})
-    monkeypatch.setattr(check, "packages_distributions", dict)
     root = repository(tmp_path, forbidden="acme", provided="other", vocabulary=r"\b(acme)")
     contracts = root / ".importlinter"
     contracts.write_text(
@@ -207,7 +209,16 @@ def test_the_check_exits_nonzero_for_a_forbidden_package_that_nothing_provides(
         encoding="utf-8",
     )
 
-    assert check.main(root=root) == 1
+    assert run_check(root) == 1
+
+
+def test_the_check_exits_with_one_for_a_base_module_that_a_base_contract_lacks(
+    tmp_path: Path,
+) -> None:
+    root = repository(tmp_path, forbidden="acme", provided="other", vocabulary=r"\b(acme)")
+    (root / "src" / "agents" / "added.py").write_text("", encoding="utf-8")
+
+    assert run_check(root) == 1
 
 
 def test_run_as_a_script_on_this_repository_the_import_contracts_guard_what_they_claim(
