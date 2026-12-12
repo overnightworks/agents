@@ -1,8 +1,0 @@
-claim_id = "1c81d56eb4c04d56b902d70da3b42709"
-agent = "Claude 957ecbe5-b1be-451e-a2be-2b22e41c0c38"
-role = "builder"
-base = "5cf4a38665b023db6c9ec337bd30d565b88bcb81"
-branch = "claude/issue-1409-one-decider-loads-picture-tools"
-scope = ["src/agents/agent_file.py", "src/agents/backend/tool_result.py", "src/agents/mcp_server/tool_calls.py", "src/agents/turn.py", "tests"]
-opened_commit = "ac6eaf5f4c5f20505f4b0e59f2374f4d14174d52"
-whole_reason = "Two one-owner fixes from one audit, each a few lines across its owner and callers, bundled per the bundle rule."
