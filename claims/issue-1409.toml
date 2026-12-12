@@ -1,5 +1,5 @@
 claim_id = "1c81d56eb4c04d56b902d70da3b42709"
-agent = "Claude 438c7db6-70af-4c1c-bed8-52623790290c"
+agent = "Claude 957ecbe5-b1be-451e-a2be-2b22e41c0c38"
 role = "builder"
 base = "5cf4a38665b023db6c9ec337bd30d565b88bcb81"
 branch = "claude/issue-1409-one-decider-loads-picture-tools"
