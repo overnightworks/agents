@@ -11,6 +11,10 @@ include_external_packages = True
 root_packages =
     agents
 
+# The one list of the hosts' import packages, and of the speech service's: sound stays with the app, so
+# the client carries no speech library. scripts/check_import_contracts.py reads it for the packages
+# that need no installed distribution and for the host vocabulary of the CI step "Host vocabulary
+# stays out of the tree".
 [importlinter:contract:client-reaches-back-into-no-host]
 name = agents reaches back into no host
 type = forbidden
@@ -18,14 +22,18 @@ source_modules =
     agents
 forbidden_modules =
     board
-    gitmirror
-    hal
     hopin
     personas
     presentator
+    presentator_gitmirror
     skat
     songmaker_cli
+    speech_client
+    speech_provider_contract
+    speech_qwen
+    speech_service
     webauth
+    webauth_testing
 
 [importlinter:contract:client-imports-no-web-framework]
 name = agents imports no web framework
@@ -39,9 +47,11 @@ forbidden_modules =
 
 # as_packages = False keeps agents itself (its __init__) a source without
 # making the mcp_server package inside it one; the ** wildcard keeps every
-# mcp_server module forbidden.
-[importlinter:contract:client-base-stays-free-of-mcp-server]
-name = the client base modules import neither agents.mcp_server nor its extras
+# mcp_server module forbidden, and the same for the voice and mcp_client extras. The base modules
+# are the modules of src/agents outside those extras; scripts/check_import_contracts.py fails when
+# a module is missing from this list.
+[importlinter:contract:client-base-stays-free-of-the-extras]
+name = the client base modules import none of the extras
 type = forbidden
 as_packages = False
 source_modules =
@@ -78,96 +88,16 @@ source_modules =
 forbidden_modules =
     agents.mcp_server
     agents.mcp_server.**
+    agents.mcp_client
+    agents.mcp_client.**
+    agents.voice
+    agents.voice.**
     anyio
     mcp
     mcp_types
     redis
     tandem
-
-# The voice extra stays an extra the same way: the package __init__ is a source, the voice
-# package inside it is not, and the ** wildcard keeps every voice module forbidden.
-[importlinter:contract:client-base-stays-free-of-voice]
-name = the client base modules import neither agents.voice nor its extra
-type = forbidden
-as_packages = False
-source_modules =
-    agents
-    agents.agent_file
-    agents.backend
-    agents.backend.fake_gateway
-    agents.backend.gateway
-    agents.backend.gateway_request
-    agents.backend.gateway_round
-    agents.backend.gateway_transport
-    agents.backend.model_prices
-    agents.backend.streamed_round
-    agents.backend.tool_result
-    agents.calling
-    agents.config
-    agents.errors
-    agents.figure_vocabulary
-    agents.floor
-    agents.front_matter
-    agents.member
-    agents.member_outcomes
-    agents.member_party
-    agents.member_place
-    agents.member_presentation
-    agents.member_speaking
-    agents.mcp_wire
-    agents.sharing
-    agents.skills
-    agents.talk_over
-    agents.tools
-    agents.turn
-    agents.turn_events
-forbidden_modules =
-    agents.voice
-    agents.voice.**
     syntok
-
-# The mcp-client extra stays an extra the same way as voice: the package __init__ is a source, the
-# mcp_client package inside it is not, and the ** wildcard keeps every mcp_client module forbidden.
-[importlinter:contract:client-base-stays-free-of-mcp-client]
-name = the client base modules import neither agents.mcp_client nor its extras
-type = forbidden
-as_packages = False
-source_modules =
-    agents
-    agents.agent_file
-    agents.backend
-    agents.backend.fake_gateway
-    agents.backend.gateway
-    agents.backend.gateway_request
-    agents.backend.gateway_round
-    agents.backend.gateway_transport
-    agents.backend.model_prices
-    agents.backend.streamed_round
-    agents.backend.tool_result
-    agents.calling
-    agents.config
-    agents.errors
-    agents.figure_vocabulary
-    agents.floor
-    agents.front_matter
-    agents.member
-    agents.member_outcomes
-    agents.member_party
-    agents.member_place
-    agents.member_presentation
-    agents.member_speaking
-    agents.mcp_wire
-    agents.sharing
-    agents.skills
-    agents.talk_over
-    agents.tools
-    agents.turn
-    agents.turn_events
-forbidden_modules =
-    agents.mcp_client
-    agents.mcp_client.**
-    mcp
-    mcp_types
 
 # The client and server halves of the SDK stay apart: a runner sends and an app serves.
 [importlinter:contract:mcp-client-and-mcp-server-stay-apart]
@@ -197,7 +127,10 @@ source_modules =
     agents
     agents.agent_file
     agents.backend
+    agents.backend.gateway_request
     agents.backend.model_prices
+    agents.backend.streamed_round
+    agents.backend.tool_result
     agents.calling
     agents.config
     agents.errors
@@ -237,7 +170,10 @@ source_modules =
     agents
     agents.agent_file
     agents.backend
+    agents.backend.fake_gateway
+    agents.backend.gateway_request
     agents.backend.model_prices
+    agents.backend.streamed_round
     agents.calling
     agents.config
     agents.errors
@@ -446,14 +382,18 @@ forbidden_modules =
     tandem
     uvicorn
 
-# Sound stays with the app and the speech service: the client carries no sound.
-[importlinter:contract:client-imports-no-speech-library]
-name = agents imports no speech library
+# The wire modules speak the wire's vocabulary: agents.turn_events is the in-process event, never a
+# wire format, so none of them reaches it. The backend, the voice loop and the conformance suite
+# turn it into what they send and stay outside the sources.
+[importlinter:contract:the-wire-modules-never-import-the-in-process-event]
+name = agents.mcp_wire, agents.mcp_server and agents.mcp_client import no agents.turn_events
 type = forbidden
 source_modules =
-    agents
+    agents.mcp_wire
+    agents.mcp_server
+    agents.mcp_client
 forbidden_modules =
-    speech_client
+    agents.turn_events
 
 # The voice loop runs on the AgentBackend port alone, so it stays off the wire and runs its own
 # tasks with the standard library's asyncio.TaskGroup.

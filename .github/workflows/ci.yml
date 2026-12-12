@@ -28,9 +28,12 @@ jobs:
 
       - name: Host vocabulary stays out of the tree
         env:
-          HOST_VOCABULARY: 'co-?writer|cowriter|song|lyric|cover[ _-]?image|album|musician|judge([^a-z]|$)|\b(hopin|skat|personas|presentator|gitmirror|songmaker|hal|webauth)\b|\b(bpm|key_scale|audio_duration|tempo|set_tempo|verse|chorus|rhyme|vers)\b'
+          HOST_VOCABULARY: 'co-?writer|cowriter|song|lyric|cover[ _-]?image|album|musician|judge([^a-z]|$)|\b(hopin|skat|personas|presentator|songmaker|webauth)|\b(bpm|key_scale|audio_duration|tempo|set_tempo|verse|chorus|rhyme|vers)\b'
         run: |
+          files=$(git ls-files -- src tests docs | wc -l)
+          words=$(printf '%s' "$HOST_VOCABULARY" | tr '|' '\n' | wc -l)
           hits=$(git grep -n -i -E "$HOST_VOCABULARY" -- src tests docs) || [ $? -eq 1 ]
+          printf 'searched %s files for %s vocabulary alternatives, %s hits\n' "$files" "$words" "$(printf '%s' "$hits" | grep -c .)"
           if [ -n "$hits" ]; then
             printf '%s\n' "$hits"
             exit 1
@@ -59,8 +62,8 @@ jobs:
           uv run --locked --no-sync python scripts/generate_member_tool_wire.py
           git diff --exit-code -- scripts/member-tool-wire.json
 
-      - name: Every forbidden import names a real package
-        run: uv run --locked --no-sync python scripts/check_forbidden_imports_exist.py
+      - name: The import contracts guard what they claim
+        run: uv run --locked --no-sync python scripts/check_import_contracts.py
 
       - name: Ruff
         run: uv run --locked --no-sync ruff check src tests scripts
@@ -169,9 +172,19 @@ jobs:
           uv pip install --python "$proof/venv/bin/python" "$client_wheel[mcp-server]" "$LOGLINE_SOURCE"
           cd "$proof"
           "$proof/venv/bin/python" -I -c '
+          import importlib
+          import importlib.util
+          import pkgutil
+
           import agents.mcp_server
 
-          print("imported", agents.mcp_server.__name__)
+          for library in ("syntok", "pytest", "tandem", "redis"):
+              assert importlib.util.find_spec(library) is None, library + " leaked in"
+          for module in pkgutil.walk_packages(agents.mcp_server.__path__, "agents.mcp_server."):
+              if module.name == "agents.mcp_server.redis_place_store":
+                  continue
+              importlib.import_module(module.name)
+              print("imported", module.name)
           '
 
       - name: The client wheel with the mcp-client extra imports its client half
@@ -183,9 +196,17 @@ jobs:
           uv pip install --python "$proof/venv/bin/python" "$client_wheel[mcp-client]" "$LOGLINE_SOURCE"
           cd "$proof"
           "$proof/venv/bin/python" -I -c '
+          import importlib
+          import importlib.util
+          import pkgutil
+
           import agents.mcp_client
 
-          print("imported", agents.mcp_client.__name__)
+          for library in ("syntok", "pytest", "tandem", "redis"):
+              assert importlib.util.find_spec(library) is None, library + " leaked in"
+          for module in pkgutil.walk_packages(agents.mcp_client.__path__, "agents.mcp_client."):
+              importlib.import_module(module.name)
+              print("imported", module.name)
           '
 
       - name: The client wheel with the conformance extra imports the host suite
