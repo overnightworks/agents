@@ -81,10 +81,19 @@ src = ["src", "."]
 line-length = 100
 
 [tool.ruff.lint]
-# RUF100 fails a noqa directive that suppresses nothing.
-select = ["E", "F", "W", "I", "RUF100"]
+# RUF100 fails a noqa directive that suppresses nothing; TID251 bans the environment reads below.
+select = ["E", "F", "W", "I", "RUF100", "TID251"]
 # The quality gate selects S101, so its noqa directives are live there though not here.
 external = ["S101"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"os.environ".msg = "Deployment facts come from the host's AgentConfig, never from the environment."
+"os.getenv".msg = "Deployment facts come from the host's AgentConfig, never from the environment."
+
+# tests/e2e reads the throwaway Redis URL that scripts/run_redis_tests.sh passes; the exception ends
+# if the runner passes the URL another way.
+[tool.ruff.lint.per-file-ignores]
+"tests/e2e/conftest.py" = ["TID251"]
 
 [tool.pyright]
 include = ["src", "scripts", "tests/test_mcp_server_place_store_adapters.py"]
