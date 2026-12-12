@@ -35,8 +35,8 @@ reason = "closed_arguments, is_closed and CLOSED_VALUES_MAX; personas#387's runn
 
 [[code]]
 path = "src/agents/sharing.py"
-item = "overnightworks/hopin#1226"
-reason = "sharing_list_from_json; the host's sharing_list reads the list of who said yes to agents through it."
+item = "overnightworks/agents#821"
+reason = "sharing_list_from_json; the reader agents.sharing_fetch parses the served sharing list with it (slice 9)."
 
 [[code]]
 path = "src/agents/sharing.py"
@@ -46,7 +46,7 @@ reason = "is_public; songmaker#3563's public view asks it over an item's wide se
 [[code]]
 path = "src/agents/member_party.py"
 item = "overnightworks/personas#487"
-reason = "CallMeta, RelayedCallRefusal and RelayedCallRefused; personas#487's runner fills a keeping call's told_present, listeners and concerned and reads the refusals. AnswerParties; its runner reads the parties an answer carries."
+reason = "RelayedCallRefusal and RelayedCallRefused; personas#487's runner reads the refusals."
 
 [[code]]
 path = "src/agents/mcp_server/call_guard.py"
@@ -54,14 +54,9 @@ item = "overnightworks/personas#487"
 reason = "The guard that refuses a relayed call before the handler and marks it guarded; personas#487's runner sends the meta it judges."
 
 [[code]]
-path = "src/agents/mcp_server/person_request.py"
-item = "overnightworks/personas#487"
-reason = "PersonRequest.call; personas#487's runner sends the meta, and board's gates read not_held."
-
-[[code]]
 path = "src/agents/mcp_server/tool_calls.py"
 item = "overnightworks/personas#487"
-reason = "The guard's plumbing; personas#487's runner sends the meta, and board's gates read not_held. The answer's parties the front writes into the result's _meta; personas#487 slice 3 reads them."
+reason = "The guard's plumbing; personas#487's runner sends the meta, and board's gates read not_held."
 
 [[code]]
 path = "src/agents/mcp_client/results.py"
@@ -79,11 +74,6 @@ item = "overnightworks/personas#487"
 reason = "The meta= overloads of MemberSession.invoke, speak and continue_speaking; personas#487 slice 8's runner calls them. The overloads without meta are frozen predecessors and leave with #1252."
 
 [[code]]
-path = "src/agents/mcp_server/route_call.py"
-item = "overnightworks/hopin#1235"
-reason = "tell_answer_parties; hopin#1235's marked routes tell the parties of an answer that shows a place or stored items, as do skat#965's and songmaker#3645's read-back of kept items."
-
-[[code]]
 path = "src/agents/conformance"
 item = "overnightworks/hopin#1235"
 reason = "PlaceScenarios and InProcessTransport; hopin#1235 runs the suite as its must-pass proof and moves OpenListen's carry onto the transport."
@@ -91,4 +81,4 @@ reason = "PlaceScenarios and InProcessTransport; hopin#1235 runs the suite as it
 [[code]]
 path = "src/agents/conformance"
 item = "overnightworks/skat#965"
-reason = "PlaceScenarios, InProcessTransport and open_portal_session; skat#965 runs the suite as its must-pass proof, deletes InProcessApp and _Streamed for the transport, and MemberClient, MemberCalls and MemberEvents for the session."
+reason = "PlaceScenarios and InProcessTransport; skat#965 runs the suite as its must-pass proof and deletes InProcessApp and _Streamed for the transport."
