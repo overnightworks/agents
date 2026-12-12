@@ -1,0 +1,8 @@
+claim_id = "ca07302d6abc47938fd3fc535c44d245"
+agent = "Claude 957ecbe5-b1be-451e-a2be-2b22e41c0c38"
+role = "builder"
+base = "defe4031571cf400b69c82693a09e50ded1b0d9f"
+branch = "claude/issue-1428-the-release-note-lists-the-breaking-chan"
+scope = ["AGENTS.md", "docs/connector.md", "scripts/release_note.sh", "tests/workflows/test_release_workflow.py"]
+opened_commit = "284530fe8aff694bde3004d2efcd83c73191094d"
+whole_reason = "The script, the one place that defines the paragraph for hosts, the one rule line for agents and the tests change together."
