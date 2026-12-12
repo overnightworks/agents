@@ -1,0 +1,7 @@
+claim_id = "f01b1eb44fc24519ac3c69ae88061bb2"
+agent = "Claude 957ecbe5-b1be-451e-a2be-2b22e41c0c38"
+role = "builder"
+base = "defe4031571cf400b69c82693a09e50ded1b0d9f"
+branch = "claude/issue-1427-the-ahead-of-caller-ledger-matches-what"
+scope = [".aco/ahead-of-caller.toml"]
+opened_commit = "91078db17b2495ac31682bd71548794bdef09b05"
