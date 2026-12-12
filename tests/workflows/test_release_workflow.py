@@ -293,10 +293,18 @@ _BREAKING = "Release notes (breaking):"
         (
             {"v0.2.0": None, "v0.3.0": None},
             (f"Late (#6)\n\n{_BREAKING} After the tag.",),
-            {"v0.2.0": f"{_BREAKING} Before the previous tag.", "v0.3.0": f"{_BREAKING} At the tag."},
+            {
+                "v0.2.0": f"{_BREAKING} Before the previous tag.",
+                "v0.3.0": f"{_BREAKING} At the tag.",
+            },
             ["**Breaking changes:**", "- Late (#6)", "  After the tag."],
         ),
-        ({}, (f"Early (#7)\n\n{_BREAKING} No tag to compare.",), {}, ["**Breaking changes:** none."]),
+        (
+            {},
+            (f"Early (#7)\n\n{_BREAKING} No tag to compare.",),
+            {},
+            ["**Breaking changes:** none."],
+        ),
     ],
     ids=[
         "no commit has the paragraph",
