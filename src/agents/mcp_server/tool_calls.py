@@ -174,11 +174,11 @@ class ServedTools:
                 too_large_text = refuse_oversized_result(step, outcome.content, outcome.image)
                 if too_large_text is not None:
                     outcome = ToolOutcome(too_large_text, is_error=True)
-                elif outcome.loads:
+                else:
                     # the front defers no tool, so it has none to load
                     refuse_undeferred_loads(outcome.loads, frozenset())
-                elif outcome.is_error:
-                    step.refuse(ToolRefusal.TOOL_ERROR)
+                    if outcome.is_error:
+                        step.refuse(ToolRefusal.TOOL_ERROR)
                 return written(
                     outcome, guarded=verdict.compared, parties=told_answer_parties(request.scope)
                 )
