@@ -11,7 +11,8 @@ from typing import Self
 from anyio.from_thread import BlockingPortal
 from pydantic import SecretStr
 
-from agents.mcp_server import OfferedTools, PersonTool, ResourceChanges
+from agents.mcp_server import OfferedTools, PersonTool
+from agents.mcp_server.listen import ResourceChanges
 from agents.mcp_wire import AsgiApp
 from agents.tools import Principal
 from tests.support.mcp_server_support import HOST_MCP_URL, MemberApp, served_app, serving

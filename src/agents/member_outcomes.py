@@ -20,7 +20,7 @@ UNSUPPORTED_VERSION_CODE: Final = "unsupported_version"
 
 
 # The base of the failures below, which name their kind; a suffix would repeat it.
-class CallFailure(Exception):  # noqa: N818
+class CallFailure(Exception):
     """A call did not give an answer the runner can use.
 
     An app's error status says the failed MCP method and answer.

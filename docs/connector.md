@@ -561,7 +561,7 @@ State changes and background runs write their own lines, carrying `sub` where th
 
 ## The person front
 
-`agents.mcp_server.McpPersonFront(tools, *, resolve_person, admitted=None)` is the MCP endpoint of
+`agents.mcp_server.person.McpPersonFront(tools, *, resolve_person, admitted=None)` is the MCP endpoint of
 an app for the agent of one signed-in person. It serves MCP revision 2026-07-28 on the official
 SDK and nothing older: there is no `initialize` handshake and no legacy path. `server/discover`,
 `tools/list` and `tools/call` are POST only and answered in `application/json`. It is an ASGI 3 app
@@ -602,7 +602,7 @@ A tool is `PersonTool(declaration, handler)`; the handler is
 whether it is an `agent_account`, read as `request.caller`), the request's ASGI scope and, for a
 call the guard passed, its `CallMeta` ([keeping from a relayed call](#keeping-from-a-relayed-call)); the scope holds the bearer, `Host` and client address a handler replays.
 A handler tells whom its answer to such a call showed with `tell_answer_parties(request.scope, AnswerParties(audience, present))`
-([KEEP-18](#keeping-from-a-relayed-call)); `agents.mcp_server` exports it with `relayed_call`. A name given twice raises
+([KEEP-18](#keeping-from-a-relayed-call)); `agents.mcp_server.route_call` owns it, with `relayed_call`. A name given twice raises
 `ValueError` at construction. An outcome answers one `text` content
 block with its `content` and, with an `image`, an `image` content block after it, `mimeType`
 `image/jpeg` and the image as base64 `data`; a text that is blank or only whitespace beside an
@@ -1383,11 +1383,11 @@ and what a runner may rely on.
 
 **The host** passes `resources=` and `changes=` to `McpPersonFront` and enters
 `async with front.running():` in its lifespan (see above). `resources` is one port,
-`MemberResources` (exported by `agents.mcp_server`): `current(caller)` returns
+`MemberResources` (from `agents.mcp_server.resources`): `current(caller)` returns
 every URI that caller's principal may read now, and `read(caller, uri)` returns the app's current
 `MemberStanding`, `PlaceWindow` or `PlaceView` for it, or `None` when it is not that principal's. The `Caller`
 is always the request's verified one, its `agent_account` beside its principal, and no argument names a recipient. `changes` is one
-`ResourceChanges(store)` (exported by `agents.mcp_server`), without the port a `ValueError`:
+`ResourceChanges(store)` (from `agents.mcp_server.listen`), without the port a `ValueError`:
 the host awaits `changes.changed(recipient, uri)` for the recipient's `Principal` only after the
 change is visible to a read, on the front's event loop or through `anyio.from_thread.run`; a
 call for a principal with no open stream on any pod does nothing. `server/discover` advertises `resources`
@@ -1879,8 +1879,8 @@ its operation. An excluded operation is never judged against the profile below: 
 parameters, body, responses and description may be anything, which is how an upload, a stream or
 a browser-only route is left out. It still counts as another operation of its method in the
 overlap check.
-`mcp_server.route_tools(openapi, app, *, mark_route)` reads the host's own `app.openapi()` and
-returns `RouteTools(tools, marks)`: the `PersonTool`s, and a `frozenset` of what
+`route_tools(openapi, app, *, mark_route)` of `agents.mcp_server.routes` reads the host's own `app.openapi()` and
+returns `RouteTools(tools, marks)` (also from `agents.mcp_server.routes`, with `RouteProfileError`): the `PersonTool`s, and a `frozenset` of what
 `mark_route(METHOD, template)` returned for each marked operation, in the host's own mark type.
 `mark_route` runs only on marked operations, never on an excluded one; its `ValueError` becomes
 a `RouteProfileError` naming the operation, with the host's error as its cause, and any other

@@ -23,7 +23,8 @@ from mcp_types import (
 )
 from starlette.testclient import TestClient
 
-from agents.mcp_server import Caller, McpPersonFront, PersonRequest, PersonTool
+from agents.mcp_server import Caller, PersonRequest, PersonTool
+from agents.mcp_server.person import McpPersonFront
 from agents.mcp_wire import MCP_ENDPOINT_PATH, PROTOCOL_VERSION
 from agents.tools import ToolEffect, ToolOutcome
 from agents.turn import MAX_EVENT_BYTES, MAX_TOOL_INPUT_DEPTH, JsonObject

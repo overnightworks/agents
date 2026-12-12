@@ -33,7 +33,9 @@ from mcp_types import (
 )
 from pydantic import BaseModel
 
-from agents.mcp_server import Caller, McpPersonFront, OfferedTools, PersonTool, ResourceChanges
+from agents.mcp_server import Caller, OfferedTools, PersonTool
+from agents.mcp_server.listen import ResourceChanges
+from agents.mcp_server.person import McpPersonFront
 from agents.mcp_wire import MCP_ENDPOINT_PATH
 from agents.member import STANDING_URI
 from agents.tools import Principal
@@ -54,7 +56,7 @@ _JSON = "application/json"
 _EVENT_STREAM = "text/event-stream"
 
 
-class ConnectionCut(Exception):  # noqa: N818 - raised in the app to make the server drop the connection
+class ConnectionCut(Exception):
     """Ends the answer without its end, so the client sees a lost connection."""
 
 

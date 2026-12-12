@@ -1,6 +1,6 @@
 [project]
 name = "overnightworks-agents"
-version = "0.107.0"
+version = "0.108.0"
 description = "Light client for apps that run agents: the agent file, the tool contract, the gateway backend, the MCP person front, members of a place and the voice loop"
 authors = [{ name = "Flex0r (Felix Hummert)", email = "felix.hummert@gmail.com" }]
 license = { text = "MIT" }
@@ -81,7 +81,10 @@ src = ["src", "."]
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I"]
+# RUF100 fails a noqa directive that suppresses nothing.
+select = ["E", "F", "W", "I", "RUF100"]
+# The quality gate selects S101, so its noqa directives are live there though not here.
+external = ["S101"]
 
 [tool.pyright]
 include = ["src", "scripts", "tests/test_mcp_server_place_store_adapters.py"]

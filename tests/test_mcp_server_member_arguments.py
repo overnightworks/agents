@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from agents.mcp_server import McpPersonFront
+from agents.mcp_server.person import McpPersonFront
 from agents.member import (
     ACCEPT_INVITATION_TOOL,
     CONTINUE_SPEAKING_TOOL,

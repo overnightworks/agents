@@ -14,7 +14,9 @@ from typing import Any
 import pytest
 from mcp.shared.subscriptions import ToolsListChanged
 
-from agents.mcp_server import Caller, McpPersonFront, ResourceChanges
+from agents.mcp_server import Caller
+from agents.mcp_server.listen import ResourceChanges
+from agents.mcp_server.person import McpPersonFront
 from agents.member import STANDING_URI
 from agents.tools import Principal
 from tests.support import listen_support

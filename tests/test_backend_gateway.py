@@ -45,6 +45,7 @@ from tests.support.gateway_turn_support import (
     server_context,
     without_rounds,
 )
+from tests.support.keep_alive_gateway import serving_keep_alive
 from tests.support.provider_stream import a_chunk, an_event_stream
 from tests.support.virtual_time import in_virtual_time
 
@@ -577,26 +578,12 @@ def test_closing_a_suspended_turn_leaves_the_response_closed_and_yields_nothing_
     assert asyncio.run(scenario_run()) == (AssistantTextEvent(text="The answer."), True)
 
 
-async def _serve_ok(reader, writer):
-    await reader.readuntil(b"\r\n\r\n")
-    body = an_event_stream(a_chunk("hi"), a_chunk(finish_reason="stop"))
-    head = (
-        f"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\n"
-        f"Content-Length: {len(body)}\r\nConnection: close\r\n\r\n"
-    )
-    writer.write(head.encode() + body)
-    await writer.drain()
-    writer.close()
-
-
 def _loopback_turn(scenario, *, server_context=None, ca_file=None):
     async def drive():
-        server = await asyncio.start_server(_serve_ok, "127.0.0.1", 0, ssl=server_context)
-        port = server.sockets[0].getsockname()[1]
-        scheme = "http" if server_context is None else "https"
-        config = scenario.config(origin=f"{scheme}://127.0.0.1:{port}", ca_file=ca_file)
-        async with server, GatewayBackend(config) as backend:
-            return await _turn(backend, a_request(), scenario.person()[0])
+        async with serving_keep_alive(tls=server_context) as gateway:
+            config = scenario.config(origin=gateway.origin, ca_file=ca_file)
+            async with GatewayBackend(config) as backend:
+                return await _turn(backend, a_request(), scenario.person()[0])
 
     return asyncio.run(drive())
 
@@ -615,26 +602,17 @@ def test_the_proxy_environment_is_ignored(scenario, monkeypatch):
 def test_a_turn_advanced_from_a_new_task_per_event_reads_its_stream_over_a_socket(scenario):
     first_shown = asyncio.Event()
 
-    async def serve_the_rest_once_the_first_piece_showed(reader, writer):
-        await reader.readuntil(b"\r\n\r\n")
-        head = b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n"
-        writer.write(head + an_event_stream(a_chunk("Hel"), done=False))
-        await writer.drain()
-        await first_shown.wait()
-        writer.write(an_event_stream(a_chunk("lo"), a_chunk(finish_reason="stop")))
-        await writer.drain()
-        writer.close()
-
     async def drive():
-        server = await asyncio.start_server(
-            serve_the_rest_once_the_first_piece_showed, "127.0.0.1", 0
+        parts = (
+            an_event_stream(a_chunk("Hel"), done=False),
+            first_shown.wait,
+            an_event_stream(a_chunk("lo"), a_chunk(finish_reason="stop")),
         )
-        port = server.sockets[0].getsockname()[1]
         events = []
 
         async with (
-            server,
-            GatewayBackend(scenario.config(origin=f"http://127.0.0.1:{port}")) as backend,
+            serving_keep_alive(parts=parts) as gateway,
+            GatewayBackend(scenario.config(origin=gateway.origin)) as backend,
         ):
             try:
                 turn = backend.run(a_request(max_duration_seconds=5), scenario.person()[0])

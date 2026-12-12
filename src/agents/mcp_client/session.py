@@ -125,7 +125,7 @@ READ_SECONDS: Final = 2 * LISTEN_BOUND_SECONDS
 """Twice the bound an app puts on a stream: the runner cuts a stream that outlasts it."""
 
 
-class _UnknownResource(Exception):  # noqa: N818
+class _UnknownResource(Exception):
     """The app shows this member no such resource."""
 
 

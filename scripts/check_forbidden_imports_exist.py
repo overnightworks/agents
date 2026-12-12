@@ -1,4 +1,3 @@
-# ruff: noqa: T201 - the command line's one output owner; it prints each forbidden package nothing provides
 """Fails when `.importlinter` forbids a package that nothing provides.
 
 A forbidden import of a misspelled or renamed package never fires, so the contract guards nothing.

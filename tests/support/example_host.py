@@ -15,14 +15,10 @@ from enum import StrEnum
 from pydantic import SecretStr
 
 from agents.conformance import AtPlaceCall
-from agents.mcp_server import (
-    Caller,
-    PersonRequest,
-    PersonTool,
-    ResourceChanges,
-    tell_answer_parties,
-)
+from agents.mcp_server import Caller, PersonRequest, PersonTool
+from agents.mcp_server.listen import ResourceChanges
 from agents.mcp_server.memory_place_store import InMemoryPlaceStore
+from agents.mcp_server.route_call import tell_answer_parties
 from agents.member import (
     ACCEPT_INVITATION_TOOL,
     STANDING_URI,

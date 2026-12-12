@@ -1,4 +1,3 @@
-# ruff: noqa: T201 - the command line's one output owner; it prints what it wrote
 """Generates ``src/agents/figure_vocabulary.py`` from figure's pinned release.
 
 figure owns the gestures, framings and moods an agent can show. This script reads the one file

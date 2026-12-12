@@ -475,7 +475,7 @@ def test_an_unterminated_stream_hands_the_splitter_linear_text(line):
 def test_an_answer_cut_anywhere_releases_each_sentence_once_whole_and_after_content(
     text, sentences
 ):
-    chooser = random.Random(text)  # noqa: S311 - seeded cut points that repeat on every run
+    chooser = random.Random(text)
     for _ in range(40):
         reader = ReplyReader()
         released: list[str] = []

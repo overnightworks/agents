@@ -21,7 +21,7 @@ from agents.mcp_client import (
     ResourceWake,
     ToolsWake,
 )
-from agents.mcp_server import ResourceChanges
+from agents.mcp_server.listen import ResourceChanges
 from agents.member import STANDING_URI
 from agents.member_outcomes import (
     LISTEN_NOT_HONORED_CODE,
@@ -59,8 +59,24 @@ anyio_backend = member_session_support.anyio_backend
 app = member_session_support.app
 bearer = member_session_support.bearer
 
-# A real socket: the deadline passes in real time, long enough for two reads to fit inside it.
-SHORT_STREAM_SECONDS = 1.0
+# The deadline is the test's, expired once the traffic it needs has passed; the socket read
+# timeout stays the backstop behind it.
+LONG_STREAM_SECONDS = 60
+
+
+class HostDeadline:
+    """A stream deadline the test expires itself; the session takes it as its ``stream_timeout``."""
+
+    def __init__(self) -> None:
+        self.scope = asyncio.timeout(None)
+        self.asked_for: list[float] = []
+
+    def __call__(self, seconds: float) -> asyncio.Timeout:
+        self.asked_for.append(seconds)
+        return self.scope
+
+    def expire(self) -> None:
+        self.scope.reschedule(asyncio.get_running_loop().time())
 
 
 changes = member_session_support.changes
@@ -330,8 +346,13 @@ async def test_a_stream_the_app_cuts_ends_the_iteration_as_unreachable(
 async def test_traffic_with_no_acknowledgement_until_past_the_deadline_is_unreachable(
     gate: ScriptedGate, bearer: SecretStr
 ) -> None:
+    deadline = HostDeadline()
+
     async def talks_without_acknowledging(reply: GateReply) -> None:
         await reply.open_stream()
+        for _ in range(2):
+            await reply.keep_alive()
+        deadline.expire()
         while True:
             await reply.keep_alive()
             await asyncio.sleep(0.01)
@@ -339,38 +360,35 @@ async def test_traffic_with_no_acknowledgement_until_past_the_deadline_is_unreac
     gate.script(LISTEN, talks_without_acknowledging)
 
     with pytest.raises(Unreachable):
-        await listens(gate, bearer, stream_seconds=SHORT_STREAM_SECONDS)
+        await listens(gate, bearer, stream_seconds=LONG_STREAM_SECONDS, stream_timeout=deadline)
 
 
 async def test_a_stream_is_cut_when_the_hosts_own_deadline_expires_though_no_time_passed(
     gate: ScriptedGate, bearer: SecretStr
 ) -> None:
     gate.script(LISTEN, acknowledging(tools=False))
-    asked_for: list[float] = []
-    hosts_deadline = asyncio.timeout(None)
-
-    def hosts_timeout(seconds: float) -> asyncio.Timeout:
-        asked_for.append(seconds)
-        return hosts_deadline
+    deadline = HostDeadline()
 
     async def waits_for_a_wake_the_host_cuts() -> None:
         async with (
-            opened(gate, bearer, stream_seconds=60, stream_timeout=hosts_timeout) as session,
+            opened(gate, bearer, stream_seconds=60, stream_timeout=deadline) as session,
             session.listen() as wakes,
         ):
-            hosts_deadline.reschedule(asyncio.get_running_loop().time())
+            deadline.expire()
             await wake_of(wakes)
 
     with pytest.raises(Unreachable):
         await waits_for_a_wake_the_host_cuts()
 
-    assert asked_for == [60]
+    assert deadline.asked_for == [60]
 
 
 async def test_a_stream_that_outlasts_its_deadline_by_sending_on_is_unreachable(
     app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
     stands(app)
+
+    deadline = HostDeadline()
 
     async def sends_the_next_once_the_last_was_read(reply: GateReply) -> None:
         await reply.open_stream()
@@ -380,12 +398,16 @@ async def test_a_stream_that_outlasts_its_deadline_by_sending_on_is_unreachable(
             await reply.pulse(STANDING_URI)
             reads += 1
             await until(lambda: gate.count(READ) >= reads)
+            if reads == 2:
+                deadline.expire()
 
     gate.script(LISTEN, sends_the_next_once_the_last_was_read)
 
     async def reads_the_standing_for_each_pulse() -> None:
         async with (
-            opened(gate, bearer, stream_seconds=SHORT_STREAM_SECONDS) as session,
+            opened(
+                gate, bearer, stream_seconds=LONG_STREAM_SECONDS, stream_timeout=deadline
+            ) as session,
             session.listen() as stream,
         ):
             async for _ in stream:

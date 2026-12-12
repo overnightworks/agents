@@ -20,6 +20,7 @@ from typing import Final, NoReturn
 from uuid import uuid4
 
 from agents.mcp_server.place_store import (
+    AgentPlaceStore,
     LeaseRenewal,
     LeaseRoster,
     LeaseStanding,
@@ -74,7 +75,7 @@ class _Follower:
     inbox: asyncio.Queue[_Inbound] = field(default_factory=asyncio.Queue[_Inbound])
 
 
-class InMemoryPlaceStore:
+class InMemoryPlaceStore(AgentPlaceStore):
     """A ``PlaceStore`` whose signals, listen record and subscriptions live in this object.
 
     A subscription confirms as soon as it is entered, unless ``confirms_subscription`` is false:
@@ -87,9 +88,6 @@ class InMemoryPlaceStore:
     loop's time unless given. ``unsettle_roster`` makes ``live`` unsettled for one lease span,
     and ``lose_leases`` drops every lease and its facts without a lapse, after which a principal
     reads as holding without a generation for one lease span, as after a lost store.
-
-    The port's calls are async and this store waits for nothing in most of them, so those carry
-    ``NOSONAR(S7503)``.
     """
 
     def __init__(
@@ -104,7 +102,7 @@ class InMemoryPlaceStore:
         self._streams: dict[str, _StreamRecord] = {}
         self._followers: list[_Follower] = []
 
-    async def publish(self, signal: PlaceSignal) -> None:  # NOSONAR(S7503)
+    async def publish(self, signal: PlaceSignal) -> None:
         self._broadcast(signal)
 
     @asynccontextmanager
@@ -144,7 +142,7 @@ class InMemoryPlaceStore:
             with suppress(asyncio.CancelledError):
                 await following
 
-    async def acknowledged(  # NOSONAR(S7503)
+    async def acknowledged(
         self, stream: str, principal: Principal, uris: Collection[str], holds_for: timedelta
     ) -> frozenset[str]:
         if stream in self._streams:
@@ -156,16 +154,16 @@ class InMemoryPlaceStore:
             self._broadcast(ListeningTurn(principal, uri, listens=True))
         return turned
 
-    async def ended(self, stream: str, holds_for: timedelta) -> None:  # NOSONAR(S7503)
+    async def ended(self, stream: str, holds_for: timedelta) -> None:
         record = self._streams.get(stream)
         shortened = self._now() + holds_for.total_seconds()
         if record is not None and record.due > shortened:
             record.due = shortened
 
-    async def listens_to(self, principal: Principal, uri: str) -> bool:  # NOSONAR(S7503)
+    async def listens_to(self, principal: Principal, uri: str) -> bool:
         return principal in self._listeners(uri)
 
-    async def listeners(self, uri: str) -> frozenset[Principal]:  # NOSONAR(S7503)
+    async def listeners(self, uri: str) -> frozenset[Principal]:
         return self._listeners(uri)
 
     async def serve_stream_lapses(
@@ -176,28 +174,24 @@ class InMemoryPlaceStore:
             for turn in self._lapse_round():
                 lapsed(turn)
 
-    async def renew(  # NOSONAR(S7503)
-        self, principal: Principal, facts: MemberFacts
-    ) -> LeaseRenewal:
+    async def renew(self, principal: Principal, facts: MemberFacts) -> LeaseRenewal:
         self._queue_expired()
         held = self._running(principal)
         generation = uuid4().hex if held is None else held.generation
         self._leases[principal] = _Lease(generation, self._now() + LEASE_SECONDS, facts)
         return LeaseRenewal(started=held is None, generation=generation)
 
-    async def facts(  # NOSONAR(S7503)
-        self, principals: Collection[Principal]
-    ) -> Mapping[Principal, MemberFacts]:
+    async def facts(self, principals: Collection[Principal]) -> Mapping[Principal, MemberFacts]:
         running = {principal: self._running(principal) for principal in principals}
         return {principal: held.facts for principal, held in running.items() if held is not None}
 
-    async def state(self, principal: Principal) -> LeaseStanding:  # NOSONAR(S7503)
+    async def state(self, principal: Principal) -> LeaseStanding:
         held = self._running(principal)
         if held is None:
             return LeaseStanding(holds=self._unsettled(), generation=None)
         return LeaseStanding(holds=True, generation=held.generation)
 
-    async def live(self) -> LeaseRoster:  # NOSONAR(S7503)
+    async def live(self) -> LeaseRoster:
         holders = frozenset(p for p in self._leases if self._running(p) is not None)
         return LeaseRoster(holders=holders, settled=not self._unsettled())
 

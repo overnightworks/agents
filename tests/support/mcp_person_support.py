@@ -12,7 +12,8 @@ from mcp import MCPError
 from mcp_types import CallToolResult
 
 from agents.mcp_client.results import call_meta_in_request
-from agents.mcp_server import McpPersonFront, PersonRequest, PersonTool
+from agents.mcp_server import PersonRequest, PersonTool
+from agents.mcp_server.person import McpPersonFront
 from agents.mcp_wire import PROTOCOL_VERSION
 from agents.tools import Principal, ToolDeclaration, ToolEffect, ToolFacts, ToolOutcome
 from agents.turn import JsonObject

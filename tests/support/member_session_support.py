@@ -15,13 +15,10 @@ import pytest
 from pydantic import SecretStr
 
 from agents.mcp_client import open_member_session
-from agents.mcp_server import (
-    PersonRequest,
-    PersonTool,
-    ResourceChanges,
-    tell_answer_parties,
-)
+from agents.mcp_server import PersonRequest, PersonTool
+from agents.mcp_server.listen import ResourceChanges
 from agents.mcp_server.memory_place_store import InMemoryPlaceStore
+from agents.mcp_server.route_call import tell_answer_parties
 from agents.member import (
     MEMBER_TOOL_ARGUMENTS,
     SPEAK_TOOL,
