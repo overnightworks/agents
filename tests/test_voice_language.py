@@ -3,7 +3,6 @@
 import pytest
 
 from agents.voice import Held, Woke
-from tests.support import voice_support
 from tests.support.backend_fake import ScriptedBackend, completion, finish, piece
 from tests.support.voice_lines import a_line, speaking
 from tests.support.voice_support import (
@@ -15,8 +14,6 @@ from tests.support.voice_support import (
     rows_of,
     the_person_finishes,
 )
-
-place = voice_support.place
 
 
 def rendered_in(place, sentence):

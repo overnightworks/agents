@@ -12,7 +12,6 @@ from fakeredis import FakeServer
 
 from agents.mcp_server.place_store import ListeningTurn, PlaceSignal, PlaceStoreError, ToolsChange
 from agents.mcp_server.redis_place_store import RedisPlaceStore
-from tests.support import redis_listen_support
 from tests.support.faulty_redis import RefusedAfterConfirmationRedis
 from tests.support.place_store_support import a_member
 from tests.support.redis_listen_support import (
@@ -26,7 +25,6 @@ from tests.support.redis_listen_support import (
 
 pytestmark = pytest.mark.integration
 
-server = redis_listen_support.server
 
 _ALICE = a_member("alice")
 

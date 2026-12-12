@@ -4,13 +4,10 @@ import pytest
 from logline import unit_trace
 from logline.trace import current_trace_id
 
-from tests.support import voice_support
 from tests.support.backend_fake import ScriptedBackend, finish, piece
 from tests.support.member_wire import a_waking_trace
 from tests.support.voice_lines import a_line
 from tests.support.voice_support import RETURNED
-
-place = voice_support.place
 
 
 def test_each_answer_runs_in_the_trace_of_the_line_that_woke_it(place):

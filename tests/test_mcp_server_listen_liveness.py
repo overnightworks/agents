@@ -15,9 +15,8 @@ from agents.mcp_server.person import McpPersonFront
 from agents.mcp_server.place_store import PlaceStoreError
 from agents.member import LISTEN_ALLOWANCE_SECONDS, LISTEN_BOUND_SECONDS, STANDING_URI
 from agents.tools import Principal
-from tests.support import listen_support
-from tests.support.listen_support import ListeningHost
-from tests.support.log_lines import LogLines, log_lines
+from tests.support.listen_support import ListeningHost, served
+from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import (
     MemberApp,
     listen_connection,
@@ -31,14 +30,6 @@ from tests.support.place_store_support import PlaceStoreFake, refused_with_a_cau
 
 pytestmark = pytest.mark.integration
 
-alice = listen_support.alice
-bob = listen_support.bob
-app = listen_support.app
-changes = listen_support.changes
-front = listen_support.front
-served = listen_support.served
-place_store = listen_support.place_store
-log_lines = log_lines
 
 _PAST_THE_ALLOWANCE = LISTEN_ALLOWANCE_SECONDS + 2 * LAPSE_POLL_SECONDS
 _FAILED_TEXT = "the resource failed"

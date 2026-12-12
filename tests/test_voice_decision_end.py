@@ -15,7 +15,6 @@ from agents.voice import (
     VoiceRefused,
     Woke,
 )
-from tests.support import voice_support
 from tests.support.backend_fake import Raises, ScriptedBackend, completion, finish, piece
 from tests.support.voice_lines import a_line
 from tests.support.voice_support import (
@@ -29,8 +28,6 @@ from tests.support.voice_support import (
     run_hold,
     the_first_line_settles,
 )
-
-place = voice_support.place
 
 
 def test_a_decision_reports_its_end_once_its_last_sentence_has_played(place):

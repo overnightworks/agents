@@ -26,17 +26,11 @@ from agents.skills import (
     skill_uri,
 )
 from agents.turn import JsonObject
-from tests.support import member_session_support
 from tests.support.member_session_support import opened
 from tests.support.scripted_gate import DISCOVER, READ, GateReply, ScriptedGate
 from tests.support.skill_support import a_skill_entry, skill_markdown
 
 pytestmark = pytest.mark.integration
-
-anyio_backend = member_session_support.anyio_backend
-app = member_session_support.app
-gate = member_session_support.gate
-bearer = member_session_support.bearer
 
 
 def listing(

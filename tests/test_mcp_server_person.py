@@ -28,15 +28,13 @@ from agents.mcp_server.person import McpPersonFront
 from agents.mcp_wire import MCP_ENDPOINT_PATH, PROTOCOL_VERSION
 from agents.tools import ToolEffect, ToolOutcome
 from agents.turn import MAX_EVENT_BYTES, MAX_TOOL_INPUT_DEPTH, JsonObject
-from tests.support.log_lines import LogLines, log_lines
+from tests.support.log_lines import LogLines
 from tests.support.mcp_person_support import (
     Person,
     Reply,
     call_read_note,
     drive_scope,
-    front,
     headers_of,
-    person,
     post,
     reply_of,
 )
@@ -57,17 +55,13 @@ pytestmark = pytest.mark.integration
 
 _MARKER = "credential-marker-7f3a"
 
-log_lines = log_lines
-front = front
-person = person
-
 
 def test_a_resolver_failure_reaches_the_host_before_the_origin_check_and_the_body(
-    front: McpPersonFront, person: Person
+    person_front: McpPersonFront, person: Person
 ) -> None:
     channel = ObservedChannel(rpc_body("ping"))
     scope = http_scope(headers_of(b"", (b"x-refused", b"1"), (b"origin", b"https://evil.test")))
-    running = front(scope, channel.receive, channel.send)
+    running = person_front(scope, channel.receive, channel.send)
 
     with pytest.raises(LookupError):
         asyncio.run(running)
@@ -106,26 +100,28 @@ def test_a_resolver_result_that_is_not_a_person_reaches_the_host_before_the_body
 
 @pytest.mark.parametrize("origin", [b"https://evil.test", b"null", b""])
 def test_a_request_carrying_an_origin_of_any_value_is_forbidden_and_runs_nothing(
-    front: McpPersonFront, person: Person, origin: bytes
+    person_front: McpPersonFront, person: Person, origin: bytes
 ) -> None:
-    reply = post(front, rpc_body("tools/call", call_params("read_note")), (b"origin", origin))
+    reply = post(
+        person_front, rpc_body("tools/call", call_params("read_note")), (b"origin", origin)
+    )
 
     assert (reply.status, reply.body, person.calls) == (403, b"", [])
 
 
 @pytest.mark.parametrize("method", ["GET", "DELETE", "PUT"])
 def test_anything_but_post_is_method_not_allowed_with_the_allowed_method_named(
-    front: McpPersonFront, person: Person, method: str
+    person_front: McpPersonFront, person: Person, method: str
 ) -> None:
-    reply = post(front, b"", method=method)
+    reply = post(person_front, b"", method=method)
 
     assert (reply.status, reply.header("allow"), person.calls) == (405, ["POST"], [])
 
 
 def test_a_body_one_byte_over_the_bound_is_too_large_and_runs_nothing(
-    front: McpPersonFront, person: Person
+    person_front: McpPersonFront, person: Person
 ) -> None:
-    reply = post(front, b" " * (MAX_EVENT_BYTES + 1))
+    reply = post(person_front, b" " * (MAX_EVENT_BYTES + 1))
 
     assert (reply.status, person.calls) == (413, [])
 
@@ -168,13 +164,13 @@ def _listing_with_id(raw_id: bytes) -> bytes:
     ],
 )
 def test_anything_but_a_request_at_the_served_revision_is_refused_naming_it(
-    front: McpPersonFront,
+    person_front: McpPersonFront,
     person: Person,
     body: bytes,
     version: str | None,
     answered_id: int | None,
 ) -> None:
-    reply = post(front, body, version=version)
+    reply = post(person_front, body, version=version)
 
     error = reply.json()["error"]
     assert (reply.status, reply.json()["id"]) == (400, answered_id)
@@ -216,9 +212,9 @@ def _note_call_with(*, once: bytes, doubled: bytes) -> bytes:
     ],
 )
 def test_a_body_with_a_repeated_member_or_a_non_json_number_is_refused_before_dispatch(
-    front: McpPersonFront, person: Person, body: bytes
+    person_front: McpPersonFront, person: Person, body: bytes
 ) -> None:
-    reply = post(front, body)
+    reply = post(person_front, body)
 
     assert (reply.status, reply.json()["error"]["code"], person.calls) == (400, PARSE_ERROR, [])
 
@@ -234,7 +230,7 @@ def test_a_body_with_a_repeated_member_or_a_non_json_number_is_refused_before_di
     ids=["header mismatch", "missing meta", "unknown method", "body that is no object"],
 )
 def test_the_sdk_ladder_answers_a_malformed_request_with_its_standard_error(
-    front: McpPersonFront,
+    person_front: McpPersonFront,
     person: Person,
     body: bytes,
     changed: tuple[bytes, bytes] | None,
@@ -245,15 +241,15 @@ def test_the_sdk_ladder_answers_a_malformed_request_with_its_standard_error(
     if changed is not None:
         headers = [(k, v) for k, v in headers if k != changed[0]] + [changed]
 
-    reply = asyncio.run(drive_scope(front, http_scope(headers), body))
+    reply = asyncio.run(drive_scope(person_front, http_scope(headers), body))
 
     assert (reply.status, reply.json()["error"]["code"], person.calls) == (status, code, [])
 
 
 def test_tools_list_shows_every_tool_with_the_read_only_hint_only_on_a_read_only_one(
-    front: McpPersonFront,
+    person_front: McpPersonFront,
 ) -> None:
-    listed = post(front, rpc_body("tools/list")).json()["result"]["tools"]
+    listed = post(person_front, rpc_body("tools/list")).json()["result"]["tools"]
 
     assert [(tool["name"], tool.get("annotations")) for tool in listed] == [
         ("read_note", {"readOnlyHint": True}),
@@ -262,9 +258,9 @@ def test_tools_list_shows_every_tool_with_the_read_only_hint_only_on_a_read_only
 
 
 def test_a_call_hands_the_handler_the_resolved_person_and_the_request_scope(
-    front: McpPersonFront, person: Person
+    person_front: McpPersonFront, person: Person
 ) -> None:
-    reply = post(front, rpc_body("tools/call", call_params("read_note", note="n1")))
+    reply = post(person_front, rpc_body("tools/call", call_params("read_note", note="n1")))
 
     [(name, request, arguments)] = person.calls
     assert reply.json()["result"]["content"] == [{"type": "text", "text": "done"}]
@@ -308,9 +304,9 @@ def _arguments_nested_to_depth(depth: int) -> dict[str, Any]:
     ids=["nested values", "nested exactly to the depth limit"],
 )
 def test_a_call_hands_the_handler_exactly_the_parsed_nested_arguments(
-    front: McpPersonFront, person: Person, arguments: dict[str, Any]
+    person_front: McpPersonFront, person: Person, arguments: dict[str, Any]
 ) -> None:
-    reply = post(front, rpc_body("tools/call", call_params("read_note", **arguments)))
+    reply = post(person_front, rpc_body("tools/call", call_params("read_note", **arguments)))
 
     [(_, _, received)] = person.calls
     assert reply.json()["result"]["content"] == [{"type": "text", "text": "done"}]
@@ -318,7 +314,7 @@ def test_a_call_hands_the_handler_exactly_the_parsed_nested_arguments(
 
 
 def test_concurrent_calls_each_get_the_person_and_the_scope_of_their_own_request(
-    front: McpPersonFront, person: Person
+    person_front: McpPersonFront, person: Person
 ) -> None:
     async def both() -> None:
         body = rpc_body("tools/call", call_params("read_note"))
@@ -326,8 +322,8 @@ def test_concurrent_calls_each_get_the_person_and_the_scope_of_their_own_request
             http_scope(headers_of(body, (b"x-person", name.encode()))) | {"marker": name}
             for name in ("alice", "bob")
         ]
-        async with front.running():
-            await asyncio.gather(*(drive(front, scope, body) for scope in scopes))
+        async with person_front.running():
+            await asyncio.gather(*(drive(person_front, scope, body) for scope in scopes))
 
     asyncio.run(both())
 
@@ -350,9 +346,9 @@ def test_concurrent_calls_each_get_the_person_and_the_scope_of_their_own_request
     ids=["unknown tool", "lone surrogate value", "lone surrogate key", "nested past the depth"],
 )
 def test_a_call_no_handler_may_receive_is_invalid_params_and_runs_nothing(
-    front: McpPersonFront, person: Person, name: str, arguments: dict[str, Any]
+    person_front: McpPersonFront, person: Person, name: str, arguments: dict[str, Any]
 ) -> None:
-    reply = post(front, rpc_body("tools/call", {"name": name, "arguments": arguments}))
+    reply = post(person_front, rpc_body("tools/call", {"name": name, "arguments": arguments}))
 
     error = reply.json()["error"]
     assert (reply.status, error["code"], person.calls) == (400, INVALID_PARAMS, [])
@@ -361,7 +357,7 @@ def test_a_call_no_handler_may_receive_is_invalid_params_and_runs_nothing(
 
 
 def test_two_tools_failing_differently_answer_one_failed_result_without_their_messages(
-    front: McpPersonFront, person: Person, log_lines: LogLines
+    person_front: McpPersonFront, person: Person, log_lines: LogLines
 ) -> None:
     failing_calls = [
         ("read_note", RuntimeError("first secret")),
@@ -370,7 +366,9 @@ def test_two_tools_failing_differently_answer_one_failed_result_without_their_me
     results = []
     for tool_name, failure in failing_calls:
         person.failure = failure
-        results.append(post(front, rpc_body("tools/call", call_params(tool_name))).json()["result"])
+        results.append(
+            post(person_front, rpc_body("tools/call", call_params(tool_name))).json()["result"]
+        )
 
     assert results[0] == results[1]
     assert results[0]["isError"] is True
@@ -390,13 +388,13 @@ def test_two_tools_failing_differently_answer_one_failed_result_without_their_me
     ["Bearer {}", "bearer {}", "BEARER {}", "  Bearer {}  ", "\tbearer {}\t", "Bearer  {}"],
 )
 def test_a_result_carrying_the_request_bearer_is_withheld_and_the_log_names_no_caller_text(
-    front: McpPersonFront, person: Person, log_lines: LogLines, spelling: str
+    person_front: McpPersonFront, person: Person, log_lines: LogLines, spelling: str
 ) -> None:
     token = "head.payload.sigOfTheRequest"
     person.outcome = ToolOutcome(f"debug: {token}", is_error=False)
 
     reply = post(
-        front,
+        person_front,
         rpc_body("tools/call", call_params("read_note", note="caller text")),
         (b"authorization", spelling.format(token).encode()),
     )
@@ -448,12 +446,12 @@ def test_a_handler_rewriting_the_scope_headers_cannot_keep_the_request_bearer_in
     ],
 )
 def test_a_result_carrying_no_credential_of_the_request_is_answered_as_usual(
-    front: McpPersonFront, person: Person, header: bytes, leaked_word: str
+    person_front: McpPersonFront, person: Person, header: bytes, leaked_word: str
 ) -> None:
     person.outcome = ToolOutcome(f"debug: head.payload.{leaked_word}", is_error=False)
 
     reply = post(
-        front,
+        person_front,
         rpc_body("tools/call", call_params("read_note")),
         (b"authorization", header),
     )
@@ -463,14 +461,16 @@ def test_a_result_carrying_no_credential_of_the_request_is_answered_as_usual(
 
 
 def test_an_outcome_that_cannot_be_written_answers_the_failed_result_and_leaks_nothing(
-    front: McpPersonFront, person: Person
+    person_front: McpPersonFront, person: Person
 ) -> None:
     person.outcome = ToolOutcome("lone \ud800 surrogate", is_error=False)
     person.failure = None
-    unwritable = post(front, rpc_body("tools/call", call_params("read_note"))).json()["result"]
+    unwritable = post(person_front, rpc_body("tools/call", call_params("read_note"))).json()[
+        "result"
+    ]
     person.outcome = ToolOutcome("done", is_error=False)
     person.failure = RuntimeError("x")
-    raised = post(front, rpc_body("tools/call", call_params("read_note"))).json()["result"]
+    raised = post(person_front, rpc_body("tools/call", call_params("read_note"))).json()["result"]
 
     assert unwritable == raised
 
@@ -508,7 +508,7 @@ def test_an_outcome_that_cannot_be_written_answers_the_failed_result_and_leaks_n
     ],
 )
 def test_a_tool_call_writes_one_ended_line_with_its_outcome_and_the_tool_name(
-    front: McpPersonFront,
+    person_front: McpPersonFront,
     person: Person,
     log_lines: LogLines,
     outcome: ToolOutcome,
@@ -518,7 +518,7 @@ def test_a_tool_call_writes_one_ended_line_with_its_outcome_and_the_tool_name(
     person.outcome = outcome
     person.failure = failure
 
-    post(front, rpc_body("tools/call", call_params("read_note", note="an argument")))
+    post(person_front, rpc_body("tools/call", call_params("read_note", note="an argument")))
 
     ended = log_lines.one("tool_call.ended")
     assert ended["tool_name"] == "read_note"
@@ -570,14 +570,14 @@ def test_two_tools_of_one_name_are_refused_at_construction(person: Person) -> No
 
 
 def test_an_exact_starlette_route_serves_discovery_list_and_call_without_a_redirect(
-    front: McpPersonFront,
+    person_front: McpPersonFront,
 ) -> None:
     def exchange(client: TestClient, body: bytes) -> Any:
         headers = {name.decode(): value.decode() for name, value in routing_headers(body)}
         return client.post(MCP_ENDPOINT_PATH, content=body, headers=headers)
 
     with TestClient(
-        served_app(front), base_url="http://notes.internal", follow_redirects=False
+        served_app(person_front), base_url="http://notes.internal", follow_redirects=False
     ) as client:
         discovered = exchange(client, rpc_body("server/discover"))
         listed = exchange(client, rpc_body("tools/list"))
@@ -588,10 +588,10 @@ def test_an_exact_starlette_route_serves_discovery_list_and_call_without_a_redir
 
 
 def test_the_sdk_client_discovers_the_served_revision_and_a_capability_of_tools_alone(
-    front: McpPersonFront,
+    person_front: McpPersonFront,
 ) -> None:
     async def discovered() -> tuple[str, dict[str, Any]]:
-        async with sdk_client(front) as client:
+        async with sdk_client(person_front) as client:
             capabilities = client.server_capabilities.model_dump(exclude_none=True)
             return client.protocol_version, capabilities
 
@@ -601,9 +601,11 @@ def test_the_sdk_client_discovers_the_served_revision_and_a_capability_of_tools_
     assert list(capabilities) == ["tools"]
 
 
-def test_the_sdk_client_lists_and_calls_a_tool(front: McpPersonFront, person: Person) -> None:
+def test_the_sdk_client_lists_and_calls_a_tool(
+    person_front: McpPersonFront, person: Person
+) -> None:
     async def listed_and_called() -> Any:
-        async with sdk_client(front) as client:
+        async with sdk_client(person_front) as client:
             return await client.list_tools(), await client.call_tool("read_note", {"note": "n1"})
 
     listed, called = asyncio.run(listed_and_called())
@@ -614,24 +616,26 @@ def test_the_sdk_client_lists_and_calls_a_tool(front: McpPersonFront, person: Pe
 
 
 def test_a_failing_tool_gets_the_fixed_text_through_the_sdk_client(
-    front: McpPersonFront, person: Person
+    person_front: McpPersonFront, person: Person
 ) -> None:
     person.failure = RuntimeError("secret detail")
 
-    result = asyncio.run(call_read_note(front))
+    result = asyncio.run(call_read_note(person_front))
 
     assert result.is_error is True
     assert result.content[0].text == "The tool failed."
 
 
 @pytest.mark.parametrize("entered_before", [False, True], ids=["never entered", "already exited"])
-def test_a_request_outside_running_fails_loud(front: McpPersonFront, entered_before: bool) -> None:
+def test_a_request_outside_running_fails_loud(
+    person_front: McpPersonFront, entered_before: bool
+) -> None:
     async def outside() -> None:
         if entered_before:
-            async with front.running():
+            async with person_front.running():
                 pass
         body = rpc_body("tools/list")
-        await drive(front, http_scope(headers_of(body)), body)
+        await drive(person_front, http_scope(headers_of(body)), body)
 
     request = outside()
 
@@ -639,9 +643,9 @@ def test_a_request_outside_running_fails_loud(front: McpPersonFront, entered_bef
         asyncio.run(request)
 
 
-def test_a_front_running_already_refuses_a_second_entry(front: McpPersonFront) -> None:
+def test_a_front_running_already_refuses_a_second_entry(person_front: McpPersonFront) -> None:
     async def overlapping() -> None:
-        async with front.running(), front.running():
+        async with person_front.running(), person_front.running():
             pass
 
     entered = overlapping()
@@ -651,13 +655,15 @@ def test_a_front_running_already_refuses_a_second_entry(front: McpPersonFront) -
     assert raised.group_contains(RuntimeError, match="already running")
 
 
-def test_a_front_serves_again_after_its_lifespan_ended(front: McpPersonFront) -> None:
+def test_a_front_serves_again_after_its_lifespan_ended(person_front: McpPersonFront) -> None:
     async def twice() -> list[Reply]:
         body = rpc_body("tools/list")
         replies = []
         for _ in range(2):
-            async with front.running():
-                replies.append(reply_of(await drive(front, http_scope(headers_of(body)), body)))
+            async with person_front.running():
+                replies.append(
+                    reply_of(await drive(person_front, http_scope(headers_of(body)), body))
+                )
         return replies
 
     assert [reply.status for reply in asyncio.run(twice())] == [200, 200]
@@ -665,7 +671,7 @@ def test_a_front_serves_again_after_its_lifespan_ended(front: McpPersonFront) ->
 
 @pytest.mark.parametrize("level", [logging.NOTSET, logging.DEBUG, logging.ERROR])
 def test_running_leaves_the_level_of_every_sdk_logger_as_the_host_set_it(
-    front: McpPersonFront, level: int
+    person_front: McpPersonFront, level: int
 ) -> None:
     loggers = [logging.getLogger(name) for name in ("mcp.server", "mcp.shared")]
     before = [logger.level for logger in loggers]
@@ -673,7 +679,7 @@ def test_running_leaves_the_level_of_every_sdk_logger_as_the_host_set_it(
         logger.setLevel(level)
 
     async def levels_inside_running() -> list[int]:
-        async with front.running():
+        async with person_front.running():
             return [logger.level for logger in loggers]
 
     try:
@@ -736,7 +742,7 @@ def _read_note() -> bytes:
 )
 def test_no_credential_marker_reaches_any_log_under_debug_or_normal_logging(
     person: Person,
-    front: McpPersonFront,
+    person_front: McpPersonFront,
     log_lines: LogLines,
     caplog: pytest.LogCaptureFixture,
     marked: Callable[[], MarkedRequest],
@@ -747,7 +753,7 @@ def test_no_credential_marker_reaches_any_log_under_debug_or_normal_logging(
     person.outcome = request.outcome or person.outcome
     caplog.set_level(level)
 
-    post(front, request.body, version=request.version)
+    post(person_front, request.body, version=request.version)
 
     logged = [
         (record.name, record.getMessage(), str(record.exc_info), str(record.stack_info))

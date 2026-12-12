@@ -6,12 +6,10 @@ import pytest
 
 from agents.backend.fake_gateway import completion, tool_call, tool_round
 from agents.turn_events import ToolCallEvent, ToolResultEvent
-from tests.support import gateway_turn_support
 from tests.support.gateway_turn_support import sent
 
 pytestmark = pytest.mark.integration
 
-shop = gateway_turn_support.shop
 
 NOT_RUN = "not run: one call per reply"
 

@@ -10,23 +10,20 @@ import pytest
 from agents.mcp_server.person import McpPersonFront
 from agents.tools import ToolOutcome
 from agents.turn import MAX_EVENT_BYTES, TOOL_IMAGE_MEDIA_TYPE, TOOL_RESULT_TOO_LARGE_TEXT
-from tests.support.mcp_person_support import Person, call_read_note, front, person, post
+from tests.support.mcp_person_support import Person, call_read_note, post
 from tests.support.mcp_server_support import call_params, rpc_body
 from tests.support.tool_images import a_tool_image
 
 pytestmark = pytest.mark.integration
 
-front = front
-person = person
-
 
 def test_the_sdk_client_gets_an_image_result_as_an_image_block_after_its_text(
-    front: McpPersonFront, person: Person
+    person_front: McpPersonFront, person: Person
 ) -> None:
     image = a_tool_image()
     person.outcome = ToolOutcome("a doorway", is_error=False, image=image)
 
-    result = asyncio.run(call_read_note(front))
+    result = asyncio.run(call_read_note(person_front))
 
     text_block, image_block = result.content
     assert (result.is_error, text_block.text) == (False, "a doorway")
@@ -37,12 +34,12 @@ def test_the_sdk_client_gets_an_image_result_as_an_image_block_after_its_text(
 @pytest.mark.parametrize("blank", ["", "  \n\t "], ids=["empty", "whitespace only"])
 @pytest.mark.parametrize("is_error", [False, True])
 def test_the_sdk_client_gets_an_image_alone_when_its_text_is_blank(
-    front: McpPersonFront, person: Person, blank: str, is_error: bool
+    person_front: McpPersonFront, person: Person, blank: str, is_error: bool
 ) -> None:
     image = a_tool_image()
     person.outcome = ToolOutcome(blank, is_error=is_error, image=image)
 
-    result = asyncio.run(call_read_note(front))
+    result = asyncio.run(call_read_note(person_front))
 
     (image_block,) = result.content
     assert (result.is_error, image_block.type) == (is_error, "image")
@@ -52,11 +49,11 @@ def test_the_sdk_client_gets_an_image_alone_when_its_text_is_blank(
 @pytest.mark.parametrize("blank", ["", "  \n\t "], ids=["empty", "whitespace only"])
 @pytest.mark.parametrize("is_error", [False, True])
 def test_the_sdk_client_gets_the_blank_text_block_when_there_is_no_image(
-    front: McpPersonFront, person: Person, blank: str, is_error: bool
+    person_front: McpPersonFront, person: Person, blank: str, is_error: bool
 ) -> None:
     person.outcome = ToolOutcome(blank, is_error=is_error)
 
-    result = asyncio.run(call_read_note(front))
+    result = asyncio.run(call_read_note(person_front))
 
     (text_block,) = result.content
     assert (result.is_error, text_block.type, text_block.text) == (is_error, "text", blank)
@@ -78,7 +75,7 @@ def test_the_sdk_client_gets_the_blank_text_block_when_there_is_no_image(
     ],
 )
 def test_an_image_result_over_the_event_bound_is_replaced_by_a_fixed_error(
-    front: McpPersonFront,
+    person_front: McpPersonFront,
     person: Person,
     image_bytes: int,
     text_bytes: int,
@@ -86,7 +83,7 @@ def test_an_image_result_over_the_event_bound_is_replaced_by_a_fixed_error(
 ) -> None:
     person.outcome = ToolOutcome("a" * text_bytes, is_error=False, image=a_tool_image(image_bytes))
 
-    result = post(front, rpc_body("tools/call", call_params("read_note"))).json()["result"]
+    result = post(person_front, rpc_body("tools/call", call_params("read_note"))).json()["result"]
 
     reached = ["image"] if text_bytes == 0 else ["text", "image"]
     assert [block["type"] for block in result["content"]] == (
@@ -99,11 +96,11 @@ def test_an_image_result_over_the_event_bound_is_replaced_by_a_fixed_error(
 
 @pytest.mark.parametrize("blank", ["", "  \n\t "], ids=["empty", "whitespace only"])
 def test_an_outcome_that_loads_tools_is_a_failed_call_because_the_front_defers_none(
-    front: McpPersonFront, person: Person, blank: str
+    person_front: McpPersonFront, person: Person, blank: str
 ) -> None:
     person.outcome = ToolOutcome(blank, is_error=False, loads=("read_note",))
 
-    result = post(front, rpc_body("tools/call", call_params("read_note"))).json()["result"]
+    result = post(person_front, rpc_body("tools/call", call_params("read_note"))).json()["result"]
 
     assert result["isError"] is True
     assert [block["text"] for block in result["content"]] == ["The tool failed."]

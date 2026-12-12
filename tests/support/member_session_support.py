@@ -8,6 +8,7 @@ import secrets
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
+from enum import Enum
 from http import HTTPStatus
 from typing import Any
 
@@ -61,12 +62,7 @@ def accepting(place: PlaceRef, **fields: Any) -> AcceptInvitationArguments:
 
 
 @pytest.fixture
-def anyio_backend() -> str:
-    return "asyncio"
-
-
-@pytest.fixture
-def place() -> PlaceRef:
+def call_place() -> PlaceRef:
     return PlaceRef(kind="call", id=ROOM)
 
 
@@ -76,38 +72,44 @@ def table() -> PlaceRef:
 
 
 @pytest.fixture
-def app() -> MemberApp:
+def gate_app() -> MemberApp:
     return MemberApp()
 
 
 WIRE_TRACE_LOGGER = "httpcore2.http11"
+GATE_FRONT_MARKER = "gate_front"
+
+
+class GateFront(Enum):
+    """What the app's gate serves besides the app: the member tools a module's ``tools`` fixture
+    declares, or the resource changes of ``memory_changes``."""
+
+    TOOLS = "tools"
+    CHANGES = "changes"
 
 
 @pytest.fixture
-async def gate(app: MemberApp, caplog: pytest.LogCaptureFixture) -> AsyncIterator[ScriptedGate]:
-    async with served(app, caplog) as gate:
-        yield gate
-
-
-@pytest.fixture
-async def gate_of_tools(
-    app: MemberApp, tools: MemberTools, caplog: pytest.LogCaptureFixture
-) -> AsyncIterator[ScriptedGate]:
-    """The app served with the member tools a module's ``tools`` fixture declares."""
-    async with served(app, caplog, tools=tools.served()) as gate:
-        yield gate
-
-
-@pytest.fixture
-def changes() -> ResourceChanges:
+def memory_changes() -> ResourceChanges:
     return ResourceChanges(InMemoryPlaceStore())
 
 
 @pytest.fixture
-async def gate_with_changes(
-    app: MemberApp, changes: ResourceChanges, caplog: pytest.LogCaptureFixture
+async def gate(
+    gate_app: MemberApp,
+    tools: MemberTools,
+    memory_changes: ResourceChanges,
+    caplog: pytest.LogCaptureFixture,
+    request: pytest.FixtureRequest,
 ) -> AsyncIterator[ScriptedGate]:
-    async with served(app, caplog, changes=changes) as gate:
+    """The app served behind a gate whose front the module's ``gate_front`` marker names; a module
+    without the marker gets a gate with no tools and no changes."""
+    marker = request.node.get_closest_marker(GATE_FRONT_MARKER)
+    front: dict[str, Any] = {}
+    if marker and marker.args[0] is GateFront.TOOLS:
+        front = {"tools": tools.served()}
+    elif marker:
+        front = {"changes": memory_changes}
+    async with served(gate_app, caplog, **front) as gate:
         yield gate
 
 

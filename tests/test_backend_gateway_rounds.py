@@ -18,7 +18,6 @@ from agents.turn import (
     Turn,
 )
 from agents.turn_events import FinalEvent, ToolResultEvent
-from tests.support import gateway_turn_support
 from tests.support.gateway_turn_support import (
     BAD_DEFERRALS,
     a_history,
@@ -30,13 +29,10 @@ from tests.support.gateway_turn_support import (
     answering,
     sent,
 )
-from tests.support.log_lines import log_lines
 from tests.support.tool_images import a_tool_image
 
 pytestmark = pytest.mark.integration
 
-shop = gateway_turn_support.shop
-log_lines = log_lines
 
 MALFORMED = (TurnStopKind.FAILED, FailureCode.PROVIDER_ERROR)
 NOT_RUN = "not run: one call per reply"

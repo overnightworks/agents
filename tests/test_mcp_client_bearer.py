@@ -16,11 +16,11 @@ from pydantic import SecretStr
 
 from agents.mcp_client import MemberSession, open_member_session
 from agents.member_outcomes import CallFailure, UnusableAnswer
-from tests.support import member_session_support
 from tests.support.mcp_server_support import MemberApp
 from tests.support.member_session_support import (
     SUBJECT,
     BearerRenewedAfterOneRead,
+    GateFront,
     answering,
     logged_outside_the_wire_trace,
     opened,
@@ -29,24 +29,20 @@ from tests.support.member_session_support import (
 )
 from tests.support.scripted_gate import READ, Handler, ScriptedGate, cuts
 
-pytestmark = [pytest.mark.anyio, pytest.mark.integration]
-
-anyio_backend = member_session_support.anyio_backend
-app = member_session_support.app
-bearer = member_session_support.bearer
-
-
-changes = member_session_support.changes
-gate = member_session_support.gate_with_changes
+pytestmark = [
+    pytest.mark.anyio,
+    pytest.mark.integration,
+    pytest.mark.gate_front(GateFront.CHANGES),
+]
 
 
 # What leaves a session of the bearer.
 
 
 async def test_a_content_type_that_reflects_the_bearer_reaches_no_log_line_but_the_wire_trace(
-    app: MemberApp, gate: ScriptedGate, caplog: pytest.LogCaptureFixture
+    gate_app: MemberApp, gate: ScriptedGate, caplog: pytest.LogCaptureFixture
 ) -> None:
-    stands(app)
+    stands(gate_app)
     bearer = SecretStr(secrets.token_hex(12))
     gate.let_in(bearer.get_secret_value(), SUBJECT)
     reflected = f"application/{bearer.get_secret_value()}"
@@ -115,12 +111,12 @@ async def enters_and_leaves_a_listen(session: MemberSession) -> None:
 
 @pytest.mark.parametrize("call", CALLS)
 async def test_a_bearer_renewed_into_a_malformed_value_fails_the_next_call_alone(
-    app: MemberApp,
+    gate_app: MemberApp,
     gate: ScriptedGate,
     bearer: SecretStr,
     call: Callable[[MemberSession], Awaitable[object]],
 ) -> None:
-    stands(app)
+    stands(gate_app)
     current = bearer
     task = asyncio.current_task()
     assert task is not None
@@ -144,12 +140,12 @@ async def test_a_bearer_renewed_into_a_malformed_value_fails_the_next_call_alone
     ],
 )
 async def test_a_call_reads_its_bearer_once_so_a_renewal_after_the_check_cannot_end_the_session(
-    app: MemberApp,
+    gate_app: MemberApp,
     gate: ScriptedGate,
     bearer: SecretStr,
     call: Callable[[MemberSession], Awaitable[object]],
 ) -> None:
-    stands(app)
+    stands(gate_app)
     renewing = BearerRenewedAfterOneRead(bearer)
     task = asyncio.current_task()
     assert task is not None
@@ -182,9 +178,9 @@ async def reads_the_standing_showing(
     ],
 )
 async def test_no_bearer_is_in_any_failure_or_in_the_session(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, script: Handler | None
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, script: Handler | None
 ) -> None:
-    stands(app)
+    stands(gate_app)
     if script is None:
         bearer = SecretStr(secrets.token_urlsafe(24))
     else:

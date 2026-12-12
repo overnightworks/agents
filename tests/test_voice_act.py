@@ -2,12 +2,9 @@
 
 import pytest
 
-from tests.support import voice_support
 from tests.support.backend_fake import ScriptedBackend, completion
 from tests.support.voice_lines import a_line
 from tests.support.voice_support import RETURNED, conversation_of, messages_of, rows_of
-
-place = voice_support.place
 
 
 @pytest.mark.parametrize("own", [False, True], ids=["an act of another", "an own act"])

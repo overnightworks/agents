@@ -17,14 +17,12 @@ from agents.mcp_server.place_store import (
 )
 from agents.member import LEASE_SECONDS, MemberFacts
 from agents.turn import Principal
-from tests.support.log_lines import LogLines, log_lines
+from tests.support.log_lines import LogLines
 from tests.support.place_store_support import PlaceStoreFake, a_member, a_member_facts, settled
 from tests.support.virtual_time import in_virtual_time
 
 _PAST_THE_LEASE = LEASE_SECONDS + 2
 _PAST_THE_RETRY = 10
-
-log_lines = log_lines
 
 
 class LapseLog:
@@ -45,11 +43,6 @@ async def lapse_after(record: PlaceStoreFake, seconds: float) -> None:
     await asyncio.sleep(seconds)
     record.lapse_due()
     await settled()
-
-
-@pytest.fixture
-def alice() -> Principal:
-    return a_member("alice")
 
 
 @pytest.fixture

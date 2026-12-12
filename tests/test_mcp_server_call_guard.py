@@ -92,11 +92,6 @@ def lacking(*keys: str) -> dict[str, Any]:
     return {key: value for key, value in call_meta_wire().items() if key not in keys}
 
 
-@pytest.fixture
-def person() -> Person:
-    return Person()
-
-
 def front_of(
     *tools: PersonTool,
     window: PlaceWindow | None = HELD,

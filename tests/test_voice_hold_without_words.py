@@ -14,7 +14,6 @@ from agents.voice import (
     VoiceRefused,
     Woke,
 )
-from tests.support import voice_support
 from tests.support.backend_fake import ScriptedBackend, completion, finish, piece
 from tests.support.voice_lines import a_line, speaking
 from tests.support.voice_support import (
@@ -27,8 +26,6 @@ from tests.support.voice_support import (
     conversation_of,
     interjection_while_playing,
 )
-
-place = voice_support.place
 
 WENT_ON = HoldEnded(HoldEnding.WENT_ON)
 THE_WENT_ON_LINE = {"went_on": True}

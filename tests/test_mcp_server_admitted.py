@@ -18,7 +18,7 @@ from agents.mcp_server.person import McpPersonFront
 from agents.member import STANDING_URI
 from agents.tools import Principal
 from agents.turn import MAX_EVENT_BYTES
-from tests.support import listen_support
+from tests.support.listen_support import served
 from tests.support.mcp_person_support import Person, drive_scope, reply_of
 from tests.support.mcp_server_support import (
     MemberApp,
@@ -33,12 +33,6 @@ from tests.support.place_store_support import PlaceStoreFake, settled
 
 pytestmark = pytest.mark.integration
 
-alice = listen_support.alice
-bob = listen_support.bob
-app = listen_support.app
-changes = listen_support.changes
-place_store = listen_support.place_store
-served = listen_support.served
 
 _AGENT_ACCOUNT_HEADER = (b"x-agent-account", b"1")
 _ACKNOWLEDGED = "notifications/subscriptions/acknowledged"
@@ -71,11 +65,6 @@ class Admissions:
             await self.hold.wait()
         if self.failure is not None:
             raise self.failure
-
-
-@pytest.fixture
-def person() -> Person:
-    return Person()
 
 
 @pytest.fixture

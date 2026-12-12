@@ -10,11 +10,9 @@ from logline.testing import configured
 
 from agents.backend.fake_gateway import FakeGateway, Reply, completion, picture
 from agents.backend.gateway import GatewayBackend
-from tests.support.gateway_turn_support import Scenario, a_picture_request, scenario
+from tests.support.gateway_turn_support import Scenario, a_picture_request
 
 pytestmark = pytest.mark.integration
-
-scenario = scenario
 
 
 @pytest.fixture(autouse=True)

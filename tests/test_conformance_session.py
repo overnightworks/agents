@@ -19,7 +19,6 @@ from agents.mcp_server.person import McpPersonFront
 from agents.member import STANDING_URI, PlaceRef, place_window_uri
 from agents.skills import SkillFile
 from agents.tools import Principal
-from tests.support import member_session_support
 from tests.support.mcp_server_support import (
     HOST_MCP_URL,
     MemberApp,
@@ -29,12 +28,10 @@ from tests.support.mcp_server_support import (
     served_app,
     serving,
 )
-from tests.support.place_store_support import a_member
 from tests.support.skill_support import a_skill_file
 
 pytestmark = pytest.mark.integration
 
-changes = member_session_support.changes
 
 WAKE_BOUND_SECONDS = 10
 NO_WAKE_BOUND_SECONDS = 0.2
@@ -65,18 +62,13 @@ def a_session_on(
 
 
 @pytest.fixture
-def alice() -> Principal:
-    return a_member("alice")
-
-
-@pytest.fixture
-def announcing_front(alice: Principal, changes: ResourceChanges) -> McpPersonFront:
+def announcing_front(alice: Principal, memory_changes: ResourceChanges) -> McpPersonFront:
     """A front whose app offers a tool and tells a member when that offer changes."""
     return McpPersonFront(
         [a_person_tool()],
         resolve_person=lambda _scope: alice,
         resources=MemberApp({alice: {STANDING_URI: an_empty_record()}}),
-        changes=changes,
+        changes=memory_changes,
         offered_tools=ToolOffer(offered={alice: ["read_note"]}),
     )
 
@@ -94,10 +86,10 @@ def test_the_portal_session_lists_and_reads_the_apps_skill(
 
 
 def test_the_portal_session_wakes_for_a_tools_notice(
-    alice: Principal, changes: ResourceChanges, announcing_front: McpPersonFront
+    alice: Principal, memory_changes: ResourceChanges, announcing_front: McpPersonFront
 ) -> None:
     with a_session_on(announcing_front) as session, session.listening() as wakes:
-        session.portal.call(changes.tools_changed, alice)
+        session.portal.call(memory_changes.tools_changed, alice)
         wake = wakes.next_wake()
 
     assert wake == ToolsWake()

@@ -29,13 +29,12 @@ from agents.mcp_server.place_store import (
 from agents.mcp_server.redis_place_store import CLAIM_FOR, RedisPlaceStore
 from agents.member import LISTEN_ALLOWANCE_SECONDS, LISTEN_BOUND_SECONDS, STANDING_URI
 from agents.turn import Principal
-from tests.support import redis_listen_support
 from tests.support.faulty_redis import (
     FakeEvalshaStopsAfter,
     LostReplyRedis,
     retrying,
 )
-from tests.support.log_lines import LogLines, log_lines
+from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import (
     MemberApp,
     listen_connection,
@@ -61,9 +60,6 @@ from tests.support.waiting import until
 
 pytestmark = pytest.mark.integration
 
-redis_clock = redis_listen_support.redis_clock
-server = redis_listen_support.server
-log_lines = log_lines
 
 _PREFIX = "notes"
 _ALICE = a_member("alice")

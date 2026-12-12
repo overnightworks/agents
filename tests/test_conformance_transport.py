@@ -11,15 +11,11 @@ import pytest
 
 from agents.conformance import InProcessTransport
 from agents.mcp_wire import Message, Receive, Scope, Send
-from tests.support import member_session_support
 
 pytestmark = pytest.mark.integration
 
 CHUNKS = [b"first", b"second", b"third"]
 BOUND_SECONDS = 5
-
-
-anyio_backend = member_session_support.anyio_backend
 
 
 @pytest.mark.anyio

@@ -22,12 +22,10 @@ from agents.mcp_wire import AsgiApp
 from agents.member import CallMeta
 from agents.tools import ToolOutcome
 from agents.turn import MAX_EVENT_BYTES
-from tests.support.log_lines import LogLines, log_lines
+from tests.support.log_lines import LogLines
 from tests.support.member_wire import answer_parties, call_meta_wire
 
 pytestmark = pytest.mark.integration
-
-log_lines = log_lines
 
 
 class Note(BaseModel):

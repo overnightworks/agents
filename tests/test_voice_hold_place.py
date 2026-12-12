@@ -8,7 +8,6 @@ from pydantic import ValidationError
 from agents.member import HoldPlace, HoldPoint
 from agents.voice import DecisionEnded, Held, HoldEnded, HoldEnding, Woke
 from agents.voice.conversation import told_hold
-from tests.support import voice_support
 from tests.support.backend_fake import ScriptedBackend, completion, finish, piece
 from tests.support.voice_lines import a_line, speaking
 from tests.support.voice_support import (
@@ -24,8 +23,6 @@ from tests.support.voice_support import (
     the_person_finishes,
     the_talk_over_settles,
 )
-
-place = voice_support.place
 
 NONE_HEARD = {"heard": "none", "rest": "Eins."}
 A_WORD_HEARD = {"heard": "part", "said": "Eins", "rest": "."}

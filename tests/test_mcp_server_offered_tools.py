@@ -20,7 +20,8 @@ from agents.mcp_server.person import McpPersonFront
 from agents.member import STANDING_URI
 from agents.tools import Principal
 from tests.support import listen_support
-from tests.support.log_lines import LogLines, log_lines
+from tests.support.listen_support import served
+from tests.support.log_lines import LogLines
 from tests.support.mcp_person_support import Person
 from tests.support.mcp_server_support import (
     ListenConnection,
@@ -39,25 +40,13 @@ from tests.support.place_store_support import PlaceStoreFake, settled
 
 pytestmark = pytest.mark.integration
 
-alice = listen_support.alice
-bob = listen_support.bob
-app = listen_support.app
-changes = listen_support.changes
-place_store = listen_support.place_store
-served = listen_support.served
 
 _TOOLS_CHANGED = "notifications/tools/list_changed"
 _ACKNOWLEDGED = "notifications/subscriptions/acknowledged"
 _NOT_OFFERED_TEXT = "the tool is not offered now"
 _OFFER_FAILED_TEXT = "the tool offer failed"
 
-log_lines = log_lines
 _DECLARED = ("read_note", "edit_note", "bid")
-
-
-@pytest.fixture
-def person() -> Person:
-    return Person()
 
 
 @pytest.fixture

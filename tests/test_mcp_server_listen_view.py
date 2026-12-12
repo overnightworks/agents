@@ -12,7 +12,8 @@ from agents.mcp_server.person import McpPersonFront
 from agents.member import STANDING_URI
 from agents.tools import Principal
 from tests.support import listen_support
-from tests.support.log_lines import LogLines, log_lines
+from tests.support.listen_support import served
+from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import (
     MemberApp,
     a_view,
@@ -25,14 +26,6 @@ from tests.support.mcp_server_support import (
 from tests.support.place_store_support import settled
 
 pytestmark = pytest.mark.integration
-
-alice = listen_support.alice
-bob = listen_support.bob
-app = listen_support.app
-changes = listen_support.changes
-place_store = listen_support.place_store
-front = listen_support.front
-served = listen_support.served
 
 
 @pytest.fixture
@@ -134,8 +127,6 @@ def test_delivery_for_a_view_ends_when_the_member_is_removed_from_the_place(
 
 
 _FAILED_TEXT = "the resource failed"
-
-log_lines = log_lines
 
 
 def test_a_view_listed_without_its_window_fails_the_acknowledgement_and_names_no_uri(

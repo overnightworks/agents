@@ -95,7 +95,10 @@ pythonVersion = "3.14"
 testpaths = ["tests"]
 norecursedirs = ["*.egg", ".*", "_darcs", "build", "CVS", "dist", "node_modules", "venv", "{arch}", "e2e"]
 addopts = ["--import-mode=importlib", "--durations=0", "--durations-min=1"]
-markers = ["integration: an adapter-bound test that needs an extra's library or a real dependency"]
+markers = [
+    "integration: an adapter-bound test that needs an extra's library or a real dependency",
+    "gate_front: what the member session suites' gate serves besides the app, a GateFront of member_session_support",
+]
 pythonpath = ["."]
 
 [tool.coverage.run]

@@ -13,7 +13,6 @@ from agents.voice import (
     VoiceRefused,
     Woke,
 )
-from tests.support import voice_support
 from tests.support.backend_fake import ScriptedBackend, ScriptPart, completion, finish, piece
 from tests.support.voice_lines import STREAMED_ANSWERS, a_line
 from tests.support.voice_support import (
@@ -25,8 +24,6 @@ from tests.support.voice_support import (
     conversation_of,
     the_first_line_hangs,
 )
-
-place = voice_support.place
 
 
 def written_while_the_first_sentence_plays(trace: Trace, texts: list[str]) -> list[ScriptPart]:

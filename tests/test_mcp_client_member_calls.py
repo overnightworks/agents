@@ -56,18 +56,14 @@ from agents.member_outcomes import (
     jsonrpc_code,
 )
 from agents.tools import ToolOutcome
-from tests.support import member_session_support
-from tests.support.member_session_support import MemberTools, a_figure, accepting, opened
+from tests.support.member_session_support import GateFront, MemberTools, a_figure, accepting, opened
 from tests.support.scripted_gate import CALL, LIST_TOOLS, GateReply, ScriptedGate
 
-pytestmark = [pytest.mark.anyio, pytest.mark.integration]
-
-anyio_backend = member_session_support.anyio_backend
-app = member_session_support.app
-bearer = member_session_support.bearer
-gate = member_session_support.gate_of_tools
-tools = member_session_support.tools
-place = member_session_support.place
+pytestmark = [
+    pytest.mark.anyio,
+    pytest.mark.integration,
+    pytest.mark.gate_front(GateFront.TOOLS),
+]
 
 
 def arguments_of(call: dict[str, Any], record: type[AcceptInvitationArguments]) -> Any:
@@ -82,26 +78,26 @@ def refusing(tools: MemberTools, tool: str, text: str, *, is_error: bool = True)
 
 
 async def test_an_accept_sends_the_place_invitation_and_epoch_and_a_success_is_no_refusal(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     async with opened(gate, bearer) as session:
-        refusal = await session.accept(accepting(place))
+        refusal = await session.accept(accepting(call_place))
 
     assert refusal is None
     assert [
         arguments_of(call, AcceptInvitationArguments)
         for call in tools.called(ACCEPT_INVITATION_TOOL)
-    ] == [accepting(place)]
+    ] == [accepting(call_place)]
 
 
 async def test_an_accept_sends_the_figure_it_carries_and_without_one_no_figure_key(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     figure = a_figure()
 
     async with opened(gate, bearer) as session:
-        await session.accept(accepting(place, figure=figure))
-        await session.accept(accepting(place))
+        await session.accept(accepting(call_place, figure=figure))
+        await session.accept(accepting(call_place))
 
     with_figure, without = tools.called(ACCEPT_INVITATION_TOOL)
     assert with_figure["figure"] == {"url": figure.url, "sha256": figure.sha256}
@@ -113,7 +109,7 @@ async def test_an_accept_refused_with_a_code_of_the_record_is_told_by_that_code(
     gate: ScriptedGate,
     bearer: SecretStr,
     tools: MemberTools,
-    place: PlaceRef,
+    call_place: PlaceRef,
     refusal: AcceptInvitationRefusal,
 ) -> None:
     refusing(
@@ -121,17 +117,17 @@ async def test_an_accept_refused_with_a_code_of_the_record_is_told_by_that_code(
     )
 
     async with opened(gate, bearer) as session:
-        assert await session.accept(accepting(place)) is refusal
+        assert await session.accept(accepting(call_place)) is refusal
 
 
 @pytest.mark.parametrize("text", ['{"refused": "own_account_only"}', "something else", "busy"])
 async def test_an_accept_error_outside_the_record_is_unrecognised(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef, text: str
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef, text: str
 ) -> None:
     refusing(tools, ACCEPT_INVITATION_TOOL, text)
 
     async with opened(gate, bearer) as session:
-        assert await session.accept(accepting(place)) is UnrecognisedRefusal.UNRECOGNISED
+        assert await session.accept(accepting(call_place)) is UnrecognisedRefusal.UNRECOGNISED
 
 
 def declining(place: PlaceRef) -> DeclineInvitationArguments:
@@ -141,16 +137,16 @@ def declining(place: PlaceRef) -> DeclineInvitationArguments:
 
 
 async def test_a_decline_sends_the_place_invitation_epoch_and_reason_and_is_sent(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     async with opened(gate, bearer) as session:
-        outcome = await session.decline(declining(place))
+        outcome = await session.decline(declining(call_place))
 
     assert outcome is Delivery.SENT
     assert [
         member_arguments(DeclineInvitationArguments, call)
         for call in tools.called(DECLINE_INVITATION_TOOL)
-    ] == [declining(place)]
+    ] == [declining(call_place)]
 
 
 @pytest.mark.parametrize("refusal", list(DeclineInvitationRefusal))
@@ -158,7 +154,7 @@ async def test_a_decline_refused_with_a_code_of_the_record_is_told_by_that_code(
     gate: ScriptedGate,
     bearer: SecretStr,
     tools: MemberTools,
-    place: PlaceRef,
+    call_place: PlaceRef,
     refusal: DeclineInvitationRefusal,
 ) -> None:
     refusing(
@@ -166,40 +162,40 @@ async def test_a_decline_refused_with_a_code_of_the_record_is_told_by_that_code(
     )
 
     async with opened(gate, bearer) as session:
-        assert await session.decline(declining(place)) is refusal
+        assert await session.decline(declining(call_place)) is refusal
 
 
 @pytest.mark.parametrize("text", ['{"refused": "other"}', "something else"])
 async def test_a_decline_error_outside_the_record_is_unrecognised(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef, text: str
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef, text: str
 ) -> None:
     refusing(tools, DECLINE_INVITATION_TOOL, text)
 
     async with opened(gate, bearer) as session:
-        assert await session.decline(declining(place)) is UnrecognisedRefusal.UNRECOGNISED
+        assert await session.decline(declining(call_place)) is UnrecognisedRefusal.UNRECOGNISED
 
 
 @pytest.mark.parametrize(
     "tools", [{"withheld": frozenset({DECLINE_INVITATION_TOOL})}], indirect=True
 )
 async def test_a_decline_of_an_app_that_lists_no_tool_to_decline_with_is_left_to_run_out(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     async with opened(gate, bearer) as session:
-        outcome = await session.decline(declining(place))
+        outcome = await session.decline(declining(call_place))
 
     assert outcome is Delivery.NOT_SERVED
     assert tools.calls == []
 
 
 async def test_an_accept_on_a_cold_session_fails_with_the_failure_of_the_apps_tools_list(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     async def refuses_the_list(reply: GateReply) -> None:
         await reply.error(INTERNAL_ERROR, status=HTTPStatus.OK)
 
     gate.script(LIST_TOOLS, refuses_the_list)
-    invitation = accepting(place, figure=a_figure())
+    invitation = accepting(call_place, figure=a_figure())
 
     async with opened(gate, bearer) as session:
         with pytest.raises(UnusableAnswer) as failure:
@@ -210,13 +206,13 @@ async def test_an_accept_on_a_cold_session_fails_with_the_failure_of_the_apps_to
 
 
 async def test_an_accept_without_the_tool_is_a_protocol_error_that_is_an_unusable_answer(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef
 ) -> None:
     async def knows_no_such_tool(reply: GateReply) -> None:
         await reply.error(INVALID_PARAMS, status=HTTPStatus.OK)
 
     gate.script(CALL, knows_no_such_tool)
-    invitation = accepting(place)
+    invitation = accepting(call_place)
 
     async with opened(gate, bearer) as session:
         with pytest.raises(UnusableAnswer) as failure:
@@ -242,7 +238,7 @@ async def test_an_accept_without_the_tool_is_a_protocol_error_that_is_an_unusabl
     ],
 )
 async def test_an_accept_result_the_sdk_cannot_validate_is_an_unusable_answer(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, answer: dict[str, Any]
+    gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef, answer: dict[str, Any]
 ) -> None:
     schema = {
         "type": "object",
@@ -261,7 +257,7 @@ async def test_an_accept_result_the_sdk_cannot_validate_is_an_unusable_answer(
 
     gate.script(LIST_TOOLS, lists_a_tool_with_an_output_schema)
     gate.script(CALL, lambda reply: reply.raw_result(answer))
-    invitation = accepting(place, figure=a_figure())
+    invitation = accepting(call_place, figure=a_figure())
 
     async with opened(gate, bearer) as session:
         with pytest.raises(UnusableAnswer) as failure:
@@ -274,25 +270,25 @@ async def test_an_accept_result_the_sdk_cannot_validate_is_an_unusable_answer(
 
 
 async def test_a_speak_sends_the_place_and_the_sentence_and_gives_that_it_starts_to_play(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     sentence = secrets.token_hex(4)
 
     async with opened(gate, bearer) as session:
-        spoken = await session.speak(place, sentence)
+        spoken = await session.speak(call_place, sentence)
 
     assert spoken == Spoken(spoken=True)
     [call] = tools.called(SPEAK_TOOL)
-    assert (call["place"], call["text"]) == (place.model_dump(mode="json"), sentence)
+    assert (call["place"], call["text"]) == (call_place.model_dump(mode="json"), sentence)
 
 
 async def test_a_speak_the_app_answers_as_written_to_the_place_instead_is_told_as_written(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     refusing(tools, SPEAK_TOOL, Written(written=True).model_dump_json(), is_error=False)
 
     async with opened(gate, bearer) as session:
-        answer = await session.speak(place, "A sentence.")
+        answer = await session.speak(call_place, "A sentence.")
 
     assert answer == Written(written=True)
 
@@ -302,13 +298,13 @@ async def test_a_speak_refused_with_a_code_of_the_record_is_told_by_that_code(
     gate: ScriptedGate,
     bearer: SecretStr,
     tools: MemberTools,
-    place: PlaceRef,
+    call_place: PlaceRef,
     refusal: SpeakRefusal,
 ) -> None:
     refusing(tools, SPEAK_TOOL, SpeakRefused(refused=refusal).model_dump_json())
 
     async with opened(gate, bearer) as session:
-        assert await session.speak(place, "A sentence.") is refusal
+        assert await session.speak(call_place, "A sentence.") is refusal
 
 
 @pytest.mark.parametrize(
@@ -336,26 +332,26 @@ async def test_a_speak_answer_outside_the_records_is_an_unusable_answer(
     gate: ScriptedGate,
     bearer: SecretStr,
     tools: MemberTools,
-    place: PlaceRef,
+    call_place: PlaceRef,
     outcome: ToolOutcome,
 ) -> None:
     tools.outcomes[SPEAK_TOOL] = [outcome]
 
     async with opened(gate, bearer) as session:
         with pytest.raises(UnusableAnswer) as failure:
-            await session.speak(place, "A sentence.")
+            await session.speak(call_place, "A sentence.")
 
     assert failure.value.code == INVALID_ANSWER_CODE
 
 
 async def test_a_speak_the_app_refuses_is_a_failure(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef
 ) -> None:
     gate.script(CALL, lambda reply: reply.status(HTTPStatus.SERVICE_UNAVAILABLE))
 
     async with opened(gate, bearer) as session:
         with pytest.raises(StatusFailure) as failure:
-            await session.speak(place, "A sentence.")
+            await session.speak(call_place, "A sentence.")
 
     assert failure.value.status == HTTPStatus.SERVICE_UNAVAILABLE
 
@@ -365,24 +361,24 @@ async def test_a_speak_the_app_refuses_is_a_failure(
 
 @pytest.mark.parametrize("tool", [CONTINUE_SPEAKING_TOOL, STOP_SPEAKING_TOOL])
 async def test_a_decision_on_a_hold_that_stands_is_sent_with_the_place_and_the_hold_and_gives_none(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef, tool: str
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef, tool: str
 ) -> None:
     async with opened(gate, bearer) as session:
         decide = (
             session.continue_speaking if tool == CONTINUE_SPEAKING_TOOL else session.stop_speaking
         )
-        assert await decide(place, "hold-1") is None
+        assert await decide(call_place, "hold-1") is None
 
     [call] = tools.called(tool)
-    assert (call["place"], call["interrupted"]) == (place.model_dump(mode="json"), "hold-1")
+    assert (call["place"], call["interrupted"]) == (call_place.model_dump(mode="json"), "hold-1")
 
 
 async def test_a_continue_with_finish_goes_to_an_app_that_declares_it_with_the_finish(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     async with opened(gate, bearer) as session:
-        assert await session.continue_speaking(place, "hold-1", finish=True) is None
-        assert await session.continue_speaking(place, "hold-2", finish=True) is None
+        assert await session.continue_speaking(call_place, "hold-1", finish=True) is None
+        assert await session.continue_speaking(call_place, "hold-2", finish=True) is None
 
     assert [call["finish"] for call in tools.called(CONTINUE_SPEAKING_TOOL)] == [True, True]
     assert gate.count(LIST_TOOLS) == 1
@@ -399,23 +395,26 @@ async def test_a_continue_with_finish_goes_to_an_app_that_declares_it_with_the_f
     indirect=True,
 )
 async def test_a_finish_to_an_app_whose_continue_declares_none_sends_nothing_and_is_not_served(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     async with opened(gate, bearer) as session:
-        assert await session.continue_speaking(place, "hold-1", finish=True) is Delivery.NOT_SERVED
+        assert (
+            await session.continue_speaking(call_place, "hold-1", finish=True)
+            is Delivery.NOT_SERVED
+        )
 
     assert tools.calls == []
 
 
 @pytest.mark.parametrize("tools", [{"undeclared": frozenset({"keeps_queue"})}], indirect=True)
 async def test_keeps_queue_lists_first_in_a_cold_session_and_is_left_out_of_an_app_declaring_none(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     left_out: list[ArgumentLeftOut] = []
 
     async with opened(gate, bearer, on_argument_left_out=left_out.append) as session:
-        await session.speak(place, "first", interrupted="hold-1", keeps_queue=True)
-        await session.speak(place, "second", interrupted="hold-2", keeps_queue=True)
+        await session.speak(call_place, "first", interrupted="hold-1", keeps_queue=True)
+        await session.speak(call_place, "second", interrupted="hold-2", keeps_queue=True)
 
     assert [call.get("keeps_queue") for call in tools.called(SPEAK_TOOL)] == [None, None]
     assert [call["interrupted"] for call in tools.called(SPEAK_TOOL)] == ["hold-1", "hold-2"]
@@ -445,24 +444,24 @@ async def test_a_hold_argument_without_the_hold_is_refused_before_anything_is_se
     gate: ScriptedGate,
     bearer: SecretStr,
     tools: MemberTools,
-    place: PlaceRef,
+    call_place: PlaceRef,
     argument: dict[str, bool | int],
 ) -> None:
     async with opened(gate, bearer) as session:
         with pytest.raises(ValueError, match=next(iter(argument))):
-            await session.speak(place, "first", **argument)
+            await session.speak(call_place, "first", **argument)
 
     assert tools.calls == []
     assert gate.count(LIST_TOOLS) == 0
 
 
 async def test_keeps_queue_goes_to_an_app_that_declares_it(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     left_out: list[ArgumentLeftOut] = []
 
     async with opened(gate, bearer, on_argument_left_out=left_out.append) as session:
-        await session.speak(place, "first", interrupted="hold-1", keeps_queue=True)
+        await session.speak(call_place, "first", interrupted="hold-1", keeps_queue=True)
 
     [call] = tools.called(SPEAK_TOOL)
     assert (call["interrupted"], call["keeps_queue"]) == ("hold-1", True)
@@ -483,7 +482,7 @@ async def test_a_decision_on_a_hold_that_does_not_stand_is_told_by_the_apps_refu
     gate: ScriptedGate,
     bearer: SecretStr,
     tools: MemberTools,
-    place: PlaceRef,
+    call_place: PlaceRef,
     tool: str,
     refusal: ContinueSpeakingRefused | StopSpeakingRefused,
 ) -> None:
@@ -493,12 +492,12 @@ async def test_a_decision_on_a_hold_that_does_not_stand_is_told_by_the_apps_refu
         decide = (
             session.continue_speaking if tool == CONTINUE_SPEAKING_TOOL else session.stop_speaking
         )
-        assert await decide(place, "hold-1") is refusal.refused
+        assert await decide(call_place, "hold-1") is refusal.refused
 
 
 @pytest.mark.parametrize("tool", [CONTINUE_SPEAKING_TOOL, STOP_SPEAKING_TOOL])
 async def test_a_refusal_of_a_decision_that_is_none_of_the_records_is_an_unusable_answer(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef, tool: str
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef, tool: str
 ) -> None:
     refusing(tools, tool, '{"refused": "other"}')
 
@@ -507,7 +506,7 @@ async def test_a_refusal_of_a_decision_that_is_none_of_the_records_is_an_unusabl
             session.continue_speaking if tool == CONTINUE_SPEAKING_TOOL else session.stop_speaking
         )
         with pytest.raises(UnusableAnswer) as failure:
-            await decide(place, "hold-1")
+            await decide(call_place, "hold-1")
 
     assert failure.value.code == INVALID_ANSWER_CODE
 
@@ -516,9 +515,9 @@ async def test_a_refusal_of_a_decision_that_is_none_of_the_records_is_an_unusabl
 
 
 async def test_a_statement_is_sent_whole_and_a_taken_one_gives_no_refusal(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
-    statement = SetTurnStateArguments(place=place, thinking=True)
+    statement = SetTurnStateArguments(place=call_place, thinking=True)
 
     async with opened(gate, bearer) as session:
         assert await session.set_turn_state(statement) is None
@@ -529,23 +528,25 @@ async def test_a_statement_is_sent_whole_and_a_taken_one_gives_no_refusal(
 
 
 async def test_a_statement_the_app_refuses_is_told_by_its_refusal(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     refused = SetTurnStateRefused(refused=SetTurnStateRefusal.NOT_HELD)
     refusing(tools, SET_TURN_STATE_TOOL, refused.model_dump_json())
 
     async with opened(gate, bearer) as session:
-        assert await session.set_turn_state(SetTurnStateArguments(place=place)) is refused.refused
+        assert (
+            await session.set_turn_state(SetTurnStateArguments(place=call_place)) is refused.refused
+        )
 
 
 async def test_a_statement_refusal_that_is_none_of_the_records_is_an_unusable_answer(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     refusing(tools, SET_TURN_STATE_TOOL, "not json")
 
     async with opened(gate, bearer) as session:
         with pytest.raises(UnusableAnswer) as failure:
-            await session.set_turn_state(SetTurnStateArguments(place=place))
+            await session.set_turn_state(SetTurnStateArguments(place=call_place))
 
     assert failure.value.code == INVALID_ANSWER_CODE
 
@@ -559,23 +560,23 @@ THAT_PREDATE_THE_ARGUMENTS = {
 
 @pytest.mark.parametrize("tools", [THAT_PREDATE_THE_ARGUMENTS], indirect=True)
 async def test_undeclared_optional_arguments_are_left_out_and_each_is_reported_once_per_session(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     """CALLING-69."""
     left_out: list[ArgumentLeftOut] = []
-    accept = accepting(place, figure=a_figure(), voices=("amy",), keep_days=14)
+    accept = accepting(call_place, figure=a_figure(), voices=("amy",), keep_days=14)
 
     async with opened(gate, bearer, on_argument_left_out=left_out.append) as session:
         assert await session.accept(accept) is None
         assert await session.accept(accept) is None
-        await session.speak(place, "hello", style="calm")
-        await session.speak(place, "again", interrupted="hold-1")
-        await session.speak(place, "once more", interrupted="hold-2")
-        await session.set_turn_state(SetTurnStateArguments(place=place, thinking=True))
+        await session.speak(call_place, "hello", style="calm")
+        await session.speak(call_place, "again", interrupted="hold-1")
+        await session.speak(call_place, "once more", interrupted="hold-2")
+        await session.set_turn_state(SetTurnStateArguments(place=call_place, thinking=True))
 
     assert (
         tools.called(ACCEPT_INVITATION_TOOL)
-        == [{"place": place.model_dump(mode="json"), "invitation": "inv-3", "epoch": 2}] * 2
+        == [{"place": call_place.model_dump(mode="json"), "invitation": "inv-3", "epoch": 2}] * 2
     )
     assert [sorted(call) for call in tools.called(SPEAK_TOOL)] == [["place", "text"]] * 3
     assert left_out == [
@@ -589,15 +590,15 @@ async def test_undeclared_optional_arguments_are_left_out_and_each_is_reported_o
 
 
 async def test_optional_arguments_an_app_declares_are_sent_and_reported_as_none(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     """CALLING-69."""
     left_out: list[ArgumentLeftOut] = []
     figure = a_figure()
 
     async with opened(gate, bearer, on_argument_left_out=left_out.append) as session:
-        await session.accept(accepting(place, figure=figure, voices=("amy",), keep_days=14))
-        await session.speak(place, "hello", style="calm")
+        await session.accept(accepting(call_place, figure=figure, voices=("amy",), keep_days=14))
+        await session.speak(call_place, "hello", style="calm")
 
     [sent] = tools.called(ACCEPT_INVITATION_TOOL)
     assert sent["voices"] == ["amy"]
@@ -619,13 +620,13 @@ def a_look_with_a_room() -> tuple[FigureLook, HttpsFileRef]:
 
 
 async def test_an_app_that_declares_the_room_of_a_look_gets_the_look_with_it(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     look, room = a_look_with_a_room()
     left_out: list[ArgumentLeftOut] = []
 
     async with opened(gate, bearer, on_argument_left_out=left_out.append) as session:
-        await session.accept(accepting(place, looks=(look,)))
+        await session.accept(accepting(call_place, looks=(look,)))
 
     [sent] = tools.called(ACCEPT_INVITATION_TOOL)
     assert sent["looks"] == [
@@ -651,7 +652,7 @@ async def test_an_app_without_looks_or_a_look_room_gets_the_accept_without_it_an
     gate: ScriptedGate,
     bearer: SecretStr,
     tools: MemberTools,
-    place: PlaceRef,
+    call_place: PlaceRef,
     looks_kept: bool,
 ) -> None:
     look, _ = a_look_with_a_room()
@@ -659,8 +660,8 @@ async def test_an_app_without_looks_or_a_look_room_gets_the_accept_without_it_an
     left_out: list[ArgumentLeftOut] = []
 
     async with opened(gate, bearer, on_argument_left_out=left_out.append) as session:
-        assert await session.accept(accepting(place, looks=(look,))) is None
-        assert await session.accept(accepting(place, looks=(look,))) is None
+        assert await session.accept(accepting(call_place, looks=(look,))) is None
+        assert await session.accept(accepting(call_place, looks=(look,))) is None
 
     for sent in tools.called(ACCEPT_INVITATION_TOOL):
         assert sent.get("looks") == (
@@ -671,10 +672,10 @@ async def test_an_app_without_looks_or_a_look_room_gets_the_accept_without_it_an
 
 @pytest.mark.parametrize("tools", [{"undeclared": frozenset({"figure"})}], indirect=True)
 async def test_a_required_argument_is_never_left_out_whatever_the_app_declares(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
 ) -> None:
     async with opened(gate, bearer) as session:
-        await session.accept(accepting(place, figure=a_figure()))
+        await session.accept(accepting(call_place, figure=a_figure()))
 
     [sent] = tools.called(ACCEPT_INVITATION_TOOL)
     assert {"place", "invitation", "epoch"} <= set(json.loads(json.dumps(sent)))
@@ -706,10 +707,15 @@ TOLD_CHANGES_CALLS = pytest.mark.parametrize(
 
 @TOLD_CHANGES_CALLS
 async def test_told_changes_goes_to_an_app_that_declares_it(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef, tool: str, call: Any
+    gate: ScriptedGate,
+    bearer: SecretStr,
+    tools: MemberTools,
+    call_place: PlaceRef,
+    tool: str,
+    call: Any,
 ) -> None:
     async with opened(gate, bearer) as session:
-        await call(session, place)
+        await call(session, call_place)
 
     [sent] = tools.called(tool)
     assert sent["told_changes"] == 3
@@ -718,14 +724,19 @@ async def test_told_changes_goes_to_an_app_that_declares_it(
 @pytest.mark.parametrize("tools", [{"undeclared": frozenset({"told_changes"})}], indirect=True)
 @TOLD_CHANGES_CALLS
 async def test_told_changes_is_left_out_of_an_app_declaring_none_and_reported_once(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef, tool: str, call: Any
+    gate: ScriptedGate,
+    bearer: SecretStr,
+    tools: MemberTools,
+    call_place: PlaceRef,
+    tool: str,
+    call: Any,
 ) -> None:
     left_out: list[ArgumentLeftOut] = []
 
     async with opened(gate, bearer, on_argument_left_out=left_out.append) as session:
         await session.declared_tools()
-        await call(session, place)
-        await call(session, place)
+        await call(session, call_place)
+        await call(session, call_place)
 
     assert [sent.get("told_changes") for sent in tools.called(tool)] == [None, None]
     assert left_out == [ArgumentLeftOut(tool, "told_changes")]
@@ -734,12 +745,17 @@ async def test_told_changes_is_left_out_of_an_app_declaring_none_and_reported_on
 @pytest.mark.parametrize("tools", [{"undeclared": frozenset({"told_changes"})}], indirect=True)
 @TOLD_CHANGES_CALLS
 async def test_told_changes_is_sent_before_the_tools_were_listed_and_never_lists_them_first(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, place: PlaceRef, tool: str, call: Any
+    gate: ScriptedGate,
+    bearer: SecretStr,
+    tools: MemberTools,
+    call_place: PlaceRef,
+    tool: str,
+    call: Any,
 ) -> None:
     left_out: list[ArgumentLeftOut] = []
 
     async with opened(gate, bearer, on_argument_left_out=left_out.append) as session:
-        await call(session, place)
+        await call(session, call_place)
 
     assert [sent["told_changes"] for sent in tools.called(tool)] == [3]
     assert left_out == []

@@ -22,7 +22,6 @@ from agents.turn_events import (
     ToolCallEvent,
     ToolResultEvent,
 )
-from tests.support import gateway_turn_support
 from tests.support.gateway_turn_support import (
     UNAVAILABLE,
     Streamed,
@@ -37,7 +36,6 @@ from tests.support.virtual_time import VirtualTimeLoop, in_virtual_time
 
 pytestmark = pytest.mark.integration
 
-scenario = gateway_turn_support.scenario
 
 PROVIDER_ERROR = (TurnStopKind.FAILED, FailureCode.PROVIDER_ERROR)
 LIMIT_EXCEEDED = (TurnStopKind.FAILED, FailureCode.LIMIT_EXCEEDED)

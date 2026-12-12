@@ -11,7 +11,6 @@ from agents.backend.gateway import GatewayBackend, GatewayDetail
 from agents.http_client import KEEPALIVE_EXPIRY_SECONDS
 from agents.tools import ToolOutcome
 from agents.turn_events import FinalEvent
-from tests.support import gateway_turn_support
 from tests.support.gateway_turn_support import (
     UNAVAILABLE,
     Streamed,
@@ -26,9 +25,6 @@ from tests.support.virtual_time import in_virtual_time
 from tests.support.waiting import WAIT_SECONDS
 
 pytestmark = pytest.mark.integration
-
-scenario = gateway_turn_support.scenario
-shop = gateway_turn_support.shop
 
 
 async def _outcome_of(turn):

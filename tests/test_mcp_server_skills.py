@@ -24,8 +24,8 @@ from agents.skills import (
     skill_uri,
 )
 from agents.tools import Principal
-from tests.support import listen_support
-from tests.support.log_lines import LogLines, log_lines
+from tests.support.listen_support import served
+from tests.support.log_lines import LogLines
 from tests.support.mcp_person_support import post
 from tests.support.mcp_server_support import (
     UNKNOWN_RESOURCE,
@@ -47,14 +47,6 @@ from tests.support.skill_support import (
 
 pytestmark = pytest.mark.integration
 
-alice = listen_support.alice
-app = listen_support.app
-bob = listen_support.bob
-changes = listen_support.changes
-place_store = listen_support.place_store
-served = listen_support.served
-
-log_lines = log_lines
 
 _SERVED_TOOL = "read_note"
 _URL = "http://notes.internal/mcp"

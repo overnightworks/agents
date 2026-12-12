@@ -16,19 +16,12 @@ from pydantic import SecretStr
 from agents.mcp_client import MemberSession
 from agents.member import MemberStanding, PlaceRef, StandingState
 from agents.member_outcomes import INVALID_ANSWER_CODE, UnusableAnswer
-from tests.support import member_session_support
 from tests.support.mcp_server_support import a_standing, a_view
 from tests.support.member_session_support import ROOM, opened
 from tests.support.member_wire import entry, window_from
 from tests.support.scripted_gate import READ, GateReply, ScriptedGate
 
 pytestmark = [pytest.mark.anyio, pytest.mark.integration]
-
-anyio_backend = member_session_support.anyio_backend
-app = member_session_support.app
-gate = member_session_support.gate
-bearer = member_session_support.bearer
-place = member_session_support.place
 
 
 @dataclass(frozen=True)
@@ -96,23 +89,23 @@ async def reads_the_document(
 
 
 async def test_a_record_with_keys_this_release_does_not_know_at_any_depth_is_read_as_before(
-    gate: ScriptedGate, bearer: SecretStr, resource: ResourceCase, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, resource: ResourceCase, call_place: PlaceRef
 ) -> None:
-    expected = await reads_the_document(gate, bearer, resource, place, resource.document)
+    expected = await reads_the_document(gate, bearer, resource, call_place, resource.document)
     served = copy.deepcopy(resource.document)
     _at(served, resource.nested)["added_by_the_app"] = {"deeper": [1]}
     served["added_by_the_app"] = "top"
 
-    assert await reads_the_document(gate, bearer, resource, place, served) == expected
+    assert await reads_the_document(gate, bearer, resource, call_place, served) == expected
 
 
 async def test_a_record_with_a_wrong_known_field_is_an_unusable_answer(
-    gate: ScriptedGate, bearer: SecretStr, resource: ResourceCase, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, resource: ResourceCase, call_place: PlaceRef
 ) -> None:
     served = copy.deepcopy(resource.document)
     _at(served, resource.known_field[:-1])[resource.known_field[-1]] = ["not", "valid"]
 
     with pytest.raises(UnusableAnswer) as failure:
-        await reads_the_document(gate, bearer, resource, place, served)
+        await reads_the_document(gate, bearer, resource, call_place, served)
 
     assert failure.value.code == INVALID_ANSWER_CODE

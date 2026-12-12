@@ -22,7 +22,6 @@ from tests.support.gateway_turn_support import (
 
 pytestmark = pytest.mark.integration
 
-scenario = gateway_turn_support.scenario
 
 MODEL = "text/sonnet-medium"
 
