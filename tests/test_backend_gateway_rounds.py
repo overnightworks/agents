@@ -157,15 +157,13 @@ def test_a_recorded_round_keeps_its_text_and_arguments_as_recorded(shop):
     assert echoed["tool_calls"][0]["function"]["arguments"] == '{"q": "\\u00e9"}'
 
 
-def test_a_turn_sends_and_records_the_arguments_as_the_model_spelled_them(shop):
+def test_a_turn_sends_the_arguments_as_the_model_spelled_them(shop):
     shop.add_tool("lookup")
 
-    events, _, gateway = shop.run(
+    _, _, gateway = shop.run(
         tool_round(tool_call("c1", "lookup", '{ "q" : "x" }')), completion("done")
     )
 
-    (round_,) = events[-1].tool_rounds
-    assert round_.calls[0].arguments == '{ "q" : "x" }'
     assert sent(gateway, 1)["messages"][-2]["tool_calls"][0]["function"]["arguments"] == (
         '{ "q" : "x" }'
     )
@@ -331,26 +329,23 @@ def test_a_call_to_a_deferred_tool_nothing_loaded_is_served_like_any_offered_too
     assert [seen[0] for seen in shop.seen] == ["hidden"]
 
 
-def a_second_turn(shop, first_events, *, deferred):
-    """The next turn of the conversation: what the first recorded, the reply and a new message."""
-    final = first_events[-1]
-    history = a_history(*final.tool_rounds, after=final.text)
-    return shop.run(completion("ok"), history=history, deferred=deferred)
+def a_second_turn(shop, recorded, *, deferred):
+    """The next turn of the conversation: the rounds a host replays, the reply and a new message."""
+    return shop.run(completion("ok"), history=a_history(*recorded), deferred=deferred)
 
 
-def assert_replay_is_byte_equal(first: tuple, second_gateway) -> None:
-    last_sent = json.dumps(sent(first[2], len(first[2].requests) - 1)["messages"])
-    replayed = sent(second_gateway, 0)["messages"][
-        : len(sent(first[2], len(first[2].requests) - 1)["messages"])
-    ]
-    assert json.dumps(replayed) == last_sent
+def assert_replay_is_byte_equal(first_gateway, second_gateway) -> None:
+    last_sent = sent(first_gateway, len(first_gateway.requests) - 1)["messages"]
+    replayed = sent(second_gateway, 0)["messages"][: len(last_sent)]
+    assert json.dumps(replayed) == json.dumps(last_sent)
 
 
 @dataclass(frozen=True)
 class ReplayCase:
-    """A turn to replay: the replies it gets, the tools it defers and the options it runs with."""
+    """A turn to replay: its replies, the rounds replayed for it, its deferrals and options."""
 
     replies: tuple
+    recorded: tuple[ToolRound, ...]
     deferred: tuple[str, ...] = ()
     one_call_per_reply: bool = False
 
@@ -360,13 +355,20 @@ def _lookup_two_calls(shop) -> ReplayCase:
     round_ = tool_round(
         tool_call("a", "lookup", {"q": "x"}), tool_call("b", "lookup", {}), content="Looking"
     )
-    return ReplayCase((round_, completion("Done.")))
+    recorded = a_tool_round(
+        a_round_call("a", arguments='{"q": "x"}'), a_round_call("b"), text="Looking"
+    )
+    return ReplayCase((round_, completion("Done.")), (recorded,))
 
 
 def _lookup_three_calls_one_per_reply(shop) -> ReplayCase:
     shop.add_tool("lookup")
     round_ = tool_round(*(tool_call(f"c{n}", "lookup", {}) for n in range(3)))
-    return ReplayCase((round_, completion("Done.")), one_call_per_reply=True)
+    recorded = a_tool_round(
+        a_round_call("c0"),
+        *(a_round_call(f"c{n}", result=NOT_RUN, is_error=True) for n in (1, 2)),
+    )
+    return ReplayCase((round_, completion("Done.")), (recorded,), one_call_per_reply=True)
 
 
 def _an_error_answer_and_an_image_answer(shop) -> ReplayCase:
@@ -374,7 +376,11 @@ def _an_error_answer_and_an_image_answer(shop) -> ReplayCase:
     image = ToolOutcome("seen", is_error=False, image=a_tool_image())
     shop.add_tool("seeing", answer=answering(image))
     round_ = tool_round(tool_call("a", "failing", {}), tool_call("b", "seeing", {}))
-    return ReplayCase((round_, completion("Done.")))
+    recorded = a_tool_round(
+        a_round_call("a", "failing", "broken", is_error=True),
+        a_round_call("b", "seeing", "seen", image=image.image),
+    )
+    return ReplayCase((round_, completion("Done.")), (recorded,))
 
 
 def _a_loading_answer_then_the_loaded_tool(shop) -> ReplayCase:
@@ -384,7 +390,11 @@ def _a_loading_answer_then_the_loaded_tool(shop) -> ReplayCase:
         tool_round(tool_call("b", "hidden", {"mode": "x"})),
         completion("Done."),
     )
-    return ReplayCase(replies, deferred=("hidden",))
+    recorded = (
+        a_tool_round(a_round_call("a", "loader", "", loads=("hidden",))),
+        a_tool_round(a_round_call("b", "hidden", "noted", '{"mode": "x"}')),
+    )
+    return ReplayCase(replies, recorded, deferred=("hidden",))
 
 
 REPLAY_CASES = {
@@ -399,26 +409,25 @@ REPLAY_CASES = {
 def test_the_recorded_rounds_replay_byte_equal_to_what_the_turn_sent(shop, arrange):
     case = arrange(shop)
 
-    events, stopped, gateway = shop.run(
+    _, stopped, gateway = shop.run(
         *case.replies, deferred=case.deferred, one_call_per_reply=case.one_call_per_reply
     )
     assert stopped is None
-    _, second_stopped, second = a_second_turn(shop, events, deferred=case.deferred)
+    _, second_stopped, second = a_second_turn(shop, case.recorded, deferred=case.deferred)
 
     assert second_stopped is None
-    assert_replay_is_byte_equal((events, stopped, gateway), second)
+    assert_replay_is_byte_equal(gateway, second)
 
 
-def test_a_round_split_by_one_call_per_reply_records_the_calls_not_run_as_errors(shop):
+def test_a_round_split_by_one_call_per_reply_sends_the_calls_not_run_as_errors(shop):
     case = _lookup_three_calls_one_per_reply(shop)
 
-    events, _, _ = shop.run(*case.replies, one_call_per_reply=True)
+    _, _, gateway = shop.run(*case.replies, one_call_per_reply=True)
 
-    (round_,) = events[-1].tool_rounds
-    assert [(call.is_error, call.result) for call in round_.calls] == [
-        (False, "noted"),
-        (True, NOT_RUN),
-        (True, NOT_RUN),
+    assert [message["content"] for message in tool_messages(gateway, 1)] == [
+        "noted",
+        f"Error: {NOT_RUN}",
+        f"Error: {NOT_RUN}",
     ]
 
 
@@ -452,20 +461,18 @@ def test_replayed_rounds_do_not_count_against_the_call_bound(shop):
     [lambda arguments: arguments.pop("q"), lambda arguments: arguments.update(q=object())],
     ids=["removes-an-argument", "stores-a-value-json-cannot-hold"],
 )
-def test_a_handler_changing_its_arguments_does_not_change_the_round_recorded(shop, mutate):
+def test_a_handler_changing_its_arguments_does_not_change_the_round_sent(shop, mutate):
     async def mutating() -> ToolOutcome:
         mutate(shop.seen[-1][2])
         return ToolOutcome("noted", is_error=False)
 
     shop.add_tool("lookup", answer=mutating)
 
-    events, stopped, gateway = shop.run(
+    _, stopped, gateway = shop.run(
         tool_round(tool_call("c1", "lookup", {"q": "x"})), completion("done")
     )
 
     assert stopped is None
-    (round_,) = events[-1].tool_rounds
-    assert round_.calls[0].arguments == '{"q": "x"}'
     assert sent(gateway, 1)["messages"][-2]["tool_calls"][0]["function"]["arguments"] == (
         '{"q": "x"}'
     )

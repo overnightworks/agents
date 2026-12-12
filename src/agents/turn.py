@@ -402,9 +402,9 @@ class ToolRound(StrictModel):
 class Turn(StrictModel):
     """The conversation a run answers: the system prompt and the messages so far.
 
-    A ``ToolRound`` is a finished turn's tool round, recorded from ``FinalEvent.tool_rounds`` and
-    replayed in its place. It names no provider, model, route, user or MCP endpoint: the backend
-    decides those from the caller's identity and the app's configuration.
+    A ``ToolRound`` is a finished turn's tool round, replayed in its place.
+    It names no provider, model, route, user or MCP endpoint: the backend decides those from the
+    caller's identity and the app's configuration.
     """
 
     system: UnicodeText

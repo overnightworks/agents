@@ -143,8 +143,7 @@ flowchart TB
 A turn runs inside the app's process. `GatewayBackend.run` admits the person, reads the key
 file and streams one chat completion per round: the text reaches the app as the model writes it,
 and when a round asks for tools the app's handlers run in order once it is judged whole, before the
-next request. A turn names tools it sends deferred and records every tool round whole on
-`FinalEvent.tool_rounds`; a host replays them as `Turn.messages`, and one renderer writes a round
+next request. A turn names tools it sends deferred; a host replays earlier tool rounds as `Turn.messages`, and one renderer writes a round
 the same way for the turn and for the replay, so the next turn's request begins with the last
 request of the one before and the provider's cache keeps the prefix. One deadline bounds the
 turn. The client holds no state between turns, except the
