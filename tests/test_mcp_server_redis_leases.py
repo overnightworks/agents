@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable, Coroutine, Mapping
+from dataclasses import dataclass
 
 import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
@@ -228,53 +229,50 @@ def test_every_key_a_lease_writes_lies_under_the_agents_namespace(
     assert all(key.startswith(f"{_PREFIX}-agents:") for key in namespaced)
 
 
-type _Store = tuple[
-    AgentPlaceStore,
-    Callable[[float], None],
-    Callable[[Coroutine[object, object, object]], object],
-]
+@dataclass(frozen=True)
+class _Store:
+    store: AgentPlaceStore
+    advance: Callable[[float], None]
+    run: Callable[[Coroutine[object, object, object]], object]
+    # Seconds the scenario lets pass to see a second hand-over; only virtual time makes that free.
+    later_sweeps: float
 
 
-def _in_memory(_server: FakeServer, _redis_clock: RedisClock) -> _Store:
+def _in_memory() -> _Store:
     clock = SteppedClock()
 
     def step(seconds: float) -> None:
         clock.now += seconds
 
-    return InMemoryPlaceStore(clock=clock), step, in_virtual_time
+    return _Store(
+        InMemoryPlaceStore(clock=clock), step, in_virtual_time, _SWEEPS_THAT_FIND_NOTHING_MORE
+    )
 
 
-def _on_redis(server: FakeServer, redis_clock: RedisClock) -> _Store:
-    return a_pod(server), redis_clock.advance, asyncio.run
-
-
-@pytest.mark.parametrize(
-    "a_store",
-    [pytest.param(_in_memory, id="in memory"), pytest.param(_on_redis, id="on redis")],
-)
+@pytest.mark.parametrize("in_memory", [True, False], ids=["in memory", "on redis"])
 def test_a_lease_nobody_renews_lapses_to_lease_ended_once_with_its_principal_and_generation(
-    a_store: Callable[[FakeServer, RedisClock], _Store],
+    in_memory: bool,
     server: FakeServer,
     redis_clock: RedisClock,
 ) -> None:
-    store, advance, run = a_store(server, redis_clock)
+    case = _in_memory() if in_memory else _Store(a_pod(server), redis_clock.advance, asyncio.run, 0)
     handled: list[tuple[Principal, str]] = []
 
     async def lease_ended(principal: Principal, generation: str) -> None:
         handled.append((principal, generation))
 
     async def scenario() -> str:
-        await store.live()
-        advance(LEASE_SECONDS)
-        leases = MemberLeases(store, lease_ended=lease_ended)
+        await case.store.live()
+        case.advance(LEASE_SECONDS)
+        leases = MemberLeases(case.store, lease_ended=lease_ended)
         async with leases.running():
             renewal = await leases.renew(_ALICE, _FACTS)
-            advance(LEASE_SECONDS)
+            case.advance(LEASE_SECONDS)
             await handed_over(handled, 1)
-            await asyncio.sleep(_SWEEPS_THAT_FIND_NOTHING_MORE)
+            await asyncio.sleep(case.later_sweeps)
             return renewal.generation
 
-    generation = run(scenario())
+    generation = case.run(scenario())
 
     assert handled == [(_ALICE, generation)]
 
