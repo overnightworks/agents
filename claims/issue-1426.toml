@@ -1,0 +1,8 @@
+claim_id = "c93a140b350346808b4044307b8f256b"
+agent = "Claude 957ecbe5-b1be-451e-a2be-2b22e41c0c38"
+role = "builder"
+base = "defe4031571cf400b69c82693a09e50ded1b0d9f"
+branch = "claude/issue-1426-the-in-memory-place-store-lapses-a-lease"
+scope = ["docs/connector.md", "src/agents/mcp_server/memory_place_store.py", "tests/support/place_store_support.py", "tests/test_mcp_server_leases.py", "tests/test_mcp_server_memory_place_store.py", "tests/test_mcp_server_place_wake.py", "tests/test_mcp_server_redis_leases.py"]
+opened_commit = "892b0a1d6e85439a8bf99cb827e4be133ba5bcf2"
+whole_reason = "One lane because the kit's lapse behaviour, the tests that step around it and the document line that describes it change together."
