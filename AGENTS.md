@@ -24,6 +24,7 @@
 - Host obligations (the app's `HandTool`s, the MCP person front's handlers) are ports passed in; the library never invents them.
 - Tests build their fakes with the builders in `tests/support`, not a second set.
 - No host word appears in `src`, `tests` or `docs`; the "Host vocabulary" step in `.github/workflows/ci.yml` holds the list.
+- A pull request that breaks a public import path, port or wire meaning carries the `Release notes (breaking):` paragraph `docs/connector.md` defines.
 - A tag is never moved; a broken release gets the next patch tag.
 
 ## Documents

@@ -97,7 +97,12 @@ resource carries, listed in `MEMBER_RESOURCE_RECORDS`, and under `relayed_call` 
 each record in `RELAYED_CALL_RECORDS` (`CallMeta`, `RelayedCallRefused` and `AnswerParties`). `scripts/generate_member_tool_wire.py` writes
 it and CI fails when it and the code differ. Every release note ends with a `**Member-tool wire:**`
 line, made from the previous release's snapshot by `scripts/member_tool_wire_diff.py`, so a runner
-that serves an app reads it there. It says `unchanged`, or names in this order: `changed:` the
+that serves an app reads it there.
+Above it a `**Breaking changes:**` line says `none.` or lists, per pull request since the previous
+tag, its title and the paragraph that starts a line with `Release notes (breaking):` in its
+description (the squash commit's body), which a pull request that breaks a public import path, a
+port or the wire's meaning carries; the paragraph runs to the first blank line and may hold a
+bullet list. It says `unchanged`, or names in this order: `changed:` the
 tools added, removed or whose arguments or answers differ in anything but a `title` or
 `description` keyword (a gained optional property included), after `resources:` the resource
 records whose schema differs in anything else, and after `relayed call:` the same of the
