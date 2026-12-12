@@ -22,6 +22,7 @@ from agents.turn import (
     TOOL_FAILED_TEXT,
     ToolRefusal,
     refuse_oversized_result,
+    refuse_undeferred_loads,
     refuse_unrenderable_loads,
 )
 from agents.turn_events import ToolResultEvent
@@ -100,8 +101,7 @@ def _result_event(
         },
         strict=True,
     )
-    if not loadable.issuperset(event.loads):
-        raise ValueError("a tool answer loads a tool that is not deferred")
+    refuse_undeferred_loads(event.loads, loadable)
     refuse_unrenderable_loads(
         content=event.content, is_error=event.is_error, image=event.image, loads=event.loads
     )

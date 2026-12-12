@@ -706,7 +706,9 @@ def test_a_picture_key_that_is_not_exactly_a_size_is_refused_and_named(
     [
         (agent_text(), {"max_tool_calls": None}),
         (picture_text(), {"voice_window_bytes": 4096}),
+        (picture_text(), {"tools": (READ_NOTE,), "max_tool_calls": 3}),
     ],
+    ids=["unpaired call bound", "voiced picture", "picture with tools"],
 )
 def test_a_definition_that_breaks_a_file_rule_is_refused_where_it_is_built(
     tmp_path: Path, text: str, changes: dict[str, object]
@@ -781,7 +783,7 @@ def _turn_request(**fields: object) -> TurnRequest:
 
 
 def test_a_picture_request_with_tools_is_refused() -> None:
-    with pytest.raises(ValueError, match="tools"):
+    with pytest.raises(ValueError, match="a picture agent selects none"):
         _turn_request(tools=(READ_NOTE,), max_tool_calls=5)
 
 

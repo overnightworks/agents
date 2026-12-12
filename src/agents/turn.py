@@ -360,6 +360,12 @@ def refuse_unrenderable_loads(
         raise ValueError("an answer that loads tools is references alone: no text, error or image")
 
 
+def refuse_undeferred_loads(loads: tuple[str, ...], loadable: frozenset[str]) -> None:
+    """The one decider of an answer that loads a tool not deferred. Raises ``ValueError``."""
+    if not loadable.issuperset(loads):
+        raise ValueError("a tool answer loads a tool that is not deferred")
+
+
 class RoundCall(StrictModel):
     """One call of a tool round with the answer the model was shown.
 

@@ -63,6 +63,7 @@ from agents.turn import (
     ToolRefusal,
     UnicodeText,
     refuse_oversized_result,
+    refuse_undeferred_loads,
     written_base64,
 )
 
@@ -173,12 +174,11 @@ class ServedTools:
                 too_large_text = refuse_oversized_result(step, outcome.content, outcome.image)
                 if too_large_text is not None:
                     outcome = ToolOutcome(too_large_text, is_error=True)
-                elif outcome.loads:
+                else:
                     # the front defers no tool, so it has none to load
-                    step.refuse(ToolRefusal.TOOL_ERROR)
-                    outcome = ToolOutcome(TOOL_FAILED_TEXT, is_error=True)
-                elif outcome.is_error:
-                    step.refuse(ToolRefusal.TOOL_ERROR)
+                    refuse_undeferred_loads(outcome.loads, frozenset())
+                    if outcome.is_error:
+                        step.refuse(ToolRefusal.TOOL_ERROR)
                 return written(
                     outcome, guarded=verdict.compared, parties=told_answer_parties(request.scope)
                 )
