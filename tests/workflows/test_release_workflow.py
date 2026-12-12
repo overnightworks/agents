@@ -161,11 +161,17 @@ def _snapshot(arguments: str) -> str:
 
 
 def _checkout_with_wire(
-    tmp_path: Path, current_snapshot: str, previous_tags: dict[str, str | None]
+    tmp_path: Path,
+    current_snapshot: str,
+    previous_tags: dict[str, str | None],
+    commit_messages: tuple[str, ...] = (),
+    tag_bodies: dict[str, str] | None = None,
 ) -> None:
-    """Make `tmp_path` a checkout holding the current snapshot and tagged releases.
+    """Make `tmp_path` a checkout holding the current snapshot, tagged releases and later commits.
 
-    `previous_tags` maps a release tag to the snapshot it committed, or None for a release without.
+    `previous_tags` maps a release tag to the snapshot it committed, or None for a release without;
+    `tag_bodies` gives a release commit a body; `commit_messages` are committed after the last
+    tag, oldest first, the last at HEAD.
     """
     (tmp_path / "scripts").mkdir(exist_ok=True)
     subprocess.run(["git", "init", "-q"], cwd=tmp_path, env=_GIT_ENV, check=True)
@@ -173,8 +179,20 @@ def _checkout_with_wire(
         (tmp_path / _WIRE_SNAPSHOT).unlink(missing_ok=True)
         if snapshot is not None:
             (tmp_path / _WIRE_SNAPSHOT).write_text(snapshot, encoding="utf-8")
-        for command in (["add", "-A"], ["commit", "-q", "--allow-empty", "-m", tag], ["tag", tag]):
+        message = f"{tag}\n\n{tag_bodies[tag]}" if tag in (tag_bodies or {}) else tag
+        for command in (
+            ["add", "-A"],
+            ["commit", "-q", "--allow-empty", "-m", message],
+            ["tag", tag],
+        ):
             subprocess.run(["git", *command], cwd=tmp_path, env=_GIT_ENV, check=True)
+    for message in commit_messages:
+        subprocess.run(
+            ["git", "commit", "-q", "--allow-empty", "-m", message],
+            cwd=tmp_path,
+            env=_GIT_ENV,
+            check=True,
+        )
     (tmp_path / _WIRE_SNAPSHOT).write_text(current_snapshot, encoding="utf-8")
 
 
@@ -183,8 +201,12 @@ def _release_note(
     release: _Release,
     previous_tags: dict[str, str | None] | None = None,
     current_snapshot: str = "{}",
+    commit_messages: tuple[str, ...] = (),
+    tag_bodies: dict[str, str] | None = None,
 ) -> str:
-    _checkout_with_wire(tmp_path, current_snapshot, previous_tags or {})
+    _checkout_with_wire(
+        tmp_path, current_snapshot, previous_tags or {}, commit_messages, tag_bodies
+    )
     result = _run_step("release_note.sh", tmp_path, release)
     assert result.returncode == 0, result.stderr
     return (tmp_path / "github_output").read_text(encoding="utf-8")
@@ -235,6 +257,77 @@ def test_the_release_note_ends_with_the_member_tool_wire_line_against_the_previo
 
     assert note[-2] == f"**Member-tool wire:** {expected}"
     assert note[-1] == note[0].split("<<")[1]
+
+
+_BREAKING = "Release notes (breaking):"
+
+
+@pytest.mark.parametrize(
+    ("previous_tags", "commit_messages", "tag_bodies", "expected"),
+    [
+        ({"v0.2.0": None}, ("Add a thing (#1)\n\nWhy.",), {}, ["**Breaking changes:** none."]),
+        (
+            {"v0.2.0": None},
+            (f"Move names (#2)\n\n{_BREAKING} Imports moved.\n- a.b to a.c\n- d to e",),
+            {},
+            [
+                "**Breaking changes:**",
+                "- Move names (#2)",
+                "  Imports moved.",
+                "  - a.b to a.c",
+                "  - d to e",
+            ],
+        ),
+        (
+            {"v0.2.0": None},
+            (f"First (#3)\n\n{_BREAKING} One.", f"Second (#4)\n\n{_BREAKING} Two."),
+            {},
+            ["**Breaking changes:**", "- First (#3)", "  One.", "- Second (#4)", "  Two."],
+        ),
+        (
+            {"v0.2.0": None},
+            (f"Port (#5)\n\n{_BREAKING} Kept.\n\nNot collected.",),
+            {},
+            ["**Breaking changes:**", "- Port (#5)", "  Kept."],
+        ),
+        (
+            {"v0.2.0": None, "v0.3.0": None},
+            (f"Late (#6)\n\n{_BREAKING} After the tag.",),
+            {
+                "v0.2.0": f"{_BREAKING} Before the previous tag.",
+                "v0.3.0": f"{_BREAKING} At the tag.",
+            },
+            ["**Breaking changes:**", "- Late (#6)", "  After the tag."],
+        ),
+        (
+            {},
+            (f"Early (#7)\n\n{_BREAKING} No tag to compare.",),
+            {},
+            ["**Breaking changes:** none."],
+        ),
+    ],
+    ids=[
+        "no commit has the paragraph",
+        "one commit keeps its bullets",
+        "two commits in commit order",
+        "the paragraph ends at the blank line",
+        "commits at or before the previous tag do not count",
+        "no previous tag",
+    ],
+)
+def test_the_release_note_collects_the_breaking_paragraphs_since_the_previous_tag(
+    tmp_path, release, previous_tags, commit_messages, tag_bodies, expected
+):
+    release = replace(release, version="0.4.0" if "v0.3.0" in previous_tags else "0.3.0")
+    note = _release_note(
+        tmp_path, release, previous_tags, "{}", commit_messages, tag_bodies
+    ).splitlines()
+
+    start = note.index(expected[0])
+    assert note[start : start + len(expected)] == expected
+    assert "Not collected." not in note
+    assert "  Before the previous tag." not in note
+    assert note[-2].startswith("**Member-tool wire:**")
 
 
 _RELEASE_SCRIPTS = sorted(path.name for path in _SCRIPTS.glob("release_*.sh"))
