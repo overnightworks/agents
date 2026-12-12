@@ -1,0 +1,8 @@
+claim_id = "b974215c4c6c45ab9e4a69f2a80f1820"
+agent = "Claude 957ecbe5-b1be-451e-a2be-2b22e41c0c38"
+role = "builder"
+base = "defe4031571cf400b69c82693a09e50ded1b0d9f"
+branch = "claude/issue-1425-the-import-guards-check-what-they-claim"
+scope = [".github/workflows/ci.yml", ".importlinter", "pyproject.toml", "scripts/check_forbidden_imports_exist.py", "scripts/check_import_contracts.py", "tests/scripts/test_check_forbidden_imports_exist.py", "tests/scripts/test_check_import_contracts.py"]
+opened_commit = "12339de975ed283ef68b9799a949dca33ec6316f"
+whole_reason = "One lane because the findings share the same three guard files and one host list; splitting them would edit the import contracts and the check script twice."
