@@ -68,7 +68,7 @@ class _Lapse:
 
 
 @dataclass
-class _Follower:
+class Follower:
     on_resync: Callable[[], None]
     on_signal: Callable[[_Event], None]
     on_failed: Callable[[Exception], None]
@@ -78,29 +78,27 @@ class _Follower:
 class InMemoryPlaceStore(AgentPlaceStore):
     """A ``PlaceStore`` whose signals, listen record and subscriptions live in this object.
 
-    A subscription confirms as soon as it is entered, unless ``confirms_subscription`` is false:
-    then none confirms. A signal published before a subscription's confirmation is never handed
-    to it, as a store drops what it sent before the subscription. ``fail_subscriptions`` ends
-    every subscription for good, which lets a test drive what a store does that no call asks for.
+    A subscription confirms as soon as it is entered. A signal published before a subscription's
+    confirmation is never handed to it, as a store drops what it sent before the subscription.
+    ``fail_subscriptions`` ends every subscription for good, which lets a test drive what a store
+    does that no call asks for.
 
     It is also the ``LeaseRecord`` of the same app, under the protocol's contract, and keeps no
     timer: a lease expires when ``clock`` reads past its due time, ``clock`` being the running
-    loop's time unless given. ``unsettle_roster`` makes ``live`` unsettled for one lease span,
-    and ``lose_leases`` drops every lease and its facts without a lapse, after which a principal
-    reads as holding without a generation for one lease span, as after a lost store.
+    loop's time unless given, and ``serve_lapses`` looks for expired leases each second of the
+    loop's time, as ``RedisPlaceStore`` sweeps, so a lapse needs no renewal. ``lose_leases`` drops
+    every lease and its facts without a lapse, after which a principal reads as holding without a
+    generation for one lease span, as after a lost store.
     """
 
-    def __init__(
-        self, *, confirms_subscription: bool = True, clock: Callable[[], float] = loop_time
-    ) -> None:
-        self._confirms_subscription = confirms_subscription
+    def __init__(self, *, clock: Callable[[], float] = loop_time) -> None:
         self._now = clock
         self._leases: dict[Principal, _Lease] = {}
         self._lapses: list[_Lapse] = []
         self._settles_at = float("-inf")
         self._lapse_wake = asyncio.Event()
         self._streams: dict[str, _StreamRecord] = {}
-        self._followers: list[_Follower] = []
+        self._followers: list[Follower] = []
 
     async def publish(self, signal: PlaceSignal) -> None:
         self._broadcast(signal)
@@ -116,12 +114,11 @@ class InMemoryPlaceStore(AgentPlaceStore):
     ) -> AsyncGenerator[None]:
         if ready_within <= timedelta(0):
             raise ValueError("ready_within must be positive")
-        follower = _Follower(on_resync, on_signal, on_failed)
+        follower = Follower(on_resync, on_signal, on_failed)
         ready: asyncio.Future[None] = asyncio.get_running_loop().create_future()
         entered = asyncio.Event()
         self._followers.append(follower)
-        if self._confirms_subscription:
-            self._confirm(follower)
+        self._confirm_entered(follower)
         following = asyncio.create_task(self._follow(follower, ready, entered))
         try:
             deadline = asyncio.timeout(ready_within.total_seconds())
@@ -197,6 +194,7 @@ class InMemoryPlaceStore(AgentPlaceStore):
 
     async def serve_lapses(self, handle: Callable[[Principal, str], Awaitable[None]]) -> NoReturn:
         while True:
+            self._queue_expired()
             lapse = self._take_due_lapse()
             if lapse is None:
                 self._lapse_wake.clear()
@@ -205,27 +203,32 @@ class InMemoryPlaceStore(AgentPlaceStore):
                 await self._hand_over(lapse, handle)
 
     async def _wait_for_lapse(self) -> None:
-        """Waits for a wake; while a retry waits for its time, looks again each recheck, as the
-        sweep of ``RedisPlaceStore`` does, so a retry needs no renewal."""
-        if not self._lapses:
+        """Waits for a wake; while a lease runs or a retry waits for its time, looks again each
+        recheck, as the sweep of ``RedisPlaceStore`` does, so a lapse needs no renewal."""
+        if not (self._lapses or self._leases):
             await self._lapse_wake.wait()
             return
         with suppress(TimeoutError):
             await asyncio.wait_for(self._lapse_wake.wait(), _LAPSE_RECHECK_EVERY)
 
-    def unsettle_roster(self) -> None:
-        self._settles_at = self._now() + LEASE_SECONDS
-
     def lose_leases(self) -> None:
         self._leases.clear()
         self._lapses.clear()
-        self.unsettle_roster()
+        self._unsettle_roster()
 
     def fail_subscriptions(self, failure: Exception) -> None:
         for follower in self._followers:
             follower.inbox.put_nowait(failure)
 
-    def _confirm(self, follower: _Follower) -> None:
+    def _unsettle_roster(self) -> None:
+        """Makes ``live`` unsettled for one lease span."""
+        self._settles_at = self._now() + LEASE_SECONDS
+
+    def _confirm_entered(self, follower: Follower) -> None:
+        """Confirms the subscription just entered."""
+        self._confirm(follower)
+
+    def _confirm(self, follower: Follower) -> None:
         """Tells the follower its subscription is confirmed."""
         follower.inbox.put_nowait(_RESYNC)
 
@@ -287,7 +290,7 @@ class InMemoryPlaceStore(AgentPlaceStore):
             follower.inbox.put_nowait(event)
 
     async def _follow(
-        self, follower: _Follower, ready: asyncio.Future[None], entered: asyncio.Event
+        self, follower: Follower, ready: asyncio.Future[None], entered: asyncio.Event
     ) -> None:
         confirmed = False
         try:

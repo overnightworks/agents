@@ -5,13 +5,15 @@ run on a real Redis in ``tests/e2e``."""
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Coroutine, Mapping
 
 import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
 
 from agents.mcp_server import MemberLeases
+from agents.mcp_server.memory_place_store import InMemoryPlaceStore
 from agents.mcp_server.place_store import (
+    AgentPlaceStore,
     LeaseRenewal,
     LeaseRoster,
     LeaseStanding,
@@ -23,8 +25,14 @@ from agents.turn import Principal
 from tests.support import redis_listen_support
 from tests.support.faulty_redis import FakeEvalshaStopsAfter
 from tests.support.log_lines import LogLines, log_lines
-from tests.support.place_store_support import a_member, a_member_facts, serving_lapses
+from tests.support.place_store_support import (
+    SteppedClock,
+    a_member,
+    a_member_facts,
+    serving_lapses,
+)
 from tests.support.redis_listen_support import UNUSUAL_PRINCIPALS, RedisClock, namespace_of
+from tests.support.virtual_time import in_virtual_time
 from tests.support.waiting import WAIT_SECONDS, until
 
 pytestmark = pytest.mark.integration
@@ -35,6 +43,7 @@ log_lines = log_lines
 _PREFIX = "notes"
 _ALICE = a_member("alice")
 _FACTS = a_member_facts()
+_SWEEPS_THAT_FIND_NOTHING_MORE = 3
 
 
 @pytest.fixture
@@ -217,6 +226,57 @@ def test_every_key_a_lease_writes_lies_under_the_agents_namespace(
     assert every_key
     assert {key.decode() for key in every_key} == set(namespaced)
     assert all(key.startswith(f"{_PREFIX}-agents:") for key in namespaced)
+
+
+type _Store = tuple[
+    AgentPlaceStore,
+    Callable[[float], None],
+    Callable[[Coroutine[object, object, object]], object],
+]
+
+
+def _in_memory(_server: FakeServer, _redis_clock: RedisClock) -> _Store:
+    clock = SteppedClock()
+
+    def step(seconds: float) -> None:
+        clock.now += seconds
+
+    return InMemoryPlaceStore(clock=clock), step, in_virtual_time
+
+
+def _on_redis(server: FakeServer, redis_clock: RedisClock) -> _Store:
+    return a_pod(server), redis_clock.advance, asyncio.run
+
+
+@pytest.mark.parametrize(
+    "a_store",
+    [pytest.param(_in_memory, id="in memory"), pytest.param(_on_redis, id="on redis")],
+)
+def test_a_lease_nobody_renews_lapses_to_lease_ended_once_with_its_principal_and_generation(
+    a_store: Callable[[FakeServer, RedisClock], _Store],
+    server: FakeServer,
+    redis_clock: RedisClock,
+) -> None:
+    store, advance, run = a_store(server, redis_clock)
+    handled: list[tuple[Principal, str]] = []
+
+    async def lease_ended(principal: Principal, generation: str) -> None:
+        handled.append((principal, generation))
+
+    async def scenario() -> str:
+        await store.live()
+        advance(LEASE_SECONDS)
+        leases = MemberLeases(store, lease_ended=lease_ended)
+        async with leases.running():
+            renewal = await leases.renew(_ALICE, _FACTS)
+            advance(LEASE_SECONDS)
+            await handed_over(handled, 1)
+            await asyncio.sleep(_SWEEPS_THAT_FIND_NOTHING_MORE)
+            return renewal.generation
+
+    generation = run(scenario())
+
+    assert handled == [(_ALICE, generation)]
 
 
 def test_a_lapse_whose_handler_raised_returns_with_the_same_generation_after_the_claim_ran_out(
