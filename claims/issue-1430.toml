@@ -1,0 +1,8 @@
+claim_id = "1b00fa4a72154cfa8d550cd9611265b8"
+agent = "Claude 957ecbe5-b1be-451e-a2be-2b22e41c0c38"
+role = "builder"
+base = "4bc866396ffdfc6232a016345f587eb37f53eebb"
+branch = "claude/issue-1430-finalevent-tool-rounds-gets-its-caller-o"
+scope = [".aco/ahead-of-caller.toml", "docs/ARCHITECTURE.md", "docs/connector.md", "src/agents/backend/gateway.py", "src/agents/turn.py", "src/agents/turn_events.py", "tests/support/gateway_turn_support.py", "tests/test_backend_gateway_rounds.py"]
+opened_commit = "2983f4af8b39615ff38330ce2d85aec891403273"
+whole_reason = "One unused public field leaves its model, its builder, its two documents, its ledger entry and the tests that read it."
