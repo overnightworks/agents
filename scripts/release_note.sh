@@ -1,7 +1,7 @@
 #!/bin/bash
-# Appends the release note, the install line, the breaking changes the commits since the previous
-# tag declare and the member-tool wire line against that tag, to GITHUB_OUTPUT as the multiline `install` output: needs VERSION, GITHUB_REPOSITORY and
-# GITHUB_OUTPUT.
+# Appends the release note to GITHUB_OUTPUT as the multiline `install` output: the install line,
+# the breaking changes the commits since the previous tag declare and the member-tool wire line
+# against that tag. Needs VERSION, GITHUB_REPOSITORY and GITHUB_OUTPUT.
 set -eo pipefail
 previous_tag=$({ git tag --list 'v*'; echo "v${VERSION}"; } | sort -V -u \
   | awk -v me="v${VERSION}" '$0 == me { print previous; exit } { previous = $0 }')
