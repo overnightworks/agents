@@ -1,0 +1,8 @@
+claim_id = "dbcbfd291dcc4be38b5373b385049cfd"
+agent = "Claude 957ecbe5-b1be-451e-a2be-2b22e41c0c38"
+role = "builder"
+base = "defe4031571cf400b69c82693a09e50ded1b0d9f"
+branch = "claude/issue-1429-shared-test-fixtures-without-re-export-l"
+scope = ["pyproject.toml", "tests"]
+opened_commit = "61d0244d152504a3fc7089cf27cc7da23e07e184"
+whole_reason = "One registration point replaces the same mechanical re-export line in about sixty test modules; a split would leave two registration styles side by side."
