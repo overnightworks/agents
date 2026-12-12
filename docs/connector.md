@@ -1405,16 +1405,13 @@ both `ResourceChanges` and `MemberLeases` types it so, and both adapters satisfy
 `ResourceChanges` and `MemberLeases`: every one handed the same instance is a pod of one app, it
 keeps its signals, its listen record, its leases and its subscriptions in the object, and it reads
 time from `clock`, a constructor option that is the running loop's time by default, so a virtual
-clock moves a stream's deadline and a lease's expiry. Built with
-`confirms_subscription=False`, it confirms no subscription, and `fail_subscriptions(failure)` ends
-the subscriptions for good. Its leases follow [the lease](#the-lease) with no timer: a lease lapses
-once `clock` reads past its due time, and the lapse reaches `serve_lapses` at the next renewal of
-any lease. A handler that raises gets its lapse again once `clock` reads five seconds later, as
-with `RedisPlaceStore`, which hands a lapse again when the failed handling's claim runs out;
-`serve_lapses` looks for that time each second of the running loop's time, with no renewal.
-`unsettle_roster()` makes `live()` unsettled, and `state()` answer `holds=True` with no generation
-for a principal without a lease, for `LEASE_SECONDS`, and `lose_leases()` drops every lease and its
-facts without a lapse, after which a principal holds with no generation for `LEASE_SECONDS`.
+clock moves a stream's deadline and a lease's expiry. `fail_subscriptions(failure)` ends the
+subscriptions for good. Its leases follow [the lease](#the-lease) with no timer: a lease lapses
+once `clock` reads past its due time, and the lapse reaches `serve_lapses` within about a second of
+the running loop's time after that, with no renewal, as with `RedisPlaceStore`. A handler that
+raises gets its lapse again once `clock` reads five seconds later, as with `RedisPlaceStore`, which
+hands a lapse again when the failed handling's claim runs out. `lose_leases()` drops every lease and
+its facts without a lapse, after which a principal holds with no generation for `LEASE_SECONDS`.
 Per-call failures stay in a host's own subclass. It imports no store library. `changed` and
 `tools_changed` publish an address, never content, and every pod's front, the publishing one
 included, delivers it to its open streams, which read the app's own truth; a listening turn carries
