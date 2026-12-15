@@ -21,6 +21,7 @@ from typing import Any
 
 import httpx2
 import pytest
+from logline.testing import LogStream
 from logline.trace import current_trace_id
 from redis import Redis
 from redis.asyncio import Redis as AsyncRedis
@@ -34,7 +35,6 @@ from agents.mcp_wire import MCP_ENDPOINT_PATH
 from agents.member import LISTEN_ALLOWANCE_SECONDS, LISTEN_BOUND_SECONDS, STANDING_URI
 from agents.turn import Principal
 from tests.support.faulty_redis import EvalshaStopsAfter
-from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import member_scope, rpc_body
 from tests.support.place_store_support import a_member, lapsing
 from tests.support.real_redis_pod import (
@@ -265,7 +265,7 @@ def a_store(redis_url: str) -> RedisPlaceStore:
 
 
 def test_two_pods_following_one_store_write_one_opened_line_and_one_lapsed_line(
-    redis_url: str, admin: Redis, log_lines: LogLines
+    redis_url: str, admin: Redis, log_lines: LogStream
 ) -> None:
     async def scenario() -> None:
         pod_a = ResourceChanges(a_store(redis_url))
@@ -275,7 +275,7 @@ def test_two_pods_following_one_store_write_one_opened_line_and_one_lapsed_line(
                 await pod_a.acknowledged(WRITTEN_MEMBER, stream, [STANDING_URI], tools=False)
 
             async def lapsed() -> bool:
-                return bool(log_lines.of("listening.lapsed"))
+                return bool(log_lines.events("listening.lapsed"))
 
             await until(
                 lapsed,
@@ -288,14 +288,14 @@ def test_two_pods_following_one_store_write_one_opened_line_and_one_lapsed_line(
 
     asyncio.run(scenario())
 
-    assert [line["sub"] for line in log_lines.of("listening.opened")] == [WRITTEN_MEMBER.sub]
-    assert [line["sub"] for line in log_lines.of("listening.lapsed")] == [WRITTEN_MEMBER.sub]
-    handled = log_lines.of("deadline_handling.ended")
+    assert [line["sub"] for line in log_lines.events("listening.opened")] == [WRITTEN_MEMBER.sub]
+    assert [line["sub"] for line in log_lines.events("listening.lapsed")] == [WRITTEN_MEMBER.sub]
+    handled = log_lines.events("deadline_handling.ended")
     assert [line["deadline_kind"] for line in handled] == ["listen"]
 
 
 def test_the_no_a_lapse_wakes_is_heard_in_the_trace_of_its_handling(
-    redis_url: str, log_lines: LogLines
+    redis_url: str, log_lines: LogStream
 ) -> None:
     traces_heard_by_a: list[str | None] = []
     traces_heard_by_b: list[str | None] = []
@@ -327,7 +327,8 @@ def test_the_no_a_lapse_wakes_is_heard_in_the_trace_of_its_handling(
 
     asyncio.run(scenario())
 
-    handling_trace = log_lines.one("deadline_handling.ended")["trace_id"]
+    (handling,) = log_lines.events("deadline_handling.ended")
+    handling_trace = handling["trace_id"]
     assert handling_trace
     assert set(traces_heard_by_a) == {handling_trace}
     assert set(traces_heard_by_b) == {handling_trace}
@@ -417,7 +418,7 @@ def test_a_lapsed_stream_leaves_no_member_whatever_its_principal_and_uri_hold(
     ],
 )
 def test_a_lapse_on_a_record_that_does_not_decode_writes_nothing_and_keeps_its_claim(
-    redis_url: str, admin: Redis, log_lines: LogLines, record: str
+    redis_url: str, admin: Redis, log_lines: LogStream, record: str
 ) -> None:
     """``cjson.decode`` raises on text that is no JSON; the fake Redis raises a Python error there
     that no real server shows."""
@@ -459,7 +460,7 @@ def test_a_lapse_on_a_record_that_does_not_decode_writes_nothing_and_keeps_its_c
 
 
 def test_a_pod_whose_user_is_refused_keeps_serving_and_the_other_pod_lapses(
-    redis_url: str, admin: Redis, pod_a_user: str, log_lines: LogLines
+    redis_url: str, admin: Redis, pod_a_user: str, log_lines: LogStream
 ) -> None:
     heard_by_a: list[bool] = []
     heard_by_b: list[bool] = []
@@ -481,7 +482,9 @@ def test_a_pod_whose_user_is_refused_keeps_serving_and_the_other_pod_lapses(
             return False in heard_by_a and False in heard_by_b
 
         async def recovered() -> bool:
-            return any("failed_run_count" in line for line in log_lines.of("deadline_round.ended"))
+            return any(
+                "failed_run_count" in line for line in log_lines.events("deadline_round.ended")
+            )
 
         window = LISTEN_ALLOWANCE_SECONDS + CLAIM_FOR.total_seconds() + LAPSE_POLL_SECONDS + 5
         async with pod_a.following():
@@ -498,5 +501,5 @@ def test_a_pod_whose_user_is_refused_keeps_serving_and_the_other_pod_lapses(
     dead = asyncio.run(scenario())
 
     assert dead is False
-    assert [line["sub"] for line in log_lines.of("listening.lapsed")] == [WRITTEN_MEMBER.sub]
-    assert [line["outcome"] for line in log_lines.of("deadline_round.ended")][0] == "failed"
+    assert [line["sub"] for line in log_lines.events("listening.lapsed")] == [WRITTEN_MEMBER.sub]
+    assert [line["outcome"] for line in log_lines.events("deadline_round.ended")][0] == "failed"

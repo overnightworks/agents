@@ -603,14 +603,14 @@ provides-extras = ["backend", "mcp-server", "mcp-client", "conformance", "redis"
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "overnightworks-logline", git = "https://github.com/overnightworks/logline?tag=v1.19.0" },
+    { name = "overnightworks-logline", git = "https://github.com/overnightworks/logline?tag=v1.20.0" },
     { name = "overnightworks-tandem", git = "https://github.com/overnightworks/tandem?tag=v0.20.0" },
 ]
 
 [[package]]
 name = "overnightworks-logline"
-version = "1.19.0"
-source = { git = "https://github.com/overnightworks/logline?tag=v1.19.0#1f30e98a4598d2154dae340b78185cf81ebd057f" }
+version = "1.20.0"
+source = { git = "https://github.com/overnightworks/logline?tag=v1.20.0#780f968e54d7036f55fc1988918056c81d9aaf86" }
 dependencies = [
     { name = "opentelemetry-api" },
     { name = "structlog" },

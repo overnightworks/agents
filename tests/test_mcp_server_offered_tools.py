@@ -12,6 +12,7 @@ import json
 from typing import Any
 
 import pytest
+from logline.testing import LogStream
 from mcp.shared.subscriptions import ToolsListChanged
 
 from agents.mcp_server import Caller
@@ -21,7 +22,6 @@ from agents.member import STANDING_URI
 from agents.tools import Principal
 from tests.support import listen_support
 from tests.support.listen_support import served
-from tests.support.log_lines import LogLines
 from tests.support.mcp_person_support import Person
 from tests.support.mcp_server_support import (
     ListenConnection,
@@ -194,7 +194,7 @@ def test_a_broken_offer_answers_one_fixed_failure_and_logs_only_the_exception_ty
     person: Person,
     offer: ToolOffer,
     alice: Principal,
-    log_lines: LogLines,
+    log_lines: LogStream,
     method: str,
     breakage: dict[str, Any],
     error_type: str,
@@ -207,8 +207,8 @@ def test_a_broken_offer_answers_one_fixed_failure_and_logs_only_the_exception_ty
 
     assert (reply["error"]["code"], reply["error"]["message"]) == (-32603, _OFFER_FAILED_TEXT)
     assert person.calls == []
-    failed = log_lines.one("tool_offer.failed")
-    logged = log_lines.everything()
+    (failed,) = log_lines.events("tool_offer.failed")
+    logged = log_lines.text()
     assert (failed["method"], failed["level"], failed["error_type"]) == (
         method,
         "error",

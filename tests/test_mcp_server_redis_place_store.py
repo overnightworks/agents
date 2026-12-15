@@ -13,6 +13,7 @@ from datetime import timedelta
 import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
 from logline import unit_trace
+from logline.testing import LogStream
 from logline.trace import current_trace_id
 from tandem import Deadlines, WakeChannel, wake_channel
 
@@ -34,7 +35,6 @@ from tests.support.faulty_redis import (
     LostReplyRedis,
     retrying,
 )
-from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import (
     MemberApp,
     listen_connection,
@@ -127,7 +127,7 @@ def test_a_wake_is_handled_in_the_trace_of_the_pod_that_sent_it(
 
 
 def test_a_payload_that_is_no_address_is_skipped_and_refused_by_its_length_only(
-    server: FakeServer, log_lines: LogLines
+    server: FakeServer, log_lines: LogStream
 ) -> None:
     foreign = [
         "not json at all",
@@ -148,11 +148,11 @@ def test_a_payload_that_is_no_address_is_skipped_and_refused_by_its_length_only(
             return list(events)
 
     assert asyncio.run(scenario()) == [Resynced(), wake]
-    refused = log_lines.of("place_signal.refused")
+    refused = log_lines.events("place_signal.refused")
     assert [(line["level"], line["reason"], line["character_count"]) for line in refused] == [
         ("info", "not_an_address", len(payload)) for payload in foreign
     ]
-    assert "not json at all" not in log_lines.everything()
+    assert "not json at all" not in log_lines.text()
 
 
 def test_a_failing_store_raises_place_store_error_from_publish(server: FakeServer) -> None:
@@ -477,7 +477,7 @@ def test_a_lapse_hands_its_turns_to_lapsed_on_the_pod_that_published_them(
 
 
 def test_the_lapsed_line_shares_the_trace_of_its_handling_and_its_wake(
-    server: FakeServer, redis_clock: RedisClock, log_lines: LogLines
+    server: FakeServer, redis_clock: RedisClock, log_lines: LogStream
 ) -> None:
     async def scenario() -> str | None:
         store = a_pod(server)
@@ -492,8 +492,10 @@ def test_the_lapsed_line_shares_the_trace_of_its_handling_and_its_wake(
     wake_trace = asyncio.run(scenario())
 
     assert wake_trace is not None
-    assert log_lines.one("listening.lapsed")["trace_id"] == wake_trace
-    assert log_lines.one("deadline_handling.ended")["trace_id"] == wake_trace
+    (lapsed,) = log_lines.events("listening.lapsed")
+    (handled,) = log_lines.events("deadline_handling.ended")
+    assert lapsed["trace_id"] == wake_trace
+    assert handled["trace_id"] == wake_trace
 
 
 def test_a_pod_that_claimed_a_stream_and_lost_its_connection_leaves_it_to_the_next_claim(

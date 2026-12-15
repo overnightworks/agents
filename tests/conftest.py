@@ -6,21 +6,29 @@ from __future__ import annotations
 import ast
 import importlib.util
 from collections import defaultdict
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from logline.testing import LogStream, captured
 
 pytest.register_assert_rewrite("tests.support")
 
 pytest_plugins = [
     "tests.support.gateway_turn_support",
     "tests.support.listen_support",
-    "tests.support.log_lines",
     "tests.support.mcp_person_support",
     "tests.support.member_session_support",
     "tests.support.redis_listen_support",
     "tests.support.voice_support",
 ]
+
+
+@pytest.fixture
+def log_lines() -> Iterator[LogStream]:
+    """The lines of the test, at every level, as a host's entry point configures them."""
+    with captured("agents-tests", level="debug") as lines:
+        yield lines
 
 
 @pytest.fixture

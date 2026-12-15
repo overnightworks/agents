@@ -14,6 +14,7 @@ from http import HTTPStatus
 from typing import Any
 
 import pytest
+from logline.testing import LogStream
 
 from agents.mcp_server.listen import ResourceChanges
 from agents.mcp_server.logger_name import LOGGER_NAME
@@ -22,7 +23,6 @@ from agents.mcp_server.place_store import PlaceStoreError, ResourceChange
 from agents.member import STANDING_URI
 from agents.tools import Principal
 from tests.support.listen_support import ListeningHost, served
-from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import (
     MemberApp,
     ToolOffer,
@@ -65,7 +65,7 @@ def test_a_failing_publish_raises_place_store_error_and_wakes_no_stream(
     changes: ResourceChanges,
     place_store: PlaceStoreFake,
     alice: Principal,
-    log_lines: LogLines,
+    log_lines: LogStream,
 ) -> None:
     place_store.publish_failure = refused_with_a_cause()
     connection = listen_connection(front, alice, [STANDING_URI])
@@ -79,7 +79,7 @@ def test_a_failing_publish_raises_place_store_error_and_wakes_no_stream(
     served(scenario())
 
     assert connection.updated_uris == []
-    failed = log_lines.one("place_publish.ended")
+    (failed,) = log_lines.events("place_publish.ended")
     assert (
         failed["outcome"],
         failed["signal_kind"],
@@ -106,15 +106,15 @@ def test_a_failing_publish_raises_place_store_error_and_wakes_no_stream(
 def test_a_publish_is_one_ok_line_with_its_kind_and_no_address(
     changes: ResourceChanges,
     alice: Principal,
-    log_lines: LogLines,
+    log_lines: LogStream,
     publish: Callable[[ResourceChanges, Principal], Awaitable[None]],
     signal_kind: str,
 ) -> None:
     served(publish(changes, alice))
 
-    published = log_lines.one("place_publish.ended")
+    (published,) = log_lines.events("place_publish.ended")
     assert (published["outcome"], published["signal_kind"]) == ("ok", signal_kind)
-    assert STANDING_URI not in log_lines.everything()
+    assert STANDING_URI not in log_lines.text()
 
 
 def test_a_signal_another_pod_published_reaches_the_streams_of_its_member_only(
@@ -228,7 +228,7 @@ def test_a_later_subscription_resyncs_each_stream_and_writes_one_renewed_line_ea
     alice: Principal,
     place_store: PlaceStoreFake,
     changes: ResourceChanges,
-    log_lines: LogLines,
+    log_lines: LogStream,
 ) -> None:
     offer = ToolOffer(offered={alice: ()})
     front = McpPersonFront(
@@ -255,7 +255,8 @@ def test_a_later_subscription_resyncs_each_stream_and_writes_one_renewed_line_ea
     served(scenario())
 
     assert [
-        (line["level"], line["stream_count"]) for line in log_lines.of("place_subscription.renewed")
+        (line["level"], line["stream_count"])
+        for line in log_lines.events("place_subscription.renewed")
     ] == [("info", 2)] * 2
     assert sorted(
         (method or "", uri or "")
@@ -302,7 +303,7 @@ def test_a_subscription_that_fails_later_ends_the_open_listens_and_answers_503_b
 
 
 def test_a_subscription_failing_for_good_writes_one_error_line_with_the_type_of_its_cause(
-    front: McpPersonFront, place_store: PlaceStoreFake, log_lines: LogLines
+    front: McpPersonFront, place_store: PlaceStoreFake, log_lines: LogStream
 ) -> None:
     refusal = PlaceStoreError("no permission for the channel")
     refusal.__cause__ = PermissionError("the secret detail")
@@ -314,10 +315,10 @@ def test_a_subscription_failing_for_good_writes_one_error_line_with_the_type_of_
 
     served(scenario())
 
-    failed = log_lines.one("place_subscription.failed")
+    (failed,) = log_lines.events("place_subscription.failed")
     assert (failed["level"], failed["error_type"]) == ("error", "PermissionError")
-    assert "secret detail" not in log_lines.everything()
-    assert "no permission for the channel" not in log_lines.everything()
+    assert "secret detail" not in log_lines.text()
+    assert "no permission for the channel" not in log_lines.text()
 
 
 def test_a_listen_that_passed_the_dead_check_before_the_subscription_failed_opens_no_stream(

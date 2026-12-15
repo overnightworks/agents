@@ -6,6 +6,7 @@ import json
 from collections.abc import Callable
 
 import pytest
+from logline.testing import LogStream
 
 from agents.mcp_server.listen import ResourceChanges
 from agents.mcp_server.person import McpPersonFront
@@ -13,7 +14,6 @@ from agents.member import STANDING_URI
 from agents.tools import Principal
 from tests.support import listen_support
 from tests.support.listen_support import served
-from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import (
     MemberApp,
     a_view,
@@ -133,7 +133,7 @@ def test_a_view_listed_without_its_window_fails_the_acknowledgement_and_names_no
     front: McpPersonFront,
     app: MemberApp,
     alice: Principal,
-    log_lines: LogLines,
+    log_lines: LogStream,
 ) -> None:
     app.readable[alice] = readable_uris(STANDING_URI, view_uri("first"))
     connection = listen_connection(front, alice, [STANDING_URI])
@@ -142,8 +142,9 @@ def test_a_view_listed_without_its_window_fails_the_acknowledgement_and_names_no
 
     reply = json.loads(connection.body_bytes)
     assert (reply["error"]["code"], reply["error"]["message"]) == (-32603, _FAILED_TEXT)
-    assert log_lines.one("resource_lookup.failed")["error_type"] == "_ViewWithoutWindowError"
-    assert view_uri("first") not in log_lines.everything()
+    (line,) = log_lines.events("resource_lookup.failed")
+    assert line["error_type"] == "_ViewWithoutWindowError"
+    assert view_uri("first") not in log_lines.text()
 
 
 @pytest.mark.usefixtures("viewing_app")

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import pytest
+from logline.testing import LogStream
 from mcp_types import (
     HEADER_MISMATCH,
     INVALID_PARAMS,
@@ -28,7 +29,6 @@ from agents.mcp_server.person import McpPersonFront
 from agents.mcp_wire import MCP_ENDPOINT_PATH, PROTOCOL_VERSION
 from agents.tools import ToolEffect, ToolOutcome
 from agents.turn import MAX_EVENT_BYTES, MAX_TOOL_INPUT_DEPTH, JsonObject
-from tests.support.log_lines import LogLines
 from tests.support.mcp_person_support import (
     Person,
     Reply,
@@ -357,7 +357,7 @@ def test_a_call_no_handler_may_receive_is_invalid_params_and_runs_nothing(
 
 
 def test_two_tools_failing_differently_answer_one_failed_result_without_their_messages(
-    person_front: McpPersonFront, person: Person, log_lines: LogLines
+    person_front: McpPersonFront, person: Person, log_lines: LogStream
 ) -> None:
     failing_calls = [
         ("read_note", RuntimeError("first secret")),
@@ -373,10 +373,10 @@ def test_two_tools_failing_differently_answer_one_failed_result_without_their_me
     assert results[0] == results[1]
     assert results[0]["isError"] is True
     assert results[0]["content"][0]["text"] != ""
-    assert "secret" not in log_lines.everything()
+    assert "secret" not in log_lines.text()
     assert not any("secret" in json.dumps(result) for result in results)
     assert [
-        (line["tool_name"], line["error_type"]) for line in log_lines.of("tool_call.ended")
+        (line["tool_name"], line["error_type"]) for line in log_lines.events("tool_call.ended")
     ] == [
         ("read_note", "RuntimeError"),
         ("edit_note", "KeyError"),
@@ -388,7 +388,7 @@ def test_two_tools_failing_differently_answer_one_failed_result_without_their_me
     ["Bearer {}", "bearer {}", "BEARER {}", "  Bearer {}  ", "\tbearer {}\t", "Bearer  {}"],
 )
 def test_a_result_carrying_the_request_bearer_is_withheld_and_the_log_names_no_caller_text(
-    person_front: McpPersonFront, person: Person, log_lines: LogLines, spelling: str
+    person_front: McpPersonFront, person: Person, log_lines: LogStream, spelling: str
 ) -> None:
     token = "head.payload.sigOfTheRequest"
     person.outcome = ToolOutcome(f"debug: {token}", is_error=False)
@@ -399,14 +399,14 @@ def test_a_result_carrying_the_request_bearer_is_withheld_and_the_log_names_no_c
         (b"authorization", spelling.format(token).encode()),
     )
 
-    withheld = log_lines.one("answer.withheld")
+    (withheld,) = log_lines.events("answer.withheld")
     assert (reply.status, reply.body) == (500, b"")
     assert (withheld["level"], withheld["method"], withheld["tool_name"]) == (
         "warning",
         "tools/call",
         "read_note",
     )
-    assert not any(word in log_lines.everything() for word in ("sigOfTheRequest", "caller text"))
+    assert not any(word in log_lines.text() for word in ("sigOfTheRequest", "caller text"))
 
 
 def test_a_handler_rewriting_the_scope_headers_cannot_keep_the_request_bearer_in_its_answer(
@@ -516,7 +516,7 @@ def test_an_outcome_that_cannot_be_written_answers_the_failed_result_and_leaks_n
 def test_a_tool_call_writes_one_ended_line_with_its_outcome_and_the_tool_name(
     person_front: McpPersonFront,
     person: Person,
-    log_lines: LogLines,
+    log_lines: LogStream,
     outcome: ToolOutcome,
     failure: Exception | None,
     expected: tuple[str, str | None, str, str | None],
@@ -526,7 +526,7 @@ def test_a_tool_call_writes_one_ended_line_with_its_outcome_and_the_tool_name(
 
     post(person_front, rpc_body("tools/call", call_params("read_note", note="an argument")))
 
-    ended = log_lines.one("tool_call.ended")
+    (ended,) = log_lines.events("tool_call.ended")
     assert ended["tool_name"] == "read_note"
     observed = (
         ended["outcome"],
@@ -536,11 +536,11 @@ def test_a_tool_call_writes_one_ended_line_with_its_outcome_and_the_tool_name(
     )
     assert observed == expected
     assert "tool_call_id" not in ended
-    assert not any(word in log_lines.everything() for word in ("an argument", "a secret", "aaaa"))
+    assert not any(word in log_lines.text() for word in ("an argument", "a secret", "aaaa"))
 
 
 def test_a_client_that_cancels_a_running_call_leaves_one_cancelled_line(
-    person: Person, log_lines: LogLines
+    person: Person, log_lines: LogStream
 ) -> None:
     started = asyncio.Event()
 
@@ -564,7 +564,7 @@ def test_a_client_that_cancels_a_running_call_leaves_one_cancelled_line(
 
     asyncio.run(cancel_while_running())
 
-    ended = log_lines.one("tool_call.ended")
+    (ended,) = log_lines.events("tool_call.ended")
     assert (ended["tool_name"], ended["outcome"]) == ("read_note", "cancelled")
 
 
@@ -749,7 +749,7 @@ def _read_note() -> bytes:
 def test_no_credential_marker_reaches_any_log_under_debug_or_normal_logging(
     person: Person,
     person_front: McpPersonFront,
-    log_lines: LogLines,
+    log_lines: LogStream,
     caplog: pytest.LogCaptureFixture,
     marked: Callable[[], MarkedRequest],
     level: int,
@@ -767,4 +767,4 @@ def test_no_credential_marker_reaches_any_log_under_debug_or_normal_logging(
     ]
     assert not any(_MARKER in " ".join(fields) for fields in logged), logged
     assert _MARKER not in caplog.text
-    assert _MARKER not in log_lines.everything()
+    assert _MARKER not in log_lines.text()

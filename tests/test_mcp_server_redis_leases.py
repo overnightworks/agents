@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
+from logline.testing import LogStream
 
 from agents.mcp_server import MemberLeases
 from agents.mcp_server.memory_place_store import InMemoryPlaceStore
@@ -24,7 +25,6 @@ from agents.mcp_server.redis_place_store import CLAIM_FOR, RedisPlaceStore
 from agents.member import LEASE_SECONDS, MemberFacts
 from agents.turn import Principal
 from tests.support.faulty_redis import FakeEvalshaStopsAfter
-from tests.support.log_lines import LogLines
 from tests.support.place_store_support import (
     SteppedClock,
     a_member,
@@ -508,7 +508,7 @@ def test_a_facts_key_holding_no_member_facts_fails_the_batch_read_with_place_sto
     [pytest.param(False, id="a raw client"), pytest.param(True, id="a decoding client")],
 )
 def test_an_unreadable_stored_value_leaves_no_owner_or_name_in_the_error_or_the_log(
-    server: FakeServer, log_lines: LogLines, trailing: bytes, decoding: bool
+    server: FakeServer, log_lines: LogStream, trailing: bytes, decoding: bool
 ) -> None:
     owner, name = "the-owner-sub", "the-recognisable-name"
     stored = f'{{"owner": "{owner}", "name": "{name}", "extra": 1}}'.encode() + trailing
@@ -526,6 +526,6 @@ def test_an_unreadable_stored_value_leaves_no_owner_or_name_in_the_error_or_the_
         repr(refusal.value),
         repr(refusal.value.__cause__),
         repr(refusal.value.__context__),
-        log_lines.everything(),
+        log_lines.text(),
     ]
     assert not [text for text in remains if owner in text or name in text]

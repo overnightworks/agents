@@ -9,6 +9,7 @@ from contextlib import suppress
 from http import HTTPStatus
 
 import pytest
+from logline.testing import LogStream
 
 from agents.mcp_server.listen import LAPSE_POLL_SECONDS, ResourceChanges
 from agents.mcp_server.person import McpPersonFront
@@ -16,7 +17,6 @@ from agents.mcp_server.place_store import PlaceStoreError
 from agents.member import LISTEN_ALLOWANCE_SECONDS, LISTEN_BOUND_SECONDS, STANDING_URI
 from agents.tools import Principal
 from tests.support.listen_support import ListeningHost, served
-from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import (
     MemberApp,
     listen_connection,
@@ -376,7 +376,7 @@ def test_a_failing_acknowledgement_answers_the_fixed_text_and_calls_nothing_on_t
     host: ListeningHost,
     place_store: PlaceStoreFake,
     alice: Principal,
-    log_lines: LogLines,
+    log_lines: LogStream,
 ) -> None:
     place_store.acknowledged_failure = refused_with_a_cause()
     connection = listen_connection(signalling_front, alice, [STANDING_URI])
@@ -396,7 +396,7 @@ def test_a_failing_acknowledgement_answers_the_fixed_text_and_calls_nothing_on_t
         (False, "signal"),
     ]
     assert "ended" in place_store.stream_calls
-    failed = log_lines.one("listen_acknowledgement.ended")
+    (failed,) = log_lines.events("listen_acknowledgement.ended")
     assert (
         failed["outcome"],
         failed["level"],
@@ -405,11 +405,11 @@ def test_a_failing_acknowledgement_answers_the_fixed_text_and_calls_nothing_on_t
         failed["uri_count"],
     ) == ("failed", "warning", "PlaceStoreError", "PermissionError", 1)
     assert "turned_count" not in failed
-    assert log_lines.of("listening.opened") == []
+    assert log_lines.events("listening.opened") == []
 
 
 def test_an_acknowledgement_is_one_ok_line_with_the_uris_and_those_it_turned_to_yes(
-    front: McpPersonFront, alice: Principal, log_lines: LogLines
+    front: McpPersonFront, alice: Principal, log_lines: LogStream
 ) -> None:
     first = listen_connection(front, alice, [STANDING_URI, window_uri("first")], request_id=1)
     second = listen_connection(front, alice, [STANDING_URI], request_id=2)
@@ -422,16 +422,16 @@ def test_an_acknowledgement_is_one_ok_line_with_the_uris_and_those_it_turned_to_
 
     assert [
         (line["outcome"], line["uri_count"], line["turned_count"])
-        for line in log_lines.of("listen_acknowledgement.ended")
+        for line in log_lines.events("listen_acknowledgement.ended")
     ] == [("ok", 2, 2), ("ok", 1, 0)]
-    assert [line["sub"] for line in log_lines.of("listening.opened")] == [alice.sub] * 2
+    assert [line["sub"] for line in log_lines.events("listening.opened")] == [alice.sub] * 2
 
 
 def test_a_failing_end_is_one_failed_line_without_the_detail_and_the_listen_ends_normally(
     signalling_front: McpPersonFront,
     place_store: PlaceStoreFake,
     alice: Principal,
-    log_lines: LogLines,
+    log_lines: LogStream,
 ) -> None:
     place_store.ended_failure = refused_with_a_cause()
     connection = listen_connection(signalling_front, alice, [STANDING_URI])
@@ -442,7 +442,7 @@ def test_a_failing_end_is_one_failed_line_without_the_detail_and_the_listen_ends
 
     served(scenario())
 
-    ended = log_lines.one("listen_end.ended")
+    (ended,) = log_lines.events("listen_end.ended")
     assert connection.status == 200
     assert (ended["outcome"], ended["level"], ended["error_type"], ended["cause_type"]) == (
         "failed",
@@ -450,14 +450,14 @@ def test_a_failing_end_is_one_failed_line_without_the_detail_and_the_listen_ends
         "PlaceStoreError",
         "PermissionError",
     )
-    assert "secret detail" not in log_lines.everything()
+    assert "secret detail" not in log_lines.text()
 
 
 def test_an_end_past_its_cap_is_one_failed_warning_and_the_stream_still_closes(
     signalling_front: McpPersonFront,
     place_store: PlaceStoreFake,
     alice: Principal,
-    log_lines: LogLines,
+    log_lines: LogStream,
 ) -> None:
     place_store.ended_takes = 3600
     connection = listen_connection(signalling_front, alice, [STANDING_URI])
@@ -468,12 +468,12 @@ def test_an_end_past_its_cap_is_one_failed_warning_and_the_stream_still_closes(
 
     served(scenario())
 
-    ended = log_lines.one("listen_end.ended")
+    (ended,) = log_lines.events("listen_end.ended")
     assert (connection.status, ended["outcome"], ended["level"]) == (200, "failed", "warning")
 
 
 def test_an_end_that_is_recorded_is_one_ok_line(
-    signalling_front: McpPersonFront, alice: Principal, log_lines: LogLines
+    signalling_front: McpPersonFront, alice: Principal, log_lines: LogStream
 ) -> None:
     connection = listen_connection(signalling_front, alice, [STANDING_URI])
 
@@ -483,7 +483,9 @@ def test_an_end_that_is_recorded_is_one_ok_line(
 
     served(scenario())
 
-    assert log_lines.one("listen_end.ended")["outcome"] == "ok"
+    (line,) = log_lines.events("listen_end.ended")
+
+    assert line["outcome"] == "ok"
 
 
 def test_a_listen_whose_task_is_cancelled_still_ends_its_stream_in_the_store(
@@ -509,7 +511,7 @@ def test_an_unexpected_end_of_the_lapse_service_writes_one_error_line_and_turns_
     signalling_front: McpPersonFront,
     place_store: PlaceStoreFake,
     alice: Principal,
-    log_lines: LogLines,
+    log_lines: LogStream,
 ) -> None:
     connection = listen_connection(signalling_front, alice, [STANDING_URI])
 
@@ -521,14 +523,16 @@ def test_an_unexpected_end_of_the_lapse_service_writes_one_error_line_and_turns_
 
     assert served(scenario()) == HTTPStatus.SERVICE_UNAVAILABLE
     assert connection.returned_after is not None
-    stopped = log_lines.one("listen_lapse_service.stopped")
+    (stopped,) = log_lines.events("listen_lapse_service.stopped")
     assert (stopped["level"], stopped["error_type"]) == ("error", "RuntimeError")
     assert "RuntimeError" in str(stopped["exception"])
     assert "secret detail" not in json.dumps(
         {field: value for field, value in stopped.items() if field != "exception"}
     )
     assert [
-        line["event"] for line in log_lines.written_by("agents") if line["level"] == "error"
+        line["event"]
+        for line in log_lines.all()
+        if str(line["logger"]).startswith("agents") and line["level"] == "error"
     ] == ["listen_lapse_service.stopped"]
 
 
@@ -538,15 +542,15 @@ async def _idle_front(front: McpPersonFront, seconds: float) -> None:
 
 
 def test_an_idle_front_writes_no_line_of_its_own(
-    signalling_front: McpPersonFront, log_lines: LogLines
+    signalling_front: McpPersonFront, log_lines: LogStream
 ) -> None:
     served(_idle_front(signalling_front, 5 * LAPSE_POLL_SECONDS))
 
-    assert log_lines.written_by("agents") == []
+    assert [line for line in log_lines.all() if str(line["logger"]).startswith("agents")] == []
 
 
 def test_a_lapse_writes_one_lapsed_line_for_the_principal(
-    signalling_front: McpPersonFront, alice: Principal, log_lines: LogLines
+    signalling_front: McpPersonFront, alice: Principal, log_lines: LogStream
 ) -> None:
     connection = listen_connection(signalling_front, alice, [STANDING_URI])
 
@@ -558,14 +562,16 @@ def test_a_lapse_writes_one_lapsed_line_for_the_principal(
 
     served(scenario())
 
-    assert log_lines.one("listening.lapsed")["sub"] == alice.sub
+    (line,) = log_lines.events("listening.lapsed")
+
+    assert line["sub"] == alice.sub
 
 
 def test_two_pods_and_one_acknowledgement_write_one_opened_line_and_one_lapsed_line(
     app: MemberApp,
     alice: Principal,
     place_store: PlaceStoreFake,
-    log_lines: LogLines,
+    log_lines: LogStream,
 ) -> None:
     front_a, _host_a = a_front(app, place_store)
     front_b, _host_b = a_front(app, place_store)
@@ -579,8 +585,11 @@ def test_two_pods_and_one_acknowledgement_write_one_opened_line_and_one_lapsed_l
 
     served(scenario())
 
-    assert log_lines.one("listening.opened")["sub"] == alice.sub
-    assert log_lines.one("listening.lapsed")["sub"] == alice.sub
+    (opened,) = log_lines.events("listening.opened")
+    (lapsed,) = log_lines.events("listening.lapsed")
+
+    assert opened["sub"] == alice.sub
+    assert lapsed["sub"] == alice.sub
 
 
 def test_a_listen_cancelled_as_the_front_stops_has_its_end_recorded_before_running_exits(
@@ -609,7 +618,7 @@ def test_a_failing_store_raises_place_store_error_from_a_read_and_writes_one_fai
     alice: Principal,
     read: str,
     event: str,
-    log_lines: LogLines,
+    log_lines: LogStream,
 ) -> None:
     place_store.read_failure = refused_with_a_cause()
 
@@ -624,7 +633,7 @@ def test_a_failing_store_raises_place_store_error_from_a_read_and_writes_one_fai
     with pytest.raises(PlaceStoreError):
         served(read_scenario)
 
-    failed = log_lines.one(event)
+    (failed,) = log_lines.events(event)
     assert (failed["outcome"], failed["error_type"], failed["cause_type"]) == (
         "failed",
         "PlaceStoreError",
@@ -636,7 +645,7 @@ def test_a_callable_that_raises_leaves_the_listen_unharmed_and_is_one_error_line
     app: MemberApp,
     alice: Principal,
     place_store: PlaceStoreFake,
-    log_lines: LogLines,
+    log_lines: LogStream,
 ) -> None:
     def raises(_principal: Principal, _uri: str, _listens: bool) -> None:
         raise RuntimeError("the host's secret detail")
@@ -659,15 +668,15 @@ def test_a_callable_that_raises_leaves_the_listen_unharmed_and_is_one_error_line
     assert served(scenario()) == [True, False]
     assert connection.updated_uris == [STANDING_URI]
     assert connection.status == 200
-    failed = log_lines.of("host_callback.failed")
+    failed = log_lines.events("host_callback.failed")
     assert {(line["level"], line["callback"], line["error_type"]) for line in failed} == {
         ("error", "listening_changed", "RuntimeError")
     }
-    assert "secret detail" not in log_lines.everything()
+    assert "secret detail" not in log_lines.text()
 
 
 def test_a_listens_to_read_is_one_ok_line(
-    front: McpPersonFront, alice: Principal, changes: ResourceChanges, log_lines: LogLines
+    front: McpPersonFront, alice: Principal, changes: ResourceChanges, log_lines: LogStream
 ) -> None:
     connection = listen_connection(front, alice, [STANDING_URI])
 
@@ -677,7 +686,9 @@ def test_a_listens_to_read_is_one_ok_line(
 
     served(scenario())
 
-    assert log_lines.one("listening_lookup.ended")["outcome"] == "ok"
+    (line,) = log_lines.events("listening_lookup.ended")
+
+    assert line["outcome"] == "ok"
 
 
 def test_a_listeners_read_is_one_ok_line_with_the_count_of_principals(
@@ -685,7 +696,7 @@ def test_a_listeners_read_is_one_ok_line_with_the_count_of_principals(
     alice: Principal,
     bob: Principal,
     changes: ResourceChanges,
-    log_lines: LogLines,
+    log_lines: LogStream,
 ) -> None:
     streams = [
         listen_connection(front, alice, [STANDING_URI], request_id=1),
@@ -698,5 +709,5 @@ def test_a_listeners_read_is_one_ok_line_with_the_count_of_principals(
 
     served(scenario())
 
-    ended = log_lines.one("listeners_lookup.ended")
+    (ended,) = log_lines.events("listeners_lookup.ended")
     assert (ended["outcome"], ended["principal_count"]) == ("ok", 2)

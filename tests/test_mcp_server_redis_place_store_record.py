@@ -11,11 +11,11 @@ from datetime import timedelta
 
 import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
+from logline.testing import LogStream
 
 from agents.mcp_server.place_store import ListeningTurn, PlaceStoreError, ResourceChange
 from agents.mcp_server.redis_place_store import RedisPlaceStore
 from agents.member import LISTEN_ALLOWANCE_SECONDS, LISTEN_BOUND_SECONDS, STANDING_URI
-from tests.support.log_lines import LogLines
 from tests.support.place_store_support import a_member, lapsing
 from tests.support.redis_listen_support import (
     Event,
@@ -136,7 +136,7 @@ def test_acknowledged_and_ended_refuse_a_key_of_the_wrong_type_before_they_write
 def test_a_lapse_that_cannot_read_the_record_writes_nothing_and_keeps_its_claim(
     server: FakeServer,
     redis_clock: RedisClock,
-    log_lines: LogLines,
+    log_lines: LogStream,
     damage: Callable[[FakeAsyncRedis], Awaitable[None]],
 ) -> None:
     async def scenario() -> tuple[list[tuple[object, object]], list[Event], object, list[object]]:

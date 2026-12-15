@@ -13,6 +13,7 @@ import httpx2
 import pytest
 import trustme
 from logline import unit_trace
+from logline.testing import LogLine, LogStream
 from logline.trace import current_trace_id
 
 from agents.backend import TurnStopped
@@ -40,7 +41,6 @@ from tests.support.gateway_turn_support import (
     read_prices,
 )
 from tests.support.keep_alive_gateway import serving_keep_alive
-from tests.support.log_lines import LogLine, LogLines
 from tests.support.provider_stream import a_chunk, a_fragment, an_event_stream
 from tests.support.virtual_time import VirtualTimeLoop
 
@@ -117,8 +117,9 @@ BUDGET_BODY = json.dumps({"error": {"type": "budget_exceeded", "code": "422"}}).
 OTHER_422_BODY = json.dumps({"error": {"type": "invalid_request_error", "code": "422"}}).encode()
 
 
-def _the_line(lines: LogLines, request_kind: Request) -> LogLine:
-    return lines.one(request_kind.event)
+def _the_line(lines: LogStream, request_kind: Request) -> LogLine:
+    (line,) = lines.events(request_kind.event)
+    return line
 
 
 @EVERY_REQUEST
@@ -216,7 +217,7 @@ def test_a_round_line_carries_the_first_output_and_the_tokens_of_its_usage(scena
 
     _send_completion(scenario, FakeGateway(completion("Hel", "lo", usage=usage)))
 
-    line = log_lines.one(MODEL_REQUEST)
+    (line,) = log_lines.events(MODEL_REQUEST)
     assert (
         line["input_tokens"],
         line["output_tokens"],
@@ -232,7 +233,7 @@ def test_a_round_that_streams_no_text_has_no_first_output(shop, log_lines):
 
     shop.run(tool_round(tool_call("c1", "lookup", {})), completion("Done."))
 
-    first, second = log_lines.of(MODEL_REQUEST)
+    first, second = log_lines.events(MODEL_REQUEST)
     assert "first_output_ms" not in first
     assert "first_output_ms" in second
 
@@ -242,7 +243,7 @@ def test_each_round_of_a_turn_writes_its_own_line(shop, log_lines):
 
     shop.run(tool_round(tool_call("c1", "lookup", {})), completion("Done."))
 
-    lines = log_lines.of(MODEL_REQUEST)
+    lines = log_lines.events(MODEL_REQUEST)
     assert [line["outcome"] for line in lines] == ["ok", "ok"]
 
 
@@ -257,7 +258,7 @@ def test_a_round_that_asked_for_calls_under_one_call_per_reply_counts_those_it_l
 
     shop.run(tool_round(*asked), completion("Done."), one_call_per_reply=True)
 
-    first, answer = log_lines.of(MODEL_REQUEST)
+    first, answer = log_lines.events(MODEL_REQUEST)
     assert first["calls_not_run"] == expected_not_run
     assert "calls_not_run" not in answer
 
@@ -270,7 +271,7 @@ def test_a_round_without_one_call_per_reply_writes_no_calls_not_run(shop, log_li
         completion("Done."),
     )
 
-    assert all("calls_not_run" not in line for line in log_lines.of(MODEL_REQUEST))
+    assert all("calls_not_run" not in line for line in log_lines.events(MODEL_REQUEST))
 
 
 def test_a_reply_that_names_one_call_id_twice_is_a_failed_line_without_calls_not_run(
@@ -283,7 +284,7 @@ def test_a_reply_that_names_one_call_id_twice_is_a_failed_line_without_calls_not
         one_call_per_reply=True,
     )
 
-    line = log_lines.one(MODEL_REQUEST)
+    (line,) = log_lines.events(MODEL_REQUEST)
     assert (line["outcome"], line["reason"]) == ("failed", "malformed_reply")
     assert "calls_not_run" not in line
 
@@ -299,7 +300,7 @@ def test_a_round_that_reuses_a_call_id_of_an_earlier_round_is_a_failed_line_with
         one_call_per_reply=True,
     )
 
-    _, reused = log_lines.of(MODEL_REQUEST)
+    _, reused = log_lines.events(MODEL_REQUEST)
     assert (reused["outcome"], reused["reason"]) == ("failed", "malformed_reply")
     assert "calls_not_run" not in reused
 
@@ -312,10 +313,10 @@ def test_an_error_event_is_a_gateway_failed_line_that_carries_none_of_the_event(
 
     _send_completion(scenario, transport)
 
-    line = log_lines.one(MODEL_REQUEST)
+    (line,) = log_lines.events(MODEL_REQUEST)
     assert (line["outcome"], line["reason"], line["status"]) == ("failed", "gateway_failed", 200)
-    assert "api_error" not in log_lines.everything()
-    assert "leaks" not in log_lines.everything()
+    assert "api_error" not in log_lines.text()
+    assert "leaks" not in log_lines.text()
 
 
 def test_a_reply_that_is_no_round_is_a_malformed_reply_line(scenario, log_lines):
@@ -323,9 +324,9 @@ def test_a_reply_that_is_no_round_is_a_malformed_reply_line(scenario, log_lines)
 
     _send_completion(scenario, transport)
 
-    line = log_lines.one(MODEL_REQUEST)
+    (line,) = log_lines.events(MODEL_REQUEST)
     assert (line["outcome"], line["reason"]) == ("failed", "malformed_reply")
-    assert "marker-in-the-wire" not in log_lines.everything()
+    assert "marker-in-the-wire" not in log_lines.text()
 
 
 @pytest.mark.parametrize(
@@ -344,7 +345,7 @@ def test_a_reply_read_whole_that_is_no_valid_round_is_a_malformed_reply_line(
 ):
     _send_completion(scenario, Streamed((stream,)))
 
-    line = log_lines.one(MODEL_REQUEST)
+    (line,) = log_lines.events(MODEL_REQUEST)
     assert (line["outcome"], line["reason"]) == ("failed", "malformed_reply")
 
 
@@ -367,7 +368,7 @@ def test_a_deadline_reached_while_the_app_holds_a_piece_is_a_limit_exceeded_line
     with asyncio.Runner(loop_factory=VirtualTimeLoop) as runner:
         runner.run(pull_late())
 
-    line = log_lines.one(MODEL_REQUEST)
+    (line,) = log_lines.events(MODEL_REQUEST)
     assert (line["outcome"], line["reason"]) == ("failed", "limit_exceeded")
 
 
@@ -406,7 +407,7 @@ def test_only_the_request_that_opened_a_connection_says_how_long_that_took(
 
     asyncio.run(drive())
 
-    first, reused = log_lines.of(request_kind.event)
+    first, reused = log_lines.events(request_kind.event)
     assert isinstance(first["connect_ms"], int | float)
     assert first["connect_ms"] >= 0
     assert "connect_ms" not in reused
@@ -421,7 +422,7 @@ def test_a_connect_that_fails_writes_no_connect_time(scenario, log_lines, reques
 
     asyncio.run(drive())
 
-    for line in log_lines.of(request_kind.event):
+    for line in log_lines.events(request_kind.event):
         assert (line["outcome"], line["reason"]) == ("failed", "connection_failed")
         assert "connect_ms" not in line
 
@@ -432,7 +433,7 @@ def test_a_connection_that_opens_and_is_dropped_before_a_response_still_writes_i
 ):
     asyncio.run(_send_twice_to_a_dropping_server(scenario, request_kind, scheme="http"))
 
-    first = log_lines.of(request_kind.event)[0]
+    first = log_lines.events(request_kind.event)[0]
     assert (first["outcome"], first["reason"]) == ("failed", "connection_failed")
     assert first["connect_ms"] >= 0
 
@@ -441,7 +442,7 @@ def test_a_connection_that_opens_and_is_dropped_before_a_response_still_writes_i
 def test_a_tls_handshake_that_fails_writes_no_connect_time(scenario, log_lines, request_kind):
     asyncio.run(_send_twice_to_a_dropping_server(scenario, request_kind, scheme="https"))
 
-    for line in log_lines.of(request_kind.event):
+    for line in log_lines.events(request_kind.event):
         assert (line["outcome"], line["reason"]) == ("failed", "connection_failed")
         assert "connect_ms" not in line
 
@@ -459,7 +460,9 @@ def test_a_line_carries_the_id_of_the_trace_it_is_written_in(scenario, log_lines
 def test_an_answer_without_the_model_is_an_ok_line(scenario, log_lines):
     _send_prices(scenario, FakeGateway(model_info()))
 
-    assert log_lines.one(MODEL_PRICES_REQUEST)["outcome"] == "ok"
+    (line,) = log_lines.events(MODEL_PRICES_REQUEST)
+
+    assert line["outcome"] == "ok"
 
 
 def test_the_hosts_close_during_a_round_is_a_cancelled_line(scenario, log_lines):
@@ -468,7 +471,7 @@ def test_the_hosts_close_during_a_round_is_a_cancelled_line(scenario, log_lines)
 
     scenario.outcome(backend, leaves_after=1)
 
-    line = log_lines.one(MODEL_REQUEST)
+    (line,) = log_lines.events(MODEL_REQUEST)
     assert line["outcome"] == "cancelled"
     assert "reason" not in line
     assert "error_type" not in line
@@ -481,7 +484,7 @@ def test_no_line_holds_the_key_a_prompt_a_reply_or_a_body(scenario, log_lines, r
     request_kind.send(scenario, FakeGateway(request_kind.ok))
     request_kind.send(scenario, FakeGateway(Reply(500, body=body)))
 
-    written = log_lines.everything()
+    written = log_lines.text()
     assert scenario.key not in written
     for marker in ("marker-in-the-wire", "Answer briefly.", "Hello", "a cat", "UE5H"):
         assert marker not in written

@@ -7,6 +7,7 @@ import asyncio
 from typing import Any
 
 import pytest
+from logline.testing import LogStream
 
 from agents.mcp_server.person import McpPersonFront
 from agents.member import (
@@ -21,7 +22,6 @@ from agents.member import (
     STOP_SPEAKING_TOOL,
     StopOutcome,
 )
-from tests.support.log_lines import LogLines
 from tests.support.mcp_person_support import Person, call_tool
 from tests.support.member_wire import (
     accept_wire,
@@ -81,7 +81,7 @@ def front(person: Person) -> McpPersonFront:
 def test_a_member_tool_call_that_does_not_fit_its_record_is_a_tool_error_and_never_runs_the_handler(
     front: McpPersonFront,
     person: Person,
-    log_lines: LogLines,
+    log_lines: LogStream,
     tool: str,
     arguments: dict[str, Any],
     failing: str,
@@ -91,7 +91,7 @@ def test_a_member_tool_call_that_does_not_fit_its_record_is_a_tool_error_and_nev
     (block,) = result.content
     assert (result.is_error, block.text) == (True, _REFUSED + failing)
     assert person.calls == []
-    ended = log_lines.one("tool_call.ended")
+    (ended,) = log_lines.events("tool_call.ended")
     assert (ended["tool_name"], ended["outcome"], ended["reason"]) == (
         tool,
         "refused",

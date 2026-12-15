@@ -15,6 +15,7 @@ from typing import Any
 import anyio.from_thread
 import anyio.to_thread
 import pytest
+from logline.testing import LogStream
 from mcp.client.subscriptions import SubscriptionLost
 
 from agents.mcp_server import Caller
@@ -25,7 +26,6 @@ from agents.member import LISTEN_BOUND_SECONDS, STANDING_URI
 from agents.tools import Principal
 from tests.support import listen_support
 from tests.support.listen_support import served
-from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import (
     ListenConnection,
     MemberApp,
@@ -432,7 +432,7 @@ def test_a_client_that_stalls_past_the_bound_still_gets_the_completion_the_handl
 def test_a_bearer_signature_in_the_request_id_answers_an_empty_500_with_no_frame(
     front: McpPersonFront,
     alice: Principal,
-    log_lines: LogLines,
+    log_lines: LogStream,
     bearer: str,
     signature: str,
 ) -> None:
@@ -443,8 +443,9 @@ def test_a_bearer_signature_in_the_request_id_answers_an_empty_500_with_no_frame
     open_and_leave(front, connection)
 
     assert (connection.status, connection.body_bytes) == (500, b"")
-    assert log_lines.one("listen_stream.cut")["level"] == "warning"
-    assert signature not in log_lines.everything()
+    (line,) = log_lines.events("listen_stream.cut")
+    assert line["level"] == "warning"
+    assert signature not in log_lines.text()
 
 
 def test_a_bearer_signature_in_a_later_frame_cuts_the_stream_before_that_frame(
@@ -452,7 +453,7 @@ def test_a_bearer_signature_in_a_later_frame_cuts_the_stream_before_that_frame(
     app: MemberApp,
     alice: Principal,
     changes: ResourceChanges,
-    log_lines: LogLines,
+    log_lines: LogStream,
 ) -> None:
     carrying = window_uri("sigOfTheStream")
     app.readable[alice][carrying] = an_empty_record()
@@ -470,8 +471,9 @@ def test_a_bearer_signature_in_a_later_frame_cuts_the_stream_before_that_frame(
 
     assert [frame.get("method") for frame in connection.frames] == [_ACKNOWLEDGED]
     assert b"sigOfTheStream" not in connection.body_bytes
-    assert log_lines.one("listen_stream.cut")["level"] == "warning"
-    assert "sigOfTheStream" not in log_lines.everything()
+    (line,) = log_lines.events("listen_stream.cut")
+    assert line["level"] == "warning"
+    assert "sigOfTheStream" not in log_lines.text()
 
 
 def test_a_port_raising_at_the_acknowledgement_answers_the_fixed_text(
@@ -509,7 +511,7 @@ def test_no_marker_from_a_uri_a_principal_or_a_failure_reaches_any_log(
     front: McpPersonFront,
     app: MemberApp,
     changes: ResourceChanges,
-    log_lines: LogLines,
+    log_lines: LogStream,
     raises_at: str,
 ) -> None:
     member = a_member("marker-principal-3b7a")
@@ -528,8 +530,8 @@ def test_no_marker_from_a_uri_a_principal_or_a_failure_reaches_any_log(
 
     served(scenario())
 
-    logged = log_lines.everything()
-    assert {line["error_type"] for line in log_lines.of("resource_lookup.failed")} == {
+    logged = log_lines.text()
+    assert {line["error_type"] for line in log_lines.events("resource_lookup.failed")} == {
         "RuntimeError"
     }
     assert not any(marker in logged for marker in ("marker-uri-91c2", "marker-failure-5d1e"))

@@ -368,7 +368,7 @@ def test_a_raising_handler_is_a_failed_call_naming_its_class_only_and_the_model_
 
     assert stopped is None
     assert events[1].is_error
-    ended = log_lines.one("tool_call.ended")
+    (ended,) = log_lines.events("tool_call.ended")
     assert (ended["outcome"], ended["level"], ended["error_type"]) == (
         "failed",
         "warning",
@@ -377,8 +377,8 @@ def test_a_raising_handler_is_a_failed_call_naming_its_class_only_and_the_model_
     assert (ended["tool_name"], ended["tool_call_id"]) == ("lookup", "c1")
     assert "secret-note-title" not in events[1].content
     assert "secret-note-title" not in gateway.requests[1].content.decode()
-    assert "secret-note-title" not in log_lines.everything()
-    assert "Traceback" not in log_lines.everything()
+    assert "secret-note-title" not in log_lines.text()
+    assert "Traceback" not in log_lines.text()
     assert "exception" not in ended
 
 
@@ -411,7 +411,7 @@ def test_a_handler_that_refuses_the_turn_ends_it_with_that_exception_and_no_furt
     assert [type(event) for event in events] == [ToolCallEvent]
     assert ran == []
     assert len(gateway.requests) == 1
-    ended = log_lines.one("tool_call.ended")
+    (ended,) = log_lines.events("tool_call.ended")
     assert (ended["outcome"], ended["reason"], ended["level"]) == ("refused", "busy", "info")
 
 
@@ -429,14 +429,14 @@ def test_a_handler_that_fails_the_turn_is_a_failed_call_at_warning_and_ends_the_
 
     assert stopped is failure
     assert len(gateway.requests) == 1
-    ended = log_lines.one("tool_call.ended")
+    (ended,) = log_lines.events("tool_call.ended")
     assert (ended["outcome"], ended["reason"], ended["level"]) == (
         "failed",
         "provider_error",
         "warning",
     )
     assert "error_type" not in ended
-    assert "credentials" not in log_lines.everything()
+    assert "credentials" not in log_lines.text()
 
 
 @pytest.mark.parametrize("image", [None, a_tool_image()], ids=["text", "image"])
@@ -447,10 +447,10 @@ def test_a_returned_error_is_one_refused_line_with_the_name_and_id_never_argumen
 
     shop.run(tool_round(tool_call("c1", "lookup", {"k": "argument-canary"})), completion("ok"))
 
-    ended = log_lines.one("tool_call.ended")
+    (ended,) = log_lines.events("tool_call.ended")
     assert (ended["tool_name"], ended["tool_call_id"]) == ("lookup", "c1")
     assert (ended["outcome"], ended["reason"], ended["level"]) == ("refused", "tool_error", "info")
-    written = log_lines.everything()
+    written = log_lines.text()
     assert "argument-canary" not in written
     assert "content-canary" not in written
     if image is not None:
@@ -463,7 +463,7 @@ def test_a_valid_result_is_one_ok_line(shop, log_lines):
 
     shop.run(tool_round(tool_call("c1", "lookup", {})), completion("ok"))
 
-    ended = log_lines.one("tool_call.ended")
+    (ended,) = log_lines.events("tool_call.ended")
     assert (ended["outcome"], ended["level"]) == ("ok", "info")
     assert "reason" not in ended
 
@@ -513,7 +513,8 @@ def test_a_deadline_during_a_handler_cancels_it_and_ends_the_turn_at_the_limit(s
     assert cancelled == [True]
     assert [type(event) for event in events] == [ToolCallEvent]
     assert len(gateway.requests) == 1
-    assert log_lines.one("tool_call.ended")["outcome"] == "cancelled"
+    (line,) = log_lines.events("tool_call.ended")
+    assert line["outcome"] == "cancelled"
 
 
 def test_a_call_event_taken_past_the_deadline_starts_no_handler_and_leaves_no_record(
@@ -533,7 +534,7 @@ def test_a_call_event_taken_past_the_deadline_starts_no_handler_and_leaves_no_re
         [ToolCallEvent],
         1,
     )
-    assert log_lines.of("tool_call.ended") == []
+    assert log_lines.events("tool_call.ended") == []
 
 
 def test_a_deadline_that_passed_while_the_app_took_the_result_event_sends_no_next_request(shop):
@@ -599,7 +600,8 @@ def test_cancelling_between_a_call_and_its_result_reaches_the_caller_unchanged(s
 
     assert [type(event) for event in events] == [ToolCallEvent]
     assert len(gateway.requests) == 1
-    assert log_lines.one("tool_call.ended")["outcome"] == "cancelled"
+    (line,) = log_lines.events("tool_call.ended")
+    assert line["outcome"] == "cancelled"
 
 
 @pytest.mark.parametrize(
@@ -618,7 +620,7 @@ def test_a_tool_result_over_the_event_bound_is_replaced_and_the_call_still_ran(
     )
 
     result = events[1]
-    ended = log_lines.one("tool_call.ended")
+    (ended,) = log_lines.events("tool_call.ended")
     expected = ("ok", None) if reaches_the_model else ("refused", "result_too_large")
     observed = (ended["outcome"], ended.get("reason"))
     assert observed == expected
