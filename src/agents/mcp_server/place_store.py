@@ -24,7 +24,8 @@ from agents.turn import Principal
 
 
 class PlaceStoreError(Exception):
-    """The store refused or did not answer; whether a publish arrived is uncertain."""
+    """The store refused or did not answer; whether a publish arrived is uncertain. A host catches
+    this and never imports tandem or redis to do so."""
 
 
 def loop_time() -> float:

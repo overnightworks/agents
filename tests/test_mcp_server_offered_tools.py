@@ -224,6 +224,7 @@ def test_a_broken_offer_answers_one_fixed_failure_and_logs_only_the_exception_ty
 def test_offered_tools_without_changes_are_refused_at_construction(
     person: Person, app: MemberApp, offer: ToolOffer
 ) -> None:
+    """HOST-8: a host that passes ``offered_tools`` also passes ``changes``."""
     tools = [person.tool("bid")]
 
     with pytest.raises(ValueError, match="changes"):

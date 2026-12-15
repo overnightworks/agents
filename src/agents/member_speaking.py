@@ -6,6 +6,9 @@ written as a line when the voice failed) and what each refuses, and what the win
 people talk over the member (``TalkedOver``), when the member is held by it (``Interrupted``)
 and whether the member's voice at the place has failed (``VoiceState``); a hold says where it
 stopped the member in a ``HoldPlace``, and a hold the app ended by itself is a ``WentOn``.
+``speak`` also refuses ``not_active`` when the member left, was removed or is paused, which a
+queued ``speak`` that an end or a pause drops answers too, and ``too_long`` when the sentence is
+longer than the app speaks at once.
 ``words_of`` is the one notion of a word, and ``has_words`` its test. ``agents.member`` re-exports
 the records. This module is base, so a runner parses all of it without the ``mcp-server`` extra.
 """
@@ -295,7 +298,14 @@ class TalkedOver(StrictModel):
     ``generation`` and stays fixed from the record's appearance to its removal, so a runner takes
     one decision per ``id``; a second person who starts speaking adds a ``PartialSpeech`` under
     the same ``id``. ``playing`` says some sentence of the member plays at the place now. ``speech``
-    lists the people in the order they started speaking."""
+    lists the people in the order they started speaking.
+
+    The record arises once a person's voice has lasted the bound the app sets (about 0.4 s) while
+    the member is speaking, stopping or held; a shorter voice creates none and reaches the member
+    only as its line, and while the member is silent none arises. A person's partial goes with that
+    person's turn, with or without a finished line after it, and the record goes with its last
+    partial; the window dumps without the key when nobody talks over the member. ``playing`` stays
+    true while the member is stopping and is false while it is held."""
 
     id: NonEmptyUnicodeText
     playing: bool

@@ -108,6 +108,7 @@ def test_the_hook_runs_once_with_the_resolved_caller_and_the_scope_before_a_tool
 def test_the_hook_runs_once_before_a_listens_acknowledgement(
     front: McpPersonFront, admissions: Admissions, alice: Principal
 ) -> None:
+    """HOST-10: a lease renews in the ``admitted`` hook, once before a listen is acknowledged."""
     connection = listen_connection(front, alice, [STANDING_URI])
 
     async def scenario() -> tuple[list[dict[str, Any]], int]:
@@ -161,6 +162,7 @@ def test_a_request_the_front_refuses_never_reaches_the_hook(
     options: dict[str, Any],
     status: HTTPStatus,
 ) -> None:
+    """HOST-10: a lease renews in the ``admitted`` hook, which a refused request never reaches."""
     reply = served(drive_scope(front, member_scope(alice, body, *extra, **options), body))
 
     assert reply.status == status
@@ -173,6 +175,7 @@ def test_a_dead_front_answers_503_and_never_reaches_the_hook(
     admissions: Admissions,
     alice: Principal,
 ) -> None:
+    """HOST-10: a lease renews in the ``admitted`` hook, which a dead front never reaches."""
     scope = member_scope(alice, _TOOL_CALL)
 
     async def scenario() -> Any:

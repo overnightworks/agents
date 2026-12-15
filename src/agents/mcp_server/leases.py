@@ -83,7 +83,8 @@ class MemberLeases:
 
         A stored value that cannot be read raises ``PlaceStoreError`` with a text that carries
         none of it, and fails every batch read that includes its principal until that agent
-        renews. A host never logs the facts.
+        renews. A host reads them for its roster and for the owner a person's call binds to, never
+        logs them and keeps no copy of its own.
         """
         return await self._store.facts(principals)
 

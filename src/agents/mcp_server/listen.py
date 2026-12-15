@@ -12,10 +12,37 @@ exists.
 The SDK's ``ListenHandler`` checks no principal, so this module owns the handler. It registers
 its stream first, so a change while the acknowledgement is being built is kept, and it checks
 every pulse against ``MemberResources.current`` when the pulse is drained, queued pulses included,
-so a removal ends delivery during an open stream.
+so a removal ends delivery during an open stream. ``current`` therefore runs once per pulse and
+must be cheap, and the check is not at the socket: after a removal up to two already-checked
+URI-only frames can still reach a client that stalled, so a host relies on the read for
+revocation, not on the absence of a pulse. A port that raises at the acknowledgement answers
+``-32603`` with one fixed text, one that raises later ends the stream with the completion, and
+both log only the exception's type.
+
+A listen needs a streaming ``Accept``, else the front answers ``406``. A requested URI that
+``current`` does not hold when the listen opens is not honored on that stream and the
+acknowledgement leaves it out, so a runner that listens on one place before its seat appears
+listens again once it does; a listen on ``STANDING_URI`` also covers the window or view of a place
+that appears later, and receives the pulses of every place window or view ``current`` holds. A
+stream ends after ``LISTEN_BOUND_SECONDS`` with a completion result carrying the subscription id.
+
+A runner listens with ``resourceSubscriptions``, waits for the acknowledgement (the first frame,
+which holds the honored URIs), retains what arrives and only then reads, so a change in a gap
+between streams is never lost. A stream cut without a completion is ``SubscriptionLost`` at the
+SDK's client; after that or a completion the runner listens again and reads again once
+acknowledged. The SDK's ``Client.listen`` holds no task group, so whatever the runner's own loop
+body raises arrives bare at its ``yield``: a runner that maps the stream's failures maps only the
+stream's own, which are the opening, ``SubscriptionLost`` during iteration and its deadline.
 
 Whether a principal listens lives in the place store, not in a pod: a stream that honored a URI is
 recorded there with a deadline, and every pod's lapse service turns an ended stream's answer to no.
+A pod that dies leaves a stale yes for at most ``LISTEN_BOUND_SECONDS`` plus
+``LISTEN_ALLOWANCE_SECONDS`` plus the lapse's latency; after a Redis restart without persistence
+every answer is no until each runner's next listen, at most ``LISTEN_BOUND_SECONDS`` away. The
+answer reads what the stream's acknowledgement honored and does not re-check the member's current
+resources, so a removal turns it no only once the stream has ended and the allowance has passed.
+It says nothing of whether the member still holds its account and its places, which is the app's
+own record: an app combines the answer with that record.
 """
 
 from __future__ import annotations
@@ -155,15 +182,22 @@ class ResourceChanges:
     and a member sees it at the next listen's read. The front enters ``following`` in its own
     ``running()``.
 
-    ``listens_to`` and ``listeners`` read the place store and raise ``PlaceStoreError`` when it
-    fails. ``listening_changed`` is called with the principal, the URI and the new answer whenever
+    ``listens_to`` and ``listeners`` read the place store on every pod alike and raise
+    ``PlaceStoreError`` when it fails; a host that gets the error does not offer the agent. An app
+    that offers an agent only while it can answer an invitation asks for ``STANDING_URI``; several
+    streams of one principal count while any of them counts.
+
+    ``listening_changed`` is called with the principal, the URI and the new answer whenever
     it turns: with ``True`` on the request task whose acknowledgement turned it to yes, and, on
     every pod, with the turn's direction on the signal task. The signal-task calls follow the
     store's turns in order and miss none while the subscription stands; the request-task ``True``
-    is an early copy and may come before an older ``False``. A direction may repeat. A host rebuilds
+    is an early copy and may come before an older ``False``. A direction may repeat, so a host
+    applies it idempotently, and it is called for every URI the acknowledgement honored, so a host
+    picks the ones it offers on. A host's state follows the signal-task calls. A host rebuilds
     its view from ``listeners`` when ``listening_resynced`` is called, after every confirmed
     subscription, and applies the calls that arrive during the rebuild after it. Neither callable
-    may block; a failure is logged by type and never reaches a listen.
+    may block, a host schedules its own work from it; an exception of either writes
+    ``host_callback.failed`` by type and never reaches a listen.
 
     Every call of the store is one timed line (``place_publish.ended``,
     ``listen_acknowledgement.ended``, ``listen_end.ended``, ``listening_lookup.ended``,

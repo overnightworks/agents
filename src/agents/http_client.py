@@ -4,6 +4,11 @@ Every client of ``agents`` builds its client here (the gateway backend, the memb
 and the sharing reader), so the policy holds for all: no proxy variable, no redirect, no cookie and
 the keep-alive expiry of a pooled connection. A pooled connection idle longer than the expiry is not
 reused, so a request is not written into a connection a common server is about to close.
+
+The client sets no level on the ``httpx2`` or ``httpcore2`` logger: ``logline.configure`` caps both
+at WARNING, so a host without it gets the ``httpx2`` INFO line with the gateway URL and
+``httpcore2``'s DEBUG response headers under its own root level. The key stays out of the log even
+under DEBUG, because ``httpcore2`` prints a request by its method only.
 """
 
 from __future__ import annotations

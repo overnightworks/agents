@@ -1,26 +1,25 @@
-# Connector reference
+# The host contract
 
-For the developer of an app that runs agent turns through `agents`: what the app's host does in
-the turn, the tool contract, the member module, the skills it serves and the voice loop. The
-standard path is that the app serves its member's standing as MCP resources and
-announces a change through the standard's subscriptions; [the standard path](#the-standard-path)
-says what a host wires and what a runner relies on. The
-docstrings of `agent_file`, `tools`, `turn`, `turn_events`, `config`, `http_client`, `skills`,
-`member_outcomes`, `backend` (the gateway backend included), `mcp_server` (the person front, the
-tools it serves and the marked route) and `mcp_client` (the member client) are exact where this
-file is short; the shape of the client is in [ARCHITECTURE.md](ARCHITECTURE.md). What a relayed
-call may keep is [keeping.md](keeping.md); what a release page says and which side takes a release
-first is [releases.md](releases.md); [the log](#the-log) lists the lines a host matches.
+For the developer of an app that runs agent turns through `agents`: what an app's host wires and
+owes, in the rule form where the head may decide it. What the code can state is stated in the
+docstrings of the module that owns it, and the model-facing arguments and results in
+`scripts/member-tool-wire.json`. The shape of the client is in [ARCHITECTURE.md](ARCHITECTURE.md); what a relayed call may keep is
+[keeping.md](keeping.md); what a release page says and which side takes a release first is
+[releases.md](releases.md); [the log](#the-log) lists the lines a host matches.
+
+## The app layout
+
+Every app names the same files: `agent/backend.py` builds the backend, `agent/tools.py` holds its
+tools, `agent/mcp.py` its MCP surface and `agent/settings.py` its `agent` configuration section,
+the one place that imports `agents.config`.
 
 ## The turn
 
 Decided by the head.
 
-An app runs a turn through `agents.backend.AgentBackend`, installed as `src/<app>/agent/backend.py`
-with its tools in `src/<app>/agent/tools.py`. The ports, `TurnRequest`, the events, the usage, the
-stops and the gateway backend are described where the code is: the docstrings of `agents.backend`,
-`agents.backend.gateway.GatewayBackend`, `agents.turn`, `agents.turn_events`, `agents.agent_file`
-(the agent files too) and `agents.config`. This section holds what the app's host does with them.
+An app runs a turn through `agents.backend.AgentBackend`. This section holds what the app's host
+does with the ports, the events and the stops the docstrings of `agents.backend`, `agents.turn` and
+`agents.turn_events` describe.
 
 - HOST-1: The host closes the backend it composed, with `async with` or `await backend.aclose()`,
   after its last turn; a turn or round started after that raises `RuntimeError`.
@@ -37,42 +36,189 @@ host that replays turns records no assistant `TurnMessage` for the empty `FinalE
 that a tool answer ended: it would render as `content: ""`, a message some providers refuse. One
 backend serves one event loop, so a host drives it from one `asyncio.run`.
 
-### What every app does the same
+`TurnPerson` is always the verified person, and `principal.iss` is passed exactly as the app bound
+it: two spellings of one issuer split one person's budget. `busy` may carry no `retry_after_s`, so
+the app needs a defined fallback; a value that varies by app stays the app's. An app maps only
+`TurnStopped.outcome` to its wording and keeps `code` and `detail` for its logs; a person over
+budget learns that the budget is spent, never an outage.
 
-Every app names the same files: `agent/backend.py` builds the backend, `agent/tools.py` holds
-its tools, `agent/mcp.py` its MCP surface, and `agent/settings.py` its `agent` configuration
-section. `agent/settings.py` is the one place that imports `agents.config`.
-
-`TurnPerson` is always the verified person, and `principal.iss` is passed exactly as the app
-bound it: two spellings of one issuer split one person's budget. `busy` may carry no
-`retry_after_s`, so the app needs a defined fallback; a value that varies by app stays the
-app's. An app maps only `TurnStopped.outcome` to its wording and keeps `code` and `detail` for its
-logs; a person over budget learns that the budget is spent, never an outage.
-
-Tests use a fake `HeldAgentBackend` (or `AgentBackend` where the code under test only runs
-turns) that yields `TurnEvent`s and raises `TurnStopped`. A proof through the real entry point
-runs `GatewayBackend` on `backend.fake_gateway.FakeGateway`, a scripted transport (a test kit)
-passed as `transport=`; a price list is scripted with `backend.fake_gateway.model_info`.
+Tests use a fake `HeldAgentBackend` (or `AgentBackend` where the code under test only runs turns)
+that yields `TurnEvent`s and raises `TurnStopped`. A proof through the real entry point runs
+`GatewayBackend` on `backend.fake_gateway.FakeGateway`, a scripted transport passed as
+`transport=`.
 
 ## The tool contract
 
 Decided by the head.
 
 `agents.tools.ToolDeclaration` is the one declaration of a tool and `HandTool` serves it in the
-app's own process; the docstrings of `agents.tools` hold the fields, the facts and the answer's
-rules. An app's `agent/tools.py` imports only `agents.tools`, which exports `Principal`,
-`JsonObject` and `ToolImage` too; the module imports neither `mcp_wire` nor anything of the MCP
-extra (`.importlinter` proves it).
+app's own process. An app's `agent/tools.py` imports only `agents.tools`.
 
 The `image` of a `ToolOutcome` is `None` unless the tool lets the agent see; otherwise it is one
-`ToolImage`, a JPEG still picture that the agent's own model reads in that turn.
-
-A tool's `content` and `image` reach the model, and so the gateway and the provider the model
-names: a tool returns only what that may see. A blocking tool stays the app's: its handler uses
-`asyncio.to_thread`.
+`ToolImage`, a JPEG still picture that the agent's own model reads in that turn. A tool's `content`
+and `image` reach the model, and so the gateway and the provider the model names: a tool returns
+only what that may see. A blocking tool stays the app's: its handler uses `asyncio.to_thread`.
 
 - HOST-4: A handler's outcome that breaks the rules of `ToolOutcome` is a host defect: the call
   ends as an error that the model reads, and the turn goes on.
+
+## The member module
+
+Decided by the head.
+
+A host imports the member records from `agents.member`, the one public path; its docstrings and
+those of `agents.member_presentation`, `agents.member_speaking`, `agents.calling`,
+`agents.sharing` and `agents.floor` are the reference of the records, the refusals and the
+decisions. The mechanism the calling rules ride on is this. The app serves the member a `Standing`
+for each place: its state, `invited`, `active` or `paused`, and exactly when invited an
+`Invitation(id, epoch, expires_at)`, where `epoch` is the place's removal epoch. The agent answers
+an invitation with `accept_invitation` or `decline_invitation`, naming its id and epoch, and the app
+refuses an accept after a removal; an accept needs the member's lease ([the
+lease](#the-standard-path)), a decline none. An app that does not serve `decline_invitation` or
+`set_turn_state` answers an unknown tool. The app's part is in [calling.md](calling.md).
+
+An accept's `looks`, `figure` and `voices` are checked for form only: the `url` of a figure, a clip
+or a room is an `https` address and its `sha256` 64 lowercase hexadecimal characters, as
+`HttpsFileRef` and `FigureRef` check (CALLING-41).
+
+A handler never refuses a member-tool call that does not fit its arguments record: the front checks
+it before the handler runs, and a host that types its own arguments uses `member_arguments`. A tool
+that is no member tool, such as one generated from a route, is not checked there.
+
+- HOST-9: A view listed without its place's window is a host defect, answered as a raising port; an
+  open stream ends at the pulse that finds it.
+
+## The standard path
+
+Decided by the head.
+
+An agent learns what changes through the standard's resources and subscriptions, never by polling a
+tool: the app serves `member://standing`, one window per place and, beside it, the view of a place
+that has one, and tells the agent when one changed. This section is what a host wires and what a
+runner may rely on.
+
+The host passes `resources=` (a `MemberResources`) and `changes=` (a `ResourceChanges(store)`) to
+`McpPersonFront`; `offered_tools=` offers a member only the tools it can use now. The `Caller` the
+port gets is always the request's verified one, and no argument names a recipient.
+
+- HOST-8: A host that passes `changes` also passes `resources`, and one that passes `offered_tools`
+  also passes `changes`; construction raises `ValueError` otherwise.
+
+- HOST-7: The host enters `async with front.running():` once in its own lifespan, the one thing
+  the SDK's session manager needs and, with `ResourceChanges`, the place store's subscription; a
+  request outside it fails loud with `RuntimeError`.
+
+The host awaits `changes.changed(recipient, uri)` only after the change is visible to a read, on
+the front's event loop or through `anyio.from_thread.run`; a call for a principal with no open
+stream on any pod does nothing. A host whose change moves a member's offer awaits
+`changes.tools_changed(recipient)` after the new offer is visible and to its end before it starts
+the `changed` of the same change. A host answers its liveness probe as failed while
+`changes.dead` or `leases.dead` is true, so that its platform restarts the pod; the front takes no
+leases and does not read the second. A host that implements `PlaceStore` implements `following`
+as `agents.mcp_server.place_store` states it.
+
+`store` is shared by every pod: `RedisPlaceStore(redis, *, key_prefix)` of
+`agents.mcp_server.redis_place_store` is the one of an app that runs more than one pod and keeps
+the leases too (`AgentPlaceStore` types the pair); a host's tests give both an `InMemoryPlaceStore()`
+of `agents.mcp_server.memory_place_store`. The duties on the Redis client the host passes are
+`RedisPlaceStore`'s docstring; the host pins tandem at one tag itself, as it pins logline.
+
+A host's state of who listens follows the `listening_changed` and `listening_resynced` callables it
+passes to `ResourceChanges`, which the docstring of `ResourceChanges` states
+([calling.md](calling.md), CALLING-1).
+
+### The lease
+
+Every call a member makes is an admitted call, each opening of a stream included, and the app
+renews the member's lease on each with `await leases.renew(caller.principal, facts)`, where
+`leases` is a `MemberLeases(store, lease_ended=...)` and `facts` the `MemberFacts` the verified
+token states.
+
+- HOST-10: A lease renews in the `admitted` hook, which a request the front refuses or a dead front
+  answers never reaches.
+
+The host never renews a lease from the synchronous `resolve_person`. A runner that calls again
+within `LEASE_SECONDS` keeps its lease. The lease says nothing about listening: a call from an agent
+that listens nowhere renews it too, and the listen is the offer rule only. A generation is compared
+by equality only and is never shown to a person or logged, because it is a value that can end the
+lease. The host enters `leases.running()` once in its lifespan, on every pod, and the lapse action
+of `lease_ended(principal, generation)` is idempotent and fenced by the generation: one atomic step
+in the app's own store that acts only if the generation it stored is the lapsed one. What each app
+owns: its places and who stands where, the lapse action, and reconciling after a Redis restart where
+`holds` is false.
+
+## A marked route as a tool
+
+Decided by the head.
+
+A host turns the routes of its FastAPI app into person-front tools with `tools.agent_tool`,
+`tools.not_an_agent_tool` and `agents.mcp_server.routes.route_tools`; the docstrings of those and
+of `agents.mcp_server.route_call` hold the rule, the profile, the overlap check and the call. This
+section holds what the host does with them.
+
+The host wires in this order: register every route, read `app.openapi()` (FastAPI caches it), run
+`route_tools`, then build the gate with the marks. The `app` it passes is its whole application,
+the object its server runs, so each call passes every middleware.
+
+- HOST-5: Marks are static, read once at start: a host that offers a route's tool only at some
+  moments narrows the offer with `offered_tools` ([the standard path](#the-standard-path)),
+  never the marks.
+
+- HOST-6: Every operation of the document is decided, marked or excluded with its reason; one
+  with neither is refused at start, and every such operation is named.
+
+The document cannot show a converter, a catch-all or a second registration of one method and path,
+so the overlap check and the profile do not see them: the host proves that no marked route has
+one.
+
+## The host suite
+
+`agents.conformance` (the `conformance` extra) is the proof an app runs against its own MCP
+endpoint. It drives the endpoint through the member client, in process, as a runner reaches it, and
+cites the rule IDs of [hearing.md](hearing.md) each scenario proves. Nothing loads it by itself:
+pytest collects tests from a host's own files only, so a host opts in with one module and a fixture
+that yields its `PlaceHost`:
+
+```python
+from agents.conformance import PlaceScenarios
+
+
+class TestPlaceConformance(PlaceScenarios): ...
+```
+
+The `place_host` fixture yields a `PlaceHost`, whose members the host implements as its docstrings
+state; a keeping app's `keep_host` fixture yields a `KeepHost`.
+
+`PlaceScenarios` proves:
+
+- that a join and a leave move the window's `present` and wake the member, and that an entry
+  written before a join lists the joiner in neither `audience` nor `present` (HEARING-34 to
+  HEARING-36);
+- that two stays have two window `generation`s (HEARING-37);
+- that the entry a relayed call wrote carries `by`, `audience`, `present` and its `origin`
+  (HEARING-34, HEARING-35, HEARING-147, HEARING-155);
+- that a seat whose delivery is cut stays in the window's `present` and the view's `audience` and
+  is left out of a line's `audience` (HEARING-34, HEARING-35, HEARING-146, HEARING-150);
+- that a call told before a join is refused `audience_changed`, and that the answer to the call told
+  after it tells the parties its call declares (HEARING-36, HEARING-149, HEARING-153,
+  HEARING-154);
+- that only the realm's agent accounts read the party fields and relay a call (HEARING-148,
+  HEARING-151).
+
+`KeepHost` is what a keeping app supplies: the opener of a place the agent is seated at
+(`seated_place`), a `bystander()` of the agent's issuer who sits at no place, a `keep_call` of the
+app's tool that keeps, and `erase(person, *, dry_run)`, the app's people erase through its own
+route, which returns the sums of the counts of the body's `kinds` and `affects_others` as `Erased`
+and raises unless the route answers `200`. `KeepScenarios` proves, from the dry-run counts alone and
+never from a read of the item:
+
+- that a keeping call whose meta lacks `concerned`, or `listeners`, is refused `people_missing` and
+  keeps nothing (KEEP-25);
+- that the people erase of a listener, of a person in `concerned` alone and of the agent's account
+  each deletes the item a passed keeping call wrote, for the other holders too, and that a second
+  erase of the same subject reads zero (KEEP-21, KEEP-26, KEEP-27, KEEP-28).
+
+`KeepScenarios` proves the item itself; what derives from it and the trash are outside it.
 
 ## The log
 
@@ -80,12 +226,11 @@ Decided by the head.
 
 The library logs through standard-library loggers named under `agents` and logline's guide
 (`overnightworks-logline`, one JSON line per finished step, no content): a host calls
-`logline.configure` once at its entry point and gets the lines with the running trace id. Without
-`configure` the same records pass through the host's own logging setup. The host pins
-`overnightworks-logline` at one tag itself; the `backend` and `mcp-server` extras declare only the
-version range. The log is part of the host contract, because a host configures logline and matches
-these lines by name and field. A field never holds a prompt, reply, arguments, key, a handler's
-message or a generation; only ids and closed codes.
+`logline.configure` once at its entry point and gets the lines with the running trace id; without it
+the same records pass through the host's own logging setup. The host pins `overnightworks-logline`
+at one tag itself. A host configures logline and matches the lines below by name and field. A field
+never holds a prompt, reply, arguments, key, a handler's message or a generation; only ids and
+closed codes.
 
 ### Tool calls
 
@@ -184,1155 +329,8 @@ Tandem's `lapse_round.ended`, `deadline_round.ended` and `deadline_handling.ende
 
 ### Levels and traces
 
-The client sets no level on the `httpx2` or `httpcore2` logger: `logline.configure` caps both at WARNING, so a host without it gets the httpx2 INFO line with the gateway URL and httpcore's DEBUG response headers under its own root level. The key stays out of the log even under DEBUG, because `httpcore2` prints a request by its method only.
-
-At DEBUG the MCP SDK's own client trace logs each request it sends whole, so a relayed call's
-`CallMeta` puts its `listeners` and `concerned` person ids on that trace. Measured with the SDK and
-HTTP library this release pins, the trace holds no answer: the answer's `_meta`, `ANSWER_PARTIES_META_KEY`
-and its sets are in no log record of the client or the served front, while the library's own lines
-and exception texts carry none either. A host's DEBUG logger is its deliberate setting, and the
-library never changes its levels.
-
-## The host suite
-
-`agents.conformance` (the `conformance` extra) is the proof an app runs against its own MCP
-endpoint. It drives the endpoint through the member client, in process, as a runner reaches it, and
-cites the rule IDs of [hearing.md](hearing.md) each scenario proves. Nothing loads it by itself:
-pytest collects tests from a host's own files only, so a host opts in with one module and a fixture
-that yields its `PlaceHost`:
-
-```python
-from agents.conformance import PlaceScenarios
-
-
-class TestPlaceConformance(PlaceScenarios): ...
-```
-
-- **What the host supplies.** The `place_host` fixture yields a `PlaceHost`. Through `EndpointHost`
-  it hands the suite the app's whole ASGI app, the URL its gate accepts, an agent account with a
-  token, and the blocking portal whose loop runs the app's lifespan, on the asyncio backend. Its
-  other members move the place as the people would: open a place, invite and send the agent away,
-  seat and unseat a person, cut the delivery to a seated party, seat the opener's own agent and
-  prepare a call of an `at_place` tool, which declares whether its answer shows the place's state
-  (`shows_place`). Each member's docstring states the host's duty. A subclass raises
-  `wake_within_seconds`, the bound on a wake the host owes the member. A keeping app's `keep_host`
-  fixture yields a `KeepHost`: through `EndpointHost` the same endpoint, and the people the keeping
-  scenarios tell and erase.
-- **The relayed call's meta.** The suite tells each relayed call from its latest read of the
-  window, as a runner does: `told_present` is that read's `present`, `listeners` are the people in
-  it and `concerned` is empty. The keeping scenarios tell the opener as the only listener and the
-  host's `bystander()` as the only person in `concerned`, and name no person the host did not name
-  or the window did not serve. A relayed call passes when the front answers it with a `Relayed`,
-  whatever its tool's outcome inside.
-- **The member session.** `open_portal_session(app, portal, url, bearer, *,
-  wake_within_seconds)` yields the `PortalSession` the scenarios use: the member client driven from
-  the test's thread, with `accept`, `window`, `view`, `invoke`, `relay`, `list_skills`,
-  `get_skill` and `listening()`, whose `PortalWakes` wait for a window or the next wake, a tools
-  notice included. A host's other member tests open it too, with their own bearers and no place
-  port.
-- **Why the scenarios are synchronous.** A host serves its app in a test client whose portal runs
-  the lifespan, so its stores, its front's `running()` and its place subscriptions live on that
-  loop, and its person moves are synchronous calls. The suite runs its member sessions on that
-  portal and leaves the host's other tests as they are.
-- **The transport.** `InProcessTransport` carries each request to the app as a task of the session's
-  task group. `httpx2.ASGITransport` collects a whole response before it returns it, so a listen
-  would never answer; this transport returns once the app has started its response and yields each
-  body chunk in the order and with the bounds of the app's `send`. Closing the response reaches the
-  app as `http.disconnect`. The scope carries no lifespan state.
-- **The bound on parties.** A scenario adds at most one party of its own, seated or watching, beside
-  the opener, the agent and the parties the host's preparation seats, so it asks no more than the
-  host's place admits.
-- **What the suite cannot see.** A path the port does not model, so a host that stamps right on the
-  paths the suite drives and wrong elsewhere passes, and intent. The transport does not name an app
-  that ends before it starts a response.
-
-`PlaceScenarios` proves:
-
-- that a join and a leave move the window's `present` and wake the member, and that an entry
-  written before a join lists the joiner in neither `audience` nor `present` (HEARING-34 to
-  HEARING-36);
-- that two stays have two window `generation`s (HEARING-37);
-- that the entry a relayed call wrote carries `by`, `audience`, `present` and its `origin`
-  (HEARING-34, HEARING-35, HEARING-147, HEARING-155);
-- that a seat whose delivery is cut stays in the window's `present` and the view's `audience` and
-  is left out of a line's `audience` (HEARING-34, HEARING-35, HEARING-146, HEARING-150);
-- that a call told before a join is refused `audience_changed`, and that the answer to the call told
-  after it tells the parties its call declares (HEARING-36, HEARING-149, HEARING-153,
-  HEARING-154);
-- that only the realm's agent accounts read the party fields and relay a call (HEARING-148,
-  HEARING-151).
-
-A host proves the `shows_place` branch its own call has; the other branch is a gap on its item.
-
-`KeepHost` is what a keeping app supplies: the opener of a place the agent is seated at
-(`seated_place`), a `bystander()` of the agent's issuer who sits at no place, a `keep_call` of the
-app's tool that keeps, and `erase(person, *, dry_run)`, the app's people erase through its own
-route, which returns the sums of the counts of the body's `kinds` and `affects_others` as `Erased`
-and raises unless the route answers `200`. The suite accepts no invitation for it. `KeepScenarios`
-proves, from the dry-run counts alone and never from a read of the item:
-
-- that a keeping call whose meta lacks `concerned`, or `listeners`, is refused `people_missing` and
-  keeps nothing (KEEP-25);
-- that the people erase of a listener, of a person in `concerned` alone and of the agent's account
-  each deletes the item a passed keeping call wrote, for the other holders too, and that a second
-  erase of the same subject reads zero (KEEP-21, KEEP-26, KEEP-27, KEEP-28).
-
-`KeepScenarios` proves the item itself; what derives from it and the trash are outside it.
-
-## The member module
-
-`agents.member` is the one public path of the member records, for hosts and runners alike; the
-modules behind it stay importable, but a host imports from `agents.member` and a test holds that it
-exports every public name of its leaves. `agents.member_outcomes` is not a record: it is the
-runner's vocabulary for how a call to an app's member endpoint fails and ends, and keeps its own
-path. `agents.member` exports what an app and an agent say to each other about a member:
-`PlaceRef` (with `STANDING_URI` and the four URI functions), the speech and hold records (the arguments and answers of `speak` (with `keeps_queue`), `stop_speaking` and `continue_speaking` (with `finish`), `PartialSpeech(name, text, by, audience, present)`, `TalkedOver`, `Interrupted(id, place, wordless, worded_changes)`, `WentOn(id)`, `has_words(text)`, the place a hold stopped the member at (`HoldPoint`, `HoldPlace(at, sentence, heard_to)` and `hold_place(sentence, heard_to)`, the one mapping the loop and every app share) and `VoiceState`), `StandingState`, `Invitation`, `Standing` and its `ParentPlace(app, place)`, `MemberStanding(standings)` (what
-`STANDING_URI`, `member://standing`, answers with), `PlaceWindow(generation, starts_at, entries, talked_over, interrupted, voice_state, went_on, present)`
-of `PlaceEntry(seq, kind, name, text, own, spoken, cut, act, continues, language, traceparent, by, audience, present, origin)`, `LEASE_SECONDS` (120),
-`INVITATION_SECONDS` (120), `LISTEN_BOUND_SECONDS` (50),
-`LISTEN_ALLOWANCE_SECONDS` (5), `AcceptInvitationArguments(place, invitation, epoch, looks, figure, voices, keep_days)` for the tool
-`ACCEPT_INVITATION_TOOL`, `DeclineInvitationArguments(place, invitation, epoch, reason)` for
-`DECLINE_INVITATION_TOOL`, `SetTurnStateArguments(place, stopped, thinking)` for `SET_TURN_STATE_TOOL`,
-`GestureArguments(place, gesture)` for `GESTURE_TOOL` with its answer `Relayed` and its refusal
-`GestureRefused`, `gesture_tool()` (the finished declaration an app offers while the shown look plays gestures, whose
-schema's enum is figure's gestures), `SetFramingArguments(place, framing)` for `SET_FRAMING_TOOL` with its refusal
-`SetFramingRefused` (its success is no record, `{}`), `framing_tool()` (the declaration an app offers while the shown
-look plays framings, whose schema's enum is figure's framings), `SpeakArguments(place, text, language, style, mood, interrupted)`,
-and the records of the tools `SPEAK_TOOL`, `STOP_SPEAKING_TOOL` and `CONTINUE_SPEAKING_TOOL`
-(`StopSpeakingArguments(place, interrupted)`, `DroppedSpeaking`,
-`ContinueSpeakingArguments(place, interrupted)`, `ContinuedSpeaking`, `ContinueSpeakingRefused`
-with its `ContinueSpeakingRefusal`), and of being talked over and held (`TalkedOver`,
-`Interrupted`, `HoldPlace`) ([hearing and speaking](#hearing-and-speaking)), and `CallMeta(told_present, listeners,
-concerned)` with `RelayedCallRefused(refused)` and its `RelayedCallRefusal` for a relayed call
-([keeping from a relayed call](keeping.md)). `spoken` is true for a line said aloud and
-heard, false for a written one; every dumped entry carries it, and an entry without it reads as
-written. `cut` is true only on a spoken line whose sentence was cut before its end, and a line that
-is not cut dumps without the key. `act` is true only on a written line that says what someone did
-rather than what someone said, and a line that is no act dumps without the key; a spoken line is
-refused with `act`, so a cut line is too. `continues` is true only on a spoken
-line whose speaker's next sentence at the place already waits to play as the line enters, and a line
-that does not continue dumps without the key; a written line is refused with `continues`, and so is
-a cut line; the library decides nothing on it. `language` is the ISO 639-1 code a spoken line was
-heard in; only a spoken line carries it, absent means the app names none, and a line without it
-dumps without the key; a written line is refused with `language`. An act
-line is told and never calls the member to act. At a place with a view, `awaits_you` calls the
-member to act. Whether a line that is no act wakes the member stays the runner's wake rule. A
-window's `seq` ascends strictly and may skip; a non-empty window starts at its first `seq`; an
-empty window is valid and its `starts_at` is the `seq` the next line gets. A place's window is the resource `place_window_uri(place)`,
-`member://standing/places/{kind}/{id}` with each segment percent-encoded, so `/` in an opaque
-`kind` or `id` stays inside its segment;
-`place_ref_from_window_uri(uri)` returns the `PlaceRef` for that canonical spelling only and
-`None` for anything else. A URI is no credential.
-
-**A trace on a line and on a view.** `PlaceEntry` and `PlaceView` carry an optional `traceparent`,
-a W3C trace context the app set when the line entered or the view's `revision` moved: the app writes
-`logline.current_traceparent()`, which is `None` outside a trace, and a record without one dumps
-without the key. The only check here is a length of 256 characters at most, so a value that is no
-trace context is carried, and `logline.unit_trace` is the one reader that starts a new trace for it.
-The runner opens the turn a line or revision woke under `unit_trace` of that value, so the turn
-runs in the trace of the change that woke it; the voice loop does so for each decision, under the
-newest line that woke it, and the hearing front's `heard` writes the line's value from the trace the
-utterance was heard in.
-
-**A place's view.** Every place serves the member a window. A place whose state is no
-conversation also serves a `PlaceView(revision, awaits_you, state, traceparent, audience)` beside it: the window carries
-what happened there, in lines, and the view the place's newest state. `state` is the app's JSON
-object, carried untouched and never read by the library (a value that is no JSON value is
-refused); `revision`, an integer from 0, changes whenever the place moves on for this member, that
-is whenever what the member may do or must act on changes, while parts of `state` that say only who
-is present may change without it; `awaits_you` says the place waits for this member to act, and the
-app decides it from the state at that revision, so one revision has one `awaits_you`. A place may
-rest its view while it wants nothing from the member: revision 0, `state` an empty object,
-`awaits_you` false and no `traceparent`; what others do meanwhile reaches the member only as lines
-of the window, and when the place asks for the member again, the revision moves to a value other
-than 0 that the place never served before. The view is
-the resource `place_view_uri(place)`, the place's window URI with the segment `view` after it;
-`place_ref_from_view_uri(uri)` returns the `PlaceRef` for that canonical spelling only and `None`
-for anything else. A `Standing` carries `serves_view`, false unless set and then left out of its
-JSON, so a standing that does not set it dumps without the key. The listing rule: an app that sets
-`serves_view` on a standing lists that place's view URI beside its window URI among the member's
-current resources; otherwise no pulse for the view is delivered. A view listed without its
-place's window is a host defect: the front answers that listing as it answers a port that raised,
-at `resources/list` and at a listen's acknowledgement alike, and ends an open stream at the pulse
-that finds it, logging only the type of its private exception.
-
-**What happened.** An app with a view says in its window what happened at the place: each act
-that moves the place on, by a person, by the member or by the app itself, becomes a line. A line
-that says what someone did rather than what someone said is written (`spoken` false) and carries
-`act`: its `name` is the one who acted, or the place when nobody did, its `text` the act in the
-app's words, its `kind` the app's word for that sort of act, and `own` marks the member's own act.
-A line shows the member no more than its view may show it. A change's lines are readable no later
-than the revision they lead to; a change that adds lines and moves the revision signals both URIs,
-a change of the revision alone signals the view, and a line alone the window. A runner reads the
-view, then the window, so the window may already hold lines past the view's revision. It tells each
-line with its `kind` and `act`, and the per-line sentence of [the member module](#the-member-module)
-holds.
-
-An accept may name the agent's looks, `looks` as a list of `FigureLook(kind, url, sha256, gestures, room)` and
-`VideoLook(kind, name)`, first choice first; its 3D figure, `figure` as `FigureRef(url, sha256, gestures)`;
-and the voices it would speak with, `voices` as a list of voice names, the persona's order of
-preference with the first choice first; all are optional, and an accept without them dumps without
-their keys. The record checks only their form: `url` is an absolute `https` address with a host, no
-user part, query or fragment, no whitespace, backslash or other non-printable character, and none of
-`%`, `"`, `<`, `>`, `^`, `` ` ``, `{`, `|` or `}` in the host; a port is a number from 0 to 65535 or
-empty; `sha256` is 64 lowercase hexadecimal characters; `voices` is the
-`Voices` type, 1 to 8 names, none twice (a host types its own voice list with it), each 1 to 64
-ASCII letters of either case, digits, `.`, `_` or `-`, and `looks` is the `Looks` type (a host types
-its own look list with it): at least one `Look`, told by `kind`, at most one `FigureLook` and no
-`VideoLook` name twice, a name being a `LookName`, the form of a voice name. `keep_days`, an
-integer from 1 to `LARGEST_KEEP_DAYS` (2147483647, what an app's store can hold), is the agent's
-keep period at the place ([CALLING-69](calling.md)) and the app shows it
-([CALLING-53](calling.md)). The app decides the rest ([CALLING-41](calling.md)):
-
-- It shows the first look of `looks` it can show; the library decides the order and the form,
-  never what an app can show. A look it cannot show is skipped for the next, and with none the
-  accept still stands. An accept with `figure` and no `looks` has the one figure look, and with
-  both only `looks` is read; `figure` stays beside `looks` until every app reads `looks`. It offers
-  `gesture_tool()` and `framing_tool()` and shows a `mood` only while the shown look plays them,
-  which a figure look does and a video look does not ([CALLING-37](calling.md),
-  [CALLING-38](calling.md), [CALLING-50](calling.md)). It keeps a framing per seat
-  ([CALLING-51](calling.md)).
-- It fetches a figure only from sources it allows, and serves only bytes whose sha256 matches. A
-  video look's `name` is passed unchanged to its video service, which decides whether it offers
-  that look.
-- `gestures` maps a token of figure's base set (`FigureGesture`) to an `HttpsFileRef(url, sha256)`,
-  the persona's own clip for that gesture on this figure only; it is left out of the JSON when
-  empty, a gesture has at most one clip and a clip cannot be sent without a figure. `HttpsFileRef`
-  owns the url and digest check that `FigureRef` shares, and the app treats a clip as it treats the
-  figure.
-- `room`, on a `FigureLook` only, is an `HttpsFileRef(url, sha256)`, the agent's own room, left out
-  of the JSON when unset; `FigureRef`, so the old `figure`, has none. The app treats it as it treats
-  the figure and hands its bytes to figure's `room` mount option, whose room check judges them; a
-  well-formed room that is refused shows none and the accept stands; a malformed one refuses the
-  accept's arguments ([CALLING-52](calling.md)).
-- It passes the voices to its speech service unchanged and in order; the library folds no case and
-  picks no voice, and the speech service picks the voice that speaks each sentence. A name that
-  service does not offer is refused there, and the app answers with the refusal it already has; the
-  library adds no refusal member for it.
-- An absent field means the app's own default.
-
-A `Standing` is a `PlaceRef(kind, id)`, opaque to all but the app, a `StandingState` (`invited`,
-`active` or `paused`) and, exactly when invited, an `Invitation(id, epoch, expires_at)`; any
-other combination is refused at construction. `epoch` is the place's removal epoch, so the app
-refuses an accept after a removal. A paused place is listed and a place the member left is
-absent, so a pause is told from a removal.
-
-A `Standing` carries `parent` as `ParentPlace(app, place)`, absent from its JSON unless set. It
-names the place this one lies inside: `app` is the parent app's MCP resource URL, parsed as an
-absolute http or https URL, never fetched, so two spellings of one address compare equal as parsed
-URLs; `place` is a `PlaceRef`. A malformed parent fails the parse of the standing. An app sets it
-from the invitation on ([calling.md](calling.md), CALLING-27 and CALLING-28).
-
-An `accept_invitation` refusal is an `is_error` result whose content is
-`AcceptInvitationRefused(refused)` as JSON, in `speak`'s shape (`SpeakRefused`), with one
-`AcceptInvitationRefusal` code: `stale_invitation` (the invitation is no longer standing, has
-expired, or its id or epoch no longer matches, or the member holds no lease),
-`two_seats` (the person who brought the member does not hold exactly one seat in the place, the
-inviting one), `sponsor_away` (that person's seat lost its connection and waits to resume), `busy`
-(the place has no free seat), `not_everyone_agreed` (someone at the place is not known to share
-places with agents) or `no_sharing_list` (the app holds no valid list of those choices; the
-invitation stands). A code the app adds for every tool alike is its own and not part of
-the record; a runner reading it gets a validation error and decides itself.
-
-`decline_invitation` takes `DeclineInvitationArguments(place, invitation, epoch, reason)`: the same
-place, invitation id and epoch as an accept, and the required `reason`, a `DeclineInvitationReason`
-whose only value is `busy` (the runner is at its own limit of how many places it is in at once).
-It needs no lease, as a decline seats nothing. A standing decline answers a result without
-`is_error` whose content no record pins. A refusal is an `is_error` result whose
-content is `DeclineInvitationRefused(refused)` as JSON with the one `DeclineInvitationRefusal` code
-`stale_invitation` (the invitation is not that member's, no longer stands, has expired, or its id or
-epoch no longer matches). A decline's `busy` is not an accept's `busy`: the first says the runner
-is at its limit, the second that the place is full. An app that does not serve the tool answers an
-unknown tool, and the runner lets the invitation run out ([calling.md](calling.md), CALLING-8); the
-app's part is CALLING-29 to CALLING-31.
-
-`set_turn_state` takes `SetTurnStateArguments(place, stopped, thinking)`: the place, and `stopped`, a
-`StopOutcome` of `agents.turn` that says why the member's turns there stop; an absent or null
-`stopped` states that they answer, and a dump leaves it out. The value is a closed enum, never free
-text. `thinking` is a bool, false when absent and left out of a dump when false: true states that
-a turn is running at the seat, and the record refuses it together with `stopped`. Success is a
-result without `is_error` whose content no record pins. A refusal is an `is_error` result whose
-content is `SetTurnStateRefused(refused)` as JSON with the one `SetTurnStateRefusal` code `not_held`
-(the caller holds no seat, active or paused, at the place). An app that does not serve the tool
-answers an unknown tool, and the runner logs it and goes on. The rules for the runner and the app
-are CALLING-33 to CALLING-36, CALLING-48 and CALLING-49 in [calling.md](calling.md). The outcome is
-the coarse word a person sees; the fine code behind it is in the `turn_ended ... code=`
-log line of the host's runner, where the operator finds it.
-
-**A malformed member-tool call.** The person front checks a call of a member tool against the tool's
-arguments record before the handler runs, by the tool's name: `MEMBER_TOOL_ARGUMENTS` of `agents.member`
-maps each member tool name to its record, and `member_arguments(model, arguments)` parses a call as JSON
-(a `voices` list parses to its tuple) and raises a `ValidationError` when it does not fit. A call that
-does not fit is an `is_error` result whose text is `the arguments do not fit the tool: ` followed by each
-failing path in dots and its pydantic error type in parentheses, such as `figure.gestures.wave.url (value_error)`,
-once each and sorted. A key that is a word of the vocabulary the record declares, such as a gesture, is written
-out; a key the caller chose, such as a word outside that vocabulary or a field the record lacks, is written
-`[key]`, and the text never carries an input value. The handler does not run, and the tool-call line is
-`refused` with reason `tool_error`. It is the tool's own answer to malformed input; none of the refusal codes
-above stands for it, so a host's handler never refuses a call that does not fit, and a host that types its
-own arguments uses `member_arguments` instead of a copy. A call that fits and cannot be served stays the
-host's refusal. A tool that is no member tool, such as one generated from a route, is not checked here.
-
-### The party fields
-
-`agents.member` holds `Party(principal, kind)` and
-`PartyKind` (`person`, `agent`): a person and her own agent are two parties with one principal.
-These fields carry parties, all optional and left out of the JSON while unset:
-
-- `PlaceEntry.by`, `.audience`, `.present` and `.origin`, the party whose relayed call produced
-  the line;
-- `PartialSpeech.by`, `.audience` and `.present`, all three or none;
-- `PlaceWindow.present`, whom the member's next output at the place reaches, the member included;
-- `PlaceView.audience`, whom the app shows the state to now or on their return, every seat
-  included. The view has no `present`: it is one fact per place, read from the window.
-
-The records refuse parties that break one of three rules: `by` is within `audience` and `audience`
-within `present`, no party appears twice in a list, and every party of a record names one issuer.
-How an app fills them is [HEARING-34 to HEARING-36, HEARING-146, HEARING-147 and
-HEARING-150](hearing.md); the window's `generation` of a stay is [HEARING-37](hearing.md).
-
-Only a caller that is an agent account of the realm reads them ([HEARING-148, HEARING-151 and HEARING-152](hearing.md)).
-`without_parties(record)` is the
-one projection that sets every party field and `origin` to none at any depth, a nested
-`PartialSpeech` included, and returns the same record type; the person front runs it on every
-resource a caller reads that is not an agent account, a bare `Principal` included, so a person's
-own agent never learns the account ids of the people it hears. A runner on a release before the fields ignores them
-(`member_resource_from_json`), so the fields are additive.
-
-How a person calls an agent to a place and sends it away is the same in every app:
-[calling.md](calling.md).
-
-## The calling module
-
-`agents.calling` decides how an agent is called to a place and sent away, by the rules of
-[calling.md](calling.md), on facts the app supplies. It is pure: it holds no state, reads no clock,
-store, token or realm and performs no I/O, and it imports pydantic and agents' pure modules
-(`member`, `sharing`, `turn`) only, which `.importlinter` holds, so an app's core may import it. The app
-passes `now` and the invitation's id, keeps one `BookEntry(epoch, invitation, ended_call)` per agent and place
-in its own store, and writes the entry a decision returns in the same step as its seats. Every
-binding is an opaque, non-empty text the app chooses, compared by equality only; an invitation is
-open while `now < expires_at`. A missing row counts as epoch 0.
-
-| Decision | Answers | Order and rule |
-| --- | --- | --- |
-| `invite(entry, CallFacts, invitation_id, now)` | `Invited(entry, invitation)` or an `InviteRefusal` | `not_present`, `not_a_member`, then the admission, `not_everyone_agreed` or `no_sharing_list` (CALLING-60, CALLING-63), then `already_there`, `not_listening`, `invited_by_another`; then an open invitation by the same inviter is returned unchanged; then `owner_absent`, `owner_away`, `owner_elsewhere`, `no_free_seat` (CALLING-1 to 6). The first that holds wins |
-| `check_accept(entry, AcceptInvitationArguments, AcceptFacts, now)` | `Accepted(entry)` or `AcceptRefused(refusal, ended)` | `stale_invitation` (no open invitation, another id, epoch or owner, already seated, no lease: `lease_owner` is `None`) changes nothing; then the admission, `not_everyone_agreed` ending the call and `no_sharing_list` changing nothing (CALLING-61, CALLING-64); then `two_seats`, `sponsor_away`, `busy`, each ending the call (CALLING-7) |
-| `check_decline(entry, DeclineInvitationArguments, now)` | `Ended` or `DeclineInvitationRefusal` | `stale_invitation` when no invitation is open or its id or epoch differs; otherwise the call ends busy (CALLING-30, 31) |
-| `expired(entry, now)` | `Ended` or `None` | an invitation no longer open ends with `no_answer` at its `expires_at` (CALLING-8) |
-| `owner_left(entry, now)` | `Ended` or `None` | an open invitation ends with `owner_away` at `now` (CALLING-6) |
-| `told_outcome(entry, viewer, now, told_for)` | `ControlOutcome` or `None` | the outcome of the entry's ended call, or of an invitation that lapsed and was not yet written as ended, exactly when `viewer` is its inviter and `now` is before `told_for` after its end (CALLING-14, CALLING-8) |
-| `forget_told(entry, now, told_for)` | `BookEntry` | once `told_for` has passed after the end, the entry with its epoch and neither the ended call nor the lapsed invitation; otherwise the entry itself, so the app writes only what differs |
-| `control_row(offer, told)` | `ControlRowState` or `None` | `ended` when `told` is set and the offer answers `available` or is refused for the owner, the seat or the admission; otherwise the offer's own state; `available` for `not_everyone_agreed` and `no_sharing_list` (CALLING-55); no row for every other refusal (CALLING-1 to 4, CALLING-16) |
-| `calls_again(offer)` | `bool` | whether a press on an ended call's row calls the agent again, the shared kit's `callsAgain`: true for an `available` offer and for `not_everyone_agreed` and `no_sharing_list`, false for `inviting`, `here` and every other refusal (CALLING-14, CALLING-55) |
-| `send_away_allowed(...)` | `bool` | present, and a fresh member of the agent-adders group, the owner or holding a right the place's own rules give (CALLING-9) |
-| `after_send_away(entry)` | `BookEntry` | the epoch raised by one, no invitation and no ended call (CALLING-10) |
-| `standing(entry, place, held, serves_view, parent, now)` | `Standing` or `None` | a held place is its state with no invitation, otherwise an open invitation is `invited`, otherwise none; `serves_view` and `parent` pass through (CALLING-27) |
-
-`OwnerAt` is the app's reading of its presence rule: `AT_BINDING`, `ABSENT`, `AWAY` (its seat lost
-its connection and waits to resume) or `ELSEWHERE` (present, but not on exactly that binding).
-`Ended(entry, inviter, outcome, at)` tells the inviter, and only the inviter, how a call ended
-without a seat (`CallOutcome`: `no_answer`, `busy`, `owner_away`, `not_everyone_agreed`); its entry
-keeps the epoch, holds no invitation and keeps the call as `EndedCall(inviter, outcome, at)`, equal
-to those fields. An entry holds an invitation or an ended call, never both: a new call replaces the
-kept one, an accept and a send-away drop it, and `forget_told` drops it once it was told long
-enough. `InviteRefusal` and `CallOutcome` are this module's own words: an app maps
-them onto its own refusal tokens. Two durations stay apart: `told_for` is the app's, how long it
-keeps the ended call, and so the inviter's id, for its page; how long the row shows the outcome is
-the kit's (`outcomeMilliseconds`, `onOutcomeEnd`). The app keeps the ended call at least the kit's
-duration plus its read interval, or its row drops the outcome early. An app stores the ended call in
-its own nullable columns; the field is optional, so a stored entry without one stays valid.
-`AcceptFacts.lease_owner` is the agent's owner as its lease carries it, `None` when it holds no lease,
-which is stale. `CallFacts.present_admission` and `AcceptFacts.present_admission` carry the `Admission`
-(re-exported by `agents.calling`) of everyone present (`shares_with_agents`); `None` is an app that has not
-adopted it and keeps the decisions without it. `offer` applies CALLING-1 to 5 before the admission:
-an agent those rules do not offer is refused for that and lists no row, the viewer's own open
-invitation is `inviting`, and otherwise the offer carries the admission refusal on an `available`
-row; a call keeps CALLING-60's order. The control's tokens are `ControlRefusal`, `ControlOutcome`
-and `ControlRowState` (the kit's `available`, `inviting`, `here`, `ended`): `control_refusal` maps
-both `not_everyone_agreed` values onto `not-everyone-agreed` and both `no_sharing_list` values onto
-`try-again`, and `control_outcome` maps `CallOutcome.NOT_EVERYONE_AGREED` onto `not-everyone-agreed`
-(CALLING-24).
-
-## The sharing module
-
-`agents.sharing` reads platform's list of who said yes to agents, and decides over it, by the rules of
-[calling.md](calling.md) (CALLING-54 to CALLING-68). The list's owner is platform's people-sharing
-service, which serves `{version: 1, issuer, valid_until, agents, public, agent_accounts}`: the subs
-whose choice is yes, the subs whose public switch is on and the subs of the realm's agents. The
-module is pure: it parses bytes, takes `now`, and performs no I/O and no logging. The app fetches
-the list with `agents.sharing_fetch`, the `sharing` extra, whose module docstring is the reference
-of `SharingReader`, `SharingSource` and `SharingRoundFailure`.
-`sharing_list_from_json(data, *, fetched_at)` raises `SharingListError`, whose `reason` is a
-`SharingListRefusal`: `unknown_version` for an integer version other than 1, `beyond_margin` for a
-`valid_until` more than `SHARING_LIST_MARGIN` (60 s) past the timezone-aware `fetched_at`, and
-`malformed` otherwise; after any of them the app holds no list. Keys it does not know are ignored.
-`valid_sharing_list(sharing, now)` is the one expiry rule.
-
-- `shares_with_agents(sharing, principals, now, *, unidentified)` answers an `Admission`.
-  `ADMITTED` needs a list with `now < valid_until`, the list's `issuer` on every principal and
-  every principal's `sub` in `agent_accounts` or `agents`. A person's own assistant carries her
-  principal, so it counts as her. `unidentified` counts the participants the app cannot name by
-  `iss` and `sub`; any above zero is `NOT_KNOWN_YES`, and a negative one raises `ValueError`.
-- `NO_LIST` is an outage, not a person's no: with no valid list the answer is `NO_LIST`, and the
-  app refuses and closes. It never reaches an erase path; only `NOT_KNOWN_YES` on a valid list is
-  a person's no.
-- `is_public(sharing, people, now)` is true only for a valid list in which every person of an
-  item's wide set, which holds persons only, has the issuer and a `sub` in both `agents` and
-  `public`; an empty wide set is public, and `people=None` is never public: an app stores the
-  sets of `PersonRequest.call` with the item, or `None` for a call without `CallMeta`.
-  `agent_accounts` makes nobody yes or public.
-
-`Admission` is no truth value: `bool()` raises `TypeError`, so a caller compares with
-`is Admission.ADMITTED`. The app knows a realm agent at its place from how it seated it, never
-from the list (CALLING-57).
-
-## The standard path
-
-Decided by the head.
-
-An agent learns what changes through the standard's resources and subscriptions, never by
-polling a tool: the app serves `member://standing`, one window per place and, beside it, the view
-of a place that has one, and tells the agent when one changed. This section is what a host wires
-and what a runner may rely on.
-
-**The host** passes `resources=` and `changes=` to `McpPersonFront`. `resources` is one port,
-`MemberResources` (from `agents.mcp_server.resources`): `current(caller)` returns
-every URI that caller's principal may read now, and `read(caller, uri)` returns the app's current
-`MemberStanding`, `PlaceWindow` or `PlaceView` for it, or `None` when it is not that principal's. The `Caller`
-is always the request's verified one, its `agent_account` beside its principal, and no argument names a recipient. `changes` is one
-`ResourceChanges(store)` (from `agents.mcp_server.listen`), without the port a `ValueError`:
-the host awaits `changes.changed(recipient, uri)` for the recipient's `Principal` only after the
-change is visible to a read, on the front's event loop or through `anyio.from_thread.run`; a
-call for a principal with no open stream on any pod does nothing. `server/discover` advertises `resources`
-with the port, `resources.subscribe` true with `changes`, and `tools.listChanged` true only with
-`offered_tools`; `resources.listChanged` is always false.
-
-- HOST-7: The host enters `async with front.running():` once in its own lifespan, the one thing
-  the SDK's session manager needs and, with `ResourceChanges`, the place store's subscription; a
-  request outside it fails loud with `RuntimeError`.
-
-**The place store.** `store` is a `PlaceStore` (exported by `agents.mcp_server`) shared by every
-pod of the app; `RedisPlaceStore(redis, *, key_prefix)`, imported from
-`agents.mcp_server.redis_place_store` and installed with the `redis` extra, is the implementation
-of an app that runs more than one pod, and is the `LeaseRecord` of [the lease](#the-standard-path) too.
-`AgentPlaceStore` (exported by `agents.mcp_server`) names that pair: a host that hands one store to
-both `ResourceChanges` and `MemberLeases` types it so, and both adapters satisfy it.
-`InMemoryPlaceStore()`, imported from `agents.mcp_server.memory_place_store` (a test kit, so
-`agents.mcp_server` does not export it), is the one a host's tests give
-`ResourceChanges` and `MemberLeases`: every one handed the same instance is a pod of one app, it
-keeps its signals, its listen record, its leases and its subscriptions in the object, and it reads
-time from `clock`, a constructor option that is the running loop's time by default, so a virtual
-clock moves a stream's deadline and a lease's expiry. `fail_subscriptions(failure)` ends the
-subscriptions for good. Its leases follow [the lease](#the-standard-path) with no timer: a lease lapses
-once `clock` reads past its due time, and the lapse reaches `serve_lapses` within about a second of
-the running loop's time after that, with no renewal, as with `RedisPlaceStore`. A handler that
-raises gets its lapse again once `clock` reads five seconds later, as with `RedisPlaceStore`, which
-hands a lapse again when the failed handling's claim runs out. `lose_leases()` drops every lease and
-its facts without a lapse, after which a principal holds with no generation for `LEASE_SECONDS`.
-Per-call failures stay in a host's own subclass. It imports no store library. `changed` and
-`tools_changed` publish an address, never content, and every pod's front, the publishing one
-included, delivers it to its open streams, which read the app's own truth; a listening turn carries
-its direction as well, and the store holds the listen record that
-**Whether a member listens** below describes. Pass `RedisPlaceStore` your app's
-`redis.asyncio` client, the `tandem.Client` of its parameter, and its key prefix: its repository
-name, the one segment (`[a-z0-9][a-z0-9-]*`) your app gives its own tandem. agents keeps everything
-it stores, tandem's channel included, under `<prefix>-agents`, so its keys and wakes never meet your
-app's; it refuses a prefix ending in `-agents`. A member's lease keeps its keys beside the listen
-record's, `<prefix>-agents:tandem:v1:epoch` and `<prefix>-agents:tandem:v1:l:member:*`, on tandem's
-leases of family `member`, and one `<prefix>-agents:v1:member-facts:*` key per member, which expires
-with its lease; the `redis` extra names tandem by range only (the README's extras section owns it) and the host pins the tag itself, as it
-pins logline, because uv resolves one version.
-The client carries a `Retry` and sets
-`socket_timeout` and `socket_connect_timeout`: without the timeouts a publish to a silent Redis
-waits for ever, and without the `Retry` the first re-read after a Redis restart can fail on a
-stale pooled connection (tandem's README names both duties). The client is built without
-`decode_responses=True`: on a decoding client redis-py drops the connection on a payload that is no
-UTF-8, so each one costs a resync (an open gap on overnightworks/tandem#2). The first `changed` or
-`tools_changed` after a Redis restart may raise `PlaceStoreError` once the `Retry` gives up; the
-host expects that and relies on the listen's read within `LISTEN_BOUND_SECONDS`.
-
-**The trace across a wake.** Every wake carries its sender's trace: `publish` sends the caller's
-current trace and the Lua scripts of the listen record send `logline.current_traceparent()`.
-tandem's `WakeChannel.following` runs each handler inside the trace of the wake's sender, so a
-`listening_changed` of a host runs in the trace of the listen request that turned the answer on
-another pod, and the signals and turns the port hands over carry no trace of their own.
-
-Each lapse the listen record serves is handled in a trace tandem opens for that handling
-(DEADLINE-24), so tandem's `deadline_handling.ended` of it, agents' `listening.lapsed` line and the
-`listening-no` wake it writes share one trace id, and a pod that hears that wake handles it in it.
-An idle front writes no line of its own.
-
-`running()` yields at the first confirmed subscription, so a pod turns ready only once it hears
-changes. The front enters the store's `following(*, on_resync, on_signal, on_failed,
-ready_within)` with `ready_within` ten seconds: a subscription the store refuses, or does not
-confirm in that time (Redis unreachable, say), raises `PlaceStoreError` out of `running()`, which
-fails the host's startup. A host that implements `PlaceStore` implements `following` as an async
-context manager: entering returns after the first confirmation and `on_resync` returned, `on_resync`
-runs at every confirmation, `on_signal` for each signal and turn after it, the handlers one at a
-time in arrival order, and a subscription that cannot recover afterwards calls `on_failed` once
-and leaves the context entered. At every
-later confirmation each open stream receives every URI it honored, and the tool list if it
-honored that, and the front writes `place_subscription.renewed`, because a change sent while the
-subscription was down is lost. A publish is one send under the host's Redis client's `Retry`, so a change may arrive twice; each
-handler carries a state (an address to re-read, never content), and a second arrival costs one
-more read of it. When a publish fails, `changed` raises `PlaceStoreError` (a host never imports
-tandem or redis to catch it) once the client's `Retry` gives up: delivery is uncertain, and a
-member sees the change by its next listen's read within `LISTEN_BOUND_SECONDS`. A payload on agents' channel that is no address
-writes `place_signal.refused` with its length and is skipped. If the subscription fails for good
-after startup, the front writes `place_subscription.failed`, ends its open listens and answers
-every request with 503 until the pod restarts. So does a lapse service that ends on an exception
-that is no failure of the store: the front writes `listen_lapse_service.stopped` and turns dead,
-because a pod that lapses nothing would answer yes for streams that are gone.
-A host that serves a `ResourceChanges` answers its liveness probe as failed while `dead` is true,
-so that its platform restarts the pod.
-
-**The answers.** `resources/list` answers exactly `current`, sorted (a view only beside its
-window, see [a place's view](#the-member-module)), each entry with the URI as its
-`name` and `application/json`. `resources/read` answers one text content with the requested URI,
-`application/json` and the record's JSON. A `None` answers `-32602` with one fixed text that does
-not echo the URI, so an unknown, a foreign and a non-canonical URI look alike. A port that raises
-answers `-32603` with one fixed text and logs only the exception's type. Both carry `ttlMs: 0` and
-`cacheScope: "private"`. `resources/templates/list` is not served.
-
-**The runner** listens with `resourceSubscriptions`, waits for the acknowledgement, which is the
-first frame and holds the requested URIs in `current(caller)`, retains what arrives and only then
-reads, so a change in a gap between streams is never lost. A requested URI that `current` does not
-hold when the listen opens is not honoured on that stream, and the acknowledgement leaves it out: a
-runner that listens on one place before its seat appears listens again once it does, while a listen
-on `member://standing` also covers a window or view that appears later. A notification says only
-that something changed: `MemberStanding` is the whole standing, so after a lost, repeated or late
-one the next read shows today's truth. A subscriber of `member://standing` also receives the URI of
-a place window or view `current` holds; a subscriber of one place gets that place alone. The stream
-ends after `LISTEN_BOUND_SECONDS` with a completion result carrying the subscription id; a stream
-cut without one is `SubscriptionLost` at the SDK's client. After either the runner listens again,
-and reads again once acknowledged. A listen needs an SSE `Accept`, else it is `406`. The SDK's
-`Client.listen` holds no task group, so whatever the runner's own loop body raises arrives bare at
-its `yield`: a runner that maps the stream's failures maps only the stream's own, which are the
-opening, `SubscriptionLost` during iteration and its deadline.
-
-**Revocation.** Every pulse is checked against `current` when it is drained from the stream's
-pending URIs, so a removal ends delivery on an open stream, and `current` runs once per pulse, so
-it must be cheap. The check is not at the socket: after a removal, up to two already-checked
-URI-only frames can still reach a client that stalled, so a host relies on the read for
-revocation, not on the absence of a pulse. A port that raises at the acknowledgement answers
-`-32603` with one fixed text, one that raises later ends the stream with the completion, and both
-log only the exception's type.
-
-**Whether a member listens.** `await changes.listens_to(principal, uri)` answers, on every pod
-alike, whether that principal holds a stream, on any pod, whose acknowledgement honored the URI and
-whose lapse has not yet run; `await changes.listeners(uri)` lists those principals. A stream lapses
-`LISTEN_ALLOWANCE_SECONDS` after it ends, at the next lapse round (about a second), or `claim_for`
-later if the pod that claimed its lapse died. `ResourceChanges.following()` runs
-`PlaceStore.serve_stream_lapses(lapsed, every=...)`, which `RedisPlaceStore` builds on tandem's
-`Deadlines.serve_due`; a host that implements the port serves its own loop and builds
-`ListeningTurn`, `PlaceSignal`, `ResourceChange` and `ToolsChange`, imported from
-`agents.mcp_server`; `Principal` comes from `agents.turn`, its one owner, and `agents.mcp_server`
-does not re-export it. The method hands each turn it published to `lapsed`, which does not raise,
-and the pod that lapsed it writes `listening.lapsed` for each turn. Both read the place store on Redis time and raise
-`PlaceStoreError` when it fails; a host that gets the error does not offer the agent. An app that
-offers an agent only while it can answer an invitation asks for `STANDING_URI`. The allowance lets a
-runner that listens again at once (the connection and one `current` call, a few milliseconds plus the
-port's latency) keep the answer yes. The answer is no before the acknowledgement, after the allowance
-of the last such stream and for a stream that honored only a place window, because the URI is
-compared as asked and not widened to the places a standing subscriber also receives. Several streams
-of one principal count while any of them counts. A stream that honored only `toolsListChanged`
-touches no store.
-
-The answer reads what the stream's acknowledgement honored; it does not re-check the member's
-current resources, so a removal turns it no only once the stream has ended and the allowance has
-passed. The standing is every admitted member's own resource, and whether the member still holds
-its account and its places is the app's own record: an app combines the answer with that record.
-
-`ResourceChanges(store, listening_changed=..., listening_resynced=...)` takes two optional
-callables. `listening_changed(principal, uri, listens)` reports each turn of the answer for a
-principal and URI. The pod whose acknowledgement turned it to yes calls it with `True` on that
-request task, with request context; every pod, that one included, calls it with the turn's
-direction on its signal task, without request context. On every pod the signal-task calls follow
-the store's turns in order and miss none while the subscription stands; a resync covers a gap. The
-`True` on the acknowledging request task is an early copy for request context and may come before an
-older `False` on the signal task. A host's state follows the signal-task calls, a `True` without
-request context included. `listening_changed` may repeat a direction, so a host applies it
-idempotently: a `True` for a principal it already lists and a `False` for one it does not list
-change nothing. The call is made for every URI the acknowledgement honored, so a host picks the
-ones it offers on. `listening_resynced()` is called after every confirmed subscription, the first
-one included, because a turn sent while the subscription was down is lost; the host rebuilds its
-view from `listeners(uri)` and applies the `listening_changed` calls that arrive during the rebuild
-after it, so a `False` is not overwritten by an older read. Neither callable may block (a host
-schedules its own work from it), and an exception from either writes `host_callback.failed` by type
-and never reaches a listen.
-
-The record keeps each stream that honored a URI as a tandem deadline, so a stream lapses once its
-deadline passes whichever pod opened it. A pod that dies leaves a stale yes for at most
-`LISTEN_BOUND_SECONDS` plus `LISTEN_ALLOWANCE_SECONDS`, plus the lapse's latency; after a Redis
-restart without persistence every answer is no until each runner's next listen, which is at most
-`LISTEN_BOUND_SECONDS` away. When the store fails at a listen's acknowledgement the listen answers
-`-32603` with one fixed text and calls nothing on the request task; the record may still hold the
-stream, which then lapses after the allowance.
-
-**The tools of the moment.** A host that offers a member only the tools it can use now passes
-`offered_tools=`, an `OfferedTools` (exported by `agents.mcp_server`): `(caller) ->
-Awaitable[Collection[str]]`, the names of the declared tools that caller may use now. It needs
-`changes`, else `ValueError`. The front reads it once per `tools/list` and once per `tools/call` of
-a declared tool, never caches it, and never passes it a request argument, so it must be cheap.
-`tools/list` answers the offered tools in declaration order with `ttlMs: 0` and `cacheScope:
-"private"`. A call to a declared tool outside the offer runs nothing and answers a failed result
-with the one text `the tool is not offered now`; a name never declared stays `-32602`. A port that
-raises, names an undeclared tool or answers no collection of names (a bare text is none) answers
-`-32603` with one fixed text and logs only the exception's type. When the offer changes, the host
-awaits `changes.tools_changed(recipient)`, after the new offer is visible to the port and on the
-same terms as `changed`. Every open stream of that principal that honored `toolsListChanged` then
-receives one `notifications/tools/list_changed`, repeated changes before the notice is handed to
-the stream arriving once; a change after that handoff may send one more notice, which a runner
-answers by listing again. A stream writes its pending tools notice ahead of its pending resource
-pulses, also one pending from an earlier change, after a resync and when it arrives again; the
-resource pulses go out by first arrival, a repeated URI staying at its first place. A publish that
-starts after another one's await has returned reaches the recipient's streams on every pod after
-it, so a host whose change moves a member's offer awaits `tools_changed` to its end before it
-starts the `changed` of the same change. Not ordered: publishes that are not run one after another
-(two pods, two tasks at once), a resource pulse already taken for writing when the notice arrives,
-and a notice lost to a `PlaceStoreError`. A runner that keeps its list therefore lists again when
-a notice arrives during a turn and after a call answers `the tool is not offered now`; a stale
-list costs one refused call and never an act outside the offer. A front with `offered_tools`
-honors `toolsListChanged` when asked, and no front honors `promptsListChanged` or
-`resourcesListChanged`. A runner that relies on the notice lists tools only after
-such a stream's acknowledgement, as it reads resources, so a change between streams is never
-lost; a runner that lists at every turn start needs no notice. The offer is not a right: the
-marks and the host's gate stay the boundary, and a route refuses an act its moment does not
-allow. A stream that honored only `toolsListChanged` counts for no URI in `listens_to`.
-
-**The lease.** Every call a member makes is an admitted call, each opening of a stream included,
-and the app renews the member's lease on each with `await leases.renew(caller.principal, facts)` in the front's `admitted` hook, where
-`leases` is a `MemberLeases(store, lease_ended=...)` (exported by `agents.mcp_server`, `store` a
-`LeaseRecord` such as `RedisPlaceStore`, or `InMemoryPlaceStore` in a host's tests). `renew` is async, so an app calls it from `admitted`, never from the synchronous `resolve_person`;
-a request the front refuses or a dead front answers does not renew. A runner that calls
-again within `LEASE_SECONDS` keeps its lease. The lease says nothing about listening: a call from an
-agent that listens nowhere renews it too. The listen is the offer rule only; a request to call an
-agent and the agent's accept keep the lease as their check.
-
-`renew` takes the member's `MemberFacts(owner, name)` (from `agents.member`): what the verified
-token of the call states of its owner's subject and its own name. The store keeps them beside the
-lease for `LEASE_SECONDS` from the latest renewal, so a renamed agent shows its new name from its
-next call; an owner change replaces them and keeps the generation. Two pods renewing one member at
-once may store their facts out of order, and the next renewal corrects them.
-`await leases.facts(principals)` answers, in one read on every pod, the facts of each of those
-principals that has some; a principal is left out when it never renewed, its lease lapsed, the
-store lost its data, or its latest renewal raised, which may have kept the lease without its facts.
-A stored value that cannot be read raises `PlaceStoreError` with a text that carries none of it,
-and fails every batch read that includes its principal until that agent renews. An app reads the
-facts for its roster and for the owner a person's call binds to, never logs them, and keeps no copy
-of its own.
-
-`renew` answers `LeaseRenewal(started, generation)`. The generation is a random text, new at every
-start, and an app compares it by equality only: a renewal the store replays answers
-`started=False`, so an app treats a generation other than the one it stored as a start. A generation
-is app-internal: an app never shows it to a person and never logs it, because it is a value that can
-end the lease. `await leases.state(principal)` answers `LeaseStanding(holds, generation)` from one
-snapshot and renews nothing. `holds` is true while the lease runs and also right after a fresh
-namespace or a Redis restart, for `LEASE_SECONDS`, when a lease may have been lost with the data;
-`generation` is set only while the lease runs, so a `holds` without a generation is that unknown
-state, and an add an app accepts then is caught only by its own reconcile. `await leases.live()`
-answers `LeaseRoster(holders, settled)`: the principals whose lease runs, and whether `settled`, which
-is true once `LEASE_SECONDS` have passed since the namespace began, so that a principal missing from
-`holders` is gone and not lost. All four raise `PlaceStoreError` when the store fails.
-
-`leases.running()` is entered once in the app's lifespan, on every pod. It hands each lapse to
-`lease_ended(principal, generation)` on one live pod, at least once: the store's claim on the lapse
-is extended while the handler runs and the handler is never cancelled by it, and a handler that
-raises gets the lapse again once the claim has run out, `claim_for` (5 s) later. A pod that dies
-mid-handling hands it to another. So the app's lapse action is idempotent and fenced by the
-generation, one atomic step in the app's own store that acts only if the generation it stored is
-the lapsed one; a lease that started again meanwhile has another generation and is left alone. The
-service rides out an outage or a refusal of the store (tandem's LEASE-20, told by its `lapse_round.ended`, LOG-11)
-and is never restarted: an exception that is no failure of the store ends it with one
-`lease_lapse_service.stopped` line with its traceback and `MemberLeases.dead` turns true and stays so, because a pod that
-lapses nothing leaves an agent whose runner died seated. A host answers its liveness probe as failed while `leases.dead` is
-true, beside `changes.dead`, so that its platform restarts the pod; the front takes no leases and does not read it. The block's exit cancels the service and waits for it.
-
-**What each app owns:** its places and who stands where, and acting on a lapse fenced by its
-generation, and reconciling after a Redis restart where `holds` is false.
-
-## Hearing and speaking
-
-A member that hears a conversation and speaks in it does both through the member module's
-records, the same way in every app. The library carries no sound: the app turns speech into text
-and a sentence into sound, and an agent sees only through a tool result's image
-([HEARING-19](hearing.md)).
-
-**Hearing.** Heard speech is a window entry with `spoken` true: its `text` is one finished
-utterance and its `name` the speaker's shown name. Which member hears which speaker, and the
-line a heard utterance becomes, is `MemberHearing`; `Sense`, what a member may sense of a
-speaker, is defined in `agents.member` and re-exported by `agents.mcp_server`; the rules are in
-[hearing.md](hearing.md).
-
-**Speaking** is the side-effecting tool `SPEAK_TOOL`, `speak`. Its arguments are
-`SpeakArguments(place, text, language, style, mood, interrupted)`: the `PlaceRef`, as for `accept_invitation`,
-one sentence and optionally its `language`, a lowercase ISO 639-1 code of two letters such as `de`
-or `en`, its `style`, free text such as `louder and angrier` that the app passes on unchanged and
-neither bounds nor checks, and its `mood`, a `FigureMood`, one of figure's moods and no free text;
-a speak without one dumps without the key, and an app whose shown look plays no mood ignores the `mood`
-([CALLING-38](calling.md)), and optionally `interrupted`, the id of the hold the sentence answers
-instead of the held rest ([Holding and going on](#hearing-and-speaking)); without it, the key stays
-out of the JSON. The record checks only their form; the app decides the rest ([HEARING-20](hearing.md)), and the speech service owns the
-style's bound and check ([HEARING-23](hearing.md)). On success it answers `Spoken(spoken)`,
-`{"spoken": true}`, when the sentence starts to play, with no length, or `Written(written)`,
-`{"written": true}`, when the app could not voice the sentence and posted it as the member's written
-line. The end of a spoken sentence reaches the member as its own line in the window, whole or cut,
-or none when not every seat heard a word of it. A runner learns that from the hold's `place`
-(`in_sentence` with `heard_to` 0), from the stop's `DroppedSpeaking`, from `not_active` at the
-member's end or pause, and after a voice failure with nothing heard from nothing more than
-`voice_state` ([HEARING-15](hearing.md), [HEARING-16](hearing.md)). Both answers are a result without `is_error`, and `SpeakAnswer` reads
-either. A refusal is an `is_error` result whose content is `SpeakRefused(refused)` as JSON, such as
-`{"refused": "too_long"}`, with one `SpeakRefusal` code:
-
-- `not_active`: the member left, was removed or is paused; a queued `speak` that an end or a pause
-  drops answers it too ([HEARING-15](hearing.md));
-- `too_long`: the sentence is longer than the app speaks at once;
-- `unavailable`: the app neither voices nor writes the sentence now: a social reason, a limit of
-  its own, or a failed voice at a place without a chat;
-- `language_unavailable`: the app's voice does not speak the named language;
-- `style_unavailable`: the voice refused the style: it takes no style, or the style is too long or
-  not supported;
-- `stopped`: a `stop_speaking`, or a `speak` naming the hold, dropped this queued sentence;
-- `held`: the member is held and the sentence names no hold; it answers at once and changes nothing;
-- `not_interrupted`: the sentence names an id that is not the standing hold, any id while the member
-  is speaking or silent; it answers at once and changes nothing, and a named `speak` can also be
-  refused `not_interrupted` when it plays, if its waiting choice was voided or replaced;
-- `stale`: the sentence's `told_changes` is below the `worded_changes` the app counted; it answers
-  at once, changes nothing and leaves a waiting choice standing; a named `speak` can also be
-  refused `stale` when it plays, if words changed while it rendered.
-
-No refusal is ever written as a line ([HEARING-25](hearing.md)). A `speak` refused for any reason
-leaves the hold and its rest as they were.
-
-**The voice state.** The window carries `voice_state`, a `VoiceState` (`available` or
-`unavailable`), when the app states one: `unavailable` means the app's own voice has failed for
-that member at that place, so a runner starts a written turn; a social reason or a limit of the
-app never sets it. It is absent when the app states none, and the window then dumps without the
-key ([HEARING-24](hearing.md)).
-
-**Being talked over.** While people talk over the member, its window carries `talked_over`:
-`TalkedOver(id, playing, speech)` with one `PartialSpeech(name, text)` per person speaking, in the
-order they started. `id` stays fixed from the record's appearance to its removal and is new for the
-next one, so a runner takes one decision per `id`; `playing` says a sentence of the member plays
-now: it stays true through Stopping, and is false while the member is held. The record arises once
-a person's voice has lasted the app's bound (about 0.4 s); a voice that ends sooner creates none and
-reaches the member only as its line. A partial is provisional text, no `PlaceEntry`, so the `seq` rules hold beside it; a person's
-partial goes with that person's turn, with or without a finished line after it, and the record goes
-with its last partial. The window dumps without the key when nobody talks over the member
-([HEARING-21](hearing.md)). The record arises while the member is speaking, stopping or held and a
-person the member may hear speaks for the bound; while it is silent, none arises.
-
-**Stopping** is the side-effecting tool `STOP_SPEAKING_TOOL`, `stop_speaking`, with
-`StopSpeakingArguments(place, interrupted)`; `interrupted` is optional, and the JSON leaves it out
-when unset. It cuts the member's playing sentence and drops its queue in every seat, and answers
-`StoppedSpeaking(cut)` as JSON, the text of the cut sentence's line. When no cut line entered (nothing
-playing and a queue waiting, a held sentence that never started or that not every seat heard a word of,
-or a playing one cut before that) it drops the queue and answers `DroppedSpeaking(dropped)`,
-`{"dropped": true}`. A refusal is an
-`is_error` result with `StopSpeakingRefused(refused)` as JSON: `not_active` (the member left, was
-removed or is paused), `nothing_playing` (the member is silent: nothing was cut and nothing
-dropped) `not_interrupted` (`interrupted` is not the standing hold) or `stale` (`told_changes` is below the
-`worded_changes` the app counted; nothing changes)
-([HEARING-22](hearing.md)).
-
-**Holding and going on.** When a person the member may hear speaks for the app's bound while a
-sentence of the member plays or waits, the app holds the member at once, with no decision from the
-runner. The member is Stopping first and from then no sentence of it starts: the playing sentence
-plays to its end when less than the app's bound (about 1 s) of it remains, and otherwise stops at its
-next word end, or at once when the voice gives no word marks for it; `playing` stays true meanwhile,
-and the tools answer as in Speaking, except that a `speak` without id queues, a `stop_speaking`
-without id cuts at once and leaves the member silent so no hold arises, and any id is refused
-`not_interrupted`. Once the sound has stopped in every seat (or the app's bound for the seats' reports
-has passed) the member is Held: the window gains `interrupted`, `Interrupted(id, place)`, in the same
-change in which `playing` turns false. `worded_changes` joins it from the change in which the first
-word of the talk-over is heard: the count `agents.floor` makes of the talk-over's partials and lines
-whose words differ from what that person was last heard to say. It only rises, and a choice names
-the count its decision was told as `told_changes`. The `id` is the app's and never repeats within the window's
-`generation`. `place` says where the hold stopped the member: `in_sentence`, with the `sentence` and
-`heard_to`, the code points every seat heard to a word's end (0 when not every seat heard a word,
-absent when the app cannot tell, never estimated from time), or `between_sentences`, when no
-sentence that answered `Spoken` was playing or the playing one played to its end. Every hold states
-its `place`. `interrupted` stands exactly while the member is held and leaves in
-the same change that ends the hold. Nothing ends it by itself but a hold through whose talk-over no
-word was heard (below), and no timer runs; the runner decides, and without a decision nothing the
-member held or sends is said, but the held rest and the queue of a hold that goes on by itself, so a
-`speak` without the id is refused `held`. Three tools decide, each naming the id and optionally the `told_changes` of its decision, absent
-while unset. A call told fewer changes than the app counted is refused `stale` at arrival and changes
-nothing: a waiting choice stands, and the runner decides again with what was said since.
-
-- `CONTINUE_SPEAKING_TOOL`, `continue_speaking`, with `ContinueSpeakingArguments(place,
-  interrupted, finish, told_changes)`: the held sentence's rest plays on from where it stopped, faded back in
-  (from its start when `heard_to` is 0), then the queue; with `finish`, which is absent while false,
-  only the rest plays and the queue is dropped, each dropped `speak` answering `stopped`. It answers
-  `ContinuedSpeaking(continued)`, `{"continued": true}`, and refuses with
-  `ContinueSpeakingRefused(refused)` as JSON: `not_active`, `not_interrupted` or `stale`
-  ([HEARING-31](hearing.md));
-- `stop_speaking` with the id: the member is silent, the held sentence enters as a `cut` line when
-  its `heard_to` is above 0 (the heard part, or the whole sentence when the place states none), the
-  queued `speak`s answer `stopped`, and the stop answers `StoppedSpeaking(cut)` when that line
-  entered, else `DroppedSpeaking`;
-- `speak` with the id: the answer instead. The held sentence enters as a `cut` line under the same
-  condition, the queued `speak`s answer `stopped`, and the new sentence takes the head of the queue,
-  plays at once and answers `Spoken` or `Written`, its line after the `cut` line. The `speak`
-  answer carries no cut text, so a runner reads it from the `cut` line in its window. With
-  `keeps_queue`, which is absent while false and valid only with the id, the queued `speak`s stay
-  behind the new sentence and none answers `stopped`: a short own line and then the queue goes on.
-
-A choice that plays waits until no person of the talk-over speaks. A voice that lasts the bound
-after the choice arrived voids it; once it played, a voice that lasts the bound holds the member
-again with a new `id`, a turn that began in the span and was under the bound at the play included
-([HEARING-62](hearing.md), [HEARING-31](hearing.md)). A voice failure does not end
-the hold: the held sentence enters as above and a later continue, or the hold's going on by itself,
-plays the queue; a voice failure
-while Stopping ends Stopping. A new window's generation, the member's end, the place's end and the member's
-pause end the hold, and the new window carries no `interrupted`
-([HEARING-30](hearing.md), [HEARING-9](hearing.md)).
-
-A runner needs no gate for sending the id: it sends only an id it read from a window's
-`interrupted`, which only an app with the hold writes.
-
-**A hold through whose talk-over no word was heard.** The hold's talk-over is every person of a
-`talked_over` record that stands while the member is Stopping or Held in that hold; a word is a
-letter or a digit (`has_words`), in a partial of such a person or in a line they say while the hold
-stands, also after their partial went. While no word has been heard, `Interrupted.wordless` is true
-from the change that adds `interrupted`; it leaves in the change in which the first word is heard,
-whereupon the runner decides as for any hold, and never returns for that `id`. While it stands the
-app owns the hold's end and a runner starts no decision for it: once no `talked_over` record stands
-and no person the member hears is speaking, the app ends the hold as `continue_speaking` does, in a
-change after the one that added `interrupted`, so `interrupted` leaves, `PlaceWindow.went_on` is
-`WentOn(id)` with the hold's `id`, and the held rest plays from its place, faded back in, then the
-queue. `went_on` names the latest hold of the window's generation that went on by itself and stays until a
-later one replaces it; a runner tells its next round once per window's generation and `id`, with the line
-`told_went_on()` of `agents.voice.conversation` (`{"went_on": true}`), and never sends that `id`. A
-tool call with the id that comes anyway acts as in Held. The member's pause, its or the place's end
-and a new window's generation end such a hold as any hold, with no `went_on`
-([HEARING-30](hearing.md)).
-
-**What each app that hears and speaks owns**, besides what [hearing.md](hearing.md) gives it:
-
-- It appends the member's own sentences as `own` and `spoken` when they end, a sentence cut before
-  its end with `cut` and the part every seat heard, and none for a sentence that not every seat heard
-  a word of ([HEARING-16](hearing.md)).
-- It writes a sentence its voice fails on as the member's written line where the place has a chat,
-  keeps `voice_state` true to its voice, and logs a voice going down once per outage
-  ([HEARING-24 to HEARING-26](hearing.md)).
-- It reports to `agents.floor` each person's turn (`utterance_began`, `hear_partial`,
-  `hear_finished`, `utterance_ended`) and the sentences it enters, and takes its answers: the order
-  the sentences start in, the refusals `held` and `not_interrupted` (`speak_refusal`), the stop's and
-  the continue's steps and answers (`continue_speaking(..., finish)`), and `wordless`, `may_go_on` and
-  `went_on`. A `speak` naming the hold ends with `end_hold(ANSWERED)`, or with
-  `end_hold(SAID_THEN_CONTINUED)` when it keeps the queue, then `answer_goes_on`, `enter(...,
-  reply=True)` and, after the second, `reply_ended`. A choice that plays waits in the floor while a
-  person of the talk-over speaks (`choice_waits`); the app calls `play_choice()` in the same
-  synchronous step as the event that made `choice_may_play` true, carries out its steps and then
-  calls `answer_goes_on`. It reports `voice_went_on(key)` for a person already speaking at a waiting
-  choice whose voice lasts its bound after it; a fresh speaker's first `hear_partial` comes before
-  any `voice_went_on` of theirs, and voids the choice. A choice told too few `worded_changes` is
-  `Stale`. A finished line says whether it ends the person's utterance
-  (`hear_finished(..., ends_utterance=...)`): a line of an earlier utterance while a later one of
-  the person stands passes false, counts its words and leaves the later one in the talk-over. A
-  person speaks until `utterance_ended`, whatever lines they had. It holds a member
-  talked over for the bound at once, as Stopping and then Held, stops the playing sentence at its next
-  word end or lets it finish under the bound, reports where the sound stopped with the hold's id
-  (`sound_stopped_at`), writes `interrupted` with its `place` exactly while it is held, and continues
-  by itself only a hold through whose talk-over no word was heard, once nobody the member hears
-  speaks ([HEARING-30](hearing.md)). It reads `heard_to` from the word marks against the seats'
-  reports, never from the time.
-- It enters each sentence into `agents.floor`'s order once it is rendered (a written one at its
-  `speak`), keeps its text, sound and answer, carries out each step the floor returns, and answers
-  each at its turn with `Spoken` when it starts to play or `Written` ([HEARING-14, 17](hearing.md)).
-  Every sentence enters with `reply=False` except the named `speak`'s; one that named no hold waits
-  even when it ends while a choice waits ([HEARING-81](hearing.md)).
-- It bounds a sentence's length and refuses with these codes. When an end or a pause takes the
-  member it takes the floor's drop from `Floor.stop(None, place)`, whose `Drop.waiting` also holds
-  the sentences behind a `keeps_queue` reply, and answers each `not_active`; it never walks
-  `waiting` ([HEARING-15](hearing.md)).
-- It bounds its window as it does without speech.
-- Its own privacy section states what it sends and its legal basis.
-
-
-## A marked route as a tool
-
-Decided by the head.
-
-A host turns the routes of its FastAPI app into person-front tools with `tools.agent_tool` and
-`tools.not_an_agent_tool` and `agents.mcp_server.routes.route_tools`; their docstrings, the
-modules `agents.mcp_server.routes` and `agents.mcp_server.route_call` hold the rule, the profile,
-the overlap check and the call. This section holds what the host does with them.
-
-The host wires in this order: register every route, read `app.openapi()` (FastAPI caches it), run
-`route_tools`, then build the gate with the marks. The `app` it passes is its whole application,
-the object its server runs, so each call passes every middleware.
-
-- HOST-5: Marks are static, read once at start: a host that offers a route's tool only at some
-  moments narrows the offer with `offered_tools` ([the tools of the
-  moment](#the-standard-path)), never the marks.
-
-- HOST-6: Every operation of the document is decided, marked or excluded with its reason; one
-  with neither is refused at start, and every such operation is named.
-
-The document cannot show a converter, a catch-all or a second registration of one method and path,
-so the overlap check and the profile do not see them: the host proves that no marked route has
-one.
-
-## The voice loop
-
-An app that hears a conversation and speaks in it runs the voice loop in its own process, under
-the `voice` extra:
-
-```python
-from agents.voice.loop import run_voice_loop
-
-await run_voice_loop(
-    agent, backend, person, hearing, voice, wakes=wake_rule, context=context, report=report
-)
-```
-
-- `agent` is the `AgentDefinition`, with a `voice` section; without one, `run_voice_loop` raises
-  `ValueError` before it reads `hearing`. The system text is its prompt, then the library's
-  protocol text (`voice.reply.PROTOCOL_TEXT`: the line format, the window note, how the loop
-  records replies, the reply's language and ends with `REPLY_RULES`), then `context`, the
-  app's pinned part.
-  `REPLY_RULES` is the one text of what a spoken reply is: heard once, plain sentences without
-  markup, lists, headings or emoji, only the words said aloud and never what the agent does or
-  why, `[silent]` alone to say nothing. It names no channel to answer in. A runner whose reply
-  is read by `ReplyReader` outside the loop keeps it in the system text of every turn, so that
-  the front stays fixed across spoken and written turns. A runner with both kinds of turn states
-  in its own words which turns the rules hold for and marks each spoken turn in that turn's
-  message, as `HOLD_RULES` does for a paused reply. It never adds the rules to the end of a
-  spoken turn's messages. A written line's own tool description says what that line does.
-- `backend` is the app's `AgentBackend`, and `person` the one `TurnPerson` the loop runs for,
-  never a speaker: every decision is charged to that person's budget at the gateway.
-- `hearing` is an `AsyncIterator[HearingEvent]`: a finished line (`PlaceEntry`) in increasing
-  `seq`, or `PartialsChanged(speech)`, the whole partial speech at the place after a change, one
-  `PartialSpeech` per person other than the agent whose finished line the app gives, in the order
-  they started, empty when nobody speaks. A person is in it only once their voice has lasted the
-  app's bound (about 0.4 s), so a shorter voice reaches the loop only as its line. The app gives each
-  change whether or not the agent answers, and a person's finished line comes before the change that
-  drops that utterance's partial. An app that yields only lines is never held. A new window's generation is a new loop.
-- `voice` is the app's `VoiceOut[Audio]`: `render(sentence, *, language)` returns the sound and
-  neither plays nor queues it. `language` is the answered line's language: that of the newest
-  line the decision sends, after the window's drops, that a person said or wrote, so not the
-  agent's own, an act or the loop's pause line. It is `None` when that line names none (a written
-  line, or a spoken one the app heard in no language) or the decision sends no such line, and the
-  app speaks in its own default; an older line's language never stands in. A held answer that
-  goes on keeps its own language, and one that replaces it takes the language of the interjection
-  it answers. An app whose lines carry no language names its language in the prompt or `context`.
-  The protocol text tells the model the same rule, so what it writes and what the app speaks
-  agree. `play(audio)` returns when it has ended. A sound is heard only through its
-  own `play`, and cancelling or refusing a `play` stops that sound at once. Either raises
-  `VoiceRefused` when the app cannot speak now. The loop plays the sentences in order: `play` for
-  a sentence starts only after it returned for the one before. While one sentence plays, the loop
-  renders the next, never more than one ahead, so `render` may run while `play` does, and a
-  render taking no longer than the sentence playing before it adds no pause between the two.
-  `pause() -> int | None` stops the sound playing now, faded as the app's voice fades, and its
-  `play` does not return while paused. It plays the sound to its end instead when less than the
-  app's bound (about 1 s) of it remains, the remainder read from the sentence's word marks or, for a
-  sentence without word marks, from its finished sound; otherwise it stops at the sentence's next
-  word end, or at once for a sentence without word marks. A remainder not yet known counts as more
-  than the bound. It returns once the sound has stopped, for any reason, a refused `play` included,
-  and what it returns is the number of code points of the sentence that every listener heard, cut
-  back to a word's end: 0 when none heard a word, the sentence's length when it played to its end (its
-  `play` then returns; a sound that already ended gives this too) and `None` when the app cannot tell,
-  as with no word marks, never estimated from time. A result above the sentence's length fails loud.
-  Where the sound plays beyond a hop (a browser) the hop's time is the app's. `resume()` goes on
-  from where the sound paused, or from the sentence's start when its `pause` returned 0, faded back
-  in, and its `play` returns when it ends; when the paused sound had already ended it returns at once, and it raises
-  `VoiceRefused` when the app cannot go on. The loop calls `pause` only while a `play` has not
-  returned and `resume` at most once after each `pause`, and runs `pause` in a task of its own, so
-  hearing goes on while the sound stops. A `pause` that never returns holds the hold decision,
-  never hearing, and the loop cancels it when hearing ends.
-- `wakes` is the app's `WakeRule(line, *, first_after_answer)`, asked for every line that is
-  neither the agent's own, nor an echo, nor an act. `first_after_answer` is true for the first such
-  line heard after a decision that played at least one sentence ended, while no decision is in
-  flight, and false for every other line, one heard while an answer plays included.
-- `report` receives each `VoiceEvent`: `Woke`, `StayedSilent`, `ReplyUnreadable`,
-  `SentenceStarted(text)`, `SentenceRefused(text)`,
-  `DecisionFailed(kind, code, detail, retry_after_s=...)`, whose `outcome` is the stop's
-  `StopOutcome`, `DecisionEnded`, `EchoDropped(text)`, `Held` and `HoldEnded(ending)` with the
-  `HoldEnding` `continued`, `finished`, `said_then_continued`, `stopped`, `answered`, `dropped` or
-  `went_on`.
-
-**Being talked over.** The loop holds its answer itself, from the partial speech it is given, and
-reads neither `talked_over` nor `interrupted`, which stay the member wire's hold for a runner
-outside the app ([hearing and speaking](#hearing-and-speaking)); HEARING-32 in `docs/hearing.md`
-is the rule. From `Woke` until the answer has ended, a hold included, the first partial of a
-person's utterance that began during the answer reports `Held`, stops the sentence that plays
-(`pause`) and starts no other, also while the reply is still written. The partial exists only for a
-lasting voice, so a shorter voice holds nothing and reaches the agent as its line; an utterance that
-began before the answer never holds, however long it goes on. The partial arrives about the bound
-after the voice began, so a voice that began up to the bound before `Woke` counts as a talk-over. A person who starts while the talk-over stands joins it; a start after it ended
-is a newer talk-over. The agent's own voice is the app's to keep out, by echo cancellation: the
-loop does not test partials for echoes, so an echo the app lets through holds the answer once per
-sentence that plays.
-
-The talk-over ends once nobody of it speaks. A person's finished line ends their utterance and
-their next partial begins a new one; they speak, and a choice that plays waits, until a change
-without them. A talk-over none of whose people's partials and lines held a word (`has_words`,
-also after a person's partial went) opens no decision: once the sound has stopped and the newest
-`PartialsChanged` is empty, the loop reports `HoldEnded(went_on)` and goes on with what the hold
-holds, with no wait for the held turn's reading, and the next decision opens over the line
-`told_went_on()`, `{"went_on": true}`, which `HOLD_RULES` explains. A fresh utterance holds again. For
-a talk-over that held a word, once the sound has stopped and the held turn has been read to its end,
-tool rounds included, so that no two decisions overlap, one more decision opens over every line
-heard since, a finished line of the interjection among them, and the hold line, one JSON object
-`{"held": ...}` that `told_hold(place, unsaid)` builds and `HOLD_RULES` explains to the model. It
-tells where the sound stopped: `"heard": "part"` with `"said"` (what every listener heard) and
-`"rest"`, `"heard": "none"` with the whole sentence as `"rest"`, or, when the app cannot tell,
-`"heard": "unknown"` with the whole `"sentence"`; between sentences it has no sentence keys. Its
-`"unsaid"` lists the sentences written and not started. The wait for the held turn is bounded by its `maxDurationSeconds`; a person whose
-question the speech service splits into two finals wakes the agent on the first and holds it on
-the second before anything has played, so the first model call is spent for nothing and the
-decision waits for the whole first reply. Both costs are among those the app's own latency measurement reads. Only the first opening read in the decision's reply decides:
-
-| Reply opens with | `HoldEnded` | What the loop does |
-| --- | --- | --- |
-| `[continue]` alone, at the round's end | `continued` | resumes the stopped sentence from where it stopped; the held queue plays on |
-| `[continue]` and words, at the first word | `said_then_continued` | stops the sentence for good, says the words, then the held queue plays on |
-| `[finish]` | `finished` | resumes the stopped sentence; when it has ended, drops the queue and the sentences rendered ahead |
-| `[silent]` | `stopped` | stops the sentence for good and drops the queue |
-| speech | `answered` | stops the sentence for good, drops the queue and plays this decision's sentences |
-| anything else, no opening, or a failed decision | `dropped` | as `stopped`; its lines stay undecided |
-
-A `[continue]` whose turn fails before its round ends goes on. After `[finish]` or `[silent]`, and
-in every round after one whose opening was read, nothing is spoken, and its tools still run to their
-end, also once the sound has stopped; the next decision starts after them, unless the app refused the
-sound. The decision's
-reply is recorded as the sentences that started after the ending, or, when none did, the marker
-it wrote; a drop records nothing and leaves the interjection's lines to the next decision. Only a
-reader made for a hold reads `[continue]` and `[finish]`; in any other decision they are
-unreadable. No timer ends a hold: a talk-over that never ends keeps it, and when hearing ends
-while held the loop closes the turns, stops the sound and returns.
-
-The events of a hold follow this order:
-
-```text
-Woke  [StayedSilent|ReplyUnreadable]*  SentenceStarted*      the answer
-  Held                                                        a talk-over holds it
-  Woke  [StayedSilent|ReplyUnreadable|DecisionFailed]?        the hold decision, from its first word
-  (Held?  Woke  [..]?)*                                       decided again over new words; a voided
-                                                              choice's Held, no HoldEnded between
-  HoldEnded(continued)  SentenceStarted*                      the queue
-| HoldEnded(finished)                                         the resumed sentence plays out
-| HoldEnded(said_then_continued)  SentenceStarted*            the short line, then the queue
-| HoldEnded(answered)   SentenceStarted*                      the new sentences
-| HoldEnded(stopped | dropped)
-  [SentenceRefused]                                           a refused resume or play
-  (Held ... HoldEnded)*                                       a newer talk-over
-  DecisionEnded                                               the span is over
-
-Held  HoldEnded(went_on)  SentenceStarted*                    no word: no Woke, the hold goes on
-```
-
-`HoldEnded(went_on)` follows `Held` with no `Woke` between, also after the `Held` of a voided
-choice.
-
-The decision opens while the talk-over may still speak, told what its people are saying. An
-ending that plays something (`continued`, `finished`, `said_then_continued`, `answered`) waits
-until no person of the talk-over speaks; a decision told fewer of their words than they said
-since is decided again at the same place, with no `HoldEnded` between. A person of the talk-over
-whose first partial comes while the ending waits voids it: `Held` follows with no `HoldEnded`,
-nothing plays, and the new hold at the same place is decided as any hold, or goes on by itself
-when no word was said. `HoldEnded(choice)` reports when the choice plays. An ending that plays
-nothing (`stopped`) applies at once. A talk-over that starts after the ending, while its
-sentences play, holds them as any answer.
-
-**The echo rule.** The agent's own voice, heard back through a person's microphone, arrives as
-that person's spoken line; the loop drops it so the agent does not answer itself. A spoken line
-that is not the agent's own is an echo when it has counted words and at least half of them are
-counted words of the agent's latest answer. A counted word is split at whitespace, stripped of
-the punctuation at its edges and still longer than two characters, and is compared in lower
-case; a short reply such as "Ja, ok." therefore always enters, and a word that is only
-punctuation counts on neither side. The latest answer is the most recent decision that
-played at least one sentence; its words are those of every sentence that started playing, the
-one playing now included, never a queued one, one rendered ahead or a refused one. An echo does not
-enter the conversation, is not asked of `wakes`, leaves `first_after_answer` to the next line and is
-reported as `EchoDropped(text)`. It keeps its place in `seq` order like the agent's own spoken line:
-an echo out of order ends the loop like any line, and it never counts in the next line's
-`missed_before`. A written line is never an echo. The rule is a text-level guard, so it misses an
-echo mixed with more words of a person, and it drops what a person said when at least half of its
-counted words are the latest answer's; `EchoDropped` lets an app count the drops.
-
-**The conversation.** Every line enters one running conversation, but an echo and the agent's
-own spoken line: the loop records what it played itself. An act line enters, is never asked of
-`wakes` and leaves `first_after_answer` to the next line, so a person's short reply after an
-answer and an act is still the first line after it. Within the window below, a decision
-sends the pairs decided so far and one user message with every line since the last decision, one
-JSON object per line with `name`, `kind`, `own`, `spoken` and `text`, `act` only on an act line,
-and `missed_before`, the
-number of `seq` values skipped, after a gap. The assistant message is what played, or
-`[silent]`; a hold decision's is what played after its ending, or its marker. The conversation lives in memory while the loop runs and is stored nowhere.
-
-**The window.** Each decision sends only a window of the conversation, so a call does not cost
-more the longer a talk runs. Between drops the messages only grow, so a request's prefix changes
-only at a drop. Dropping decided pairs frees a quarter of the window, so a talk whose decisions
-are recorded drops once per quarter it grows, never once per line. Undecided lines that alone
-exceed the window lose only what they must, down to the window, because freeing more would drop
-more lines the agent never saw; so while decisions give their lines back (a failed turn, an
-unreadable reply, a refusal before anything played), each of them drops again and rewrites the
-prompt. The bound limits the bytes sent, never whether the agent answers, and what a decision
-dropped stays dropped, even when its lines stay undecided.
-
-| Bound | Value | Over it |
-| --- | --- | --- |
-| One decision's messages | the agent file's `windowBytes`, in UTF-8 bytes of the messages' texts, because the library cannot count a provider's tokens; the system text does not count and never goes | the oldest whole decided pairs go until a quarter of the window is free; then, while the undecided lines alone exceed the window, the oldest of them go down to it; the newest line always stays, even when it alone exceeds the window. From the first drop on, `voice.conversation.WINDOW_NOTE` opens the first user message |
-
-Every line that is no echo enters the conversation, and a decided pair leaves the window only
-after it was sent.
-The oldest undecided lines a drop takes are the one exception: they may never reach any request, and
-only `WINDOW_NOTE` tells the agent that earlier parts are no longer shown.
-
-
-
-**The order.** At most one decision is in flight and one answer plays. A line that wakes
-meanwhile is held, and once both are done exactly one decision follows. Without a talk-over the
-answer plays uncut; with one, the next decision waits until the chosen ending has played, and
-the hold decision opens over every undecided line and clears a pending wake. The loop has no cap and
-no rate limit; the person's budget at the gateway bounds it.
-
-`DecisionEnded` is the last event of a decision a waking line started, its holds included: it
-comes after every other event of that decision (`Woke`, `StayedSilent`, `ReplyUnreadable`,
-`SentenceStarted`, `SentenceRefused`, `DecisionFailed`, `Held`, `HoldEnded`). By then its sound has
-ended, each sentence it started having played to its end, been refused or been stopped, and every
-turn it started, a hold decision's and their tools included, has ended: read to its end, stopped
-with `TurnStopped`, or closed after a refused sound. The next `Woke` comes after it. The first
-`Woke` after the loop starts or after a `DecisionEnded` opens a span; a `Woke` inside an open span is
-a hold decision and gets no end of its own. `EchoDropped` is hearing's, not a decision's, and may
-come before or after it. When the loop itself ends (hearing ends, an error, the app's cancel), no
-`DecisionEnded` is reported; the app frees what it holds when `run_voice_loop` returns, raises or
-is cancelled. The loop's
-own end reports no `DecisionEnded`.
-
-**The reply** is read per round, and a tool call ends a round. Leading whitespace is skipped. A
-round that opens with `[` is held until `]` closes it within 16 characters; the word between,
-trimmed of spaces and folded to ASCII lower case, is the marker. `silent` speaks nothing of the
-round and its tools still run; any other word, no `]` in reach or a round that ends first speaks
-nothing of it and reports `ReplyUnreadable`. Any other round is speech, a `[` inside it included:
-a sentence is released once content follows it, a number and its period read as a German
-ordinal, and the rest when the round ends. A sentence of a speech round that is nothing but
-`[silent]` (in the case and spacing the opening accepts) is dropped, the sentences before it
-stay spoken, and any other bracket stays text. The reader of a hold decision also reads
-`continue` and `finish` as markers that mute the round; they are the loop's, never speech.
-
-**Failures.**
-
-- `VoiceRefused` ends the answer: the turn is closed, the queued sentences are dropped, a
-  rendered one included, and `SentenceRefused` is reported; a render refused while the sentence
-  before it plays is reported once that one has played.
-- `TurnStopped` is reported as `DecisionFailed` with the stop's `retry_after_s`; the sentences
-  already queued play out and the held rest is dropped.
-- A decision that played nothing and was not silent leaves its lines undecided, and only a new
-  waking line starts the next decision, so a spent budget never makes the loop retry on its own.
-- The turn is read to its end in its own task while the answer plays, so `maxDurationSeconds`
-  bounds the writing, never the playing.
-- When hearing ends, the loop closes the turn, stops the sound and returns. Any other error of a
-  port or the backend, and a `seq` not above the last, closes the turn, stops the sound and is
-  raised inside an `ExceptionGroup`. On the app's cancel `CancelledError` propagates, the sound
-  stops, the render ahead is cancelled and nothing more is reported; none of these ends a
-  decision with `DecisionEnded`.
-- A hold decision that fails, opens unreadable or opens nothing ends the hold as `dropped`: the
-  paused sound stops, the rest is dropped and nothing more is said. A `resume` the app refuses
-  reports `SentenceRefused` for the paused sentence and ends the answer, as a refused play does.
-  The decision waits for the held turn to be read to its end, which `maxDurationSeconds` bounds.
-- A port that never returns, `pause` included, holds the answer while hearing goes on; the app
-  bounds its own ports.
+The client sets no level on any logger and the library never changes one: a host's DEBUG logger is
+its deliberate setting. At DEBUG the MCP SDK's own client trace logs each request it sends whole,
+so a relayed call's `CallMeta` puts its `listeners` and `concerned` person ids on that trace; the
+answer's `_meta` and its sets are in no log record of the client or the served front. The levels of
+`httpx2` and `httpcore2` are in the docstring of `agents.http_client`.

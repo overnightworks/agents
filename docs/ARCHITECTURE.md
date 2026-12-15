@@ -2,7 +2,7 @@
 
 The mental model of this repository, for an engineer who changes the client or decides how an
 app builds on it. The code and its docstrings own behaviour, `docs/connector.md` is the
-reference for apps and holds the log, `docs/keeping.md` and `docs/releases.md` own their
+host contract and holds the log, `docs/keeping.md` and `docs/releases.md` own their
 contracts, and `AGENTS.md` owns the checks and the release rules.
 
 ## Context

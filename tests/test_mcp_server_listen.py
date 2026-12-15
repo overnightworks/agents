@@ -668,6 +668,7 @@ def test_a_front_without_changes_does_not_serve_listen(
 def test_changes_without_the_resources_port_are_refused_at_construction(
     changes: ResourceChanges,
 ) -> None:
+    """HOST-8: a host that passes ``changes`` also passes ``resources``."""
     with pytest.raises(ValueError, match="resources"):
         McpPersonFront([], resolve_person=resolve_member, changes=changes)
 

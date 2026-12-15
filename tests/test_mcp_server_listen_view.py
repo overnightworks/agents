@@ -135,6 +135,7 @@ def test_a_view_listed_without_its_window_fails_the_acknowledgement_and_names_no
     alice: Principal,
     log_lines: LogStream,
 ) -> None:
+    """HOST-9: a view listed without its window is a host defect, answered as a raising port."""
     app.readable[alice] = readable_uris(STANDING_URI, view_uri("first"))
     connection = listen_connection(front, alice, [STANDING_URI])
 
@@ -154,6 +155,7 @@ def test_a_view_found_without_its_window_at_a_pulse_ends_the_stream_with_its_com
     alice: Principal,
     changes: ResourceChanges,
 ) -> None:
+    """HOST-9: an open stream ends at the pulse that finds a view listed without its window."""
     connection = listen_connection(front, alice, [STANDING_URI])
 
     async def scenario() -> None:

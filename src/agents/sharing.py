@@ -9,6 +9,10 @@ clock and performs no I/O, so an app's core may import it. The app fetches the l
 Only a valid list, unexpired and of a known version, says that a person omitted from it said no.
 No valid list is unknown: ``shares_with_agents`` answers ``Admission.NO_LIST`` and ``is_public``
 answers false, which closes places and ends public views and erases nothing.
+
+The app knows a realm agent at its place from how it seated it, never from the list (CALLING-57).
+It stores the wide set of ``PersonRequest.call`` with an item for ``is_public``, or ``None`` for a
+call without ``CallMeta``. ``agent_accounts`` makes nobody yes or public.
 """
 
 from __future__ import annotations

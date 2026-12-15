@@ -210,7 +210,7 @@
       "$defs": {
         "Invitation": {
           "additionalProperties": false,
-          "description": "An open invitation; ``epoch`` is the place's removal epoch, so an accept after a removal\nis refused by the app.",
+          "description": "An open invitation: its ``id``, ``epoch`` and the time it ``expires_at``.\n\n``epoch`` is the place's removal epoch, so an accept after a removal is refused by the app.\nThe accept and the decline name the invitation by ``id`` and ``epoch``.",
           "properties": {
             "epoch": {
               "minimum": 0,
@@ -281,7 +281,7 @@
         },
         "Standing": {
           "additionalProperties": false,
-          "description": "One place, the member's state there and, exactly when invited, the invitation.",
+          "description": "One place, the member's state there and, exactly when invited, the invitation; any other\ncombination is refused at construction.\n\n``place`` is opaque to all but the app. A runner reads the invitation from here and answers it\nwith ``accept_invitation`` or ``decline_invitation``.",
           "properties": {
             "invitation": {
               "anyOf": [
@@ -325,6 +325,7 @@
           "type": "object"
         },
         "StandingState": {
+          "description": "Where the member stands at a place. A paused place is listed and a place the member left is\nabsent, so a pause is told from a removal.",
           "enum": [
             "invited",
             "active",
@@ -335,7 +336,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "Every place the member is in at the moment it was read; a place left is absent.",
+      "description": "Every place the member is in at the moment it was read, the resource ``STANDING_URI`` answers\nwith; a place left is absent. It is the whole standing, so a read after a lost, repeated or\nlate notification shows today's truth.",
       "properties": {
         "standings": {
           "items": {
@@ -411,7 +412,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "The state of one place for the member, as the app serves it.\n\n``state`` is the app's document, carried untouched and never read here. ``revision`` changes\nwhenever the place moves on for this member, that is whenever what the member may do or must\nact on changes; parts of ``state`` that say only who is present may change without it.\nA place may rest its view while it wants nothing from the member, at revision 0 with an empty\n``state``, ``awaits_you`` false and no ``traceparent``; when it asks again the revision moves to\na value other than 0 that it never served before.\n``awaits_you`` says the place waits for this member to act; the app decides it from the state\nat that revision, so one revision has one ``awaits_you``. ``traceparent`` is the trace the\nrevision moved in, which a runner continues in the turn it wakes. ``audience`` is whom the app\nshows the state to now or on their return, every seat included; the place's ``present`` is\nread from its window alone, and an app serves ``audience`` only to an agent account.",
+      "description": "The state of one place for the member, as the app serves it.\n\n``state`` is the app's document, carried untouched and never read here. ``revision`` changes\nwhenever the place moves on for this member, that is whenever what the member may do or must\nact on changes; parts of ``state`` that say only who is present may change without it.\nA place may rest its view while it wants nothing from the member, at revision 0 with an empty\n``state``, ``awaits_you`` false and no ``traceparent``; when it asks again the revision moves to\na value other than 0 that it never served before.\n``awaits_you`` says the place waits for this member to act; the app decides it from the state\nat that revision, so one revision has one ``awaits_you``. ``traceparent`` is the trace the\nrevision moved in, which a runner continues in the turn it wakes. ``audience`` is whom the app\nshows the state to now or on their return, every seat included; the place's ``present`` is\nread from its window alone, and an app serves ``audience`` only to an agent account.\n\nThe window carries what happened at the place, in lines, the view the place's newest state. A\nchange's lines are readable no later than the revision they lead to: a change that adds lines\nand moves the revision signals both URIs, a change of the revision alone signals the view and\na line alone the window. A runner reads the view, then the window, so the window may already\nhold lines past the view's revision.",
       "properties": {
         "audience": {
           "anyOf": [
@@ -791,7 +792,7 @@
         },
         "TalkedOver": {
           "additionalProperties": false,
-          "description": "People talk over the member. ``id`` is the app's, never repeats within the window's\n``generation`` and stays fixed from the record's appearance to its removal, so a runner takes\none decision per ``id``; a second person who starts speaking adds a ``PartialSpeech`` under\nthe same ``id``. ``playing`` says some sentence of the member plays at the place now. ``speech``\nlists the people in the order they started speaking.",
+          "description": "People talk over the member. ``id`` is the app's, never repeats within the window's\n``generation`` and stays fixed from the record's appearance to its removal, so a runner takes\none decision per ``id``; a second person who starts speaking adds a ``PartialSpeech`` under\nthe same ``id``. ``playing`` says some sentence of the member plays at the place now. ``speech``\nlists the people in the order they started speaking.\n\nThe record arises once a person's voice has lasted the bound the app sets (about 0.4 s) while\nthe member is speaking, stopping or held; a shorter voice creates none and reaches the member\nonly as its line, and while the member is silent none arises. A person's partial goes with that\nperson's turn, with or without a finished line after it, and the record goes with its last\npartial; the window dumps without the key when nobody talks over the member. ``playing`` stays\ntrue while the member is stopping and is false while it is held.",
           "properties": {
             "id": {
               "minLength": 1,

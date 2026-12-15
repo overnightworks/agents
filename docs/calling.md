@@ -96,7 +96,7 @@ Ruled by the operator.
 
 A person's choice to share places with agents, and her separate switch for what she stands at to be
 public, are platform's; one list holds them, with the realm's agent accounts, and `agents.sharing`
-reads it ([connector.md](connector.md#the-sharing-module)). A person unset counts as no.
+reads it. A person unset counts as no.
 
 - CALLING-54: (L) "An agent" in these rules means a realm agent, with an account of its own in the
   realm; two never refuse each other. A person's own assistant carries her principal and counts
