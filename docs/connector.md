@@ -1,141 +1,40 @@
 # Connector reference
 
-For the developer of an app that runs agent turns through `agents`: the turn an
-app starts, the agent files it ships, the tools it declares, the gateway backend, the MCP
-person front, the skills it reads and the voice loop. The standard path is that the app serves its member's standing as MCP resources and
+For the developer of an app that runs agent turns through `agents`: what the app's host does in
+the turn, the tool contract, the MCP person front, the skills it reads and the voice loop. The
+standard path is that the app serves its member's standing as MCP resources and
 announces a change through the standard's subscriptions; [the standard path](#the-standard-path)
 says what a host wires and what a runner relies on. The
-docstrings of `agent_file`, `tools`, `turn`, `backend` and `mcp_server` are exact where this file is
-short; the shape of the client is in [ARCHITECTURE.md](ARCHITECTURE.md). What a relayed call may
+docstrings of `agent_file`, `tools`, `turn`, `turn_events`, `config`, `http_client`, `backend` (the
+gateway backend included) and `mcp_server` are exact where this file is short; the shape of the
+client is in [ARCHITECTURE.md](ARCHITECTURE.md). What a relayed call may
 keep is [keeping.md](keeping.md); what a release page says and which side takes a release first is
 [releases.md](releases.md); [the log](#the-log) lists the lines a host matches.
 
 ## The turn
 
-An app runs a turn through `agents.backend.AgentBackend`, installed as
-`src/<app>/agent/backend.py` with its tools in `src/<app>/agent/tools.py`.
-`backend.run(request, person)` is an async generator of `TurnEvent`s that the app consumes inside
-`contextlib.aclosing`; closing it runs the backend's cleanup. The base modules import no HTTP
-library; the one implementation, `backend.gateway.GatewayBackend`, needs the `backend` extra.
+Decided by the head.
 
-A host that composes the backend once and holds it types it `agents.backend.HeldAgentBackend`,
-the `AgentBackend` that also answers `admission(person)` and closes with `aclose()`; code that
-only runs turns takes `AgentBackend`. `GatewayBackend` is both, and a host names it only where it
-builds it. `GatewayBackend` is `@final` and derives from the port, so pyright over `src` fails on
-a missing or differing member. `model_prices` is on neither port.
+An app runs a turn through `agents.backend.AgentBackend`, installed as `src/<app>/agent/backend.py`
+with its tools in `src/<app>/agent/tools.py`. The ports, `TurnRequest`, the events, the usage, the
+stops and the gateway backend are described where the code is: the docstrings of `agents.backend`,
+`agents.backend.gateway.GatewayBackend`, `agents.turn`, `agents.turn_events`, `agents.agent_file`
+(the agent files too) and `agents.config`. This section holds what the app's host does with them.
 
-`request` is a `TurnRequest` (`agents.agent_file`, frozen): `agent`, `turn`, `roles`,
-`tools` (the agent's selected `ToolDeclaration`s), `model`, `max_duration_seconds`,
-`max_tool_calls` (`None` exactly when `tools` is empty), `picture_size` (`None` for a text
-agent; the `TurnRequest` refuses a `model` that is not `image/…` with a size or not
-`text/…` without) and `deferred_tools` (see "Deferred tools and tool rounds" below).
-`AgentDefinition.request(messages, *, model=None, appended_system=None,
-one_call_per_reply=False)` builds it; `model` overrides the file's model for that run, with a
-model of the agent's kind, and `appended_system` follows the file's prompt in the system text,
-after a blank line. `one_call_per_reply` (`TurnRequest.one_call_per_reply`, default `False`)
-asks for one tool call per model reply; the backend serves the first call of a reply and answers
-the rest as not run, as the tool loop describes, and the setting does nothing for an agent
-without tools. Every further act then takes one more model round. The request's body is the same
-with or without it.
+- HOST-1: The host closes the backend it composed, with `async with` or `await backend.aclose()`,
+  after its last turn; a turn or round started after that raises `RuntimeError`.
 
-**Deferred tools and tool rounds.** `TurnRequest.deferred_tools` (default none) names tools of
-`tools` that are sent with `"defer_loading": true`, in the order `tools` has; a tool loads when a
-result names it in `ToolOutcome.loads`. The request refuses with `ValueError`, before anything is
-sent: a deferred name that is not in `tools`, every tool deferred (a request with no tools is
-valid), a recorded round's `loads` name that is not deferred, and a picture request that holds a
-`ToolRound`. The backend validates the request again at `run`, so a `model_copy` cannot bypass
-these. `Turn.messages` holds `TurnMessage`s and `ToolRound`s. A `ToolRound` is one model reply
-that asked for tools: its `text` (or none) and its `RoundCall`s in reply order, each with the
-`call_id`, `tool`, `arguments` (the JSON text of the object, as the model spelled it) and the
-answer the model was shown (`result`, `is_error`, `image`, `loads`), the calls one call per reply did not run included as errors with the not-run text.
-A host that replays the tool rounds of a finished turn, images included, puts them in
-`Turn.messages` before the turn's answer, because leaving one out breaks the cached prefix at the
-first round left out. The host writes the rounds from what it saw: the stream's `ToolCallEvent`s
-and `ToolResultEvent`s give each served call's id, tool, parsed `input` and answer, but not the
-`arguments` text as the model spelled it, and they give no event for a call that one call per reply
-did not run. A round written with re-serialised `arguments`, or without the not-run calls, still
-replays, and the next turn's request differs from the last request of the one before at that round,
-so the provider's cache keeps the prefix only up to it. The prefix is byte for byte only where the
-host writes the `arguments` and the not-run answers as the turn sent them. A turn that a tool answer ended
-(see "The tool loop") has no answer message: its last round is its last message, so a host that
-replays turns records no assistant `TurnMessage` for its empty `FinalEvent.text`, which would
-render as `content: ""`, a message some providers refuse. A tool that a round
-loaded stays in `deferred_tools` when the round is replayed. Replayed rounds do not count against
-`max_tool_calls`; only the calls of the turn's own rounds do. `Turn` refuses a call id that appears
-twice across its rounds, and a replayed id that the model reuses ends the round
-`failed: provider_error`, detail `malformed_reply`. `call_id` is only non-empty, because the gateway
-mints the ids of a turn; a host that writes a round mints ids from `[A-Za-z0-9_-]`, the form the
-route accepts. Deferral and references need a gateway model that honours them: the adapter sends
-them as they are and does not check the model. A call to a deferred tool that no result loaded is
-served like any offered tool.
+- HOST-2: A host that replays a finished turn's tool rounds writes each round as the turn sent it,
+  the `arguments` text and the answers of the calls not run included, so the provider's cache
+  keeps the prefix.
 
-`person` is a `TurnPerson` (frozen, always a person): `principal` (the verified `(iss, sub)`),
-`role` (the app role) and `groups`, an async callable returning the person's groups.
+- HOST-3: A replayed call id that the model reuses ends the round `failed: provider_error`, detail
+  `malformed_reply`, and no handler runs.
 
-A turn ends short of its answer with one exception, `TurnStopped(kind, code, retry_after_s,
-detail)`: `refused` carries a `RejectionCode`, `failed` a `FailureCode`. A cancel reaches the
-caller as `CancelledError`. The library never re-runs a turn: a re-run is a new turn that the app
-or the person starts, and what the stopped turn already yielded stays shown. A host that re-runs
-one by itself knows what its own tools did, and what it did from the events it was given, which
-the library cannot know.
-
-`TurnStopped.outcome` is what the stop means to a person, a `StopOutcome` derived from the code and
-never stored beside it:
-
-| Code | Outcome | Whether a retry can help |
-| --- | --- | --- |
-| `refused: not_enabled`, `refused: forbidden` | `not_enabled` | no, until the person's access changes |
-| `refused: busy` | `busy` | yes, after `retry_after_s`, or after the app's own fallback when the gateway gave none |
-| `refused: budget_spent` | `budget_spent` | no, until the budget changes |
-| every `failed` code | `unavailable` | maybe, later, by the person |
-
-`retry_after_s` comes only with `busy`, as the gateway gave it, on `TurnStopped` and on the voice
-loop's `DecisionFailed` alike; the outcome never changes it.
-
-`AssistantTextEvent` is a piece of the assistant's text, yielded as the gateway streams it, before
-its round is judged. Pieces come from every round, including a round that ends in tool calls: its
-pieces come before its `ToolCallEvent`s. `FinalEvent.text` is the judged text after the turn's last
-`ToolResultEvent` only, so when tools ran, the turn's pieces joined need not be `FinalEvent.text`;
-the pieces after the last `ToolResultEvent`, joined, are. A turn that ends with `TurnStopped` may have yielded pieces first; nothing withdraws
-them. An app that shows only judged text reads `FinalEvent`.
-
-`FinalEvent.usage` is a `TurnUsage` (`agents.turn`): its non-negative token counts and
-`requests`, all summed over every round of the turn. `requests` is a required positive count of the
-model requests the turn made: each round counts 1, so a turn with no tool round counts 1 and one
-with two tool rounds counts 3, and one whose last tool round a tool answer ended counts one per
-tool round, 1 for one tool round and 2 for two. `input_tokens` is everything the model read, cached tokens included;
-`cached_input_tokens` is the part read from the provider's cache, `cache_write_tokens` the part
-written to it, `output_tokens` what the model wrote. `cache_write_1h_tokens` is the part of the
-writes with the one-hour lifetime (default 0, never above `cache_write_tokens`; a `TurnUsage` built
-with more is refused) and `cache_write_5m_tokens` the rest, which has the provider's default
-lifetime of five minutes. A round's usage is the gateway's last usage
-chunk: `prompt_tokens`, `prompt_tokens_details.cached_tokens` (absent: 0),
-`prompt_tokens_details.cache_write_tokens` else `cache_creation_input_tokens` else 0, and
-`completion_tokens`. The one-hour part is
-`prompt_tokens_details.cache_creation_token_details.ephemeral_1h_input_tokens`; no split, or a null
-lifetime, counts as none sent, and the total decides the rest: a split short of the total counts
-the rest as five minutes, and a split above it keeps the total and the one-hour part as sent. A
-one-hour part above the total (a split with no total included), negative or not an integer leaves
-the round with no usage, as any other unreadable count does. The usage is read from a chunk with `choices: []`, with `choices` absent or
-null, or alongside a choice; a chunk with neither `choices` nor a non-null `usage` fails the round as
-a malformed reply. A chunk whose `usage` is null carries no usage: the round's usage is the last
-non-null one, and a round with none has no usage. `usage` is `None`, never a partial sum, when
-any round sent none or one with a missing, negative or non-integer count, and for a picture turn;
-reading usage changes nothing else the turn yields. The library passes the gateway's counts through
-unchecked: it does not verify that `cached_input_tokens` is no larger than `input_tokens`.
-
-`FinalEvent.rounds` holds one `RoundUsage` (`agents.turn`) per round of a text turn, in order:
-`started_at`, the backend's `now` read as an aware time just before the round's request opened,
-held in UTC, and the round's own `usage` (`None` as above). `usage` is their sum, so a host reads the
-last round's `input_tokens` and start from `rounds[-1]`. A naive time from `now` fails the turn
-with a validation error, and a picture turn has no rounds. A turn that ends with `TurnStopped`
-reports none, though its rounds were paid.
-
-The app's configuration embeds `agents.config.AgentConfig` as the `agent` section:
-`gateway` and `api_group`, none with a default; any other key, a `backend` one included, is refused.
-`ChatGateway` is `origin` (scheme, host and optional port; no path, query, fragment or
-userinfo), `key_file` and `ca_file`, both absolute paths. `ca_file` is required for HTTPS and
-forbidden for HTTP. A missing or malformed value fails loud.
+A host that writes a round mints its call ids from `[A-Za-z0-9_-]`, the form the route accepts. A
+host that replays turns records no assistant `TurnMessage` for the empty `FinalEvent.text` of a turn
+that a tool answer ended: it would render as `content: ""`, a message some providers refuse. One
+backend serves one event loop, so a host drives it from one `asyncio.run`.
 
 ### What every app does the same
 
@@ -152,314 +51,27 @@ logs; a person over budget learns that the budget is spent, never an outage.
 Tests use a fake `HeldAgentBackend` (or `AgentBackend` where the code under test only runs
 turns) that yields `TurnEvent`s and raises `TurnStopped`. A proof through the real entry point
 runs `GatewayBackend` on `backend.fake_gateway.FakeGateway`, a scripted transport (a test kit)
-passed as `transport=`.
-
-## Agent files
-
-An app declares its agents as Claude Code subagent files, `src/<pkg>/agents/<name>.md`, that
-`agents.agent_file.load_agent` reads into an `AgentDefinition`: YAML front matter
-(`name`, `description`, `tools`, `model`, `maxDurationSeconds`, `maxToolCalls`, `picture`,
-`voice`, plus the extension `appRoles`, exactly `[admin]` or `[admin, user]`) and the Markdown
-body as the prompt.
-
-- `model` is a `text/<model>` name for a text agent (lower-case letters, digits, `.` and `-`)
-  and `maxDurationSeconds` a positive integer; both are required.
-- `maxToolCalls` is a positive integer, required exactly when `tools` is not empty and refused
-  when it is.
-- `picture: {size: <width>x<height>}` (positive whole numbers, nothing else in the mapping)
-  makes a picture agent: its `model` must be an `image/<model>` name, and it selects no `tools`
-  and carries no `maxToolCalls`.
-- `voice: {windowBytes: <positive integer>}` (nothing else in the mapping) lets the agent run
-  the voice loop and bounds what each of its decisions sends (see *The voice loop*);
-  `AgentDefinition.voice_window_bytes` carries it, and a picture agent carries none, neither in
-  its file nor in an `AgentDefinition` built by hand.
-- A tool the file names must be declared, once.
-- The file is read strictly: an unknown or duplicate key, malformed front matter, an unquoted
-  type mismatch and a name that differs from the file's stem are refused with the file and the
-  field named, never the value.
-- `offered_to(role)` is a display filter, not the security boundary.
+passed as `transport=`; a price list is scripted with `backend.fake_gateway.model_info`.
 
 ## The tool contract
 
-`agents.tools.ToolDeclaration` is the one declaration of a tool: name,
-description, arguments and a `ToolEffect`, `read_only` or `side_effecting`. The effect is for the
-host (the person front reads it for the MCP read-only hint) and never reaches a prompt; it defaults
-to side-effecting, because a tool nobody classified must be assumed to change state.
+Decided by the head.
 
-**Tool facts.** A declaration may carry `facts: ToolFacts | None`, which says what the tool is; a
-tool without facts lists no facts key, and its calls are the same. `ToolFacts` holds:
+`agents.tools.ToolDeclaration` is the one declaration of a tool and `HandTool` serves it in the
+app's own process; the docstrings of `agents.tools` hold the fields, the facts and the answer's
+rules. An app's `agent/tools.py` imports only `agents.tools`, which exports `Principal`,
+`JsonObject` and `ToolImage` too; the module imports neither `mcp_wire` nor anything of the MCP
+extra (`.importlinter` proves it).
 
-- `kind`, a `ToolKind`: `at_place` acts at and answers about the place its `place_argument` names;
-  `enters_place` takes the member to a place it does not hold and carries no free content;
-  `from_arguments` answers from this call's arguments alone; `reads_stored` shows stored items or
-  the member's stored state across places;
-- `place_argument` and `place_kind`: the argument that holds the place and that place's kind;
-- `filled`: the argument a runner must fill for each `FillKind` (`retry_key`, `view_revision`) and
-  hide from its model. This release only carries the fact: `GatewayBackend` still sends a tool's
-  complete parameters, the filled arguments included;
-- `keeps` and `publishes`: whether the tool keeps free content of the call, and whether it
-  publishes.
-
-A declaration is refused when its facts name a place or filled argument its schema lacks, when an
-`at_place` or `enters_place` tool has no place argument, and when an `enters_place` tool keeps or
-publishes.
-
-`closed_arguments(parameters)` and `is_closed(declaration)` are the one reading of which arguments
-carry no free content. An argument is closed when its schema is an enumeration, a single `const`, a
-boolean or an integer bounded on both sides, or an `anyOf` of exactly one of these and a null
-schema (an optional bounded argument), and it holds at most `CLOSED_VALUES_MAX` (256) values, null
-included, so it carries at most 8 bits. The place argument and the filled arguments count as closed. A tool is closed when
-its facts say that it neither keeps nor publishes, its root schema forbids every argument it does
-not declare (`additionalProperties: false`, no `patternProperties`, no `$ref`) and every declared
-argument is closed. A tool without facts has stated neither, so it is not closed. A declared
-argument is one named by the root `properties` or by an `anyOf`, `oneOf` or `allOf` alternative,
-and one open schema of a name opens that argument. The member client reads the alternatives of a
-tool's schema the same way when it decides which arguments a tool declares.
-`route_tools` and a strict record already forbid further arguments.
-
-`HandTool` is a declaration with the async handler `(Principal, JsonObject) -> ToolOutcome` that
-serves it in the app's own process; `ToolOutcome` is `content`, `is_error`, `image`, which is
-`None` unless the tool lets the agent see, and `loads`, the deferred tools the answer loads (none
-by default) and `ends_turn`, keyword-only and `False` by default. An answer that loads is references alone: its `content` is blank and it has no error
-and no image, and it names each tool once, only tools of the request's `deferred_tools`. The next
-round's `tool` message holds one `tool_reference` part per name, in order, and the host gets the
-names on `ToolResultEvent.loads`. An answer that breaks these rules is a host defect: the call
-ends `failed`, the model reads `Error: The tool failed.` and the turn goes on. The MCP person front answers the same texts, `The tool failed.` and `The tool result was too large to return.` (`agents.turn`), and treats an outcome with `loads` or `ends_turn` as that failure, since it defers no tool and ends no turn of the person's own agent. A `ToolImage` (`agents.turn`, exported by
-`agents.tools`) is one JPEG still picture: its bytes, written as canonical standard base64 in JSON,
-refused when empty or when they do not start with the JPEG start-of-image marker. JPEG is the one
-media type a tool sends, and an outcome without an image is sent as before. The module exports `Principal` and `JsonObject` too, so an app's
-`agent/tools.py` imports only `agents.tools`. `JsonObject` is a `dict[str, JsonValue]` (pydantic's
-`JsonValue`), so a handler narrows a nested value with `isinstance` before it reads it. The module
-imports neither `mcp_wire` nor anything of the MCP extra (`.importlinter` proves it).
-
-## The gateway backend
-
-`GatewayBackend(config, *, tools=(), transport=None, now=None)` runs a text turn, with the app's
-`HandTool`s when the agent selects any, or a picture agent's turn. `now` is the clock that dates
-each round's start: it returns an aware time, and the default is the system's UTC time. A tool name given twice
-raises `ValueError` at construction; a selected tool with no handler, or whose request
-declaration differs from its `HandTool`'s, raises `ValueError` at `run`, before any request.
-
-The backend owns one pooled `httpx2` client, built on its first request and reused across rounds,
-pictures and turns, so a later request skips the TCP and TLS handshake. A pooled connection idle
-longer than the keep-alive expiry of `agents.http_client` is not reused: the expiry keeps the client
-below the shortest idle timeout a common server applies, so a request is not written into a
-connection a common server is about to close. The host closes it: `async with GatewayBackend(...)`
-or `await backend.aclose()`, the `HeldAgentBackend` member; a `run` after that raises
-`RuntimeError`. A pooled connection the gateway closed while idle is dropped before reuse and a
-fresh one serves the turn; the client adds no retry, so a close that lands between that check and
-the write fails the turn as `provider_unavailable: connection_failed`. After `[DONE]` a round reads
-the rest of the reply, up to 1 second and 64 KiB, so the connection can be reused; a longer or
-slower tail closes the connection instead and costs the turn at most that second. The pooled client
-belongs to the event loop of its first request, so a host drives one backend from one loop
-(`asyncio.run` once) and not across several.
-
-**Admission,** in order, before any request: a `person.role` outside `request.roles` is
-`refused: forbidden`; `person.groups()` runs once and a refusal it raises reaches the app
-unchanged; an `api_group` the person lacks is `refused: not_enabled`.
-
-**The key** is read per turn after admission: one printable ASCII line of at most 1024 bytes,
-opaque whatever its prefix; any other content is `failed: provider_unavailable`. No log record holds it. However the turn stops, the key and the
-reply's text are in none of the frames the gateway path leaves in the `TurnStopped`'s traceback. A
-stop the gateway path raises leaves `run` as a fresh exception, raised from a frame holding
-neither, with no underlying error in its `__context__` or `__cause__`. A stop
-the host raises, from a handler or the groups lookup, stays the same exception, with the gateway
-path's frames (the gateway's own and the tool call's, which holds the model's arguments) cut from its
-traceback.
-
-**The deadline.** `request.max_duration_seconds` is one deadline around the whole turn, every
-round and handler included; past it the turn `failed: limit_exceeded` and a running handler is
-cancelled. A stream that stalls ends at the deadline, and an app that pulls the next event after it
-gets `failed: limit_exceeded` with no further read.
-
-What the client sends for a text turn, and nothing else:
-
-| Part | Value |
-| --- | --- |
-| Request | `POST <origin>/v1/chat/completions`, no redirect followed, no cookie stored or sent (the client's jar allows no domain), no proxy variable read; HTTPS trusts `ca_file` alone |
-| Headers | `Authorization: Bearer <key>`, `Content-Type: application/json`, and the transport's own defaults; no `x-litellm-*` or `anthropic-*` header |
-| Body | exactly `model` (the request's `text/<model>` name), `messages` (the system prompt, then the turn's messages, then the round's calls and results), `user`, `stream` (`true`), `stream_options` (`{"include_usage": true}`, on every round) and, when the agent has tools, `tools` (OpenAI function tools of each declaration's `name`, `description` and `parameters`, and `"defer_loading": true` on each deferred tool); it does not depend on `one_call_per_reply`; no `parallel_tool_calls`, `max_tokens`, `metadata`, `tags`, `fallbacks`, `num_retries`, `mock_response`, `api_key` or cache marker |
-| `user` | `"fp-" + sha256(json.dumps([iss, sub], ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()`, 67 characters |
-
-`agents.http_client` owns those rules, no proxy variable, no redirect and no cookie, and the
-keep-alive expiry of a pooled connection, and builds the gateway's client; `agents.mcp_client`'s
-member session sends its requests to an app on the same client, so the rules hold for a runner's
-calls to an app too.
-
-The same values in the same order give the same bytes, and within a turn a round's body begins
-with the round before: its `model`, its `tools` and its messages up to that round's last message
-are byte-identical. The library sorts nothing, so a host that wants the provider's cache to hit
-across turns keeps its tool order and its schemas' key order.
-
-The fingerprint's prefix, input and algorithm are one contract across apps: a change splits
-every person's budget, so every caller computes it with
-`agents.turn.person_fingerprint`.
-
-| The gateway answers | The turn ends |
-| --- | --- |
-| 200, an event stream that ends with `[DONE]` after `finish_reason: stop`, non-empty text of at most `MAX_EVENT_BYTES` | one `AssistantTextEvent` per text piece as it arrives, then `FinalEvent` |
-| 200, an event stream that ends with `[DONE]` after `finish_reason: tool_calls`, whole round | the calls run in order (see below), then the next request, or the `FinalEvent` when a tool answer ends the turn (see below) |
-| 200 otherwise (a stream that ends or breaks before `[DONE]`, a `[DONE]` with no finish reason, an event that is no JSON object or no chunk, a line that is no UTF-8, empty text, another `finish_reason`, a lone surrogate, a longer reply, a round that is not whole) | `failed: provider_error`, detail `malformed_reply`; pieces already yielded stand |
-| 200, an event stream with an error event (a JSON object with an `error` key), with or without a following `[DONE]` | `failed: provider_unavailable`, detail `gateway_failed`; nothing of the event is kept, its message included |
-| 429 | `refused: busy`; `retry_after_s` from the `Retry-After` seconds, at most `MAX_RETRY_AFTER_S`; an HTTP-date or no header gives none |
-| 422 whose error `type` is `budget_exceeded` (a spent person or app budget) | `refused: budget_spent`; decided from the status and the checked error type, never the message |
-| another 4xx | `failed: provider_unavailable`, detail `gateway_refused`; a 400 or another 4xx reads no body, a 422 reads it within `MAX_EVENT_BYTES` only to find a spent budget |
-| 1xx, a 2xx other than 200, 3xx or 5xx (a `Retry-After` is ignored) | `failed: provider_unavailable`, detail `gateway_failed`; no body is read |
-| connection refused or reset, or lost while the stream runs, TLS failure, an origin the HTTP library refuses | `failed: provider_unavailable`, detail `connection_failed` |
-
- A round is complete only at `[DONE]` after
-`stop` or `tool_calls`; the client judges what the gateway sends, so a provider stream the
-gateway cuts and closes with a finish reason of its own reads as complete. A person or app over budget reads as
-`budget_spent`, no outage. `detail` is the reason of the request's line.
-
-### The tool loop
-
-The loop runs in the client, in process, over streamed rounds, each read whole before it is
-judged. A round is judged whole before anything runs; its text shows as it streams. Only the
-request's tool names are offered and accepted, so a call to any other name, arguments that are
-not a JSON object, an empty round, a reply that names one call id twice or a call id used in an
-earlier round refuses the round
-(`failed: provider_error`) with no handler run. A round that would take the turn past
-`max_tool_calls` ends `failed: limit_exceeded` the same way.
-
-With `one_call_per_reply` on, a reply that carries several calls keeps all of them in its
-message (ids are checked for doubles across all of them, in the round's judgement) and serves
-only the first. Each other call gets an error result, `not run: one call per reply`, in the
-model's messages only, after the served call's result and in reply order; the host sees no event
-for it and it does not count against `max_tool_calls`. The model decides again and the turn goes
-on. The backend alone holds the rule: the body never asks the provider for it, and the round's
-`model_request.ended` line carries `calls_not_run`.
-
-Each round is rendered once, by the same function for the turn and for a replay: an assistant
-message whose `content` is the round's text or `null` and whose `tool_calls` carry each call's
-arguments as the text the model sent, then one `tool` message per call in reply order. A loading
-answer is the `tool_reference` parts alone.
-
-For each call, in order: `ToolCallEvent`; `await handler(principal, arguments)`; `ToolResultEvent`. A call, or the next
-request, that the deadline has already passed when its turn comes is not started:
-`failed: limit_exceeded`.
-
-A tool answer can end the turn after its round, so the host sends no further model request yet
-keeps the turn answered, with the usage of the requests it made. The turn ends so exactly when every
-call of the round ran (one call per reply left none unrun), no answer of the round is an error (a
-returned error, a handler that raised, an unusable outcome or a result over the bound) and the
-round's last answer has `ToolOutcome.ends_turn` true; an earlier answer's flag ends nothing, so a
-handler need not know whether its call is the last. The flag combines with `content` and `image`;
-an error answer never ends the turn, and the `loads` of an answer that ends it take no effect, since
-no later request exists. A flag that is not a bool is a host defect: the call ends `failed`, the
-model reads the failed text and the turn goes on. The turn then ends with one `FinalEvent` straight
-after the round's last `ToolResultEvent`: `text` empty, `files` empty, `rounds` one `RoundUsage` per
-request made and `usage` their sum. The round's text came as `AssistantTextEvent` pieces before
-its calls and belongs to the round. The flag is on no event: a host that needs it knows it from its
-own handlers.
-
-A `ToolOutcome(is_error=True)` goes to the model, which reads it as `Error: ` followed by the
-content, and the turn goes on. A handler
-that raises is a host defect: the client tells the model the call failed and writes its class name
-only.
-The one exception is `TurnStopped`: it ends the turn unchanged, with no result event and no
-further round. Task
-cancellation reaches the caller unchanged and no later round runs. Per started call
-one `tool_call.ended` line is written, as the section "The log" below says. A call
-that started may have written, and a cancelled `asyncio.to_thread` write may still finish;
-nothing implies it was undone. A blocking tool stays the app's: its handler uses
-`asyncio.to_thread`.
-
-A result with an `image` reaches the model in its own role-`tool` message, whose `content` is then
-a list: an `image_url` part whose URL is `data:image/jpeg;base64,` followed by the image, then a
-`text` part with the text (after `Error: ` for an error) unless the text is blank. Every later
-round of the turn sends that message again, image included, so the model can read the picture after
-its first answer too; each such round's `input_tokens` count it, since the gateway reports no
-separate count. The `ToolResultEvent` carries the same `image`.
+The `image` of a `ToolOutcome` is `None` unless the tool lets the agent see; otherwise it is one
+`ToolImage`, a JPEG still picture that the agent's own model reads in that turn.
 
 A tool's `content` and `image` reach the model, and so the gateway and the provider the model
-names: a tool returns only what that may see.
+names: a tool returns only what that may see. A blocking tool stays the app's: its handler uses
+`asyncio.to_thread`.
 
-| Bound | Value | Over it |
-| --- | --- | --- |
-| One tool result, its text's UTF-8 bytes and its image's bytes together | `MAX_EVENT_BYTES` | the model gets a fixed `is_error` sentence instead of the content and the image; the call stays run; the turn continues |
-| One request of a turn, serialised, images as base64 | 4 × `MAX_EVENT_BYTES` | no request is sent; `failed: limit_exceeded` |
-| One line, one event's data | 6 × `MAX_EVENT_BYTES` + 64 KiB | `failed: provider_error` |
-| One round's text | `MAX_EVENT_BYTES`, judged per piece | `failed: provider_error`; the crossing piece is not shown |
-| One assembled round | the request bound | `failed: provider_error`; no handler runs |
-
-
-
-### A picture agent
-
-A request with a `picture_size` runs after the same admission and under the same one deadline,
-as one call: `POST <origin>/v1/images/generations` with a text turn's headers, client and
-request bound. The body is exactly `model` (the request's `image/<model>` name), `prompt` (the
-agent's prompt, a blank line, the message), `size` and `user` (the fingerprint above, so one
-person has one budget in text and pictures); `n` and `response_format` are never sent. A picture
-request holds exactly one user message and no tools, refused when the `TurnRequest` is built.
-
-The reply holds exactly one `data` entry with `b64_json`. A non-null `url` is refused and never
-fetched; `url: null` beside `b64_json` passes. The turn ends with
-`FinalEvent(text="", files=(RunFile(name="picture", content=<the bytes>),))` and no
-`AssistantTextEvent`. No media type travels: `RunFile` holds none, and the app sniffs the bytes.
-
-| Bound or reply | Value | Over it or otherwise |
-| --- | --- | --- |
-| The HTTP body | `base64_length(MAX_RUN_FILES_BYTES)` plus `MAX_EVENT_BYTES` for the JSON around it | `failed: provider_error`, as a text body over its bound |
-| The decoded picture | canonical base64, at most `MAX_RUN_FILES_BYTES` | `failed: provider_error` |
-| 429, another status, a connection or read failure, the deadline | | as for a text turn, with the line `picture_request.ended` |
-
- A vendor's moderation
-refusal is a 400 and so reads as `provider_unavailable`; an app shows that it did not create a
-picture. Closing the stream cancels the HTTP call, and the vendor may still bill it. Which sizes
-exist is the gateway's: the client checks the size's shape only.
-
-An app sets an agent's model with `agent.request(messages, model=name)`; without `model` the
-file's model runs. A name of the wrong kind raises `ValueError` before any request. The
-gateway may later withdraw a name an app stored: that turn ends `failed: provider_unavailable`
-and the client does not fall back to the file's model.
-
-### Model prices
-
-`await backend.model_prices(model)` returns the `ModelPrices` (`agents.turn`) of a model, `model`
-being the gateway's name for it (`text/<model>`): `context_window_tokens`, the input, output,
-cache-read and five-minute cache-write prices per token (`input_per_token`, `output_per_token`,
-`cache_read_per_token`, `cache_write_5m_per_token`), the one-hour cache-write price
-(`cache_write_1h_per_token`, `None` where the model has none) and `steps`. A step is a
-`PriceStep`: `above_prompt_tokens` and the five prices that hold above that many prompt tokens,
-each `None` where the gateway names no price for the step. `steps` is a tuple ordered by threshold,
-empty when the model has none. The record reports; a host's pure decision combines it with
-`TurnUsage`, and no decision lives in the client. `model_prices` is on neither the `AgentBackend`
-nor the `HeldAgentBackend` port.
-
-The call is one `GET /v1/model/info` with the app's key over the pooled client, no query, no person
-and no budget, under a deadline of 30 seconds, and it writes one `model_prices_request.ended` line
-as a request of a turn does. It reads LiteLLM's answer in `backend/model_prices.py`, the one place of
-its key names: the entries whose `model_name` is `model`, `max_input_tokens` and the input, output,
-cache-read, five-minute and one-hour write prices of their `model_info`, and a step for each
-`<price>_above_<N>k_tokens` key that holds a price (N thousand tokens; other tiers such as
-`_batches` are not read). A model's answer has one price record or none:
-
-| Case | Raises |
-|---|---|
-| the gateway lists no entry named `model` | `ModelPricesError`, reason `model_not_listed` |
-| entries of that name that differ in any read value | `ModelPricesError`, reason `entries_differ` |
-| a missing (null, absent or 0) input, output, cache-read or five-minute write price | `ModelPricesError`, reason `base_price_missing` |
-| a refusal, a failing gateway, a lost connection, an unusable key, the deadline | `TurnStopped`, as for a turn |
-| an answer that is not the list of entries, or an entry without its window | `TurnStopped`, `failed: provider_error`, detail `malformed_reply` |
-
-`ModelPricesError` and its reasons (`ModelPricesFailure`) are in `agents.backend.model_prices`. It is
-raised from a frame that holds neither the key nor the reply. In a host's
-proof, `backend.fake_gateway.model_info(model_entry(name, prices))` is the scripted answer; a price
-field named in `unpriced=` is written as the gateway writes a missing one, and a field named in
-`absent=` (a price or `context_window_tokens`) has no key. A price that is not a finite number is a
-malformed reply.
-
-### Admission without a turn
-
-`await backend.admission(person)` takes a `TurnPerson` and returns `None` when a turn of that person
-would pass the group check, `RejectionCode.NOT_ENABLED` when the person lacks `AgentConfig.api_group`.
-A turn and a picture request decide through the same rule. The call awaits `person.groups()` once,
-runs no turn, opens no connection, reads no key file and writes no log line, so a missing key is
-still reported by a turn and not by this answer; an error `groups()` raises passes through
-unchanged. A host asks it where a person must learn before the click whether the gateway would serve
-them. It is on the `HeldAgentBackend` port.
+- HOST-4: A handler's outcome that breaks the rules of `ToolOutcome` is a host defect: the call
+  ends as an error that the model reads, and the turn goes on.
 
 ## The log
 

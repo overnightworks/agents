@@ -2,6 +2,19 @@
 
 The reader takes byte chunks, hands out each text piece once it is checked and then the round
 the stream completed. It imports no HTTP library, and its exceptions hold no text from the wire.
+
+A round's usage is the gateway's last non-null usage chunk, read from a chunk with ``choices: []``,
+with ``choices`` absent or null, or alongside a choice; a chunk with neither ``choices`` nor a
+non-null ``usage`` fails the round as malformed, and a round with no usage has none.
+``input_tokens`` is ``prompt_tokens``, ``cached_input_tokens`` is
+``prompt_tokens_details.cached_tokens`` (absent: 0), ``cache_write_tokens`` is
+``prompt_tokens_details.cache_write_tokens`` else ``cache_creation_input_tokens`` else 0, and
+``output_tokens`` is ``completion_tokens``. The one-hour part of the writes is
+``prompt_tokens_details.cache_creation_token_details.ephemeral_1h_input_tokens``: no split, or a
+null one, counts as none sent, and the total decides the rest, so a split short of the total counts
+the rest as five minutes and a split above it keeps the total and the one-hour part as sent. A
+one-hour part above the total (a split with no total included), negative or not an integer leaves
+the round with no usage, as any other unreadable count does.
 """
 
 from __future__ import annotations
@@ -20,6 +33,7 @@ from agents.turn import MAX_EVENT_BYTES, JsonObject, TurnUsage, loaded_json
 _JSON_ESCAPE_FACTOR: Final = 6
 _ENVELOPE_ALLOWANCE_BYTES: Final = 65_536
 _MAX_DATA_BYTES: Final = _JSON_ESCAPE_FACTOR * MAX_EVENT_BYTES + _ENVELOPE_ALLOWANCE_BYTES
+"""The bound of one line, one event's data: over it the round is ``failed: provider_error``."""
 _ERROR_TYPE: Final = re.compile(r"[a-z0-9_]{1,64}")
 _ERROR_CODE: Final = re.compile(r"\d{3}", re.ASCII)
 _DONE: Final = "[DONE]"

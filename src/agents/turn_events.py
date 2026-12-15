@@ -30,7 +30,8 @@ class AssistantTextEvent(StreamEvent):
     A piece shows before its round is judged. Pieces come from every round, including a round
     that ends in tool calls, whose pieces come before its ``ToolCallEvent``s. The pieces after the
     turn's last ``ToolResultEvent``, joined, are ``FinalEvent.text``. A turn that ends with
-    ``TurnStopped`` may have yielded pieces first; nothing withdraws them.
+    ``TurnStopped`` may have yielded pieces first; nothing withdraws them. An app that shows only
+    judged text reads ``FinalEvent``.
     """
 
     type: Literal["assistant_text"] = "assistant_text"
@@ -38,6 +39,11 @@ class AssistantTextEvent(StreamEvent):
 
 
 class ToolCallEvent(StreamEvent):
+    """A served call, yielded before its handler runs: its id, its tool and its parsed input.
+
+    A call that one call per reply did not run has no event.
+    """
+
     type: Literal["tool_call"] = "tool_call"
     tool_use_id: str
     name: str
@@ -45,6 +51,9 @@ class ToolCallEvent(StreamEvent):
 
 
 class ToolResultEvent(StreamEvent):
+    """The answer the model is shown for a served call: ``content``, ``is_error``, ``image`` and,
+    for an answer that loads, the deferred tools it ``loads``."""
+
     type: Literal["tool_result"] = "tool_result"
     tool_use_id: str
     content: UnicodeText
@@ -68,7 +77,7 @@ class FinalEvent(StreamEvent):
 
     ``rounds`` holds each round of a text turn in order, with its start and its own usage, so a
     host can read the last round's prompt tokens and start; ``usage`` is their sum. A picture
-    turn has no rounds.
+    turn has no rounds, and a turn that stops reports none, though its rounds were paid.
     """
 
     type: Literal["final"] = "final"

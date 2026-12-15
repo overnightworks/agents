@@ -97,6 +97,82 @@ _NOT_RUN_CONTENT: Final = "not run: one call per reply"
 
 @final
 class GatewayBackend(HeldAgentBackend):
+    """Runs a text turn with the app's ``HandTool``s, or a picture agent's turn, on the gateway.
+
+    A tool name given twice raises ``ValueError`` at construction; a selected tool with no handler,
+    or whose request declaration differs from its ``HandTool``'s, raises it at ``run``, before any
+    request. ``now`` dates each round's start: it returns an aware time, by default the system's
+    UTC time.
+
+    The backend owns one pooled ``httpx2`` client, built on its first request and reused across
+    rounds, pictures and turns, so a later request skips the TCP and TLS handshake; the client's
+    policy is ``agents.http_client``'s. A pooled connection the gateway closed while idle is
+    dropped before reuse and a fresh one serves the turn; the client adds no retry, so a close
+    that lands between that check and the write fails the turn as
+    ``provider_unavailable: connection_failed``. The host closes the backend it composed:
+    ``async with GatewayBackend(...)`` or ``await backend.aclose()``; a ``run`` or a round after
+    that raises ``RuntimeError``. The pooled client belongs to the event loop of its first
+    request, so a host drives one backend from one loop.
+
+    Admission runs in order before any request: a ``person.role`` outside ``request.roles`` is
+    ``refused: forbidden``; ``person.groups()`` runs once, and a refusal it raises reaches the app
+    unchanged; an ``api_group`` the person lacks is ``refused: not_enabled``. A picture request
+    decides through the same rule. The key is read per turn after admission, so ``admission``
+    itself opens no connection, reads no key file and writes no log line.
+
+    The key is one printable ASCII line of at most 1024 bytes, opaque whatever its prefix; any
+    other content is ``failed: provider_unavailable``. No log record holds it. However the turn
+    stops, the key and the reply's text are in none of the frames the gateway path leaves in the
+    ``TurnStopped``'s traceback: a stop the gateway path raises leaves ``run`` as a fresh exception
+    raised from a frame holding neither, with no underlying error in its ``__context__`` or
+    ``__cause__``; a stop the host raises, from a handler or the groups lookup, stays the same
+    exception, with the gateway path's frames (which hold the model's arguments too) cut.
+
+    ``request.max_duration_seconds`` is one deadline around the whole turn, every round and
+    handler included; past it the turn ``failed: limit_exceeded`` and a running handler is
+    cancelled. A stream that stalls ends at the deadline, and an app that pulls the next event
+    after it gets ``failed: limit_exceeded`` with no further read.
+
+    The tool loop runs in the client, over streamed rounds read whole; ``tool_result`` and
+    ``gateway_round`` own what a round and a call may do. For each call, in order, the turn yields
+    ``ToolCallEvent``, awaits ``handler(principal, arguments)`` and yields ``ToolResultEvent``;
+    a call, or the next request, that the deadline has already passed is not started. Task
+    cancellation reaches the caller unchanged and no later round runs; a call that started may
+    have written, and a cancelled ``asyncio.to_thread`` write may still finish, so nothing implies
+    it was undone. A blocking tool stays the app's: its handler uses ``asyncio.to_thread``.
+
+    With ``one_call_per_reply`` on, a reply that carries several calls keeps all of them in its
+    message and serves only the first. Each other call gets the error result
+    ``not run: one call per reply`` in the model's messages only, after the served call's result
+    and in reply order; the host sees no event for it and it does not count against
+    ``max_tool_calls``. The backend alone holds the rule: the body never asks the provider for it.
+
+    A tool answer can end the turn after its round, so the backend sends no further model request
+    yet keeps the turn answered, with the usage of the requests it made. The turn ends so exactly
+    when every call of the round ran, no answer of the round is an error and the round's last
+    answer has ``ToolOutcome.ends_turn`` true; an earlier answer's flag ends nothing, and the
+    ``loads`` of an answer that ends the turn take no effect. The turn then ends with one
+    ``FinalEvent`` straight after the round's last ``ToolResultEvent``: ``text`` and ``files``
+    empty, ``rounds`` one ``RoundUsage`` per request made and ``usage`` their sum. The round's
+    text came as ``AssistantTextEvent`` pieces before its calls and belongs to the round.
+
+    A picture request (``picture_size``) runs after the same admission and under the same
+    deadline, as one ``POST /v1/images/generations`` with a text turn's headers, client and request
+    bound. The reply holds exactly one ``data`` entry with ``b64_json`` of at most
+    ``MAX_RUN_FILES_BYTES`` once decoded; a non-null ``url`` is refused and never fetched. The
+    turn ends with ``FinalEvent(text="", files=(RunFile(name="picture", ...),))`` and no
+    ``AssistantTextEvent``. No media type travels, so the app sniffs the bytes. A reply failing
+    these rules is ``failed: provider_error``; 429, another status, a connection or read failure
+    and the deadline end as for a text turn, with the line ``picture_request.ended``. A vendor's
+    moderation refusal is a 400 and so reads as ``provider_unavailable``. Closing the stream
+    cancels the HTTP call, and the vendor may still bill it. Which sizes exist is the gateway's:
+    the client checks the size's shape only.
+
+    An agent's model is the file's, or ``agent.request(messages, model=name)``; the gateway may
+    later withdraw a stored name, and that turn ends ``failed: provider_unavailable`` with no
+    fallback to the file's model.
+    """
+
     def __init__(
         self,
         config: AgentConfig,
@@ -166,7 +242,10 @@ class GatewayBackend(HeldAgentBackend):
         raise closed
 
     async def model_prices(self, model: str) -> ModelPrices:
-        """The window and the prices per token of ``model``: one ``GET`` with the app's key.
+        """The window and the prices per token of ``model``: one ``GET`` of the model list.
+
+        No query, no person and no budget, under a deadline of 30 seconds, and it writes one
+        ``model_prices_request.ended`` line as a request of a turn does.
 
         An answer with no one price record for it raises ``ModelPricesError``, any other failure
         ``TurnStopped``, as for a turn; after ``aclose`` it raises ``RuntimeError``.
@@ -266,7 +345,10 @@ class GatewayBackend(HeldAgentBackend):
         return tools
 
     async def admission(self, person: TurnPerson) -> RejectionCode | None:
-        """``None`` when a turn of ``person`` passes the group check, else ``NOT_ENABLED``."""
+        """``None`` when a turn of ``person`` passes the group check, else ``NOT_ENABLED``.
+
+        It awaits ``person.groups()`` once and an error that raises passes through unchanged.
+        """
         if self._config.api_group in await person.groups():
             return None
         return RejectionCode.NOT_ENABLED

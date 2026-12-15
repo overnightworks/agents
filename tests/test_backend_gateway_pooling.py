@@ -120,6 +120,7 @@ def test_a_tail_after_done_over_the_size_bound_is_dropped_without_waiting_for_it
 
 
 def test_closing_the_backend_during_a_turn_refuses_its_next_round(shop):
+    """HOST-1: the host closes the backend it composed, and a run or a round after that raises."""
     gateway = FakeGateway(tool_round(tool_call("c1", "close", {})), completion("never"))
     holder = []
 

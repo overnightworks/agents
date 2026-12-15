@@ -2,6 +2,29 @@
 
 The round's one line is written when its request ends; the stops it raises are the gateway
 transport's.
+
+A round is complete only at ``[DONE]`` after ``finish_reason: stop`` or ``tool_calls``; the client
+judges what the gateway sends, so a provider stream the gateway cuts and closes with a finish
+reason of its own reads as complete. The status 200 ends the turn as follows:
+
+- ``stop`` with non-empty text of at most ``MAX_EVENT_BYTES``: one ``AssistantTextEvent`` per text
+  piece as it arrives, then ``FinalEvent``.
+- ``tool_calls`` with a whole round: the calls run in order, then the next request.
+- An error event (a JSON object with an ``error`` key), with or without a following ``[DONE]``, is
+  ``failed: provider_unavailable``, detail ``gateway_failed``; nothing of the event is kept, its
+  message included.
+- Anything else is ``failed: provider_error``, detail ``malformed_reply``, and pieces already
+  yielded stand: a stream that ends or breaks before ``[DONE]``, a ``[DONE]`` with no finish
+  reason, an event that is no JSON object or no chunk, a line that is no UTF-8, empty text,
+  another ``finish_reason``, a lone surrogate, a longer reply, a round that is not whole.
+
+A round is judged whole before anything runs, though its text shows as it streams. Only the
+request's tool names are offered and accepted, so a call to any other name, arguments that are not
+a JSON object, an empty round, a reply that names one call id twice or a call id used in an
+earlier round refuses the round (``failed: provider_error``) with no handler run. After ``[DONE]``
+a round reads the rest of the reply, up to 1 second and 64 KiB, so the pool keeps the connection;
+a longer or slower tail closes the connection instead and costs the turn at most that second.
+With ``one_call_per_reply`` the round's ``model_request.ended`` line carries ``calls_not_run``.
 """
 
 from __future__ import annotations
