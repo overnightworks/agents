@@ -313,6 +313,7 @@ def test_a_round_that_reuses_a_call_id_of_an_earlier_round_is_a_failed_line_with
 def test_an_error_event_is_a_gateway_failed_line_that_carries_none_of_the_event(
     scenario, log_lines
 ):
+    """LINE-18: an error event in a 200 stream is a gateway failed line."""
     error = {"message": f"leaks {scenario.key}", "type": "api_error", "code": "500"}
     transport = Streamed((an_event_stream(a_chunk("a"), {"error": error}),))
 
@@ -349,6 +350,7 @@ def test_a_reply_that_is_no_round_is_a_malformed_reply_line(scenario, log_lines)
 def test_a_reply_read_whole_that_is_no_valid_round_is_a_malformed_reply_line(
     scenario, log_lines, stream
 ):
+    """LINE-19: a round that is not whole is a malformed reply line."""
     _send_completion(scenario, Streamed((stream,)))
 
     line = log_lines.one(MODEL_REQUEST)

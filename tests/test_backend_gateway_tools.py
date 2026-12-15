@@ -577,6 +577,7 @@ def test_a_call_id_reused_in_a_later_round_refuses_that_round_after_the_first_ca
 
 
 def test_cancelling_between_a_call_and_its_result_reaches_the_caller_unchanged(shop, log_lines):
+    """LINE-8: a client cancelling is a cancelled line."""
     started = asyncio.Event()
 
     async def stuck() -> ToolOutcome:

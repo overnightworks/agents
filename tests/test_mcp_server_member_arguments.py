@@ -224,6 +224,7 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
 def test_the_tool_error_names_paths_and_error_types_and_never_an_input_value(
     front: McpPersonFront, person: Person, arguments: dict[str, Any], failing: str
 ) -> None:
+    """REL-13: an app refuses an unknown argument key."""
     result = asyncio.run(call_tool(front, ACCEPT_INVITATION_TOOL, arguments))
 
     (block,) = result.content

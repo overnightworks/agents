@@ -488,7 +488,7 @@ TOOL_CHANGED = "**Member-tool wire:** changed: speak."
 def test_a_tool_difference_is_named_as_descriptions_only_or_changed(
     before: dict[str, object], after: dict[str, object], line: str
 ) -> None:
-    """REL-10: a prose-only tool difference is named as descriptions only."""
+    """REL-9 and REL-10: a tool difference is named as changed, or as descriptions only if prose."""
     assert tool_line(before, after) == line
 
 

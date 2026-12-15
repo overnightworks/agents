@@ -522,6 +522,7 @@ def test_a_tool_call_writes_one_ended_line_with_its_outcome_and_the_tool_name(
     failure: Exception | None,
     expected: tuple[str, str | None, str, str | None],
 ) -> None:
+    """LINE-1: the person front closes a tool call without a tool call id."""
     person.outcome = outcome
     person.failure = failure
 

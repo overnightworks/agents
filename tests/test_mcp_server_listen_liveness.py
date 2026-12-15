@@ -694,6 +694,7 @@ def test_a_listeners_read_is_one_ok_line_with_the_count_of_principals(
     changes: ResourceChanges,
     log_lines: LogLines,
 ) -> None:
+    """LINE-32: a listeners lookup is one ok line with the count of principals."""
     streams = [
         listen_connection(front, alice, [STANDING_URI], request_id=1),
         listen_connection(front, bob, [STANDING_URI], request_id=2),
