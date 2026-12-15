@@ -62,9 +62,14 @@ class ReaderClock:
 
 @contextlib.asynccontextmanager
 async def reading(
-    served: ServedSharingList, clock: ReaderClock, every: timedelta = SHARING_POLL_INTERVAL
+    served: ServedSharingList, clock: ReaderClock, every: timedelta | None = None
 ) -> AsyncIterator[SharingReader]:
-    reader = SharingReader(SharingSource(url=served.url), issuer=ISSUER, every=every, clock=clock)
+    source = SharingSource(url=served.url)
+    reader = (
+        SharingReader(source, issuer=ISSUER, clock=clock)
+        if every is None
+        else SharingReader(source, issuer=ISSUER, every=every, clock=clock)
+    )
     async with reader.running():
         yield reader
 
@@ -353,13 +358,11 @@ def test_an_interval_above_the_formats_or_not_above_zero_is_refused(every: timed
     ("every", "bound"),
     [
         pytest.param(timedelta(seconds=2), 2, id="a shorter interval keeps its own rhythm"),
-        pytest.param(
-            SHARING_POLL_INTERVAL, 5, id="the default interval holds the format's 5 seconds"
-        ),
+        pytest.param(None, 5, id="the default interval holds the format's 5 seconds"),
     ],
 )
 def test_each_round_starts_no_later_than_every_after_the_previous_one_started(
-    every: timedelta, bound: int
+    every: timedelta | None, bound: int
 ) -> None:
     """CALLING-70: the reader fetches at least every 5 seconds."""
 
