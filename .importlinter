@@ -67,6 +67,7 @@ source_modules =
     agents.backend.model_prices
     agents.backend.streamed_round
     agents.backend.tool_result
+    agents.background
     agents.calling
     agents.config
     agents.errors
@@ -113,6 +114,7 @@ source_modules =
     agents.backend.model_prices
     agents.backend.streamed_round
     agents.backend.tool_result
+    agents.background
     agents.calling
     agents.config
     agents.errors
@@ -155,6 +157,7 @@ source_modules =
     agents.backend.model_prices
     agents.backend.streamed_round
     agents.backend.tool_result
+    agents.background
     agents.calling
     agents.config
     agents.errors
@@ -212,6 +215,7 @@ source_modules =
     agents.backend.model_prices
     agents.backend.streamed_round
     agents.backend.tool_result
+    agents.background
     agents.calling
     agents.config
     agents.errors
@@ -233,6 +237,7 @@ source_modules =
     agents.turn_events
 forbidden_modules =
     agents.http_client
+    agents.sharing_fetch
     httpx2
     httpx
     mcp
@@ -255,6 +260,7 @@ source_modules =
     agents.backend.gateway_request
     agents.backend.model_prices
     agents.backend.streamed_round
+    agents.background
     agents.calling
     agents.config
     agents.errors
@@ -313,6 +319,7 @@ forbidden_modules =
     agents.mcp_wire
     agents.turn_events
     agents.http_client
+    agents.sharing_fetch
     agents.mcp_client
     agents.mcp_client.**
     agents.mcp_server
@@ -404,6 +411,7 @@ source_modules =
     agents.backend.model_prices
     agents.backend.streamed_round
     agents.backend.tool_result
+    agents.background
     agents.calling
     agents.config
     agents.conformance.host
@@ -439,6 +447,7 @@ source_modules =
     agents.voice
 forbidden_modules =
     agents.http_client
+    agents.sharing_fetch
     agents.backend.fake_gateway
     agents.backend.gateway
     agents.backend.gateway_round
@@ -463,6 +472,32 @@ forbidden_modules =
     uvicorn
 
 # Sound stays with the app and the speech service: the client carries no sound.
+# agents.sharing_fetch is the one module of the `sharing` extra: httpx2 and the standard library
+# only, so an app that fetches the list pulls in neither the MCP SDK nor logline.
+[importlinter:contract:sharing-fetch-needs-only-its-extra]
+name = agents.sharing_fetch imports no other extra's library and no module of another extra
+type = forbidden
+source_modules =
+    agents.sharing_fetch
+forbidden_modules =
+    agents.backend.fake_gateway
+    agents.backend.gateway
+    agents.backend.gateway_round
+    agents.backend.gateway_transport
+    agents.conformance
+    agents.mcp_client
+    agents.mcp_server
+    agents.voice
+    anyio
+    logline
+    mcp
+    mcp_types
+    opentelemetry
+    redis
+    structlog
+    syntok
+    tandem
+
 [importlinter:contract:client-imports-no-speech-library]
 name = agents imports no speech library
 type = forbidden

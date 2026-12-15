@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from agents.config import AgentConfig
+from agents.config import AgentConfig, SharingSource
 
 GATEWAY = {"origin": "http://gateway.test:4000", "key_file": "/run/secrets/key"}
 HTTPS_GATEWAY = {
@@ -90,3 +90,52 @@ def test_a_malformed_origin_fails_loud(origin):
 def test_a_malformed_file_setting_fails_loud(gateway, field):
     with pytest.raises(ValidationError, match=field):
         AgentConfig.model_validate({**SECTION, "gateway": gateway})
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://people-sharing/sharing.json",
+        "http://people-sharing.platform.svc:8080/sharing.json",
+        "http://[::1]:80/a/b",
+        "http://127.0.0.1/",
+        "http://people-sharing/sharing%2Ejson",
+    ],
+)
+def test_an_absolute_http_url_with_a_path_names_the_sharing_source(url):
+    assert SharingSource.model_validate({"url": url}).url == url
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://people-sharing/sharing.json",
+        "http://people-sharing",
+        "http://people-sharing/sharing.json?x=1",
+        "http://people-sharing/sharing.json#x",
+        "http://user:pass@people-sharing/sharing.json",
+        "http://user@people-sharing/sharing.json",
+        "http://people-sharing:0/sharing.json",
+        "http://people-sharing:65536/sharing.json",
+        "http://[not-an-address]/sharing.json",
+        "http://people-sharing/a b",
+        "/sharing.json",
+        "people-sharing/sharing.json",
+        "",
+    ],
+)
+def test_a_malformed_sharing_source_fails_loud(url):
+    with pytest.raises(ValidationError, match="url"):
+        SharingSource.model_validate({"url": url})
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        pytest.param({}, id="no-address"),
+        pytest.param({"url": "http://people-sharing/sharing.json", "issuer": "x"}, id="issuer"),
+    ],
+)
+def test_a_sharing_source_has_no_default_and_no_second_setting(section):
+    with pytest.raises(ValidationError):
+        SharingSource.model_validate(section)

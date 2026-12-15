@@ -561,6 +561,11 @@ These lines carry `sub` where they name a person.
 | LINE-40 | `place_signal.refused` | a payload on the channel that is no address: `reason` `not_an_address` and `character_count`, INFO |
 | LINE-41 | `host_callback.failed` | `listening_changed` or `listening_resynced` raised: `callback` and `error_type`, ERROR |
 | LINE-42 | `lease_lapse_service.stopped` | the lease lapse service ended on an exception, ERROR (a store error that escapes `serve_lapses` ends it too, though a store rides those out), `error_type` and the traceback; it is not restarted and `MemberLeases.dead` turns true |
+| LINE-43 | `sharing_list.refused` | a round of the sharing reader failed after a good round, at the start, or for another reason than the previous round's: `reason`, `status` when one came, `error_type` on a transport failure |
+| LINE-44 | `sharing_list.received` | a good round started the sharing reader or followed a failure, INFO |
+| LINE-45 | `sharing_reader.stopped` | the sharing reader's polling ended on an unexpected exception, ERROR, `error_type` and the traceback; it is not restarted and `SharingReader.dead` turns true |
+
+`sharing_list.refused` is ERROR for the reasons `malformed`, `unknown_version`, `beyond_margin` and `other_issuer`, and WARNING for `unreachable`, `timeout`, `status` and `expired`; a failed round keeps the held list. The three sharing lines carry no `sub`, no issuer and no body.
 
 Tandem's `lapse_round.ended`, `deadline_round.ended` and `deadline_handling.ended` are what the two lapse services write while they serve: a round that claimed a lapse or failed on the store, and each handling, with tandem's `deadline_kind` `listen` for the listen record. An outage or a refusal of the store is ridden out and told there, never by a line of agents'.
 
@@ -1239,8 +1244,13 @@ both `not_everyone_agreed` values onto `not-everyone-agreed` and both `no_sharin
 service, which serves `{version: 1, issuer, valid_until, agents, public, agent_accounts}`: the subs
 whose choice is yes, the subs whose public switch is on and the subs of the realm's agents. The
 module is pure: it parses bytes, takes `now`, and performs no I/O and no logging. The app fetches
-the list, and `sharing_list_from_json` raises `SharingListError` on a malformed list or an unknown
-version, after which the app holds no list; keys it does not know are ignored.
+the list with `agents.sharing_fetch`, the `sharing` extra, whose module docstring is the reference
+of `SharingReader`, `SharingSource` and `SharingRoundFailure`.
+`sharing_list_from_json(data, *, fetched_at)` raises `SharingListError`, whose `reason` is a
+`SharingListRefusal`: `unknown_version` for an integer version other than 1, `beyond_margin` for a
+`valid_until` more than `SHARING_LIST_MARGIN` (60 s) past the timezone-aware `fetched_at`, and
+`malformed` otherwise; after any of them the app holds no list. Keys it does not know are ignored.
+`valid_sharing_list(sharing, now)` is the one expiry rule.
 
 - `shares_with_agents(sharing, principals, now, *, unidentified)` answers an `Admission`.
   `ADMITTED` needs a list with `now < valid_until`, the list's `issuer` on every principal and

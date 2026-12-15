@@ -25,6 +25,7 @@ flowchart TB
     member["member"]
     calling["calling"]
     sharing["sharing"]
+    sharing_fetch["sharing_fetch"]
     floor["floor"]
     voice["voice"]
     place_store["redis_place_store"]
@@ -48,6 +49,8 @@ flowchart TB
     mcp --> member
     calling --> member
     calling --> sharing
+    app -.->|"sharing extra"| sharing_fetch
+    sharing_fetch --> sharing
     app -.->|"redis extra"| place_store
     place_store -->|"PlaceStore port"| mcp
     place_store --> member
@@ -82,6 +85,8 @@ flowchart TB
 - **`redis` extra:** `RedisPlaceStore`, the only module that imports tandem, which brings `redis`.
   It holds the wakes (an address, never content), the listen record and the leases that an app's
   pods share.
+- **`sharing` extra:** `SharingReader` fetches platform's people-sharing list over plain HTTP and
+  keeps the last good one.
 - **`voice` extra:** the voice loop on the `AgentBackend` port, with `VoiceOut` and `WakeRule`. It
   shares `floor` with the member wire's hold, and no sound enters the library.
 
@@ -112,9 +117,8 @@ prefix. The client holds no state between turns, except the pooled connections t
 the voice loop's conversation; with the `redis` extra, leases and listen records live in Redis, the
 one state outside a process.
 
-The voice loop runs in the host's process, one decision in flight at a time. When a person talks
-over the answer it stops the sound and runs one hold decision, or, when the talk-over held no
-word, goes on by itself.
+The voice loop runs in the host's process, one decision in flight at a time; a person talking over
+the answer gets one hold decision.
 
 The host mounts the person front behind its own authentication gate. The front resolves the person
 through a port, runs the host's `admitted` hook and replays a marked route as an in-process
@@ -147,19 +151,21 @@ section; tools and MCP handlers are ports. Nothing defaults; a malformed value f
   has one budget.
 - *The person front trusts the host's gate.* It carries no credential check of its own and
   withholds any answer that carries the request's own bearer.
-- *A standing's parent place and a member's stated turn state grant nothing;* both affect only how
+- *A standing's parent place and a member's stated turn state grant nothing;* they only change how
   the member is shown.
+- *The sharing list is platform's and fails closed.* The reader decides nothing, holds every sub
+  in memory and logs none.
 - *A skill is an app's own text and widens no grant.* The runner tags it with its origin and
   ignores `allowed-tools`.
 - *Party fields go only to the realm's agent accounts.* The front strips them at any depth for
   every other caller; the host decides from the verified token's groups.
 - *A runner reads an app's resource records ignoring unknown keys; an app reads every caller's
   arguments strictly.* A runner serves only apps its host chose; a person's agent is untrusted and
-  a dropped argument would let a call succeed with part of it unread.
+  a dropped argument would let a call succeed part-read.
 
 **Proof strategy.** Behaviour is proven through real entry points: `GatewayBackend.run` against
-`FakeGateway`, `load_agent` against files, and the person front as an ASGI app. The suite needs no
-live provider. Two processes of a minimal host on real Redis prove the wake, listen record and
+`FakeGateway`, `load_agent` against files, and the person front as an ASGI app. No live provider is
+needed. Two processes of a minimal host on real Redis prove the wake, listen record and
 lease across pods (`scripts/run_redis_tests.sh`); CI measures branch coverage of both together.
 
 **Core and adapters.** A module is an adapter when it owns IO, a socket, a process or a clock of
@@ -176,7 +182,7 @@ module outside a kit imports it. A module joins the list only by a pull request 
 ## Constraints and reasons
 
 - Base modules import no HTTP library and no MCP extra, so an app that only reads agent files
-  installs two dependencies; the person front is a thin ASGI shell, so a host keeps its framework.
+  installs two dependencies; the thin ASGI person front lets a host keep its framework.
 - Tool handlers run in the app's process; what a tool returns travels to the provider as
   conversation text, and the client bounds its size but not its content.
 - The key is read per turn, so a rotated key needs no restart.
@@ -230,8 +236,8 @@ module outside a kit imports it. A module joins the list only by a pull request 
 - An app that stops pulling without closing holds the response open until its next pull.
 - The echo rule is a stopgap that judges text alone: it misses an echo mixed with more words and
   drops what a person said when at least half of its longer words are the latest answer's. It goes,
-  with `EchoDropped` and its lines in `connector.md`'s log, once a measurement of the echo in a room
-  or a hearing that stops while the agent speaks makes it unneeded.
+  with `EchoDropped` and its log lines, once a measured room echo or a hearing that stops while
+  the agent speaks makes it unneeded.
 - An echo the app's audio path leaks holds the voice loop; the app's echo cancellation keeps it out.
 - LiteLLM sends a finish reason of its own when a provider's stream ends cleanly without one, so a
   cut round reads as complete; a cut tool round lost its call and its text showed as the answer.

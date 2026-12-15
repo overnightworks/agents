@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager
 from functools import partial
 from typing import Final
 
+from agents.background import background_service
 from agents.mcp_server.logger_name import LOGGER_NAME
 from agents.mcp_server.place_store import (
     LeaseRecord,
@@ -22,7 +23,6 @@ from agents.mcp_server.place_store import (
     LeaseRoster,
     LeaseStanding,
     failure_type,
-    lapse_service,
 )
 from agents.member import MemberFacts
 from agents.turn import Principal
@@ -112,7 +112,7 @@ class MemberLeases:
         escape. The block's exit cancels the service and waits for it, so a
         handler still running is cut and its lapse returns after the store's claim has run out.
         """
-        async with lapse_service(
+        async with background_service(
             partial(self._store.serve_lapses, self._lapsed), on_stopped=self._stopped
         ):
             yield

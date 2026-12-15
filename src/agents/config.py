@@ -1,4 +1,5 @@
-"""The ``agent`` section every app embeds in its own configuration."""
+"""The sections every app embeds in its own configuration: ``agent`` and, for an app that reads
+platform's people-sharing list, ``SharingSource``."""
 
 from __future__ import annotations
 
@@ -11,8 +12,11 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, model_validator
 
 from agents.turn import NonEmptyUnicodeText
 
-_ORIGIN: Final = re.compile(
-    r"(https?)://(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::(\d+))?", re.ASCII | re.IGNORECASE
+_AUTHORITY: Final = r"(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::(\d+))?"
+_ORIGIN: Final = re.compile(rf"(https?)://{_AUTHORITY}", re.ASCII | re.IGNORECASE)
+# The path is RFC 3986's pchar and "/": it holds no query, fragment, space or control character.
+_SHARING_URL: Final = re.compile(
+    rf"http://{_AUTHORITY}(/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)", re.ASCII | re.IGNORECASE
 )
 _HOST_LABEL: Final = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
 
@@ -29,15 +33,31 @@ def _is_host(host: str) -> bool:
     )
 
 
+def _is_authority(host: str, port: str | None) -> bool:
+    return _is_host(host) and (port is None or 1 <= int(port) <= 65535)
+
+
 def _origin(origin: str) -> str:
     matched = _ORIGIN.fullmatch(origin)
     if matched is not None:
         _, host, port = matched.groups()
-        if _is_host(host) and (port is None or 1 <= int(port) <= 65535):
+        if _is_authority(host, port):
             return origin
     raise ValueError(
         "must be an ASCII http(s) origin: scheme, host and optional port, with no path, "
         "query, fragment or userinfo"
+    )
+
+
+def _sharing_url(url: str) -> str:
+    matched = _SHARING_URL.fullmatch(url)
+    if matched is not None:
+        host, port, _ = matched.groups()
+        if _is_authority(host, port):
+            return url
+    raise ValueError(
+        "must be an ASCII http URL: host, optional port and a path, with no query, fragment or "
+        "userinfo"
     )
 
 
@@ -76,3 +96,15 @@ class AgentConfig(BaseModel):
 
     gateway: ChatGateway
     api_group: NonEmptyUnicodeText
+
+
+class SharingSource(BaseModel):
+    """Where platform's people-sharing list is served, inside the cluster, over plain HTTP.
+
+    It is a host fact, so it has no default and a malformed value fails loud. The issuer a list
+    must carry is no setting: the host passes the one it already verifies tokens against.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    url: Annotated[str, AfterValidator(_sharing_url)]

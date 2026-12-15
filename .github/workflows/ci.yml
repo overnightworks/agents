@@ -132,6 +132,7 @@ jobs:
                   "agents.conformance."
               ) or module.name in (
                   "agents.http_client",
+                  "agents.sharing_fetch",
                   "agents.backend.gateway",
                   "agents.backend.gateway_round",
                   "agents.backend.gateway_transport",
@@ -250,6 +251,26 @@ jobs:
           import agents.backend.gateway
 
           print("imported", agents.backend.gateway.__name__)
+          '
+
+      - name: The client wheel with the sharing extra imports the sharing reader
+        run: |
+          proof="$(mktemp -d "$RUNNER_TEMP/client-sharing.XXXXXX")"
+          uv venv "$proof/venv"
+          client_wheel="$(ls "$GITHUB_WORKSPACE"/dist/overnightworks_agents-*-py3-none-any.whl)"
+          # runtime-install: the proof venv installs the built wheel alone, so it cannot come from the lockfile
+          uv pip install --python "$proof/venv/bin/python" "$client_wheel[sharing]"
+          cd "$proof"
+          "$proof/venv/bin/python" -I -c '
+          import importlib.util
+
+          # anyio is httpx2's own dependency, so it is installed here and not asserted absent.
+          for library in ("logline", "mcp", "mcp_types"):
+              assert importlib.util.find_spec(library) is None, library + " leaked in"
+
+          import agents.sharing_fetch
+
+          print("imported", agents.sharing_fetch.__name__)
           '
 
       - name: The client wheel with the voice extra imports its voice half
