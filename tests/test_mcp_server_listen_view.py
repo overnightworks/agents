@@ -145,7 +145,7 @@ def test_a_view_listed_without_its_window_fails_the_acknowledgement_and_names_no
     assert (reply["error"]["code"], reply["error"]["message"]) == (-32603, _FAILED_TEXT)
     (line,) = log_lines.events("resource_lookup.failed")
     assert line["error_type"] == "_ViewWithoutWindowError"
-    assert view_uri("first") not in log_lines.text()
+    log_lines.assert_no_secret(view_uri("first"))
 
 
 @pytest.mark.usefixtures("viewing_app")

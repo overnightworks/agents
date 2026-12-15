@@ -451,7 +451,7 @@ def test_a_failing_end_is_one_failed_line_without_the_detail_and_the_listen_ends
         "PlaceStoreError",
         "PermissionError",
     )
-    assert "secret detail" not in log_lines.text()
+    log_lines.assert_no_secret("secret detail")
 
 
 def test_an_end_past_its_cap_is_one_failed_warning_and_the_stream_still_closes(
@@ -676,7 +676,7 @@ def test_a_callable_that_raises_leaves_the_listen_unharmed_and_is_one_error_line
     assert {(line["level"], line["callback"], line["error_type"]) for line in failed} == {
         ("error", "listening_changed", "RuntimeError")
     }
-    assert "secret detail" not in log_lines.text()
+    log_lines.assert_no_secret("secret detail")
 
 
 def test_a_listens_to_read_is_one_ok_line(

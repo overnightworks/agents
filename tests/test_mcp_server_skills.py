@@ -310,4 +310,4 @@ def test_an_answer_carrying_the_request_bearer_is_withheld_and_logged_by_its_met
     (withheld,) = log_lines.events("answer.withheld")
     assert (reply.status, reply.body) == (500, b"")
     assert withheld["method"] == method
-    assert "sigOfTheRequest" not in log_lines.text()
+    log_lines.assert_no_secret("sigOfTheRequest")

@@ -445,7 +445,7 @@ def test_a_bearer_signature_in_the_request_id_answers_an_empty_500_with_no_frame
     assert (connection.status, connection.body_bytes) == (500, b"")
     (line,) = log_lines.events("listen_stream.cut")
     assert line["level"] == "warning"
-    assert signature not in log_lines.text()
+    log_lines.assert_no_secret(signature)
 
 
 def test_a_bearer_signature_in_a_later_frame_cuts_the_stream_before_that_frame(
@@ -474,7 +474,7 @@ def test_a_bearer_signature_in_a_later_frame_cuts_the_stream_before_that_frame(
     assert b"sigOfTheStream" not in connection.body_bytes
     (line,) = log_lines.events("listen_stream.cut")
     assert line["level"] == "warning"
-    assert "sigOfTheStream" not in log_lines.text()
+    log_lines.assert_no_secret("sigOfTheStream")
 
 
 def test_a_port_raising_at_the_acknowledgement_answers_the_fixed_text(
@@ -531,11 +531,11 @@ def test_no_marker_from_a_uri_a_principal_or_a_failure_reaches_any_log(
 
     served(scenario())
 
-    logged = log_lines.text()
     assert {line["error_type"] for line in log_lines.events("resource_lookup.failed")} == {
         "RuntimeError"
     }
-    assert not any(marker in logged for marker in ("marker-uri-91c2", "marker-failure-5d1e"))
+    for marker in ("marker-uri-91c2", "marker-failure-5d1e"):
+        log_lines.assert_no_secret(marker)
     for line in log_lines.all():
         assert {key for key, value in line.items() if "marker-principal-3b7a" in str(value)} <= {
             "sub"

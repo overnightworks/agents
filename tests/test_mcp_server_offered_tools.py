@@ -211,14 +211,14 @@ def test_a_broken_offer_answers_one_fixed_failure_and_logs_only_the_exception_ty
     assert (reply["error"]["code"], reply["error"]["message"]) == (-32603, _OFFER_FAILED_TEXT)
     assert person.calls == []
     (failed,) = log_lines.events("tool_offer.failed")
-    logged = log_lines.text()
     assert (failed["method"], failed["level"], failed["error_type"]) == (
         method,
         "error",
         error_type,
     )
-    assert "secret-marker" not in logged + json.dumps(reply)
-    assert "never_declared" not in logged + json.dumps(reply)
+    for marker in ("secret-marker", "never_declared"):
+        log_lines.assert_no_secret(marker)
+        assert marker not in json.dumps(reply)
 
 
 def test_offered_tools_without_changes_are_refused_at_construction(

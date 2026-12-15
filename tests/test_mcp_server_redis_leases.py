@@ -526,6 +526,7 @@ def test_an_unreadable_stored_value_leaves_no_owner_or_name_in_the_error_or_the_
         repr(refusal.value),
         repr(refusal.value.__cause__),
         repr(refusal.value.__context__),
-        log_lines.text(),
     ]
     assert not [text for text in remains if owner in text or name in text]
+    log_lines.assert_no_secret(owner)
+    log_lines.assert_no_secret(name)

@@ -381,8 +381,8 @@ def test_a_raising_handler_is_a_failed_call_naming_its_class_only_and_the_model_
     assert (ended["tool_name"], ended["tool_call_id"]) == ("lookup", "c1")
     assert "secret-note-title" not in events[1].content
     assert "secret-note-title" not in gateway.requests[1].content.decode()
-    assert "secret-note-title" not in log_lines.text()
-    assert "Traceback" not in log_lines.text()
+    log_lines.assert_no_secret("secret-note-title")
+    log_lines.assert_no_secret("Traceback")
     assert "exception" not in ended
 
 
@@ -442,7 +442,7 @@ def test_a_handler_that_fails_the_turn_is_a_failed_call_at_warning_and_ends_the_
         "warning",
     )
     assert "error_type" not in ended
-    assert "credentials" not in log_lines.text()
+    log_lines.assert_no_secret("credentials")
 
 
 @pytest.mark.parametrize("image", [None, a_tool_image()], ids=["text", "image"])
@@ -457,12 +457,11 @@ def test_a_returned_error_is_one_refused_line_with_the_name_and_id_never_argumen
     (ended,) = log_lines.events("tool_call.ended")
     assert (ended["tool_name"], ended["tool_call_id"]) == ("lookup", "c1")
     assert (ended["outcome"], ended["reason"], ended["level"]) == ("refused", "tool_error", "info")
-    written = log_lines.text()
-    assert "argument-canary" not in written
-    assert "content-canary" not in written
+    log_lines.assert_no_secret("argument-canary")
+    log_lines.assert_no_secret("content-canary")
     if image is not None:
-        assert base64.b64encode(image.content).decode("ascii") not in written
-        assert repr(image.content) not in written
+        log_lines.assert_no_secret(base64.b64encode(image.content).decode("ascii"))
+        log_lines.assert_no_secret(repr(image.content))
 
 
 def test_a_valid_result_is_one_ok_line(shop, log_lines):
