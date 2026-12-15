@@ -11,6 +11,7 @@ import pytest
 
 from agents import calling
 from agents.calling import (
+    NO_BOOK_ENTRY,
     Accepted,
     AcceptFacts,
     AcceptRefused,
@@ -195,6 +196,7 @@ def test_an_invitation_that_is_no_longer_open_counts_as_none_calling_8(
     ("book", "epoch"),
     [
         pytest.param(None, 0, id="no row"),
+        pytest.param(NO_BOOK_ENTRY, 0, id="the entry of no row"),
         pytest.param(entry(epoch=4), 4, id="no ended call"),
         pytest.param(entry(epoch=4, ended_call=ended_call()), 4, id="a kept ended call"),
     ],
