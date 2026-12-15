@@ -22,7 +22,7 @@ from agents.member import (
     member_resource_from_json,
 )
 from agents.tools import Principal
-from tests.support.log_lines import LogLines, log_lines
+from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import (
     UNKNOWN_RESOURCE,
     MemberApp,
@@ -50,8 +50,6 @@ from tests.support.place_store_support import a_member
 pytestmark = pytest.mark.integration
 
 _FAILED = "the resource failed"
-
-log_lines = log_lines
 
 
 def a_window(text: str = "hello") -> PlaceWindow:

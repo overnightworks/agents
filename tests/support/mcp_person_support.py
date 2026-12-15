@@ -101,7 +101,7 @@ def person() -> Person:
 
 
 @pytest.fixture
-def front(person: Person) -> McpPersonFront:
+def person_front(person: Person) -> McpPersonFront:
     tools = [person.tool("read_note"), person.tool("edit_note", ToolEffect.SIDE_EFFECTING)]
     return McpPersonFront(tools, resolve_person=person.resolve)
 

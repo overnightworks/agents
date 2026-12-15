@@ -35,6 +35,7 @@ from tests.support.member_session_support import (
     LIMIT_SECONDS,
     ROOM,
     SUBJECT,
+    GateFront,
     cancelled_once_entered,
     opened,
     served,
@@ -53,11 +54,12 @@ from tests.support.scripted_gate import (
 )
 from tests.support.waiting import until
 
-pytestmark = [pytest.mark.anyio, pytest.mark.integration]
+pytestmark = [
+    pytest.mark.anyio,
+    pytest.mark.integration,
+    pytest.mark.gate_front(GateFront.CHANGES),
+]
 
-anyio_backend = member_session_support.anyio_backend
-app = member_session_support.app
-bearer = member_session_support.bearer
 
 # The deadline is the test's, expired once the traffic it needs has passed; the socket read
 # timeout stays the backstop behind it.
@@ -79,10 +81,6 @@ class HostDeadline:
         self.scope.reschedule(asyncio.get_running_loop().time())
 
 
-changes = member_session_support.changes
-gate = member_session_support.gate_with_changes
-
-
 async def wake_of(wakes: AsyncIterator[MemberWake]) -> MemberWake:
     async with asyncio.timeout(LIMIT_SECONDS):
         return await anext(wakes)
@@ -97,12 +95,12 @@ async def listens(gate: ScriptedGate, bearer: SecretStr, **keywords: Any) -> Non
 
 
 async def test_a_stream_is_open_once_acknowledged_and_a_change_is_one_wake(
-    app: MemberApp, gate: ScriptedGate, changes: ResourceChanges, bearer: SecretStr
+    gate_app: MemberApp, gate: ScriptedGate, memory_changes: ResourceChanges, bearer: SecretStr
 ) -> None:
-    stands(app)
+    stands(gate_app)
 
     async with opened(gate, bearer) as session, session.listen() as wakes:
-        await changes.changed(a_member(SUBJECT), STANDING_URI)
+        await memory_changes.changed(a_member(SUBJECT), STANDING_URI)
         wake = await wake_of(wakes)
         standing = await session.read_standing()
 
@@ -384,9 +382,9 @@ async def test_a_stream_is_cut_when_the_hosts_own_deadline_expires_though_no_tim
 
 
 async def test_a_stream_that_outlasts_its_deadline_by_sending_on_is_unreachable(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
-    stands(app)
+    stands(gate_app)
 
     deadline = HostDeadline()
 
@@ -439,16 +437,16 @@ async def test_a_task_cancelled_before_the_acknowledgement_ends_as_the_cancellat
 
 
 async def test_a_change_of_the_tools_the_real_front_offers_is_a_tools_wake(
-    app: MemberApp,
-    changes: ResourceChanges,
+    gate_app: MemberApp,
+    memory_changes: ResourceChanges,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     offer = ToolOffer(offered={a_member(SUBJECT): ["note"]})
-    stands(app)
-    async with served(app, caplog, changes=changes, offered_tools=offer) as announcing:
+    stands(gate_app)
+    async with served(gate_app, caplog, changes=memory_changes, offered_tools=offer) as announcing:
         subject_bearer = member_session_support.a_bearer_let_in(announcing)
         async with opened(announcing, subject_bearer) as session, session.listen() as wakes:
-            await changes.tools_changed(a_member(SUBJECT))
+            await memory_changes.tools_changed(a_member(SUBJECT))
             wake = await wake_of(wakes)
 
     assert wake == ToolsWake()

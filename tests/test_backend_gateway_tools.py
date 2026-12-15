@@ -37,7 +37,6 @@ from agents.turn_events import (
     ToolCallEvent,
     ToolResultEvent,
 )
-from tests.support import gateway_turn_support
 from tests.support.gateway_turn_support import (
     TURN_BUDGET_SECONDS,
     a_tool_request,
@@ -46,14 +45,11 @@ from tests.support.gateway_turn_support import (
     shop_turn,
     without_rounds,
 )
-from tests.support.log_lines import log_lines
 from tests.support.provider_stream import a_person
 from tests.support.tool_images import a_tool_image
 
 pytestmark = pytest.mark.integration
 
-shop = gateway_turn_support.shop
-log_lines = log_lines
 
 PROVIDER_ERROR = (TurnStopKind.FAILED, FailureCode.PROVIDER_ERROR)
 LIMIT_EXCEEDED = (TurnStopKind.FAILED, FailureCode.LIMIT_EXCEEDED)

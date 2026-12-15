@@ -34,7 +34,7 @@ from agents.mcp_wire import MCP_ENDPOINT_PATH
 from agents.member import LISTEN_ALLOWANCE_SECONDS, LISTEN_BOUND_SECONDS, STANDING_URI
 from agents.turn import Principal
 from tests.support.faulty_redis import EvalshaStopsAfter
-from tests.support.log_lines import LogLines, log_lines
+from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import member_scope, rpc_body
 from tests.support.place_store_support import a_member, lapsing
 from tests.support.real_redis_pod import (
@@ -64,8 +64,6 @@ from tests.support.redis_listen_support import (
     subscribed,
 )
 from tests.support.waiting import until, wait_until
-
-log_lines = log_lines
 
 _ACKNOWLEDGED = "notifications/subscriptions/acknowledged"
 _UPDATED = "notifications/resources/updated"

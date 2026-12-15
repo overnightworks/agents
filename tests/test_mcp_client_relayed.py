@@ -39,6 +39,7 @@ from tests.support import member_session_support
 from tests.support.mcp_server_support import MemberApp
 from tests.support.member_session_support import (
     SUBJECT,
+    GateFront,
     MemberTools,
     a_window,
     opened,
@@ -51,12 +52,12 @@ from tests.support.place_store_support import a_member
 from tests.support.scripted_gate import CALL, ScriptedGate
 from tests.support.tool_facts import facts_of
 
-pytestmark = [pytest.mark.anyio, pytest.mark.integration]
+pytestmark = [
+    pytest.mark.anyio,
+    pytest.mark.integration,
+    pytest.mark.gate_front(GateFront.TOOLS),
+]
 
-anyio_backend = member_session_support.anyio_backend
-app = member_session_support.app
-gate = member_session_support.gate_of_tools
-place = member_session_support.place
 
 KEEP_NOTE = "keep_note"
 KEEPING = facts_of(ToolKind.AT_PLACE, keeps=True, place_argument="table", place_kind="call")
@@ -124,8 +125,8 @@ def window() -> PlaceWindow | None:
 
 
 @pytest.fixture(autouse=True)
-def at_the_place(app: MemberApp, place: PlaceRef, window: PlaceWindow | None) -> None:
-    stands(app, **({} if window is None else {place_window_uri(place): window}))
+def at_the_place(gate_app: MemberApp, call_place: PlaceRef, window: PlaceWindow | None) -> None:
+    stands(gate_app, **({} if window is None else {place_window_uri(call_place): window}))
 
 
 @pytest.fixture
@@ -148,10 +149,10 @@ def bearer(gate: ScriptedGate, agent_account: bool) -> SecretStr:
     ],
 )
 async def test_a_call_answers_guarded_when_the_front_compared_it(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, action: Relaying, guarded: bool
+    gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef, action: Relaying, guarded: bool
 ) -> None:
     async with opened(gate, bearer) as session:
-        answered = await action.send(session, place, META)
+        answered = await action.send(session, call_place, META)
 
     assert answered == Relayed(action.answer, guarded=guarded)
 
@@ -196,14 +197,14 @@ async def test_a_call_answers_guarded_when_the_front_compared_it(
 async def test_a_refusal_of_the_front_is_a_value_and_the_handler_never_runs(
     gate: ScriptedGate,
     bearer: SecretStr,
-    place: PlaceRef,
+    call_place: PlaceRef,
     tools: MemberTools,
     action: Relaying,
     meta: CallMeta,
     refusal: RelayedCallRefusal,
 ) -> None:
     async with opened(gate, bearer) as session:
-        answered = await action.send(session, place, meta)
+        answered = await action.send(session, call_place, meta)
 
     assert (answered, tools.relayed) == (refusal, [])
 
@@ -237,7 +238,7 @@ async def test_a_refusal_of_the_front_is_a_value_and_the_handler_never_runs(
 async def test_an_error_of_the_tool_under_a_meta_stays_its_own_inside_the_answer(
     gate: ScriptedGate,
     bearer: SecretStr,
-    place: PlaceRef,
+    call_place: PlaceRef,
     tools: MemberTools,
     action: Relaying,
     own_error: ToolOutcome,
@@ -246,7 +247,7 @@ async def test_an_error_of_the_tool_under_a_meta_stays_its_own_inside_the_answer
     tools.outcomes[action.tool] = [own_error]
 
     async with opened(gate, bearer) as session:
-        answered = await action.send(session, place, META)
+        answered = await action.send(session, call_place, META)
 
     assert answered == Relayed(member_answer, guarded=True)
 
@@ -278,7 +279,7 @@ REFUSAL_SHAPED_SUCCESS = ToolOutcome(REFUSAL_SHAPED, is_error=False)
 async def test_a_body_shaped_like_the_fronts_refusal_is_the_tools_own_outcome(
     gate: ScriptedGate,
     bearer: SecretStr,
-    place: PlaceRef,
+    call_place: PlaceRef,
     tools: MemberTools,
     meta: CallMeta | None,
     outcome: ToolOutcome,
@@ -287,19 +288,19 @@ async def test_a_body_shaped_like_the_fronts_refusal_is_the_tools_own_outcome(
     tools.outcomes[KEEP_NOTE] = [outcome]
 
     async with opened(gate, bearer) as session:
-        answered = await INVOKING.send(session, place, meta)
+        answered = await INVOKING.send(session, call_place, meta)
 
     assert answered == expected
 
 
 async def test_an_error_body_shaped_like_the_fronts_refusal_is_no_refusal_of_a_call_without_a_meta(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, tools: MemberTools
+    gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef, tools: MemberTools
 ) -> None:
     tools.outcomes[SPEAK_TOOL] = [ToolOutcome(REFUSAL_SHAPED, is_error=True)]
 
     async with opened(gate, bearer) as session:
         with pytest.raises(UnusableAnswer) as failure:
-            await SPEAKING.send(session, place, None)
+            await SPEAKING.send(session, call_place, None)
 
     assert failure.value.code == INVALID_ANSWER_CODE
 
@@ -351,22 +352,30 @@ OPTIONAL_ARGUMENT_CALLS = [
 
 @pytest.mark.parametrize("action", [*EVERY_CALL, *OPTIONAL_ARGUMENT_CALLS])
 async def test_a_call_with_meta_brings_its_people_sets_to_the_handler(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, tools: MemberTools, action: Relaying
+    gate: ScriptedGate,
+    bearer: SecretStr,
+    call_place: PlaceRef,
+    tools: MemberTools,
+    action: Relaying,
 ) -> None:
     meta = told(listeners=(ADA,), concerned=(BOB,))
 
     async with opened(gate, bearer) as session:
-        await action.send(session, place, meta)
+        await action.send(session, call_place, meta)
 
     assert tools.relayed == [meta]
 
 
 @pytest.mark.parametrize("action", EVERY_CALL)
 async def test_a_call_without_a_meta_hands_the_app_no_call_and_answers_as_before(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, tools: MemberTools, action: Relaying
+    gate: ScriptedGate,
+    bearer: SecretStr,
+    call_place: PlaceRef,
+    tools: MemberTools,
+    action: Relaying,
 ) -> None:
     async with opened(gate, bearer) as session:
-        answered = await action.send(session, place, None)
+        answered = await action.send(session, call_place, None)
 
     assert (answered, tools.relayed) == (action.answer, [None])
 
@@ -385,7 +394,7 @@ THE_PARTIES = AnswerParties(audience=(ADA,), present=(ADA, BOB))
 async def test_a_relayed_answer_carries_the_parties_the_app_told(
     gate: ScriptedGate,
     bearer: SecretStr,
-    place: PlaceRef,
+    call_place: PlaceRef,
     tools: MemberTools,
     action: Relaying,
     parties: AnswerParties,
@@ -393,17 +402,17 @@ async def test_a_relayed_answer_carries_the_parties_the_app_told(
     tools.told[action.tool] = parties
 
     async with opened(gate, bearer) as session:
-        answered = await action.send(session, place, META)
+        answered = await action.send(session, call_place, META)
 
     assert answered == Relayed(action.answer, guarded=True, parties=parties)
 
 
 @pytest.mark.parametrize("action", EVERY_CALL)
 async def test_a_relayed_answer_without_parties_reads_none(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, action: Relaying
+    gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef, action: Relaying
 ) -> None:
     async with opened(gate, bearer) as session:
-        answered = await action.send(session, place, META)
+        answered = await action.send(session, call_place, META)
 
     assert isinstance(answered, Relayed)
     assert answered.parties is None
@@ -443,24 +452,24 @@ def script_spoken_answer(gate: ScriptedGate, meta: dict[str, object]) -> None:
     ],
 )
 async def test_a_mark_that_is_not_true_is_an_unusable_answer(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, key: str, marked: object
+    gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef, key: str, marked: object
 ) -> None:
     script_spoken_answer(gate, {key: marked})
 
     async with opened(gate, bearer) as session:
         with pytest.raises(UnusableAnswer) as failure:
-            await SPEAKING.send(session, place, META)
+            await SPEAKING.send(session, call_place, META)
 
     assert failure.value.code == INVALID_ANSWER_CODE
 
 
 async def test_a_call_without_a_meta_never_reads_the_parties_key(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef
+    gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef
 ) -> None:
     script_spoken_answer(gate, {ANSWER_PARTIES_META_KEY: "not parties"})
 
     async with opened(gate, bearer) as session:
-        answered = await SPEAKING.send(session, place, None)
+        answered = await SPEAKING.send(session, call_place, None)
 
     assert answered == Spoken(spoken=True)
 
@@ -472,9 +481,9 @@ async def test_a_call_without_a_meta_never_reads_the_parties_key(
 )
 @pytest.mark.parametrize("tools", [{"undeclared": frozenset({"finish"})}], indirect=True)
 async def test_a_finish_the_app_does_not_declare_sends_nothing_whatever_the_meta(
-    gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, tools: MemberTools, meta: CallMeta
+    gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef, tools: MemberTools, meta: CallMeta
 ) -> None:
     async with opened(gate, bearer) as session:
-        answered = await session.continue_speaking(place, "hold-1", finish=True, meta=meta)
+        answered = await session.continue_speaking(call_place, "hold-1", finish=True, meta=meta)
 
     assert (answered, gate.count(CALL), tools.relayed) == (Delivery.NOT_SERVED, 0, [])

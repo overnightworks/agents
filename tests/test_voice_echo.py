@@ -12,7 +12,6 @@ from agents.voice import (
     Woke,
 )
 from agents.voice.echo import is_echo
-from tests.support import voice_support
 from tests.support.backend_fake import ScriptedBackend, completion, finish, piece
 from tests.support.voice_lines import a_line
 from tests.support.voice_support import (
@@ -23,8 +22,6 @@ from tests.support.voice_support import (
     messages_of,
     rows_of,
 )
-
-place = voice_support.place
 
 COUNTED_WORDS = [
     pytest.param("Die Folie zeigt den Umsatz", [], False, id="no answer yet"),

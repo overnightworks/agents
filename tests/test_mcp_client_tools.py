@@ -21,19 +21,16 @@ from agents.tools import FillKind, ToolEffect, ToolFacts, ToolKind, ToolOutcome
 from agents.turn import TOOL_IMAGE_MEDIA_TYPE
 from tests.support import member_session_support
 from tests.support.mcp_server_support import MemberApp, ToolOffer
-from tests.support.member_session_support import MemberTools, opened, served
+from tests.support.member_session_support import GateFront, MemberTools, opened, served
 from tests.support.member_wire import speak_wire
 from tests.support.scripted_gate import CALL, LIST_TOOLS, GateReply, ScriptedGate
 from tests.support.tool_images import a_tool_image
 
-pytestmark = [pytest.mark.anyio, pytest.mark.integration]
-
-anyio_backend = member_session_support.anyio_backend
-app = member_session_support.app
-bearer = member_session_support.bearer
-gate = member_session_support.gate_of_tools
-tools = member_session_support.tools
-changes = member_session_support.changes
+pytestmark = [
+    pytest.mark.anyio,
+    pytest.mark.integration,
+    pytest.mark.gate_front(GateFront.TOOLS),
+]
 
 
 def base64_of(picture: bytes) -> str:
@@ -286,15 +283,15 @@ async def refused_as(session: MemberSession, name: str) -> HTTPStatus | bool:
     ],
 )
 async def test_an_invoked_tool_outside_the_offer_is_a_status_failure_only_when_undeclared(
-    app: MemberApp,
-    changes: ResourceChanges,
+    gate_app: MemberApp,
+    memory_changes: ResourceChanges,
     tools: MemberTools,
     caplog: pytest.LogCaptureFixture,
     name: str,
     refusal: HTTPStatus | bool,
 ) -> None:
     async with served(
-        app, caplog, tools=tools.served(), changes=changes, offered_tools=ToolOffer()
+        gate_app, caplog, tools=tools.served(), changes=memory_changes, offered_tools=ToolOffer()
     ) as gate:
         subject_bearer = member_session_support.a_bearer_let_in(gate)
         async with opened(gate, subject_bearer) as session:

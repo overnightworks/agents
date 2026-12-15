@@ -30,7 +30,6 @@ from agents.turn import (
     person_fingerprint,
 )
 from agents.turn_events import AssistantTextEvent, FinalEvent
-from tests.support import gateway_turn_support
 from tests.support.gateway_turn_support import (
     UNAVAILABLE,
     FailingTransport,
@@ -51,7 +50,6 @@ from tests.support.virtual_time import in_virtual_time
 
 pytestmark = pytest.mark.integration
 
-scenario = gateway_turn_support.scenario
 
 FINGERPRINT_VECTORS = [
     (

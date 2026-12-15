@@ -15,9 +15,9 @@ from agents.member import (
     PlaceRef,
 )
 from agents.member_outcomes import ArgumentLeftOut
-from tests.support import member_session_support
 from tests.support.member_session_support import (
     LIMIT_SECONDS,
+    GateFront,
     MemberTools,
     a_figure,
     accepting,
@@ -32,14 +32,11 @@ from tests.support.scripted_gate import (
     listing,
 )
 
-pytestmark = [pytest.mark.anyio, pytest.mark.integration]
-
-anyio_backend = member_session_support.anyio_backend
-app = member_session_support.app
-bearer = member_session_support.bearer
-gate = member_session_support.gate_of_tools
-tools = member_session_support.tools
-place = member_session_support.place
+pytestmark = [
+    pytest.mark.anyio,
+    pytest.mark.integration,
+    pytest.mark.gate_front(GateFront.TOOLS),
+]
 
 
 @pytest.mark.parametrize(
@@ -68,7 +65,7 @@ async def test_an_undeclared_argument_is_left_out_though_a_tools_notice_came_whi
     gate: ScriptedGate,
     bearer: SecretStr,
     tools: MemberTools,
-    place: PlaceRef,
+    call_place: PlaceRef,
     tool: str,
     argument: str,
     calls: Any,
@@ -93,7 +90,7 @@ async def test_an_undeclared_argument_is_left_out_though_a_tools_notice_came_whi
 
     async with opened(gate, bearer, on_argument_left_out=left_out.append) as session:
         async with session.listen() as stream:
-            call = asyncio.create_task(calls(session, place))
+            call = asyncio.create_task(calls(session, call_place))
             async with asyncio.timeout(LIMIT_SECONDS):
                 await noticed.wait()
                 await anext(stream)
