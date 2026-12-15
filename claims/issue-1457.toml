@@ -1,8 +1,0 @@
-claim_id = "e305d5b73dd645a4875f2fc5b047e583"
-agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
-role = "builder"
-base = "0a6a4fed71104fd477189d4b4b42f071e0a30eb7"
-branch = "claude/issue-1457-mcp-side-documented-in-docstrings"
-scope = ["AGENTS.md", "README.md", "docs/connector.md", "scripts/member-tool-wire.json", "src/agents/mcp_client/member_session.py", "src/agents/mcp_client/results.py", "src/agents/mcp_client/session.py", "src/agents/mcp_server/asgi.py", "src/agents/mcp_server/person.py", "src/agents/mcp_server/person_request.py", "src/agents/mcp_server/route_call.py", "src/agents/mcp_server/routes.py", "src/agents/mcp_server/skills.py", "src/agents/mcp_server/tool_calls.py", "src/agents/member_outcomes.py", "src/agents/member_party.py", "src/agents/skills.py", "src/agents/tools.py", "tests/test_mcp_server_offered_tools.py", "tests/test_mcp_server_person.py", "tests/test_mcp_server_routes.py"]
-opened_commit = "2f4ee2222e5a0cf37d0bf257e4c28b5e15d33319"
-whole_reason = "One document's MCP half moves into the docstrings of the modules it describes; split from S2 already, its parts share connector.md and the intro."
