@@ -1,7 +1,0 @@
-claim_id = "54d1acd6f3b2424f9e43e9acaea6d69e"
-agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
-role = "builder"
-base = "505de11dbc98f67944d3eacdf78c43bce4fc0b12"
-branch = "claude/issue-1460-agents-allows-tandem-0-21-in-its-redis-e"
-scope = ["README.md", "pyproject.toml", "uv.lock"]
-opened_commit = "3ad7fda868254a13b08322f9100286ba575874e7"
