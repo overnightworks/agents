@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import ast
 import json
 from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -746,3 +748,44 @@ def test_the_turn_state_tool_and_its_records_are_exported() -> None:
     assert {"SET_TURN_STATE_TOOL", "SetTurnStateArguments", "SetTurnStateRefused"} <= set(
         agents.member.__all__
     )
+
+
+def _public_names_defined_in(module_name: str) -> set[str]:
+    import importlib
+
+    module = importlib.import_module(module_name)
+    assert module.__file__ is not None
+    names: set[str] = set()
+    for node in ast.parse(Path(module.__file__).read_text(encoding="utf-8")).body:
+        match node:
+            case (
+                ast.ClassDef(name=name)
+                | ast.FunctionDef(name=name)
+                | ast.AsyncFunctionDef(name=name)
+                | ast.TypeAlias(name=ast.Name(id=name))
+            ):
+                names.add(name)
+            case ast.Assign(targets=targets):
+                names.update(
+                    leaf.id for t in targets for leaf in ast.walk(t) if isinstance(leaf, ast.Name)
+                )
+            case ast.AnnAssign(target=ast.Name(id=name)):
+                names.add(name)
+    return {name for name in names if not name.startswith("_") and name != "__all__"}
+
+
+@pytest.mark.parametrize(
+    "leaf",
+    [
+        "agents.member_place",
+        "agents.member_party",
+        "agents.member_speaking",
+        "agents.member_presentation",
+    ],
+)
+def test_the_member_module_exports_every_public_name_of_a_record_leaf(leaf: str) -> None:
+    import agents.member
+
+    missing = _public_names_defined_in(leaf) - set(agents.member.__all__)
+
+    assert missing == set()

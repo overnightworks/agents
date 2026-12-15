@@ -34,6 +34,7 @@ from pydantic import (
 
 from agents.figure_vocabulary import FigureFraming, FigureGesture
 from agents.member_party import (
+    PARTY_FIELDS,
     AnswerParties,
     CallMeta,
     Parties,
@@ -64,6 +65,7 @@ from agents.member_presentation import (
     Voices,
 )
 from agents.member_speaking import (
+    ChangeCount,
     ContinuedSpeaking,
     ContinueSpeakingArguments,
     ContinueSpeakingRefusal,
@@ -90,6 +92,8 @@ from agents.member_speaking import (
     Written,
     has_words,
     hold_place,
+    require_the_hold_the_sentence_answers,
+    words_of,
 )
 from agents.tools import ToolDeclaration, ToolEffect, tool_parameters
 from agents.turn import (
@@ -115,6 +119,7 @@ __all__ = [
     "MEMBER_RESOURCE_RECORDS",
     "MEMBER_TOOL_ARGUMENTS",
     "MEMBER_TOOL_RESULTS",
+    "PARTY_FIELDS",
     "RELAYED_CALL_RECORDS",
     "SET_FRAMING_TOOL",
     "SET_TURN_STATE_TOOL",
@@ -126,6 +131,7 @@ __all__ = [
     "AcceptInvitationRefused",
     "AnswerParties",
     "CallMeta",
+    "ChangeCount",
     "ContinueSpeakingArguments",
     "ContinueSpeakingRefusal",
     "ContinueSpeakingRefused",
@@ -154,6 +160,7 @@ __all__ = [
     "OptionalTraceparent",
     "ParentPlace",
     "PartialSpeech",
+    "Parties",
     "Party",
     "PartyKind",
     "PlaceEntry",
@@ -200,7 +207,10 @@ __all__ = [
     "place_ref_from_window_uri",
     "place_view_uri",
     "place_window_uri",
+    "refuse_unsound_parties",
+    "require_the_hold_the_sentence_answers",
     "without_parties",
+    "words_of",
 ]
 
 LEASE_SECONDS: Final = 120
