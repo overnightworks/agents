@@ -1,8 +1,0 @@
-claim_id = "ebd415f64099482499d658902da7dd60"
-agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
-role = "builder"
-base = "3c3833d3bd57477a6d40ae317d4318854b6c79d3"
-branch = "claude/issue-1467-a-caller-marks-the-end-of-its-cacheable"
-scope = ["docs/connector.md", "src/agents/agent_file.py", "src/agents/backend/gateway_request.py", "src/agents/turn.py", "tests/test_backend_gateway_prefix_mark.py"]
-opened_commit = "383a6a034c66e060127f8325041375c97ff1a424"
-whole_reason = "One coherent change: the field, its rendering, its refusals, its test module and its host sentence must land together."
