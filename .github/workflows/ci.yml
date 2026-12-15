@@ -264,7 +264,7 @@ jobs:
           "$proof/venv/bin/python" -I -c '
           import importlib.util
 
-          # anyio is httpx2's own dependency, so it is installed here and not asserted absent.
+          # anyio is a dependency of httpx2, so it is installed here and not asserted absent.
           for library in ("logline", "mcp", "mcp_types"):
               assert importlib.util.find_spec(library) is None, library + " leaked in"
 

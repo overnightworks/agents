@@ -14,9 +14,12 @@ from agents.turn import NonEmptyUnicodeText
 
 _AUTHORITY: Final = r"(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::(\d+))?"
 _ORIGIN: Final = re.compile(rf"(https?)://{_AUTHORITY}", re.ASCII | re.IGNORECASE)
+# The sharing list is served inside the cluster over plain HTTP, so the scheme is no https.
+_PLAIN_HTTP_SCHEME: Final = "http"
 # The path is RFC 3986's pchar and "/": it holds no query, fragment, space or control character.
 _SHARING_URL: Final = re.compile(
-    rf"http://{_AUTHORITY}(/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)", re.ASCII | re.IGNORECASE
+    rf"{_PLAIN_HTTP_SCHEME}://{_AUTHORITY}(/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*)",
+    re.ASCII | re.IGNORECASE,
 )
 _HOST_LABEL: Final = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?")
 

@@ -110,11 +110,9 @@ def sharing_list_from_json(data: bytes, *, fetched_at: datetime) -> SharingList:
     try:
         parsed = SharingList.model_validate_json(data)
     except ValidationError as error:
-        reason = (
-            SharingListRefusal.UNKNOWN_VERSION
-            if any(_is_unknown_version(each) for each in error.errors())
-            else SharingListRefusal.MALFORMED
-        )
+        reason = SharingListRefusal.MALFORMED
+        if any(_is_unknown_version(each) for each in error.errors()):
+            reason = SharingListRefusal.UNKNOWN_VERSION
         raise SharingListError(
             reason, f"the sharing list is refused as {reason.value} ({error.error_count()} errors)"
         ) from error

@@ -308,7 +308,8 @@ def test_a_good_list_replaces_the_held_one_even_when_it_ends_sooner() -> None:
                 served.body = clock.valid_for(20)
                 await clock.elapse(6)
                 later = reader.current()
-                assert first is not None and later is not None
+                assert first is not None
+                assert later is not None
                 return first.valid_until, later.valid_until
 
     first, later = in_virtual_time(scenario())
@@ -470,8 +471,9 @@ def test_an_unexpected_exception_of_the_first_round_reaches_the_host() -> None:
             async with reading(served, clock):
                 pytest.fail("the block must not run")
 
+    first_round = scenario()
     with pytest.raises(RuntimeError, match="the clock broke"):
-        in_virtual_time(scenario())
+        in_virtual_time(first_round)
 
 
 def test_leaving_the_block_sends_no_further_request() -> None:
@@ -508,9 +510,10 @@ def test_a_second_concurrent_running_is_refused_and_a_later_one_runs() -> None:
         clock = ReaderClock()
         async with serving_sharing_list(clock.valid_for(30)) as served:
             async with reading(served, clock) as reader:
+                second_running = reader.running()
                 with pytest.raises(RuntimeError, match="already running"):
-                    async with reader.running():
-                        pytest.fail("the second block must not run")
+                    async with second_running:
+                        pass
             async with reader.running():
                 return reader.current() is not None
 
