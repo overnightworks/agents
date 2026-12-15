@@ -271,6 +271,12 @@ def _outcome(response: _Response) -> ToolOutcome:
         return _failure(_RouteFailure.NOT_TEXT, status)
 
 
+def route_failed(outcome: ToolOutcome) -> bool:
+    """Whether the outcome is the library's own failure of a route call: the arguments refused or
+    no usable answer. It is false for an answer the route itself gave, success or error."""
+    return outcome.is_error and outcome.content in (ARGUMENTS_REFUSED_TEXT, _ROUTE_FAILED_TEXT)
+
+
 async def call_route(
     app: AsgiApp, outer: Scope, target: RouteTarget, arguments: JsonObject
 ) -> ToolOutcome:
