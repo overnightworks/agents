@@ -143,7 +143,8 @@ flowchart TB
 A turn runs inside the app's process. `GatewayBackend.run` admits the person, reads the key
 file and streams one chat completion per round: the text reaches the app as the model writes it,
 and when a round asks for tools the app's handlers run in order once it is judged whole, before the
-next request. A turn names tools it sends deferred; a host replays earlier tool rounds as
+next request, unless a tool answer ends the turn after its round: it then ends answered with
+the usage of the requests made and no further request. A turn names tools it sends deferred; a host replays earlier tool rounds as
 `Turn.messages`, and one renderer writes a round the same way for the turn and for the replay, so
 the next turn's request begins with the last request of the one before, as far as the host writes
 the rounds as the turn sent them, and the provider's cache keeps that prefix. One deadline bounds
@@ -312,6 +313,9 @@ it as a kit.
   owner. The turn records the round whole. Reopens if a host needs a round it did not finish.
 - The Messages route for inline tool changes: the chat route carries deferral and references the
   gateway's models honour. Reopens when a capability only `/v1/messages` gives is named.
+- A stop kind for a turn a tool answer ends, or a host closing the stream after the round: a stop
+  reads as a failure to every host (`except TurnStopped`) and carries no usage, and a closed stream
+  loses the usage and cannot know the round's last result. The turn ends with a `FinalEvent`.
 - A cap in the loop: the person's budget and the app's off switches bound an agent.
 - Dropping one line per call at the window's bound: it would rewrite the prompt on every call, so
   the window drops whole pairs until a quarter is free.

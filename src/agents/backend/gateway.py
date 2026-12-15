@@ -53,7 +53,7 @@ from agents.backend.gateway_transport import (
     request_line,
 )
 from agents.backend.model_prices import ModelPricesError, model_prices_in
-from agents.backend.tool_result import RequestedCall, serve
+from agents.backend.tool_result import RequestedCall, ServedCall, serve
 from agents.config import AgentConfig
 from agents.tools import (
     HandTool,
@@ -242,14 +242,18 @@ class GatewayBackend(HeldAgentBackend):
                 )
                 return
             progress.admit(reply.calls, reply.served)
-            results: list[ToolResultEvent] = []
+            served: list[ServedCall] = []
             for call in reply.served:
                 yield ToolCallEvent(tool_use_id=call.id, name=call.name, input=call.arguments)
                 refuse_after(deadline)
                 handler = self._tools[call.name].handler
-                result = await before(deadline, serve(handler, person, call, loadable))
-                results.append(result)
-                yield result
+                answered = await before(deadline, serve(handler, person, call, loadable))
+                served.append(answered)
+                yield answered.result
+            if _ends_the_turn(reply, served):
+                yield FinalEvent(text="", usage=_summed(rounds), rounds=tuple(rounds))
+                return
+            results = [answered.result for answered in served]
             messages += round_messages(_tool_round(reply, results))
 
     def _declared_tools(self, request: TurnRequest) -> dict[str, ToolDeclaration]:
@@ -322,6 +326,16 @@ class _Progress:
 
 def _not_run(call: RequestedCall) -> ToolResultEvent:
     return ToolResultEvent(tool_use_id=call.id, content=_NOT_RUN_CONTENT, is_error=True)
+
+
+def _ends_the_turn(reply: JudgedRound, served: list[ServedCall]) -> bool:
+    """Whether the round is the turn's last: every call ran, no answer is an error and the last
+    answer asks for the end. An earlier answer's ask ends nothing."""
+    return (
+        len(served) == len(reply.calls)
+        and not any(answered.result.is_error for answered in served)
+        and served[-1].ends_turn
+    )
 
 
 def _tool_round(reply: JudgedRound, results: list[ToolResultEvent]) -> ToolRound:

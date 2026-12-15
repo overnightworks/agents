@@ -505,6 +505,12 @@ def test_an_outcome_that_cannot_be_written_answers_the_failed_result_and_leaks_n
             ("failed", None, "warning", "ValueError"),
             id="loads a tool the front does not defer",
         ),
+        pytest.param(
+            ToolOutcome("text", is_error=False, ends_turn=True),
+            None,
+            ("failed", None, "warning", "ValueError"),
+            id="ends a turn the front does not hold",
+        ),
     ],
 )
 def test_a_tool_call_writes_one_ended_line_with_its_outcome_and_the_tool_name(
