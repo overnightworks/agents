@@ -118,7 +118,7 @@ the voice loop's conversation; with the `redis` extra, leases and listen records
 one state outside a process.
 
 The voice loop runs in the host's process, one decision at a time; a talk-over
-gets one hold decision, which a wordless one ends by itself.
+with words gets one hold decision, a wordless one goes on by itself.
 
 The host mounts the person front behind its own authentication gate. The front resolves the person
 through a port, runs the host's `admitted` hook and replays a marked route as an in-process
