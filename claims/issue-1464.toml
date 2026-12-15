@@ -1,0 +1,7 @@
+claim_id = "ffc0feddaf49452e86fc952b85410747"
+agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
+role = "builder"
+base = "0b51dbecc0d0b0a97a6fc9adaf9839912419a60b"
+branch = "claude/issue-1464-one-decider-says-whether-an-ended-call-s"
+scope = ["docs/connector.md", "src/agents/calling.py", "tests/test_calling_control.py"]
+opened_commit = "ab131d11ec4cb3699d60ceba805255a3147b0344"
