@@ -212,7 +212,9 @@ state; a keeping app's `keep_host` fixture yields a `KeepHost`.
 (`seated_place`), a `bystander()` of the agent's issuer who sits at no place, a `keep_call` of the
 app's tool that keeps, and `erase(person, *, dry_run)`, the app's people erase through its own
 route, which returns the sums of the counts of the body's `kinds` and `affects_others` as `Erased`
-and raises unless the route answers `200`. `KeepScenarios` proves, from the dry-run counts alone and
+and raises unless the route answers `200`. The opener is a person whom nothing in the agent's or its
+owner's activity names, never the agent's owner; an app passes such an opener and proves its
+owner's erase in its own tests. `KeepScenarios` proves, from the dry-run counts alone and
 never from a read of the item:
 
 - that a keeping call whose meta lacks `concerned`, or `listeners`, is refused `people_missing` and
