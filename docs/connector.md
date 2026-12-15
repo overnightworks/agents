@@ -963,8 +963,12 @@ descriptions ([Trust](ARCHITECTURE.md#crosscutting-concepts)).
 
 ## The member module
 
-`agents.member` exports what an app and an agent say to each other about a member:
-`PlaceRef` (defined in `agents.member_place`, with `STANDING_URI` and the four URI functions, and re-exported here), the speech and hold records (defined in `agents.member_speaking` and re-exported here: the arguments and answers of `speak` (with `keeps_queue`), `stop_speaking` and `continue_speaking` (with `finish`), `PartialSpeech(name, text, by, audience, present)`, `TalkedOver`, `Interrupted(id, place, wordless, worded_changes)`, `WentOn(id)`, `has_words(text)`, the place a hold stopped the member at (`HoldPoint`, `HoldPlace(at, sentence, heard_to)` and `hold_place(sentence, heard_to)`, the one mapping the loop and every app share) and `VoiceState`), `StandingState`, `Invitation`, `Standing` and its `ParentPlace(app, place)`, `MemberStanding(standings)` (what
+`agents.member` is the one public path of the member records, for hosts and runners alike; the
+modules behind it stay importable, but a host imports from `agents.member` and a test holds that it
+exports every public name of its leaves. `agents.member_outcomes` is not a record: it is the
+runner's vocabulary for how a call to an app's member endpoint fails and ends, and keeps its own
+path. `agents.member` exports what an app and an agent say to each other about a member:
+`PlaceRef` (with `STANDING_URI` and the four URI functions), the speech and hold records (the arguments and answers of `speak` (with `keeps_queue`), `stop_speaking` and `continue_speaking` (with `finish`), `PartialSpeech(name, text, by, audience, present)`, `TalkedOver`, `Interrupted(id, place, wordless, worded_changes)`, `WentOn(id)`, `has_words(text)`, the place a hold stopped the member at (`HoldPoint`, `HoldPlace(at, sentence, heard_to)` and `hold_place(sentence, heard_to)`, the one mapping the loop and every app share) and `VoiceState`), `StandingState`, `Invitation`, `Standing` and its `ParentPlace(app, place)`, `MemberStanding(standings)` (what
 `STANDING_URI`, `member://standing`, answers with), `PlaceWindow(generation, starts_at, entries, talked_over, interrupted, voice_state, went_on, present)`
 of `PlaceEntry(seq, kind, name, text, own, spoken, cut, act, continues, language, traceparent, by, audience, present, origin)`, `LEASE_SECONDS` (120),
 `INVITATION_SECONDS` (120), `LISTEN_BOUND_SECONDS` (50),
@@ -1170,7 +1174,7 @@ host's refusal. A tool that is no member tool, such as one generated from a rout
 
 ### The party fields
 
-`agents.member_party` (base, imported by `agents.member`) holds `Party(principal, kind)` and
+`agents.member` holds `Party(principal, kind)` and
 `PartyKind` (`person`, `agent`): a person and her own agent are two parties with one principal.
 These fields carry parties, all optional and left out of the JSON while unset:
 

@@ -1,7 +1,7 @@
 """Where a place is: its reference and the member resource URIs that name it.
 
 This module is base, so a runner and an app name a place and its resources without the
-``mcp-server`` extra. ``agents.member`` re-exports every name.
+``mcp-server`` extra. Hosts import these names from ``agents.member``, which re-exports every one.
 """
 
 from __future__ import annotations
