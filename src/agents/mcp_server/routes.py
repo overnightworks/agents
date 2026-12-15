@@ -40,9 +40,9 @@ may refuse a pair that never collides, never the reverse. The document shows nei
 hidden from it, a ``Mount`` nor a WebSocket route, so none can become a tool or a mark. It strips
 a converter from the template (``/files/{rest:path}`` reads as ``/files/{rest}``), and FastAPI
 folds a second registration of one method and path into one operation, so neither the overlap
-check nor the profile sees a converter, a catch-all or a second registration. Which route falls into an excluded class (deleting for good, deleting in
-bulk, sharing, publishing, sending out) is judged mark by mark in each host's review, not in
-code.
+check nor the profile sees a converter, a catch-all or a second registration. Which route falls
+into an excluded class (deleting for good, deleting in bulk, sharing, publishing, sending out) is
+judged mark by mark in each host's review, not in code.
 """
 
 from collections.abc import Callable, Hashable, Sequence
