@@ -97,7 +97,8 @@ resource carries, listed in `MEMBER_RESOURCE_RECORDS`, and under `relayed_call` 
 each record in `RELAYED_CALL_RECORDS` (`CallMeta`, `RelayedCallRefused` and `AnswerParties`). `scripts/generate_member_tool_wire.py` writes
 it and CI fails when it and the code differ. Every release note ends with a `**Member-tool wire:**`
 line, made from the previous release's snapshot by `scripts/member_tool_wire_diff.py`, so a runner
-that serves an app reads it there. It says `unchanged`, or names in this order: `changed:` the
+that serves an app reads it there.
+The wire line says `unchanged`, or names in this order: `changed:` the
 tools added, removed or whose arguments or answers differ in anything but a `title` or
 `description` keyword (a gained optional property included), after `resources:` the resource
 records whose schema differs in anything else, and after `relayed call:` the same of the
@@ -111,6 +112,12 @@ shape, so a runner's check holds no release on it. The line names
 no side: "Rollout order" below owns which side takes a release first, and a release that needs
 another order says so there. The guard
 compares schemas: a rule across fields or a validator does not show in one, so its author names it.
+
+Above the wire line a `**Breaking changes:**` line says `none.` or lists, per pull request since
+the previous tag, its title and the paragraph that starts a line with `Release notes (breaking):`
+in its description (the squash commit's body), which a pull request that breaks a public import
+path, a port or the wire's meaning carries; the paragraph runs to the first blank line and may hold
+a bullet list.
 
 `AssistantTextEvent` is a piece of the assistant's text, yielded as the gateway streams it, before
 its round is judged. Pieces come from every round, including a round that ends in tool calls: its
@@ -1405,16 +1412,13 @@ both `ResourceChanges` and `MemberLeases` types it so, and both adapters satisfy
 `ResourceChanges` and `MemberLeases`: every one handed the same instance is a pod of one app, it
 keeps its signals, its listen record, its leases and its subscriptions in the object, and it reads
 time from `clock`, a constructor option that is the running loop's time by default, so a virtual
-clock moves a stream's deadline and a lease's expiry. Built with
-`confirms_subscription=False`, it confirms no subscription, and `fail_subscriptions(failure)` ends
-the subscriptions for good. Its leases follow [the lease](#the-lease) with no timer: a lease lapses
-once `clock` reads past its due time, and the lapse reaches `serve_lapses` at the next renewal of
-any lease. A handler that raises gets its lapse again once `clock` reads five seconds later, as
-with `RedisPlaceStore`, which hands a lapse again when the failed handling's claim runs out;
-`serve_lapses` looks for that time each second of the running loop's time, with no renewal.
-`unsettle_roster()` makes `live()` unsettled, and `state()` answer `holds=True` with no generation
-for a principal without a lease, for `LEASE_SECONDS`, and `lose_leases()` drops every lease and its
-facts without a lapse, after which a principal holds with no generation for `LEASE_SECONDS`.
+clock moves a stream's deadline and a lease's expiry. `fail_subscriptions(failure)` ends the
+subscriptions for good. Its leases follow [the lease](#the-lease) with no timer: a lease lapses
+once `clock` reads past its due time, and the lapse reaches `serve_lapses` within about a second of
+the running loop's time after that, with no renewal, as with `RedisPlaceStore`. A handler that
+raises gets its lapse again once `clock` reads five seconds later, as with `RedisPlaceStore`, which
+hands a lapse again when the failed handling's claim runs out. `lose_leases()` drops every lease and
+its facts without a lapse, after which a principal holds with no generation for `LEASE_SECONDS`.
 Per-call failures stay in a host's own subclass. It imports no store library. `changed` and
 `tools_changed` publish an address, never content, and every pod's front, the publishing one
 included, delivers it to its open streams, which read the app's own truth; a listening turn carries
