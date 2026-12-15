@@ -140,6 +140,8 @@ class GatewayBackend(HeldAgentBackend):
     cancellation reaches the caller unchanged and no later round runs; a call that started may
     have written, and a cancelled ``asyncio.to_thread`` write may still finish, so nothing implies
     it was undone. A blocking tool stays the app's: its handler uses ``asyncio.to_thread``.
+    A round whose served calls would take the turn past ``max_tool_calls`` ends
+    ``failed: limit_exceeded`` before any handler of it runs.
 
     With ``one_call_per_reply`` on, a reply that carries several calls keeps all of them in its
     message and serves only the first. Each other call gets the error result
