@@ -13,20 +13,12 @@ from agents.backend.fake_gateway import Reply, completion, tool_call, tool_round
 from agents.turn import FailureCode, RoundUsage
 from agents.turn_events import AssistantTextEvent, FinalEvent, ToolCallEvent, ToolResultEvent
 from tests.support.gateway_turn_support import a_clock, ending, without_rounds
-from tests.support.provider_stream import a_chunk, a_turn_usage, an_event_stream
+from tests.support.provider_stream import a_chunk, a_turn_usage, an_event_stream, usage_sent
 
 pytestmark = pytest.mark.integration
 
 START = datetime(2026, 11, 22, 9, 0, tzinfo=UTC)
 STEP = timedelta(seconds=7)
-
-
-def usage_sent(prompt_tokens: int, completion_tokens: int, **details: int) -> dict:
-    """The usage object a gateway sends for a round; the keywords are its prompt token details."""
-    usage: dict = {"prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens}
-    if details:
-        usage["prompt_tokens_details"] = details
-    return usage
 
 
 def run(shop, *replies: Reply, max_tool_calls: int = 5, now=None, clock_of=None):

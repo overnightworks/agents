@@ -46,7 +46,7 @@ from tests.support.gateway_turn_support import (
     shop_turn,
     without_rounds,
 )
-from tests.support.provider_stream import a_person, a_turn_usage
+from tests.support.provider_stream import a_person, a_turn_usage, usage_sent
 from tests.support.tool_images import a_tool_image
 
 pytestmark = pytest.mark.integration
@@ -133,25 +133,8 @@ def test_two_calls_in_one_round_run_in_order_each_between_its_events(shop):
     assert [name for name, _, _ in shop.seen] == ["first", "second"]
 
 
-def usage_of_a_request(prompt_tokens: int = 100, completion_tokens: int = 5) -> dict[str, int]:
-    return {"prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens}
-
-
 def asks_for_the_end(text: str = "seated", **changes) -> ToolOutcome:
     return ToolOutcome(text, is_error=False, ends_turn=True, **changes)
-
-
-def answering_in_turn(*answers: ToolOutcome | Exception):
-    """The ``answer`` of a shop tool that gives each answer in turn: an exception is raised."""
-    remaining = iter(answers)
-
-    async def answer() -> ToolOutcome:
-        outcome = next(remaining)
-        if isinstance(outcome, Exception):
-            raise outcome
-        return outcome
-
-    return answer
 
 
 @pytest.mark.parametrize(
@@ -168,7 +151,7 @@ def test_a_tool_answer_that_ends_the_turn_sends_no_further_request_and_the_turn_
         tool_round(
             tool_call("c1", "lookup", {"topic": "x"}),
             content="Looking.",
-            usage=usage_of_a_request(),
+            usage=usage_sent(100, 5),
         ),
         completion("never sent"),
     )
@@ -187,13 +170,11 @@ def test_a_tool_answer_that_ends_the_turn_sends_no_further_request_and_the_turn_
 
 
 def test_a_tool_answer_that_ends_the_turn_after_two_rounds_reports_both_requests(shop):
-    shop.add_tool(
-        "lookup", answer=answering_in_turn(ToolOutcome("noted", False), asks_for_the_end())
-    )
+    shop.add_tool("lookup", answer=answering(ToolOutcome("noted", False), asks_for_the_end()))
 
     events, stopped, gateway = shop.run(
-        tool_round(tool_call("c1", "lookup", {}), usage=usage_of_a_request(100, 5)),
-        tool_round(tool_call("c2", "lookup", {}), usage=usage_of_a_request(130, 8)),
+        tool_round(tool_call("c1", "lookup", {}), usage=usage_sent(100, 5)),
+        tool_round(tool_call("c2", "lookup", {}), usage=usage_sent(130, 8)),
         completion("never sent"),
     )
 
@@ -237,7 +218,7 @@ def test_a_tool_answer_that_ends_the_turn_after_two_rounds_reports_both_requests
 def test_the_turn_goes_on_when_the_round_is_not_one_whose_last_answer_alone_asks_for_the_end(
     shop, answers, calls
 ):
-    shop.add_tool("lookup", answer=answering_in_turn(*answers))
+    shop.add_tool("lookup", answer=answering(*answers))
 
     events, stopped, gateway = shop.run(
         tool_round(*(tool_call(f"c{number}", "lookup", {}) for number in range(calls))),
@@ -319,12 +300,10 @@ def test_an_error_outcome_reaches_the_model_and_the_turn_goes_on(shop):
 
 
 def test_the_model_reads_an_error_outcome_differently_from_a_success_of_the_same_text(shop):
-    outcomes = iter([ToolOutcome("same", is_error=True), ToolOutcome("same", is_error=False)])
-
-    async def answer() -> ToolOutcome:
-        return next(outcomes)
-
-    shop.add_tool("lookup", answer=answer)
+    shop.add_tool(
+        "lookup",
+        answer=answering(ToolOutcome("same", is_error=True), ToolOutcome("same", is_error=False)),
+    )
 
     _, _, gateway = shop.run(
         tool_round(tool_call("c1", "lookup", {})),

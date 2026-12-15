@@ -442,10 +442,17 @@ async def _noted() -> ToolOutcome:
     return ToolOutcome("noted", is_error=False)
 
 
-def answering(outcome: ToolOutcome) -> Callable[[], Awaitable[ToolOutcome]]:
-    """The ``answer`` of a shop tool that always returns ``outcome``."""
+def answering(*answers: ToolOutcome | Exception) -> Callable[[], Awaitable[ToolOutcome]]:
+    """The ``answer`` of a shop tool that gives each answer in turn and the last one again.
+
+    An answer that is an exception is raised instead of returned.
+    """
+    remaining = list(answers)
 
     async def answer() -> ToolOutcome:
+        outcome = remaining.pop(0) if len(remaining) > 1 else remaining[0]
+        if isinstance(outcome, Exception):
+            raise outcome
         return outcome
 
     return answer
