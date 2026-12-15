@@ -98,6 +98,11 @@
         "sample": "none",
         "recut": false
       }
+    },
+    {
+      "run": "5f40470163544e62b2a09338e006a56c-3",
+      "start_tip": "19c6bd345d8bff2dc259651744db3d07ce9750cd",
+      "follows": true
     }
   ]
 }
