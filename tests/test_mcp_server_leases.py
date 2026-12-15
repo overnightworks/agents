@@ -40,10 +40,9 @@ class LapseLog:
             raise self.raises
 
 
-async def lapse_after(record: PlaceStoreFake, seconds: float) -> None:
-    """Lets ``seconds`` pass and the store hand over what lapsed, as a host's scheduler does."""
+async def lapse_after(seconds: float) -> None:
+    """Lets ``seconds`` of loop time pass and the store hand over what lapsed."""
     await asyncio.sleep(seconds)
-    record.lapse_due()
     await settled()
 
 
@@ -139,7 +138,7 @@ def test_a_lapse_reaches_lease_ended_with_the_principal_and_the_generation_it_la
     async def scenario() -> str:
         async with leases.running():
             renewal = await leases.renew(alice, a_member_facts())
-            await lapse_after(record, _PAST_THE_LEASE)
+            await lapse_after(_PAST_THE_LEASE)
             return renewal.generation
 
     generation = in_virtual_time(scenario())
@@ -155,8 +154,8 @@ def test_a_lease_ended_that_raises_reaches_the_store_and_is_not_swallowed(
     async def scenario() -> None:
         async with leases.running():
             await leases.renew(alice, a_member_facts())
-            await lapse_after(record, _PAST_THE_LEASE)
-            await lapse_after(record, _PAST_THE_RETRY)
+            await lapse_after(_PAST_THE_LEASE)
+            await lapse_after(_PAST_THE_RETRY)
 
     in_virtual_time(scenario())
 
@@ -225,7 +224,7 @@ def test_a_lapse_writes_a_lapsed_line_with_the_sub_and_never_the_generation(
     async def scenario() -> str:
         async with leases.running():
             renewal = await leases.renew(alice, a_member_facts())
-            await lapse_after(record, _PAST_THE_LEASE)
+            await lapse_after(_PAST_THE_LEASE)
             return renewal.generation
 
     generation = in_virtual_time(scenario())
