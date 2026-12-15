@@ -350,40 +350,30 @@ def test_an_interval_above_the_formats_or_not_above_zero_is_refused(every: timed
 
 
 @pytest.mark.parametrize(
-    "every",
+    ("every", "bound"),
     [
-        pytest.param(2, id="below the format's interval"),
-        pytest.param(5, id="at the format's interval"),
+        pytest.param(timedelta(seconds=2), 2, id="a shorter interval keeps its own rhythm"),
+        pytest.param(
+            SHARING_POLL_INTERVAL, 5, id="the default interval holds the format's 5 seconds"
+        ),
     ],
 )
-def test_each_round_starts_no_later_than_every_after_the_previous_one_started(every: int) -> None:
-    async def scenario() -> list[float]:
-        clock = ReaderClock()
-        async with serving_sharing_list(clock.valid_for(30)) as served:
-            async with reading(served, clock, every=timedelta(seconds=every)):
-                await clock.elapse(20)
-            return served.arrivals
-
-    arrivals = in_virtual_time(scenario())
-
-    gaps = [later - earlier for earlier, later in zip(arrivals, arrivals[1:], strict=False)]
-    assert (len(gaps) >= 20 // every - 1, max(gaps) <= every) == (True, True)
-
-
-def test_the_default_reader_starts_a_round_at_least_every_5_seconds_calling_70() -> None:
+def test_each_round_starts_no_later_than_every_after_the_previous_one_started(
+    every: timedelta, bound: int
+) -> None:
     """CALLING-70: the reader fetches at least every 5 seconds."""
 
     async def scenario() -> list[float]:
         clock = ReaderClock()
         async with serving_sharing_list(clock.valid_for(30)) as served:
-            async with reading(served, clock):
+            async with reading(served, clock, every=every):
                 await clock.elapse(20)
             return served.arrivals
 
     arrivals = in_virtual_time(scenario())
 
     gaps = [later - earlier for earlier, later in zip(arrivals, arrivals[1:], strict=False)]
-    assert (len(gaps) >= 3, max(gaps) <= 5) == (True, True)
+    assert (len(gaps) >= 20 // bound - 1, max(gaps) <= bound) == (True, True)
 
 
 def test_a_round_cut_at_every_does_not_delay_the_next_one() -> None:
