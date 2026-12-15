@@ -104,7 +104,7 @@ def outcome_of_stop(code: RejectionCode | FailureCode) -> StopOutcome:
     ``NOT_ENABLED`` (refused ``not_enabled`` or ``forbidden``) is permanent until the person's
     access changes, and ``BUDGET_SPENT`` until the budget changes: a person over budget learns
     that the budget is spent, never an outage. ``BUSY`` can pass: a retry helps after
-    ``TurnStopped.retry_after_s``, or after the app's own fallback when the gateway gave none.
+    ``TurnStopped.retry_after_s``, which may be ``None``.
     ``UNAVAILABLE`` is every ``FailureCode``: maybe later, by the person.
     ``agents-vocabulary.json`` is generated from ``StopOutcome``.
     """
@@ -387,12 +387,11 @@ def refuse_undeferred_loads(loads: tuple[str, ...], loadable: frozenset[str]) ->
 class RoundCall(StrictModel):
     """One call of a tool round with the answer the model was shown.
 
-    ``call_id`` is only non-empty, because the gateway mints the ids of a turn; a host that writes
-    a round mints ids from ``[A-Za-z0-9_-]``, the form the route accepts. ``arguments`` is the JSON
-    text of the object as the model spelled it. ``result``, ``is_error``, ``image`` and ``loads``
-    are the answer the model was shown, a call that one call per reply did not run included, as an
-    error with the not-run text. ``loads`` names the deferred tools the answer loads; it comes
-    with no text, error or image.
+    ``call_id`` is only non-empty, because the gateway mints the ids of a turn. ``arguments`` is
+    the JSON text of the object as the model spelled it. ``result``, ``is_error``, ``image`` and
+    ``loads`` are the answer the model was shown, a call that one call per reply did not run
+    included, as an error with the not-run text. ``loads`` names the deferred tools the answer
+    loads; it comes with no text, error or image.
     """
 
     call_id: NonEmptyUnicodeText
@@ -424,9 +423,8 @@ class ToolRound(StrictModel):
     one call per reply did not run. A round written with re-serialised ``arguments``, or without
     the not-run calls, still replays, but the provider's cache keeps the prefix only up to it,
     and leaving a round out breaks the prefix at the first one left out. A turn that a tool
-    answer ended has no answer message: its last round is its last message, so a host records no
-    assistant ``TurnMessage`` for its empty ``FinalEvent.text``, which would render as
-    ``content: ""``, a message some providers refuse. Replayed rounds do not count against
+    answer ended has no answer message: its last round is its last message, and
+    its ``FinalEvent.text`` is empty. Replayed rounds do not count against
     ``max_tool_calls``; only the calls of the turn's own rounds do.
     """
 
@@ -587,8 +585,7 @@ def person_fingerprint(principal: Principal) -> str:
     """One recipe for every caller: a change splits every person's budget.
 
     ``"fp-"`` followed by the SHA-256 hex digest of the UTF-8 JSON ``[iss, sub]`` (not escaped to
-    ASCII, compact separators), 67 characters. ``iss`` is passed exactly as the app bound it, so
-    two spellings of one issuer split one person's budget.
+    ASCII, compact separators), 67 characters.
     """
     identity = json.dumps([principal.iss, principal.sub], ensure_ascii=False, separators=(",", ":"))
     return "fp-" + hashlib.sha256(identity.encode("utf-8")).hexdigest()

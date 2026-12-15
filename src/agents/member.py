@@ -12,6 +12,14 @@ member (``TalkedOver``), when the member is held by it (``Interrupted``), when i
 standing, window or view with ``member_resource_from_json``, which ignores a key its release does
 not know. The URIs name the resources that serve them; a URI is no credential, so a guessed one
 yields nothing. This module is base, so a runner parses all of it without the ``mcp-server`` extra.
+
+``agents.member`` is the one public path of these records, for hosts and runners alike: the modules
+behind it stay importable, but a host imports from here, and a test holds that it exports every
+public name of its leaves. ``agents.member_outcomes`` is no record: it is the runner's vocabulary
+for how a call to an app's member endpoint fails and ends, and keeps its own path. A place's window
+is the resource ``place_window_uri(place)`` and its view ``place_view_uri(place)``; each
+``place_ref_from_*_uri`` returns the ``PlaceRef`` for that canonical spelling only and ``None`` for
+anything else.
 """
 
 from __future__ import annotations
@@ -264,14 +272,19 @@ SET_TURN_STATE_TOOL: Final = "set_turn_state"
 
 
 class StandingState(StrEnum):
+    """Where the member stands at a place. A paused place is listed and a place the member left is
+    absent, so a pause is told from a removal."""
+
     INVITED = "invited"
     ACTIVE = "active"
     PAUSED = "paused"
 
 
 class Invitation(StrictModel):
-    """An open invitation; ``epoch`` is the place's removal epoch, so an accept after a removal
-    is refused by the app."""
+    """An open invitation: its ``id``, ``epoch`` and the time it ``expires_at``.
+
+    ``epoch`` is the place's removal epoch, so an accept after a removal is refused by the app.
+    The accept and the decline name the invitation by ``id`` and ``epoch``."""
 
     id: NonEmptyUnicodeText
     epoch: int = Field(ge=0)
@@ -288,14 +301,21 @@ class ParentPlace(StrictModel):
 
 
 class Standing(StrictModel):
-    """One place, the member's state there and, exactly when invited, the invitation."""
+    """One place, the member's state there and, exactly when invited, the invitation; any other
+    combination is refused at construction.
+
+    ``place`` is opaque to all but the app. A runner reads the invitation from here and answers it
+    with ``accept_invitation`` or ``decline_invitation``.
+    """
 
     place: PlaceRef
     state: Annotated[StandingState, Field(strict=False)]
     invitation: Invitation | None = None
     serves_view: bool = Field(default=False, exclude_if=is_false)
     """Whether the app serves this place's ``PlaceView`` beside its window; both URIs are then
-    listed among the member's current resources."""
+    listed among the member's current resources, and a view listed without its place's window is
+    a host defect the person front answers as a raising port. Unset, no pulse for the view is
+    delivered, and the key is left out of the JSON."""
     parent: ParentPlace | None = Field(default=None, exclude_if=is_none)
     """The place this place lies inside, if another app's place holds it; the app sets it from
     the invitation on and keeps it while the member holds the place."""
@@ -308,7 +328,9 @@ class Standing(StrictModel):
 
 
 class MemberStanding(StrictModel):
-    """Every place the member is in at the moment it was read; a place left is absent."""
+    """Every place the member is in at the moment it was read, the resource ``STANDING_URI`` answers
+    with; a place left is absent. It is the whole standing, so a read after a lost, repeated or
+    late notification shows today's truth."""
 
     standings: tuple[Standing, ...]
 
@@ -456,7 +478,15 @@ def member_arguments[ArgumentsT: StrictModel](
     model: type[ArgumentsT], arguments: JsonObject
 ) -> ArgumentsT:
     """The arguments as the model, parsed as JSON as an agent sends them (a list is a ``Voices``
-    tuple); a ``ValidationError`` when they do not fit it."""
+    tuple); a ``ValidationError`` when they do not fit it.
+
+    The person front checks a call of a member tool with it before the handler runs, so a host's
+    handler never refuses a malformed call and a host that types its own arguments uses it too.
+    A call that does not fit answers an ``is_error`` result whose text is ``the arguments do not
+    fit the tool: `` and each failing path in dots with its pydantic error type in parentheses,
+    once each and sorted. A key that is a word of the vocabulary the record declares, such as a
+    gesture, is written out, any other key ``[key]``, and no input value appears. The tool-call line
+    is ``refused`` with reason ``tool_error``; a tool that is no member tool is not checked here."""
     return model.model_validate_json(json.dumps(arguments))
 
 
@@ -677,6 +707,12 @@ class PlaceView(StrictModel):
     revision moved in, which a runner continues in the turn it wakes. ``audience`` is whom the app
     shows the state to now or on their return, every seat included; the place's ``present`` is
     read from its window alone, and an app serves ``audience`` only to an agent account.
+
+    The window carries what happened at the place, in lines, the view the place's newest state. A
+    change's lines are readable no later than the revision they lead to: a change that adds lines
+    and moves the revision signals both URIs, a change of the revision alone signals the view and
+    a line alone the window. A runner reads the view, then the window, so the window may already
+    hold lines past the view's revision.
     """
 
     revision: int = Field(ge=0)

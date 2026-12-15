@@ -53,6 +53,26 @@ its life. Whether a talk-over held a word is judged by person: from their first 
 hold ends, a partial or a finished line of a person of the talk-over whose words (``words_of``) are
 not empty counts, also after their partial went. ``worded_changes`` counts each partial or line
 whose words differ from what that person was last heard to say.
+
+The consumer's order of calls. It enters each sentence once it is rendered (a written one at its
+``speak``), keeps its text, sound and answer, and carries out each step the floor returns; every
+sentence enters with ``reply=False`` except the named ``speak``'s, and one that named no hold waits
+even when it ends while a choice waits. A ``speak`` naming the hold ends it with
+``end_hold(ANSWERED)``, or with ``end_hold(SAID_THEN_CONTINUED)`` when it keeps the queue, then
+``answer_goes_on``, ``enter(..., reply=True)`` and, after the second, ``reply_ended``. A choice
+that plays waits in the floor while a person of the talk-over speaks (``choice_waits``); the
+consumer calls ``play_choice()`` in the same synchronous step as the event that made
+``choice_may_play`` true, carries out its steps and then calls ``answer_goes_on``. It reports
+``voice_went_on(key)`` for a person already speaking at a waiting choice whose voice lasts the
+bound after it; a fresh speaker's first ``hear_partial`` comes before any ``voice_went_on`` of
+theirs and voids the choice. A finished line says whether it ends the person's utterance
+(``hear_finished(..., ends_utterance=...)``): a line of an earlier utterance while a later one of
+the person stands passes false, counts its words and leaves the later one in the talk-over; a
+person speaks until ``utterance_ended``, whatever lines they had. When an end or a pause takes the
+member, the consumer takes the drop from ``Floor.stop(None, place)``, whose ``Drop.waiting`` also
+holds the sentences behind a ``keeps_queue`` reply, and never walks ``waiting`` itself. It reads
+``heard_to`` from the word marks against the seats' reports, never from the time, and reports where
+the sound stopped with the hold's id (``sound_stopped_at``).
 """
 
 from __future__ import annotations

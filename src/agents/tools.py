@@ -331,8 +331,7 @@ class HandTool:
 
     ``handler`` is ``async (Principal, JsonObject) -> ToolOutcome``; ``JsonObject`` is a
     ``dict[str, JsonValue]``, so a handler narrows a nested value with ``isinstance`` before it
-    reads it. A tool's ``content`` and ``image`` reach the model, and so the gateway and the
-    provider the model names.
+    reads it.
     """
 
     declaration: ToolDeclaration

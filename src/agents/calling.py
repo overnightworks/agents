@@ -106,7 +106,8 @@ class CallOutcome(StrEnum):
 
 class EndedCall(StrictModel):
     """A call that ended without a seat, as the entry keeps it: ``inviter`` is the one told
-    ``outcome``, ``at`` is when the call ended."""
+    ``outcome``, ``at`` is when the call ended. An app stores it in its own nullable columns; the
+    field of ``BookEntry`` is optional, so a stored entry without one stays valid."""
 
     inviter: NonEmptyUnicodeText
     outcome: CallOutcome
@@ -147,7 +148,8 @@ class CallFacts(StrictModel):
     the agent-adders group at the call, ``agent_listens`` whether the agent's runner listens
     for invitations and ``present_admission`` whether everyone present said yes to agents
     (``shares_with_agents``); ``None`` is an app that has not adopted the admission and keeps
-    today's decisions."""
+    today's decisions. ``present_admission`` is the ``Admission`` (re-exported here) of everyone
+    present."""
 
     inviter: NonEmptyUnicodeText
     inviter_present: bool
@@ -174,7 +176,15 @@ class AcceptFacts(StrictModel):
 
 
 class InviteRefusal(StrEnum):
-    """Why a call is refused, one reason per fact."""
+    """Why a call is refused, one reason per fact; ``invite`` judges them in this order and the
+    first that holds wins.
+
+    ``NOT_PRESENT``, ``NOT_A_MEMBER``, then the admission (``NOT_EVERYONE_AGREED`` or
+    ``NO_SHARING_LIST``, CALLING-60, CALLING-63), then ``ALREADY_THERE``, ``NOT_LISTENING`` and
+    ``INVITED_BY_ANOTHER``. An open invitation by the same inviter is then returned unchanged;
+    otherwise ``OWNER_ABSENT``, ``OWNER_AWAY``, ``OWNER_ELSEWHERE`` and ``NO_FREE_SEAT`` follow
+    (CALLING-1 to 6). This module's words only: an app maps them onto its own refusal tokens.
+    """
 
     NOT_PRESENT = "not_present"
     NOT_A_MEMBER = "not_a_member"
@@ -262,7 +272,9 @@ class ControlView(StrictModel):
 
 class ControlRefusal(StrEnum):
     """The reasons the shared control has a sentence for. ``TRY_AGAIN`` is also the app's own answer
-    to a failed read or a reused command id; the core maps ``NO_SHARING_LIST`` onto it."""
+    to a failed read or a reused command id; ``control_refusal`` maps both ``not_everyone_agreed``
+    values onto ``NOT_EVERYONE_AGREED`` and both ``no_sharing_list`` values onto ``TRY_AGAIN``
+    (CALLING-24)."""
 
     NOT_ALLOWED = "not-allowed"
     OWNER_ABSENT = "owner-absent"
@@ -659,7 +671,9 @@ def told_outcome(
     lapsed and was not yet written as ended (CALLING-8): exactly when ``viewer`` is its inviter and
     ``now`` is before ``told_for`` after its end; a clock behind the end tells it too. ``told_for``
     is how long the app keeps the call, and so the inviter's id, for its page; how long the row
-    shows the outcome is the kit's. It takes no offer: ``control_row`` decides where the outcome
+    shows the outcome is the kit's (``outcomeMilliseconds``, ``onOutcomeEnd``), so the app keeps
+    the ended call at least the kit's duration plus its read interval, or its row drops the outcome
+    early. It takes no offer: ``control_row`` decides where the outcome
     shows. A ``told_for`` that is not positive raises ``ValueError``."""
     _require_positive(told_for)
     ended_call = _lapsed_or_ended(entry, now)

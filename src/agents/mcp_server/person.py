@@ -152,6 +152,23 @@ class McpPersonFront:
 
     Skills, resources and subscriptions are the ``skills``, ``resources`` and ``changes``
     arguments; ``agents.mcp_server.skills`` describes what a front with skills serves.
+    ``resources`` is one ``MemberResources`` port and ``changes`` one ``ResourceChanges``, which
+    needs ``resources``; ``offered_tools`` needs ``changes``; construction raises ``ValueError``
+    otherwise. ``server/discover`` advertises ``resources`` with the port, ``resources.subscribe``
+    true with ``changes`` and ``tools.listChanged`` true only with ``offered_tools``;
+    ``resources.listChanged`` is always false, and no front honors ``promptsListChanged`` or
+    ``resourcesListChanged``.
+
+    ``offered_tools`` names the declared tools a caller may use now. The front reads it once per
+    ``tools/list`` and once per ``tools/call`` of a declared tool, never caches it and passes it no
+    request argument, so it is cheap. ``tools/list`` answers the offered tools in declaration order
+    with ``ttlMs: 0`` and ``cacheScope: "private"``. A call to a declared tool outside the offer
+    runs nothing and answers a failed result with the one text ``the tool is not offered now``; a
+    name never declared stays ``-32602``. A port that raises, names an undeclared tool or answers
+    no collection of names (a bare text is none) answers ``-32603`` with one fixed text and logs
+    only the exception's type. Repeated ``tools_changed`` calls before a notice is handed to a
+    stream arrive once, and a change after that handoff may send one more notice. The offer is not
+    a right: the marks and the host's gate stay the boundary.
     """
 
     def __init__(

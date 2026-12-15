@@ -12,6 +12,21 @@ the loop's own went-on line (``told_went_on``) to the undecided lines, which the
 a hold decision of the same answer or the next waking one, opens over. The answered line of a
 decision is the newest of the lines it sends that a person said or wrote: not the agent's own, an
 act or one of the loop's two lines about a hold.
+
+A decision sends the pairs decided so far and one user message with every line since the last
+decision, one JSON object per line with ``name``, ``kind``, ``own``, ``spoken`` and ``text``,
+``act`` only on an act line, and ``missed_before``, the number of ``seq`` values skipped, after a
+gap. The assistant message is what played, or ``[silent]``; a hold decision's is what played after
+its ending, or its marker. Between drops the messages only grow, so a request's prefix changes only
+at a drop, and dropping decided pairs frees a quarter of the window: a talk whose decisions are
+recorded drops once per quarter it grows, never once per line. Undecided lines that alone exceed
+the window lose only what they must, down to the window, because freeing more would drop more
+lines the agent never saw; so while decisions give their lines back (a failed turn, an unreadable
+reply, a refusal before anything played), each of them drops again and rewrites the prompt. The
+system text does not count and never goes, and the bound limits the bytes sent, never whether the
+agent answers. A decided pair leaves the window only after it was sent; the oldest undecided lines
+a drop takes may never reach any request, and only ``WINDOW_NOTE`` tells the agent that earlier
+parts are no longer shown.
 """
 
 from __future__ import annotations

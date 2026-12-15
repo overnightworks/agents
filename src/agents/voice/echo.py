@@ -1,4 +1,16 @@
-"""The echo rule: the agent's own answer, heard back through a person's microphone."""
+"""The echo rule: the agent's own answer, heard back through a person's microphone.
+
+The agent's own voice, heard back, arrives as that person's spoken line, and the loop drops it so
+the agent does not answer itself. The latest answer is the most recent decision that played at
+least one sentence; its words are those of every sentence that started playing, the one playing now
+included, never a queued one, one rendered ahead or a refused one. An echo does not enter the
+conversation, is not asked of the wake rule, leaves ``first_after_answer`` to the next line and is
+reported as ``EchoDropped(text)``, which lets a host count the drops. It keeps its place in ``seq``
+order like the agent's own spoken line: an echo out of order ends the loop like any line, and it
+never counts in the next line's ``missed_before``. A written line is never an echo. The rule is a
+text-level guard, so it misses an echo mixed with more words of a person, and it drops what a person
+said when at least half of its counted words are the latest answer's.
+"""
 
 from __future__ import annotations
 

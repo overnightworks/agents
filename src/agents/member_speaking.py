@@ -157,18 +157,21 @@ SpeakAnswer = Spoken | Written
 
 
 class SpeakRefusal(StrEnum):
-    """Why the app does not speak a sentence: ``language_unavailable`` when the app's voice does
-    not speak the language the sentence names, ``style_unavailable`` for every refusal of the
-    ``style`` by the voice (it takes none, it is too long or it is not supported), ``stopped``
-    for a queued sentence that a ``stop_speaking`` or a ``speak`` naming the hold dropped,
-    ``held`` when the member is held and the sentence names no hold, ``not_interrupted`` when the
-    sentence names a hold that does not stand or its waiting choice was voided or replaced,
-    ``stale`` when the sentence's ``told_changes`` is below the ``worded_changes`` the app
-    counted, and ``unavailable`` when the app neither voices nor writes the sentence now: a
-    social reason, a limit of its own or a failed voice at a place without a chat. ``held`` and
-    ``stale`` change nothing and answer at once, as does ``not_interrupted`` for a hold that does
-    not stand; a named sentence can also be refused ``stale`` or ``not_interrupted`` when it plays.
-    No refusal is ever turned into a written line."""
+    """Why the app does not speak a sentence: ``not_active`` when the member left, was removed or is
+    paused, which a queued ``speak`` that an end or a pause drops answers too, ``too_long`` when
+    the sentence is longer than the app speaks at once, ``language_unavailable`` when the app's
+    voice does not speak the language the sentence names, ``style_unavailable`` for every
+    refusal of the ``style`` by the voice (it takes none, it is too long or it is not
+    supported), ``stopped`` for a queued sentence that a ``stop_speaking`` or a ``speak`` naming
+    the hold dropped, ``held`` when the member is held and the sentence names no hold,
+    ``not_interrupted`` when the sentence names a hold that does not stand or its waiting choice
+    was voided or replaced, ``stale`` when the sentence's ``told_changes`` is below the
+    ``worded_changes`` the app counted, and ``unavailable`` when the app neither voices nor
+    writes the sentence now: a social reason, a limit of its own or a failed voice at a place
+    without a chat. ``held`` and ``stale`` change nothing and answer at once, as does
+    ``not_interrupted`` for a hold that does not stand; a named sentence can also be refused
+    ``stale`` or ``not_interrupted`` when it plays. No refusal is ever turned into a written
+    line."""
 
     NOT_ACTIVE = "not_active"
     TOO_LONG = "too_long"
@@ -295,7 +298,14 @@ class TalkedOver(StrictModel):
     ``generation`` and stays fixed from the record's appearance to its removal, so a runner takes
     one decision per ``id``; a second person who starts speaking adds a ``PartialSpeech`` under
     the same ``id``. ``playing`` says some sentence of the member plays at the place now. ``speech``
-    lists the people in the order they started speaking."""
+    lists the people in the order they started speaking.
+
+    The record arises once a person's voice has lasted the bound the app sets (about 0.4 s) while
+    the member is speaking, stopping or held; a shorter voice creates none and reaches the member
+    only as its line, and while the member is silent none arises. A person's partial goes with that
+    person's turn, with or without a finished line after it, and the record goes with its last
+    partial; the window dumps without the key when nobody talks over the member. ``playing`` stays
+    true while the member is stopping and is false while it is held."""
 
     id: NonEmptyUnicodeText
     playing: bool

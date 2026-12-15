@@ -1,4 +1,19 @@
-"""The port through which a member reads an app's current truth, and the person front's answers."""
+"""The port through which a member reads an app's current truth, and the person front's answers.
+
+``resources/list`` answers exactly the URIs ``MemberResources.current`` lists, sorted, a view only
+beside its place's window, each with the URI as its ``name`` and ``application/json``.
+``resources/read`` answers one text content with the requested URI, ``application/json`` and the
+record's JSON. A ``None`` answers ``-32602`` with one fixed text that does not echo the URI, so an
+unknown, a foreign and a non-canonical URI look alike; a port that raises answers ``-32603`` with
+one fixed text and logs only the exception's type. Both carry ``ttlMs: 0`` and
+``cacheScope: "private"``, and ``resources/templates/list`` is not served. The front calls
+``current`` once per ``resources/list``, per ``resources/read`` and per pulse of an open listen,
+so a port keeps it cheap.
+
+A view listed without its place's window is a host defect: the front answers that listing as it
+answers a port that raised, at ``resources/list`` and at a listen's acknowledgement alike, and
+ends an open stream at the pulse that finds it, logging only the type of its private exception.
+"""
 
 from __future__ import annotations
 
