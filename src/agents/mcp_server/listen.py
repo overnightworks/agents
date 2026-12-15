@@ -26,6 +26,14 @@ listens again once it does; a listen on ``STANDING_URI`` also covers the window 
 that appears later, and receives the pulses of every place window or view ``current`` holds. A
 stream ends after ``LISTEN_BOUND_SECONDS`` with a completion result carrying the subscription id.
 
+A runner listens with ``resourceSubscriptions``, waits for the acknowledgement (the first frame,
+which holds the honored URIs), retains what arrives and only then reads, so a change in a gap
+between streams is never lost. A stream cut without a completion is ``SubscriptionLost`` at the
+SDK's client; after that or a completion the runner listens again and reads again once
+acknowledged. The SDK's ``Client.listen`` holds no task group, so whatever the runner's own loop
+body raises arrives bare at its ``yield``: a runner that maps the stream's failures maps only the
+stream's own, which are the opening, ``SubscriptionLost`` during iteration and its deadline.
+
 Whether a principal listens lives in the place store, not in a pod: a stream that honored a URI is
 recorded there with a deadline, and every pod's lapse service turns an ended stream's answer to no.
 A pod that dies leaves a stale yes for at most ``LISTEN_BOUND_SECONDS`` plus
