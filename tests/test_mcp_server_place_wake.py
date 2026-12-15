@@ -67,6 +67,7 @@ def test_a_failing_publish_raises_place_store_error_and_wakes_no_stream(
     alice: Principal,
     log_lines: LogLines,
 ) -> None:
+    """LINE-28: a failing store call is a failed line with its error type."""
     place_store.publish_failure = refused_with_a_cause()
     connection = listen_connection(front, alice, [STANDING_URI])
 
@@ -110,6 +111,7 @@ def test_a_publish_is_one_ok_line_with_its_kind_and_no_address(
     publish: Callable[[ResourceChanges, Principal], Awaitable[None]],
     signal_kind: str,
 ) -> None:
+    """LINE-29: a publish is one ok line with its kind."""
     served(publish(changes, alice))
 
     published = log_lines.one("place_publish.ended")
@@ -230,6 +232,7 @@ def test_a_later_subscription_resyncs_each_stream_and_writes_one_renewed_line_ea
     changes: ResourceChanges,
     log_lines: LogLines,
 ) -> None:
+    """LINE-38: a later subscription writes a renewed line."""
     offer = ToolOffer(offered={alice: ()})
     front = McpPersonFront(
         [],
@@ -304,6 +307,7 @@ def test_a_subscription_that_fails_later_ends_the_open_listens_and_answers_503_b
 def test_a_subscription_failing_for_good_writes_one_error_line_with_the_type_of_its_cause(
     front: McpPersonFront, place_store: PlaceStoreFake, log_lines: LogLines
 ) -> None:
+    """LINE-39: a failed subscription writes one error line."""
     refusal = PlaceStoreError("no permission for the channel")
     refusal.__cause__ = PermissionError("the secret detail")
 

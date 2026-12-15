@@ -411,6 +411,7 @@ def test_a_failing_acknowledgement_answers_the_fixed_text_and_calls_nothing_on_t
 def test_an_acknowledgement_is_one_ok_line_with_the_uris_and_those_it_turned_to_yes(
     front: McpPersonFront, alice: Principal, log_lines: LogLines
 ) -> None:
+    """LINE-30 and LINE-33: an acknowledgement is one ok line and one opened line."""
     first = listen_connection(front, alice, [STANDING_URI, window_uri("first")], request_id=1)
     second = listen_connection(front, alice, [STANDING_URI], request_id=2)
 
@@ -459,6 +460,7 @@ def test_an_end_past_its_cap_is_one_failed_warning_and_the_stream_still_closes(
     alice: Principal,
     log_lines: LogLines,
 ) -> None:
+    """LINE-31: an end past its cap is a failed warning."""
     place_store.ended_takes = 3600
     connection = listen_connection(signalling_front, alice, [STANDING_URI])
 
@@ -511,6 +513,7 @@ def test_an_unexpected_end_of_the_lapse_service_writes_one_error_line_and_turns_
     alice: Principal,
     log_lines: LogLines,
 ) -> None:
+    """LINE-37: the listen lapse service ends with one error line."""
     connection = listen_connection(signalling_front, alice, [STANDING_URI])
 
     async def scenario() -> int:
@@ -548,6 +551,7 @@ def test_an_idle_front_writes_no_line_of_its_own(
 def test_a_lapse_writes_one_lapsed_line_for_the_principal(
     signalling_front: McpPersonFront, alice: Principal, log_lines: LogLines
 ) -> None:
+    """LINE-34: a lapse is one lapsed line."""
     connection = listen_connection(signalling_front, alice, [STANDING_URI])
 
     async def scenario() -> None:
@@ -638,6 +642,8 @@ def test_a_callable_that_raises_leaves_the_listen_unharmed_and_is_one_error_line
     place_store: PlaceStoreFake,
     log_lines: LogLines,
 ) -> None:
+    """LINE-41: a raising callable is one error line."""
+
     def raises(_principal: Principal, _uri: str, _listens: bool) -> None:
         raise RuntimeError("the host's secret detail")
 
@@ -669,6 +675,7 @@ def test_a_callable_that_raises_leaves_the_listen_unharmed_and_is_one_error_line
 def test_a_listens_to_read_is_one_ok_line(
     front: McpPersonFront, alice: Principal, changes: ResourceChanges, log_lines: LogLines
 ) -> None:
+    """LINE-32: a lookup is one ok line."""
     connection = listen_connection(front, alice, [STANDING_URI])
 
     async def scenario() -> None:

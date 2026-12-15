@@ -311,6 +311,7 @@ def test_a_port_returning_an_unusable_value_answers_the_fixed_text_and_logs_the_
     unusable: Any,
     raised: str,
 ) -> None:
+    """LINE-26: a failed lookup is one line with method and error type."""
     app.unusable = unusable
 
     reply = answered(front, a_member("alice"), method, **params)

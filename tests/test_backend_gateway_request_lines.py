@@ -123,6 +123,7 @@ def _the_line(lines: LogLines, request_kind: Request) -> LogLine:
 
 @EVERY_REQUEST
 def test_an_answered_request_is_one_ok_line_with_its_status(scenario, log_lines, request_kind):
+    """LINE-9 and LINE-14: an answered request is one ok line with its status."""
     request_kind.send(scenario, FakeGateway(request_kind.ok))
 
     line = _the_line(log_lines, request_kind)
@@ -147,6 +148,7 @@ def test_an_answered_request_is_one_ok_line_with_its_status(scenario, log_lines,
 def test_a_status_the_gateway_answers_ends_the_line_as_its_table_says(
     scenario, log_lines, request_kind, reply, outcome, reason, level
 ):
+    """LINE-15, LINE-16, LINE-17 and LINE-18: a status ends the line as the table says."""
     request_kind.send(scenario, FakeGateway(reply))
 
     line = _the_line(log_lines, request_kind)
@@ -173,6 +175,7 @@ def test_a_400_and_a_5xx_are_closed_without_their_body_read(
 
 @EVERY_REQUEST
 def test_a_lost_connection_is_a_failed_line_with_no_status(scenario, log_lines, request_kind):
+    """LINE-20: a lost connection is a failed line."""
     request_kind.send(scenario, FailingTransport())
 
     line = _the_line(log_lines, request_kind)
@@ -188,6 +191,7 @@ def test_a_lost_connection_is_a_failed_line_with_no_status(scenario, log_lines, 
 def test_a_request_past_its_deadline_is_a_failed_line_with_the_deadlines_reason(
     scenario, log_lines, request_kind
 ):
+    """LINE-21: a request past its deadline is a failed line."""
     slow = HangingTransport(seconds_passing=request_kind.seconds_past_the_deadline)
 
     request_kind.send(scenario, slow)
@@ -201,6 +205,7 @@ def test_a_request_past_its_deadline_is_a_failed_line_with_the_deadlines_reason(
 
 
 def test_a_round_line_carries_the_first_output_and_the_tokens_of_its_usage(scenario, log_lines):
+    """LINE-11: a round line carries first output and usage."""
     usage = {
         "prompt_tokens": 120,
         "completion_tokens": 9,
@@ -252,6 +257,7 @@ def test_each_round_of_a_turn_writes_its_own_line(shop, log_lines):
 def test_a_round_that_asked_for_calls_under_one_call_per_reply_counts_those_it_left_unserved(
     shop, log_lines, calls, expected_not_run
 ):
+    """LINE-12: a round counts the calls it left unserved."""
     shop.add_tool("lookup")
     asked = [tool_call(f"c{number}", "lookup", {}) for number in range(calls)]
 
@@ -319,6 +325,7 @@ def test_an_error_event_is_a_gateway_failed_line_that_carries_none_of_the_event(
 
 
 def test_a_reply_that_is_no_round_is_a_malformed_reply_line(scenario, log_lines):
+    """LINE-19: a reply that is no round is a malformed reply line."""
     transport = Streamed((an_event_stream("{not json marker-in-the-wire"),))
 
     _send_completion(scenario, transport)
@@ -400,6 +407,8 @@ async def _send_twice_to_a_dropping_server(
 def test_only_the_request_that_opened_a_connection_says_how_long_that_took(
     scenario, log_lines, request_kind
 ):
+    """LINE-10: only a request that opened a connection writes its connect time."""
+
     async def drive():
         async with serving_keep_alive() as gateway:
             await _send_twice(scenario, request_kind, origin=gateway.origin)
@@ -448,6 +457,7 @@ def test_a_tls_handshake_that_fails_writes_no_connect_time(scenario, log_lines, 
 
 @EVERY_REQUEST
 def test_a_line_carries_the_id_of_the_trace_it_is_written_in(scenario, log_lines, request_kind):
+    """LINE-13: a line carries the id of its trace."""
     with unit_trace(None):
         trace_id = current_trace_id()
         request_kind.send(scenario, FakeGateway(request_kind.ok))
@@ -463,6 +473,7 @@ def test_an_answer_without_the_model_is_an_ok_line(scenario, log_lines):
 
 
 def test_the_hosts_close_during_a_round_is_a_cancelled_line(scenario, log_lines):
+    """LINE-22: the host's close is a cancelled line."""
     transport = Streamed((an_event_stream(a_chunk("a"), done=False),), hangs=True)
     backend = GatewayBackend(scenario.config(), transport=transport)
 

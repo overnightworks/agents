@@ -32,7 +32,7 @@ class KeepScenarios(Scenarios):
     """The scenarios a keeping host's tests run against its own MCP endpoint, as a runner does.
 
     A host subclasses this in one test module and supplies a fixture ``keep_host`` that yields its
-    ``KeepHost``; each scenario cites the rules of the keeping section of ``docs/connector.md`` it
+    ``KeepHost``; each scenario cites the rules of ``docs/keeping.md`` it
     proves. Each starts from ``KeepHost.seated_place`` and tells its relayed calls as a runner does:
     ``told_present`` is the latest read of the window, the opener alone listens and the bystander
     alone is concerned, unless the scenario says otherwise. The evidence that an app kept or erased

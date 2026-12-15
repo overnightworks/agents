@@ -454,6 +454,7 @@ def test_a_bearer_signature_in_a_later_frame_cuts_the_stream_before_that_frame(
     changes: ResourceChanges,
     log_lines: LogLines,
 ) -> None:
+    """LINE-24: a cut listen stream is one line."""
     carrying = window_uri("sigOfTheStream")
     app.readable[alice][carrying] = an_empty_record()
     connection = listen_connection(

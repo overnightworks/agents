@@ -2,8 +2,8 @@
 call, and a people erase over what it kept.
 
 The tool sits behind the scripted gate inside Starlette's test client, as a host serves its app. The
-agent holds one place with its opener. A ``KeepVariant`` breaks one rule of the keeping section of
-``docs/connector.md``; the value of each is the id of the case that uses it.
+agent holds one place with its opener. A ``KeepVariant`` breaks one rule of
+``docs/keeping.md``; the value of each is the id of the case that uses it.
 """
 
 from __future__ import annotations
@@ -26,7 +26,7 @@ KIND = "call"
 
 
 class KeepVariant(StrEnum):
-    """What the example does differently, each breaking one rule of the keeping section."""
+    """What the example does differently, each breaking one rule of `docs/keeping.md`."""
 
     FORGETS_THE_LISTENERS = "forgets_the_listeners_keep_21"
     FORGETS_THE_CONCERNED = "forgets_the_concerned_keep_21"

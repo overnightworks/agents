@@ -183,6 +183,7 @@ def test_the_leases_are_dead_once_the_lapse_service_ended_unexpectedly_and_not_w
 def test_an_unexpected_end_of_the_lapse_service_writes_one_error_line_and_is_not_restarted(
     leases: MemberLeases, record: PlaceStoreFake, log_lines: LogLines
 ) -> None:
+    """LINE-42: the lease lapse service ends with one error line."""
     record.serve_failures = [RuntimeError("the secret detail")]
 
     async def scenario() -> None:
@@ -200,6 +201,8 @@ def test_an_unexpected_end_of_the_lapse_service_writes_one_error_line_and_is_not
 def test_only_a_renewal_that_started_a_lease_writes_an_opened_line_with_the_sub(
     leases: MemberLeases, alice: Principal, log_lines: LogLines
 ) -> None:
+    """LINE-35: a started lease writes one opened line."""
+
     async def scenario() -> LeaseRenewal:
         first = await leases.renew(alice, a_member_facts())
         await leases.renew(alice, a_member_facts())
@@ -214,6 +217,8 @@ def test_only_a_renewal_that_started_a_lease_writes_an_opened_line_with_the_sub(
 def test_a_lapse_writes_a_lapsed_line_with_the_sub_and_never_the_generation(
     leases: MemberLeases, record: PlaceStoreFake, alice: Principal, log_lines: LogLines
 ) -> None:
+    """LINE-36: a lapse writes one lapsed line."""
+
     async def scenario() -> str:
         async with leases.running():
             renewal = await leases.renew(alice, a_member_facts())
