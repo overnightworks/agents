@@ -1,0 +1,8 @@
+claim_id = "ae960bd99d1644b6963de9f20aacb122"
+agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
+role = "builder"
+base = "5287b1e77940b83ec9cc8c7530251c0774b80964"
+branch = "claude/issue-1439-fold-owns-the-session-raise"
+scope = [".importlinter", "src/agents/mcp_client/fold.py", "src/agents/mcp_client/session.py", "src/agents/mcp_client/wakes.py"]
+opened_commit = "0ef6ac5e75110add0ed2a3ac8768d87fa998b7d9"
+whole_reason = "One raise decision and one wake generator move inside agents.mcp_client with their import contract line."
