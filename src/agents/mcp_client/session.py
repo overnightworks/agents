@@ -16,6 +16,12 @@ from typing import Final, Literal, Protocol, overload, override
 import httpx2
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
+from mcp.client.subscriptions import (
+    ResourceUpdated,
+    Subscription,
+    SubscriptionLost,
+    ToolsListChanged,
+)
 from mcp.client.subscriptions import listen as subscribe
 from mcp.shared.exceptions import MCPError
 from mcp_types import (
@@ -43,11 +49,16 @@ from agents.mcp_client.fold import (
     CALL_ERRORS,
     InvalidToolResult,
     failure_of,
-    folded,
-    leaves_of,
+    raise_folded,
     task_is_being_cancelled,
 )
-from agents.mcp_client.member_session import AppDiscovery, MemberSession, MemberWake
+from agents.mcp_client.member_session import (
+    AppDiscovery,
+    MemberSession,
+    MemberWake,
+    ResourceWake,
+    ToolsWake,
+)
 from agents.mcp_client.results import (
     Relayed,
     accept_refusal_of,
@@ -63,7 +74,6 @@ from agents.mcp_client.results import (
     speak_answer_of,
     text_of,
 )
-from agents.mcp_client.wakes import wakes_of
 from agents.member import (
     ACCEPT_INVITATION_TOOL,
     CONTINUE_SPEAKING_TOOL,
@@ -210,7 +220,7 @@ class _McpMemberSession:
                     raise UnusableAnswer(LISTEN_NOT_HONORED_CODE)
                 self._move_list_counter(honoured=bool(subscription.honored.tools_list_changed))
                 try:
-                    yield wakes_of(subscription, self.auth, self._tools_notice)
+                    yield _wakes_of(subscription, self.auth, self._tools_notice)
                 except Exception as error:
                     raised_in_body = error
                     raise
@@ -595,7 +605,7 @@ async def open_member_session(
     timeout = httpx2.Timeout(CONNECT_SECONDS, read=stream_seconds)
     raised_in_body: Exception | None = None
     cancelled_in_body = False
-    outcome: Exception | asyncio.CancelledError | None = None
+    session_error: Exception | None = None
     try:
         async with (
             policy_client(timeout=timeout, transport=transport, auth=auth) as client,
@@ -618,33 +628,25 @@ async def open_member_session(
                 cancelled_in_body = task_is_being_cancelled()
                 raise
     except Exception as error:
-        folded_error = folded(error, raised_in_body, auth, cancelled_in_body=cancelled_in_body)
-        if not _is_leaf_of(folded_error, error, raised_in_body):
-            raise folded_error from None
-        outcome = folded_error
+        session_error = error
     finally:
-        if outcome is not None:
-            _raise_outside_handler(outcome)
+        if session_error is not None:
+            raise_folded(session_error, raised_in_body, auth, cancelled_in_body=cancelled_in_body)
 
 
-def _raise_outside_handler(outcome: Exception | asyncio.CancelledError) -> None:
-    """Raised outside the handler, a leaf the body raised keeps its cause and its context; the group
-    of the caller's exit that is being handled would otherwise replace it."""
-    context = outcome.__context__
+async def _wakes_of(
+    subscription: Subscription, auth: BearerAuth, on_tools_notice: Callable[[], None]
+) -> AsyncIterator[MemberWake]:
+    """The subscription's wakes; a tools notice is counted before its wake is yielded."""
     try:
-        raise outcome
-    finally:
-        outcome.__context__ = context
-
-
-def _is_leaf_of(
-    folded_error: Exception | asyncio.CancelledError,
-    error: Exception,
-    raised_in_body: Exception | None,
-) -> bool:
-    """Whether the folded error is one of the leaves the session's exit or its body raised."""
-    raised = () if raised_in_body is None else leaves_of(raised_in_body)
-    return any(folded_error is leaf for leaf in (*leaves_of(error), *raised))
+        async for event in subscription:
+            if isinstance(event, ToolsListChanged):
+                on_tools_notice()
+                yield ToolsWake()
+            elif isinstance(event, ResourceUpdated):
+                yield ResourceWake(event.uri)
+    except SubscriptionLost as lost:
+        raise failure_of(lost, auth.last_answer) from None
 
 
 async def _discover(session: ClientSession, auth: BearerAuth) -> None:

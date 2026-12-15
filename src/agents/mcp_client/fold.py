@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Iterator
 from http import HTTPStatus
-from typing import Final, cast
+from typing import Final, NoReturn, cast
 
 import anyio
 import httpx2
@@ -146,3 +146,35 @@ def folded(
     if len(leaves) == 1:
         return leaves[0]
     return ExceptionGroup("the session failed", leaves)
+
+
+def _is_leaf_of(
+    folded_error: Exception | asyncio.CancelledError,
+    error: Exception,
+    raised_in_body: Exception | None,
+) -> bool:
+    """Whether the folded error is one of the leaves the session's exit or its body raised."""
+    raised = () if raised_in_body is None else leaves_of(raised_in_body)
+    return any(folded_error is leaf for leaf in (*leaves_of(error), *raised))
+
+
+def raise_folded(
+    error: Exception,
+    raised_in_body: Exception | None,
+    auth: BearerAuth,
+    *,
+    cancelled_in_body: bool,
+) -> NoReturn:
+    """Raise what a session that ended in ``error`` raises, outside any handler.
+
+    A leaf the body raised keeps its cause and its context: the group of the caller's exit that is
+    being handled would otherwise replace it. Any other outcome is raised without a cause.
+    """
+    outcome = folded(error, raised_in_body, auth, cancelled_in_body=cancelled_in_body)
+    if not _is_leaf_of(outcome, error, raised_in_body):
+        raise outcome from None
+    context = outcome.__context__
+    try:
+        raise outcome
+    finally:
+        outcome.__context__ = context
