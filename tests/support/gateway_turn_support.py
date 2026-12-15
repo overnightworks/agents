@@ -141,9 +141,7 @@ def a_clock(start: datetime | None = None, *, step: timedelta = timedelta(second
 def without_rounds(events: list) -> list:
     """The events with the rounds of a final event left out, for tests of what is not about them."""
     return [
-        event.model_copy(update={"rounds": (), "tool_rounds": ()})
-        if isinstance(event, FinalEvent)
-        else event
+        event.model_copy(update={"rounds": ()}) if isinstance(event, FinalEvent) else event
         for event in events
     ]
 

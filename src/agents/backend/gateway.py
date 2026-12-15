@@ -221,7 +221,6 @@ class GatewayBackend(HeldAgentBackend):
         messages = opening_messages(request)
         user = person_fingerprint(person.principal)
         rounds: list[RoundUsage] = []
-        tool_rounds: list[ToolRound] = []
         while True:
             refuse_after(deadline)
             body = bounded(request_body(request, messages, user), limit_exceeded)
@@ -240,7 +239,6 @@ class GatewayBackend(HeldAgentBackend):
                     text=reply.text,
                     usage=_summed(rounds),
                     rounds=tuple(rounds),
-                    tool_rounds=tuple(tool_rounds),
                 )
                 return
             progress.admit(reply.calls, reply.served)
@@ -252,8 +250,7 @@ class GatewayBackend(HeldAgentBackend):
                 result = await before(deadline, serve(handler, person, call, loadable))
                 results.append(result)
                 yield result
-            tool_rounds.append(_tool_round(reply, results))
-            messages += round_messages(tool_rounds[-1])
+            messages += round_messages(_tool_round(reply, results))
 
     def _declared_tools(self, request: TurnRequest) -> dict[str, ToolDeclaration]:
         tools = {declaration.name: declaration for declaration in request.tools}

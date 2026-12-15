@@ -4,14 +4,9 @@ item = "overnightworks/personas#394"
 reason = "ModelPrices and PriceStep; personas#394 S6 reads them from GatewayBackend.model_prices. It moves to S6's own item if personas#394 closes when S6 is cut."
 
 [[code]]
-path = "src/agents/turn_events.py"
-item = "overnightworks/personas#394"
-reason = "FinalEvent.tool_rounds; personas#394 S8 records rounds for replay. It moves to S8's own item if personas#394 closes when S8 is cut."
-
-[[code]]
 path = "src/agents/backend/gateway.py"
 item = "overnightworks/personas#394"
-reason = "the assembly of FinalEvent.tool_rounds; personas#394 S8 records rounds for replay. GatewayBackend.model_prices; personas#394 S6 reads the window and prices. It moves to S8's and S6's own items if personas#394 closes when they are cut."
+reason = "GatewayBackend.model_prices; personas#394 S6 reads the window and prices. It moves to S6's own item if personas#394 closes when S6 is cut."
 
 [[code]]
 path = "src/agents/backend/model_prices.py"

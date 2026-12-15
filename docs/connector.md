@@ -46,19 +46,23 @@ these. `Turn.messages` holds `TurnMessage`s and `ToolRound`s. A `ToolRound` is o
 that asked for tools: its `text` (or none) and its `RoundCall`s in reply order, each with the
 `call_id`, `tool`, `arguments` (the JSON text of the object, as the model spelled it) and the
 answer the model was shown (`result`, `is_error`, `image`, `loads`), the calls one call per reply did not run included as errors with the not-run text.
-`FinalEvent.tool_rounds` holds every tool round of the turn, images included. A host records the
-rounds of every finished turn, because leaving one out breaks the cached prefix at the first round
-left out, and replays them as `Turn.messages` before the turn's answer; the next turn then sends
-the last request of the one before, byte for byte, as its prefix. A tool that a round loaded stays
-in `deferred_tools` when the round is replayed. Replayed rounds do not count against
-`max_tool_calls`; only the calls of the turn's own rounds do. A stopped turn has no `FinalEvent`,
-so its rounds are not recorded, and replay resumes at the next finished turn. `Turn` refuses a call
-id that appears twice across its rounds, and a replayed id that the model reuses ends the round
-`failed: provider_error`, detail `malformed_reply`. `call_id` is only non-empty, because the
-gateway mints the ids of a turn; a host that writes a round mints ids from `[A-Za-z0-9_-]`, the
-form the route accepts. Deferral and references need a gateway model that honours them: the adapter
-sends them as they are and does not check the model. A call to a deferred tool that no result
-loaded is served like any offered tool.
+A host that replays the tool rounds of a finished turn, images included, puts them in
+`Turn.messages` before the turn's answer, because leaving one out breaks the cached prefix at the
+first round left out. The host writes the rounds from what it saw: the stream's `ToolCallEvent`s
+and `ToolResultEvent`s give each served call's id, tool, parsed `input` and answer, but not the
+`arguments` text as the model spelled it, and they give no event for a call that one call per reply
+did not run. A round written with re-serialised `arguments`, or without the not-run calls, still
+replays, and the next turn's request differs from the last request of the one before at that round,
+so the provider's cache keeps the prefix only up to it. The prefix is byte for byte only where the
+host writes the `arguments` and the not-run answers as the turn sent them. A tool that a round
+loaded stays in `deferred_tools` when the round is replayed. Replayed rounds do not count against
+`max_tool_calls`; only the calls of the turn's own rounds do. `Turn` refuses a call id that appears
+twice across its rounds, and a replayed id that the model reuses ends the round
+`failed: provider_error`, detail `malformed_reply`. `call_id` is only non-empty, because the gateway
+mints the ids of a turn; a host that writes a round mints ids from `[A-Za-z0-9_-]`, the form the
+route accepts. Deferral and references need a gateway model that honours them: the adapter sends
+them as they are and does not check the model. A call to a deferred tool that no result loaded is
+served like any offered tool.
 
 `person` is a `TurnPerson` (frozen, always a person): `principal` (the verified `(iss, sub)`),
 `role` (the app role) and `groups`, an async callable returning the person's groups.
