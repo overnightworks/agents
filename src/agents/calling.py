@@ -119,7 +119,8 @@ class BookEntry(StrictModel):
     """One agent's row at one place, which the app keys and stores. ``epoch`` is the place's
     removal epoch for that agent; a missing row counts as ``NO_BOOK_ENTRY``.
     ``ended_call`` is the call that last ended without a seat, kept until the app forgets it
-    (``forget_told``) or a new call replaces it; an entry holds an invitation or an ended call, never both."""
+    (``forget_told``) or a new call replaces it;
+    an entry holds an invitation or an ended call, never both."""
 
     epoch: int = Field(ge=0)
     invitation: OpenInvitation | None = None
