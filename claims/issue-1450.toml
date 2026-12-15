@@ -1,8 +1,0 @@
-claim_id = "b7a84eccce49446e82c1e5309a8d4fa9"
-agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
-role = "builder"
-base = "0d7eb56f8c0017ee2376ac1fff47e99d46f0a927"
-branch = "claude/issue-1450-connector-md-is-the-host-contract"
-scope = ["AGENTS.md", "README.md", "docs/calling.md", "docs/connector.md", "docs/hearing.md", "scripts/member-tool-wire.json", "src/agents/calling.py", "src/agents/floor.py", "src/agents/http_client.py", "src/agents/mcp_server/listen.py", "src/agents/mcp_server/person.py", "src/agents/mcp_server/place_store.py", "src/agents/mcp_server/redis_place_store.py", "src/agents/mcp_server/resources.py", "src/agents/member.py", "src/agents/member_presentation.py", "src/agents/member_speaking.py", "src/agents/sharing.py", "src/agents/tools.py", "src/agents/turn.py", "src/agents/turn_events.py", "src/agents/voice/conversation.py", "src/agents/voice/echo.py", "src/agents/voice/loop.py", "src/agents/voice/reply.py", "tests/test_mcp_server_admitted.py", "tests/test_mcp_server_listen.py", "tests/test_mcp_server_listen_view.py", "tests/test_mcp_server_offered_tools.py", "tests/test_mcp_server_resources.py"]
-opened_commit = "9fdc2f1f8c129a6517f4ecb5110c3d93f3460d97"
-whole_reason = "One move: connector.md may lose a part only in the change that gives it its docstring owner, so the documents and the docstrings land together."
