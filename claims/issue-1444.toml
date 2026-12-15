@@ -1,8 +1,0 @@
-claim_id = "974a0dd8b90440c0a0f91a611959acc5"
-agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
-role = "builder"
-base = "7e9e4b077441b2b9c27794ddc45064f552ab80ff"
-branch = "claude/issue-1444-agents-reads-its-test-log-lines-through"
-scope = ["pyproject.toml", "tests/conftest.py", "tests/e2e/test_two_pods.py", "tests/support/log_lines.py", "tests/support/redis_listen_support.py", "tests/test_backend_gateway_request_lines.py", "tests/test_backend_gateway_rounds.py", "tests/test_backend_gateway_tools.py", "tests/test_mcp_server_leases.py", "tests/test_mcp_server_listen.py", "tests/test_mcp_server_listen_liveness.py", "tests/test_mcp_server_listen_view.py", "tests/test_mcp_server_member_arguments.py", "tests/test_mcp_server_offered_tools.py", "tests/test_mcp_server_person.py", "tests/test_mcp_server_place_wake.py", "tests/test_mcp_server_redis_leases.py", "tests/test_mcp_server_redis_place_store.py", "tests/test_mcp_server_redis_place_store_record.py", "tests/test_mcp_server_resources.py", "tests/test_mcp_server_route_call.py", "tests/test_mcp_server_skills.py", "uv.lock"]
-opened_commit = "73c8a040efe30b950d3e18bc1c5ba79a7eb0bf90"
-whole_reason = "One fixture changes its type, so every test module that reads lines through it changes in the same commit; a split would leave two readers."
