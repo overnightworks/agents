@@ -54,15 +54,15 @@ and `ToolResultEvent`s give each served call's id, tool, parsed `input` and answ
 did not run. A round written with re-serialised `arguments`, or without the not-run calls, still
 replays, and the next turn's request differs from the last request of the one before at that round,
 so the provider's cache keeps the prefix only up to it. The prefix is byte for byte only where the
-host writes the `arguments` and the not-run answers as the turn sent them. A tool that a round loaded stays
-in `deferred_tools` when the round is replayed. Replayed rounds do not count against
-`max_tool_calls`; only the calls of the turn's own rounds do. `Turn` refuses a call
-id that appears twice across its rounds, and a replayed id that the model reuses ends the round
-`failed: provider_error`, detail `malformed_reply`. `call_id` is only non-empty, because the
-gateway mints the ids of a turn; a host that writes a round mints ids from `[A-Za-z0-9_-]`, the
-form the route accepts. Deferral and references need a gateway model that honours them: the adapter
-sends them as they are and does not check the model. A call to a deferred tool that no result
-loaded is served like any offered tool.
+host writes the `arguments` and the not-run answers as the turn sent them. A tool that a round
+loaded stays in `deferred_tools` when the round is replayed. Replayed rounds do not count against
+`max_tool_calls`; only the calls of the turn's own rounds do. `Turn` refuses a call id that appears
+twice across its rounds, and a replayed id that the model reuses ends the round
+`failed: provider_error`, detail `malformed_reply`. `call_id` is only non-empty, because the gateway mints
+the ids of a turn; a host that writes a round mints ids from `[A-Za-z0-9_-]`, the form the route
+accepts. Deferral and references need a gateway model that honours them: the adapter sends them as
+they are and does not check the model. A call to a deferred tool that no result loaded is served
+like any offered tool.
 
 `person` is a `TurnPerson` (frozen, always a person): `principal` (the verified `(iss, sub)`),
 `role` (the app role) and `groups`, an async callable returning the person's groups.
