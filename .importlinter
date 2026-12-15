@@ -430,7 +430,6 @@ forbidden_modules =
     agents.mcp_client.exchange
     agents.mcp_client.fold
     agents.mcp_client.session
-    agents.mcp_client.wakes
     agents.mcp_server.asgi
     agents.mcp_server.listen
     agents.mcp_server.person
