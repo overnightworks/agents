@@ -1,8 +1,0 @@
-claim_id = "34702fad5de2465cb170fd241f0159d6"
-agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
-role = "builder"
-base = "c20255ec265ae1061dab52a528057e13d8c6c1f9"
-branch = "claude/issue-1448-keeping-and-releases-get-their-own-contr"
-scope = ["AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "docs/connector.md", "docs/keeping.md", "docs/releases.md", "src/agents/conformance/keep.py", "tests/support/keeping_host.py", "tests/test_backend_gateway_request_lines.py", "tests/test_backend_gateway_tools.py", "tests/workflows/test_release_workflow.py"]
-opened_commit = "a0ffc9a947b051bd8ab631b49f2335938cb340c7"
-whole_reason = "Two contracts leave connector.md for their own files and the architecture overview is cut in the same change, so every pointer and the Documents list stay true at the landing."
