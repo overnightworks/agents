@@ -82,6 +82,9 @@ class MemberSession(Protocol):
         and everything the body does share one deadline. Entering raises
         ``UnusableAnswer(listen_not_honored)`` when the app does not acknowledge the stream with
         the standing honored.
+
+        An exception of the body leaves at its yield unchanged. The stream maps only its own
+        failures: its opening, ``SubscriptionLost`` during iteration and its deadline.
         """
         ...
 
