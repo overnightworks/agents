@@ -602,7 +602,7 @@ a `Caller` whose `agent_account` is not a bool.
 
 `admitted` is an optional hook, `AdmittedCall = Callable[[Caller, Scope], Awaitable[None]]`
 (exported by `agents.mcp_server`), for the async step the synchronous `resolve_person` cannot take:
-an app renews the member's lease in it ([the lease](#the-lease)). The front awaits it once
+an app renews the member's lease in it ([the lease](#the-standard-path)). The front awaits it once
 for each request it dispatches, with the resolved `Caller` and the scope the front was called
 with, after its own refusals (an `Origin`, a method but POST, a body past `MAX_EVENT_BYTES`, a
 parse error, a request outside the served revision) and before anything is dispatched, so it runs
@@ -686,7 +686,7 @@ connection pool, so its keepalive expiry is the caller's to set below the server
 - tools: `declared_tools`, which refuses a listing with a declaration that fails validation or a
   name given twice as `UnusableAnswer(invalid_answer)` and keeps nothing from it, and returns each
   tool's facts as listed, or `None` for a tool that lists none (facts that fail validation are such
-  a declaration, so the whole listing fails; see "How the member wire grows"), `kept_tools`,
+  a declaration, so the whole listing fails; see REL-18 in [releases.md](releases.md)), `kept_tools`,
   `tools_notices` and `invoke(name, arguments, *, meta=None)`, whose
   `ToolOutcome` holds the one picture an app answers with, its representation free of any byte. A
   name the app never declared is no outcome: `invoke` raises `StatusFailure` with status 400. A
@@ -1283,7 +1283,7 @@ with the port, `resources.subscribe` true with `changes`, and `tools.listChanged
 **The place store.** `store` is a `PlaceStore` (exported by `agents.mcp_server`) shared by every
 pod of the app; `RedisPlaceStore(redis, *, key_prefix)`, imported from
 `agents.mcp_server.redis_place_store` and installed with the `redis` extra, is the implementation
-of an app that runs more than one pod, and is the `LeaseRecord` of [the lease](#the-lease) too.
+of an app that runs more than one pod, and is the `LeaseRecord` of [the lease](#the-standard-path) too.
 `AgentPlaceStore` (exported by `agents.mcp_server`) names that pair: a host that hands one store to
 both `ResourceChanges` and `MemberLeases` types it so, and both adapters satisfy it.
 `InMemoryPlaceStore()`, imported from `agents.mcp_server.memory_place_store` (a test kit, so
@@ -1292,7 +1292,7 @@ both `ResourceChanges` and `MemberLeases` types it so, and both adapters satisfy
 keeps its signals, its listen record, its leases and its subscriptions in the object, and it reads
 time from `clock`, a constructor option that is the running loop's time by default, so a virtual
 clock moves a stream's deadline and a lease's expiry. `fail_subscriptions(failure)` ends the
-subscriptions for good. Its leases follow [the lease](#the-lease) with no timer: a lease lapses
+subscriptions for good. Its leases follow [the lease](#the-standard-path) with no timer: a lease lapses
 once `clock` reads past its due time, and the lapse reaches `serve_lapses` within about a second of
 the running loop's time after that, with no renewal, as with `RedisPlaceStore`. A handler that
 raises gets its lapse again once `clock` reads five seconds later, as with `RedisPlaceStore`, which
@@ -1540,7 +1540,7 @@ or `en`, its `style`, free text such as `louder and angrier` that the app passes
 neither bounds nor checks, and its `mood`, a `FigureMood`, one of figure's moods and no free text;
 a speak without one dumps without the key, and an app whose shown look plays no mood ignores the `mood`
 ([CALLING-38](calling.md)), and optionally `interrupted`, the id of the hold the sentence answers
-instead of the held rest ([Holding and going on](#holding-and-going-on)); without it, the key stays
+instead of the held rest ([Holding and going on](#hearing-and-speaking)); without it, the key stays
 out of the JSON. The record checks only their form; the app decides the rest ([HEARING-20](hearing.md)), and the speech service owns the
 style's bound and check ([HEARING-23](hearing.md)). On success it answers `Spoken(spoken)`,
 `{"spoken": true}`, when the sentence starts to play, with no length, or `Written(written)`,
