@@ -35,6 +35,7 @@ REPLACED_PACKAGES: Final = frozenset({"httpx"})
 # English the tree uses, with the reason.
 PLAIN_WORDS: Final = {
     "board": "a plain word of the domain",
+    "hal": "the start of plain words such as half and halt",
     "speech": "a plain word of the domain",
 }
 # The extras' packages and the one adapter module that stay outside every base contract.
@@ -50,7 +51,9 @@ IMPORTS_LOGLINE: Final = "imports logline"
 # Per base contract, the base modules it leaves out and why; a module the contract must not name
 # imports what the contract forbids.
 BASE_CONTRACTS: Final = {
-    "client-base-stays-free-of-the-extras": {},
+    "client-base-stays-free-of-mcp-server": {},
+    "client-base-stays-free-of-voice": {},
+    "client-base-stays-free-of-mcp-client": {},
     "client-base-stays-free-of-http": {
         "agents.backend.fake_gateway": IMPORTS_HTTPX,
         "agents.backend.gateway": IMPORTS_HTTPX,

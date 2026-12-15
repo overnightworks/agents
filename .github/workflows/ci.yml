@@ -28,7 +28,7 @@ jobs:
 
       - name: Host vocabulary stays out of the tree
         env:
-          HOST_VOCABULARY: 'co-?writer|cowriter|song|lyric|cover[ _-]?image|album|musician|judge([^a-z]|$)|\b(hopin|skat|personas|presentator|songmaker|webauth)|\b(bpm|key_scale|audio_duration|tempo|set_tempo|verse|chorus|rhyme|vers)\b'
+          HOST_VOCABULARY: 'co-?writer|cowriter|song|lyric|cover[ _-]?image|album|musician|judge([^a-z]|$)|\b(gitmirror|hopin|skat|personas|presentator|songmaker|webauth)|\b(bpm|key_scale|audio_duration|tempo|set_tempo|verse|chorus|rhyme|vers)\b'
         run: |
           files=$(git ls-files -- src tests docs | wc -l)
           words=$(printf '%s' "$HOST_VOCABULARY" | tr '|' '\n' | wc -l)
