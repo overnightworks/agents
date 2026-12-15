@@ -15,6 +15,7 @@ from agents.mcp_server.route_call import (
     RouteTarget,
     call_route,
     relayed_call,
+    route_failed,
     tell_answer_parties,
     told_answer_parties,
     with_relayed_call,
@@ -501,3 +502,30 @@ def test_telling_parties_in_a_scope_without_a_relayed_call_changes_nothing_keep_
     tell_answer_parties(scope, TOLD)
 
     assert (scope, told_answer_parties(scope)) == (before, None)
+
+
+@pytest.mark.parametrize(
+    ("app", "arguments", "failed"),
+    [
+        (replying(200, b"fine"), {"value": ""}, True),
+        (replying(500, b"boom"), {"value": "x"}, True),
+        (replying(200, b"partial", complete=False), {"value": "x"}, True),
+        (replying(200, b"x" * (MAX_EVENT_BYTES + 1)), {"value": "x"}, True),
+        (replying(200, b"fine"), {"value": "x"}, False),
+        (replying(422, b'{"detail":"bad"}'), {"value": "x"}, False),
+        (replying(404, b"no such note"), {"value": "x"}, False),
+    ],
+    ids=[
+        "arguments refused",
+        "server error",
+        "incomplete answer",
+        "answer too large",
+        "success answer",
+        "client error with a json body",
+        "client error with a plain-text body",
+    ],
+)
+def test_route_failed_is_true_exactly_for_the_librarys_own_failure_of_a_route_call(
+    echo_target: RouteTarget, app: AsgiApp, arguments: dict[str, Any], failed: bool
+) -> None:
+    assert route_failed(run(app, echo_target, arguments)) is failed
