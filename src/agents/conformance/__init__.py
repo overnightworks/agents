@@ -16,6 +16,15 @@ A host's other member tests open the same session with ``open_portal_session`` a
 ``PlaceHost``. pytest collects tests only from a host's own test files, so nothing here is loaded
 unless the host imports it. Nothing in ``agents`` imports this package, and only this package
 imports ``pytest``.
+
+The scenarios are synchronous because a host serves its app in a test client whose portal runs the
+lifespan, so its stores, its front's ``running()`` and its place subscriptions live on that loop,
+and its person moves are synchronous calls; the suite runs its member sessions on that portal and
+leaves the host's other tests as they are. A subclass raises ``wake_within_seconds``, the bound on
+a wake the host owes the member. The suite cannot see a path the port does not model, so a host
+that stamps right on the paths the suite drives and wrong elsewhere passes, nor intent, and the
+transport does not name an app that ends before it starts a response. A host proves the
+``shows_place`` branch its own call has; the other branch is a gap on its item.
 """
 
 import pytest

@@ -268,6 +268,7 @@ def test_a_failing_port_answers_the_fixed_text_and_no_marker_reaches_any_log(
 def test_a_view_listed_without_its_window_fails_the_listing_and_names_no_uri(
     front: McpPersonFront, app: MemberApp, log_lines: LogStream
 ) -> None:
+    """HOST-9: a view listed without its window is a host defect, answered as a raising port."""
     alice = a_member("alice")
     del app.readable[alice][window_uri("p1")]
 

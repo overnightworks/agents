@@ -4,7 +4,7 @@ The rules by which an app lets an agent hear, and see, the people at a place, th
 app. Read it when you build or change an app's way to let an agent hear or see, or write a test for
 it: a test
 cites a rule by its ID, such as `HEARING-4`. The records the rules ride on (the place window, the
-`spoken` entry) are in [connector.md](connector.md#hearing-and-speaking).
+`spoken` entry) are in `agents.member`.
 
 A **place** is where an app seats an agent as a member; a **speaker** is a person whose sound or
 picture the app captures at a place; a **member** is an agent that may hear or see. The library
@@ -660,7 +660,7 @@ Ruled by the operator.
 Ruled by the operator.
 
 An app that gives the member the party fields of its records
-([connector.md](connector.md#the-party-fields)) states them by these rules. A host proves this
+(`agents.member`) states them by these rules. A host proves this
 section's rules by running `agents.conformance`'s `PlaceScenarios`
 ([connector.md](connector.md#the-host-suite)), whose scenarios cite the rules they prove.
 
