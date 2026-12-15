@@ -65,6 +65,7 @@ __all__ = [
     "SeatedFacts",
     "after_send_away",
     "check_accept",
+    "calls_again",
     "check_decline",
     "control_outcome",
     "control_refusal",
@@ -522,6 +523,14 @@ def control_row(offer: Offer, told: ControlOutcome | None) -> ControlRowState | 
     if told is not None and offer.answer in _ANSWERS_THAT_SHOW_AN_ENDED_CALL:
         return ControlRowState.ENDED
     return _OFFER_ROWS.get(offer.answer)
+
+
+def calls_again(offer: Offer) -> bool:
+    """Whether a press on an ended call's row calls the agent again (CALLING-14, CALLING-55): the
+    value of the shared kit's ``callsAgain`` on an ended row. It holds for an available offer and
+    for the refusals of the admission, ``not_everyone_agreed`` and ``no_sharing_list``, and for
+    no other answer."""
+    return control_row(offer, None) is ControlRowState.AVAILABLE
 
 
 def control_refusal(refusal: InviteRefusal | AcceptInvitationRefusal) -> ControlRefusal:
