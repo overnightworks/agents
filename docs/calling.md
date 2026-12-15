@@ -147,6 +147,23 @@ reads it ([connector.md](connector.md#the-sharing-module)). A person unset count
 - CALLING-68: (A) An app supplies the admission of everyone present, CALLING-60's fact, among the
   facts `agents.calling` decides on (CALLING-22).
 
+## Reading the sharing list
+
+Decided by the head.
+
+The people-sharing list's format is platform's, and its numbers are the format's.
+
+- CALLING-70: (L) The reader fetches the list from the address the app's configuration names at
+  least every 5 seconds, and refuses a list whose `valid_until` lies more than 60
+  seconds past its fetch.
+
+- CALLING-71: (L) A fetch that fails keeps the last good list, which becomes unknown at its
+  `valid_until`. Before the first good list there is none.
+
+- CALLING-72: (A) An app that adopts the admission names the list's address in `SharingSource`,
+  passes the issuer it verifies tokens against, runs one reader per pod in its lifespan and decides
+  admission only from `current()`, with its own `now`.
+
 ## Sending away
 
 Ruled by the operator.

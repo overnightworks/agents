@@ -16,7 +16,7 @@ The distribution is not on PyPI. A host pins the git tag:
 
 `overnightworks-agents @ git+https://github.com/overnightworks/agents@v<version>`
 
-The base depends on `pydantic` and `ruamel.yaml` only. Six extras are optional:
+The base depends on `pydantic` and `ruamel.yaml` only. Seven extras are optional:
 
 | Extra | Adds | For |
 |---|---|---|
@@ -25,6 +25,7 @@ The base depends on `pydantic` and `ruamel.yaml` only. Six extras are optional:
 | `mcp-client` | `anyio`, `httpx2`, the official MCP SDK (`mcp`), `overnightworks-logline` | `agents.mcp_client`, what a runner sends an app's MCP endpoint, a member session that reads, tools, wakes, member tool calls and skills |
 | `conformance` | `mcp-client`, `pytest` | `agents.conformance`, the suite a host runs in its own tests against its own MCP endpoint, and the in-process transport that carries it |
 | `redis` | `mcp-server`, `overnightworks-tandem` (which brings `redis`) | `RedisPlaceStore`, the place store and the member leases of an app that runs more than one pod |
+| `sharing` | `httpx2` | `agents.sharing_fetch`, the reader that fetches platform's people-sharing list every 5 s from the address `SharingSource` names and keeps the last good list |
 | `voice` | `syntok`, `overnightworks-logline` | `agents.voice`, the voice loop: an agent hears a place's lines and answers sentence by sentence, as text |
 
 The `backend`, `mcp-server`, `mcp-client`, `conformance` and `voice` extras name `overnightworks-logline` by version range only, and it is

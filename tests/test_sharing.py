@@ -8,16 +8,18 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from agents.sharing import (
+    SHARING_LIST_MARGIN,
     Admission,
     SharingList,
     SharingListError,
+    SharingListRefusal,
     is_public,
     shares_with_agents,
     sharing_list_from_json,
+    valid_sharing_list,
 )
 from agents.turn import Principal
-
-ISSUER = "https://id.test"
+from tests.support.served_sharing_list import ISSUER, sharing_body
 
 
 def now() -> datetime:
@@ -36,20 +38,22 @@ def sharing_list(**changes: object) -> SharingList:
     return SharingList.model_validate(fields | changes)
 
 
+def parsed(data: bytes, *, fetched_at: datetime | None = None) -> SharingList:
+    return sharing_list_from_json(data, fetched_at=fetched_at or fetched())
+
+
+def fetched() -> datetime:
+    return datetime(2026, 11, 29, 12, 0, 30, tzinfo=UTC)
+
+
+def refusal_of(data: bytes) -> SharingListRefusal:
+    with pytest.raises(SharingListError) as refused:
+        parsed(data)
+    return refused.value.reason
+
+
 def principal(sub: str, iss: str = ISSUER) -> Principal:
     return Principal(iss=iss, sub=sub)
-
-
-def served(**changes: object) -> bytes:
-    body: dict[str, object] = {
-        "version": 1,
-        "issuer": ISSUER,
-        "valid_until": "2026-11-29T12:01:00Z",
-        "agents": ["ada"],
-        "public": ["ada"],
-        "agent_accounts": ["agent-1"],
-    }
-    return json.dumps(body | changes).encode()
 
 
 @pytest.mark.parametrize(
@@ -169,7 +173,7 @@ def test_an_item_of_a_foreign_issuers_person_is_not_public_calling_59() -> None:
 
 
 def test_the_served_list_is_read_as_it_stands() -> None:
-    assert sharing_list_from_json(served()) == SharingList(
+    assert parsed(sharing_body()) == SharingList(
         version=1,
         issuer=ISSUER,
         valid_until=datetime(2026, 11, 29, 12, 1, tzinfo=UTC),
@@ -180,41 +184,93 @@ def test_the_served_list_is_read_as_it_stands() -> None:
 
 
 def test_a_served_list_ignores_a_key_it_does_not_know() -> None:
-    assert sharing_list_from_json(served(extra="later")) == sharing_list_from_json(served())
+    assert parsed(sharing_body(extra="later")) == parsed(sharing_body())
 
 
 @pytest.mark.parametrize(
     "key", ["version", "issuer", "valid_until", "agents", "public", "agent_accounts"]
 )
-def test_a_served_list_without_a_key_is_refused(key: str) -> None:
-    body = json.loads(served())
+def test_a_served_list_without_a_key_is_malformed(key: str) -> None:
+    body = json.loads(sharing_body())
     del body[key]
-    data = json.dumps(body).encode()
 
-    with pytest.raises(SharingListError):
-        sharing_list_from_json(data)
+    assert refusal_of(json.dumps(body).encode()) is SharingListRefusal.MALFORMED
 
 
 @pytest.mark.parametrize(
     "data",
     [
-        pytest.param(served(version=2), id="an unknown version"),
-        pytest.param(served(version="1"), id="a version that is not a number"),
-        pytest.param(served(version=True), id="a version that is a boolean"),
-        pytest.param(served(version=1.0), id="a version that is a float"),
+        pytest.param(sharing_body(version="1"), id="a version that is not a number"),
+        pytest.param(sharing_body(version=True), id="a version that is a boolean"),
+        pytest.param(sharing_body(version=1.0), id="a version that is a float"),
         pytest.param(b"not json", id="a body that is not json"),
         pytest.param(b"", id="an empty body"),
         pytest.param(b"[]", id="a body that is not an object"),
         pytest.param(b"\xff\xfe", id="a body that is not text"),
-        pytest.param(served(agents="ada"), id="a set that is not an array"),
-        pytest.param(served(agents=[1]), id="a sub that is not text"),
-        pytest.param(served(valid_until="soon"), id="an end that is no time"),
-        pytest.param(served(valid_until="2026-11-29T12:01:00"), id="an end with no zone"),
+        pytest.param(sharing_body(agents="ada"), id="a set that is not an array"),
+        pytest.param(sharing_body(agents=[1]), id="a sub that is not text"),
+        pytest.param(sharing_body(valid_until="soon"), id="an end that is no time"),
+        pytest.param(sharing_body(valid_until="2026-11-29T12:01:00"), id="an end with no zone"),
     ],
 )
-def test_a_malformed_served_list_is_refused(data: bytes) -> None:
-    with pytest.raises(SharingListError):
-        sharing_list_from_json(data)
+def test_a_malformed_served_list_is_refused_as_malformed_calling_56(data: bytes) -> None:
+    assert refusal_of(data) is SharingListRefusal.MALFORMED
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        pytest.param(sharing_body(version=2), id="version 2"),
+        pytest.param(sharing_body(version=0), id="version 0"),
+        pytest.param(sharing_body(version=-3), id="a negative version"),
+        pytest.param(
+            sharing_body(version=2, agents={"ada": True}), id="version 2 with another key set"
+        ),
+        pytest.param(b'{"version": 2}', id="version 2 with nothing else"),
+    ],
+)
+def test_a_version_that_is_an_integer_other_than_1_is_refused_as_unknown_calling_56(
+    data: bytes,
+) -> None:
+    assert refusal_of(data) is SharingListRefusal.UNKNOWN_VERSION
+
+
+def test_a_list_valid_for_exactly_the_margin_past_its_fetch_is_taken_calling_70() -> None:
+    at_the_margin = fetched() + SHARING_LIST_MARGIN
+
+    taken = parsed(sharing_body(valid_until=at_the_margin.isoformat()))
+
+    assert taken.valid_until == at_the_margin
+
+
+def test_a_list_valid_for_longer_than_the_margin_past_its_fetch_is_beyond_it_calling_70() -> None:
+    past_the_margin = fetched() + SHARING_LIST_MARGIN + timedelta(microseconds=1)
+
+    data = sharing_body(valid_until=past_the_margin.isoformat())
+
+    assert refusal_of(data) is SharingListRefusal.BEYOND_MARGIN
+
+
+def test_a_list_already_past_its_end_parses_because_expiry_is_judged_at_use_calling_56() -> None:
+    gone = fetched() - timedelta(seconds=1)
+
+    assert parsed(sharing_body(valid_until=gone.isoformat())).valid_until == gone
+
+
+def test_a_fetch_time_without_a_zone_is_refused() -> None:
+    with pytest.raises(ValueError, match="timezone-aware"):
+        parsed(sharing_body(), fetched_at=datetime(2026, 11, 29, 12, 0, 30))
+
+
+def test_no_list_and_an_expired_one_are_no_valid_list_while_an_unexpired_one_stands() -> None:
+    list_in_hand = sharing_list()
+    expiry = list_in_hand.valid_until
+
+    assert [
+        valid_sharing_list(None, now()),
+        valid_sharing_list(list_in_hand, expiry),
+        valid_sharing_list(list_in_hand, expiry - timedelta(microseconds=1)),
+    ] == [None, None, list_in_hand]
 
 
 def test_an_admission_is_never_read_as_a_truth_value() -> None:

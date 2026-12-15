@@ -49,6 +49,7 @@ from mcp_types import (
     SubscriptionsListenResult,
 )
 
+from agents.background import background_service
 from agents.mcp_server.asgi import LISTEN_METHOD
 from agents.mcp_server.logger_name import LOGGER_NAME
 from agents.mcp_server.person_request import Caller
@@ -60,7 +61,6 @@ from agents.mcp_server.place_store import (
     ResourceChange,
     ToolsChange,
     failure_type,
-    lapse_service,
     store_step,
 )
 from agents.mcp_server.resources import MemberResources, failure_answer, served_uris
@@ -253,7 +253,7 @@ class ResourceChanges:
             ready_within=_SUBSCRIPTION_READY_WITHIN,
         ):
             try:
-                async with lapse_service(
+                async with background_service(
                     partial(
                         self._store.serve_stream_lapses,
                         self._lapsed,

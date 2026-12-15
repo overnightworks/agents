@@ -556,6 +556,9 @@ redis = [
     { name = "overnightworks-logline" },
     { name = "overnightworks-tandem" },
 ]
+sharing = [
+    { name = "httpx2" },
+]
 voice = [
     { name = "overnightworks-logline" },
     { name = "syntok" },
@@ -575,9 +578,10 @@ requires-dist = [
     { name = "fastapi", marker = "extra == 'dev'", specifier = ">=0.133,<1" },
     { name = "httpx2", marker = "extra == 'backend'", specifier = ">=2.12,<3" },
     { name = "httpx2", marker = "extra == 'mcp-client'", specifier = ">=2.12,<3" },
+    { name = "httpx2", marker = "extra == 'sharing'", specifier = ">=2.12,<3" },
     { name = "mcp", marker = "extra == 'mcp-client'", specifier = ">=2.3,<3" },
     { name = "mcp", marker = "extra == 'mcp-server'", specifier = ">=2.3,<3" },
-    { name = "overnightworks-agents", extras = ["backend", "conformance", "mcp-client", "mcp-server", "redis", "voice"], marker = "extra == 'dev'" },
+    { name = "overnightworks-agents", extras = ["backend", "conformance", "mcp-client", "mcp-server", "redis", "sharing", "voice"], marker = "extra == 'dev'" },
     { name = "overnightworks-agents", extras = ["mcp-client"], marker = "extra == 'conformance'" },
     { name = "overnightworks-agents", extras = ["mcp-server"], marker = "extra == 'redis'" },
     { name = "overnightworks-logline", marker = "extra == 'backend'", specifier = ">=1.11,<2" },
@@ -599,7 +603,7 @@ requires-dist = [
     { name = "trustme", marker = "extra == 'dev'", specifier = ">=1.2.1,<2" },
     { name = "uvicorn", marker = "extra == 'dev'", specifier = ">=0.54,<1" },
 ]
-provides-extras = ["backend", "mcp-server", "mcp-client", "conformance", "redis", "voice", "dev"]
+provides-extras = ["backend", "mcp-server", "mcp-client", "conformance", "redis", "sharing", "voice", "dev"]
 
 [package.metadata.requires-dev]
 dev = [

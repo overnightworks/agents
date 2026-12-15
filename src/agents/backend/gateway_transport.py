@@ -30,7 +30,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import ssl
 import time
 from collections.abc import AsyncGenerator, Awaitable, Coroutine, Mapping
 from enum import StrEnum
@@ -45,7 +44,7 @@ from pydantic import JsonValue
 from agents.backend import MAX_RETRY_AFTER_S, TurnStopKind, TurnStopped
 from agents.backend.streamed_round import checked_error_of
 from agents.config import ChatGateway
-from agents.http_client import is_bearer_value, policy_client
+from agents.http_client import is_bearer_value, policy_client, trust_of
 from agents.turn import MAX_EVENT_BYTES, FailureCode, RejectionCode, loaded_json
 
 _BUDGET_EXCEEDED: Final = "budget_exceeded"
@@ -160,9 +159,7 @@ def gateway_client(
     gateway: ChatGateway, transport: httpx2.AsyncBaseTransport | None
 ) -> httpx2.AsyncClient:
     try:
-        verify = True
-        if gateway.ca_file is not None and transport is None:
-            verify = ssl.create_default_context(cafile=str(gateway.ca_file))
+        verify = True if transport is not None else trust_of(gateway.ca_file)
         # The deadline is the only timeout.
         return policy_client(
             base_url=gateway.origin, transport=transport, verify=verify, timeout=None

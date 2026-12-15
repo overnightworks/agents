@@ -38,13 +38,14 @@ PLAIN_WORDS: Final = {
     "hal": "the start of plain words such as half and halt",
     "speech": "a plain word of the domain",
 }
-# The extras' packages and the one adapter module that stay outside every base contract.
+# The extras' packages and the adapter modules that stay outside every base contract.
 EXTRA_MODULES: Final = (
     "agents.mcp_server",
     "agents.mcp_client",
     "agents.voice",
     "agents.conformance",
     "agents.http_client",
+    "agents.sharing_fetch",
 )
 IMPORTS_HTTPX: Final = "imports httpx2"
 IMPORTS_LOGLINE: Final = "imports logline"
