@@ -307,7 +307,8 @@ def test_a_loading_answer_that_breaks_a_rule_is_a_failed_call_and_the_turn_goes_
     )
 
     assert stopped is None
-    assert log_lines.one("tool_call.ended")["outcome"] == "failed"
+    (line,) = log_lines.events("tool_call.ended")
+    assert line["outcome"] == "failed"
     assert events[1].loads == ()
     assert [m["content"] for m in tool_messages(gateway, 1)] == ["Error: The tool failed."]
     assert isinstance(events[-1], FinalEvent)

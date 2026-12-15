@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 from fakeredis import FakeAsyncRedis, FakeServer
+from logline.testing import LogStream
 from logline.trace import current_trace_id
 from redis.asyncio import Redis
 from tandem import Deadlines
@@ -19,7 +20,6 @@ from tandem import Deadlines
 from agents.mcp_server.place_store import ListeningTurn, PlaceSignal
 from agents.mcp_server.redis_place_store import CLAIM_FOR, RedisPlaceStore
 from agents.member import STANDING_URI
-from tests.support.log_lines import LogLines
 from tests.support.place_store_support import a_member
 from tests.support.waiting import WAIT_SECONDS, until
 
@@ -113,8 +113,8 @@ async def delivered_up_to(
     return list(events)
 
 
-async def handling_failed(log_lines: LogLines) -> bool:
-    return any(line["outcome"] == "failed" for line in log_lines.of("deadline_handling.ended"))
+async def handling_failed(log_lines: LogStream) -> bool:
+    return any(line["outcome"] == "failed" for line in log_lines.events("deadline_handling.ended"))
 
 
 async def namespace_of(raw: Redis, prefix: str) -> dict[str, object]:

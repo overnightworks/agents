@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from fastapi import FastAPI, Request
 from logline import current_traceparent, unit_trace
+from logline.testing import LogStream
 from pydantic import BaseModel
 from starlette.testclient import TestClient
 
@@ -22,7 +23,6 @@ from agents.mcp_wire import AsgiApp
 from agents.member import CallMeta
 from agents.tools import ToolOutcome
 from agents.turn import MAX_EVENT_BYTES
-from tests.support.log_lines import LogLines
 from tests.support.member_wire import answer_parties, call_meta_wire
 
 pytestmark = pytest.mark.integration
@@ -355,7 +355,7 @@ def test_a_2xx_gives_the_body_and_a_4xx_gives_a_failed_result_with_the_routes_bo
 )
 def test_an_unusable_response_gives_one_failed_result_that_repeats_nothing_of_the_body(
     echo_target: RouteTarget,
-    log_lines: LogLines,
+    log_lines: LogStream,
     app: AsgiApp,
     reason: str,
     status: int | None,
@@ -363,7 +363,7 @@ def test_an_unusable_response_gives_one_failed_result_that_repeats_nothing_of_th
     """LINE-27: an unusable response is one failed route line."""
     outcome = run(app, echo_target, {"value": "x"})
 
-    failed = log_lines.one("route_answer.failed")
+    (failed,) = log_lines.events("route_answer.failed")
     assert outcome.is_error
     assert outcome == run(replying(500, b"other"), echo_target, {"value": "x"})
     assert (failed["reason"], failed.get("status"), failed["level"]) == (
@@ -371,7 +371,7 @@ def test_an_unusable_response_gives_one_failed_result_that_repeats_nothing_of_th
         status,
         "warning",
     )
-    assert "stack trace with secret" not in log_lines.everything()
+    assert "stack trace with secret" not in log_lines.text()
 
 
 def test_a_body_exactly_at_the_bound_is_given(

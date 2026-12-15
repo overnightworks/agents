@@ -8,6 +8,7 @@ from typing import Any
 
 import httpx2
 import pytest
+from logline.testing import LogStream
 from pydantic import SecretStr
 
 from agents.mcp_client.session import open_member_session
@@ -25,7 +26,6 @@ from agents.skills import (
 )
 from agents.tools import Principal
 from tests.support.listen_support import served
-from tests.support.log_lines import LogLines
 from tests.support.mcp_person_support import post
 from tests.support.mcp_server_support import (
     UNKNOWN_RESOURCE,
@@ -297,7 +297,7 @@ def test_the_tools_a_member_is_offered_never_filter_the_skills(
 def test_an_answer_carrying_the_request_bearer_is_withheld_and_logged_by_its_method_alone(
     tmp_path: Path,
     alice: Principal,
-    log_lines: LogLines,
+    log_lines: LogStream,
     method: str,
     params: dict[str, str],
 ) -> None:
@@ -307,7 +307,7 @@ def test_an_answer_carrying_the_request_bearer_is_withheld_and_logged_by_its_met
 
     reply = post(front, rpc_body(method, params), (b"authorization", f"Bearer {_TOKEN}".encode()))
 
-    withheld = log_lines.one("answer.withheld")
+    (withheld,) = log_lines.events("answer.withheld")
     assert (reply.status, reply.body) == (500, b"")
     assert withheld["method"] == method
-    assert "sigOfTheRequest" not in log_lines.everything()
+    assert "sigOfTheRequest" not in log_lines.text()

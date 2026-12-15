@@ -7,6 +7,7 @@ import asyncio
 from collections.abc import Awaitable, Callable, Mapping
 
 import pytest
+from logline.testing import LogStream
 
 from agents.mcp_server.leases import MemberLeases
 from agents.mcp_server.place_store import (
@@ -17,7 +18,6 @@ from agents.mcp_server.place_store import (
 )
 from agents.member import LEASE_SECONDS, MemberFacts
 from agents.turn import Principal
-from tests.support.log_lines import LogLines
 from tests.support.place_store_support import PlaceStoreFake, a_member, a_member_facts, settled
 from tests.support.virtual_time import in_virtual_time
 
@@ -113,7 +113,7 @@ def test_a_failing_store_raises_place_store_error_from_each_call(
     leases: MemberLeases,
     record: PlaceStoreFake,
     alice: Principal,
-    log_lines: LogLines,
+    log_lines: LogStream,
     read: Callable[[MemberLeases, Principal], Awaitable[object]],
 ) -> None:
     record.lease_failure = PlaceStoreError("the store did not answer")
@@ -122,7 +122,7 @@ def test_a_failing_store_raises_place_store_error_from_each_call(
     with pytest.raises(PlaceStoreError):
         in_virtual_time(lease_call)
 
-    assert log_lines.of("member_lease.opened") == []
+    assert log_lines.events("member_lease.opened") == []
 
 
 def test_a_lapse_reaches_lease_ended_with_the_principal_and_the_generation_it_lapsed_with(
@@ -181,7 +181,7 @@ def test_the_leases_are_dead_once_the_lapse_service_ended_unexpectedly_and_not_w
 
 
 def test_an_unexpected_end_of_the_lapse_service_writes_one_error_line_and_is_not_restarted(
-    leases: MemberLeases, record: PlaceStoreFake, log_lines: LogLines
+    leases: MemberLeases, record: PlaceStoreFake, log_lines: LogStream
 ) -> None:
     """LINE-42: the lease lapse service ends with one error line."""
     record.serve_failures = [RuntimeError("the secret detail")]
@@ -192,14 +192,14 @@ def test_an_unexpected_end_of_the_lapse_service_writes_one_error_line_and_is_not
 
     in_virtual_time(scenario())
 
-    stopped = log_lines.one("lease_lapse_service.stopped")
+    (stopped,) = log_lines.events("lease_lapse_service.stopped")
     assert (stopped["level"], stopped["error_type"]) == ("error", "RuntimeError")
     assert "RuntimeError" in stopped["exception"]
     assert record.serve_call_count == 1
 
 
 def test_only_a_renewal_that_started_a_lease_writes_an_opened_line_with_the_sub(
-    leases: MemberLeases, alice: Principal, log_lines: LogLines
+    leases: MemberLeases, alice: Principal, log_lines: LogStream
 ) -> None:
     """LINE-35: a started lease writes one opened line."""
 
@@ -210,12 +210,14 @@ def test_only_a_renewal_that_started_a_lease_writes_an_opened_line_with_the_sub(
 
     first = in_virtual_time(scenario())
 
-    assert log_lines.one("member_lease.opened")["sub"] == alice.sub
-    assert first.generation not in log_lines.everything()
+    (line,) = log_lines.events("member_lease.opened")
+
+    assert line["sub"] == alice.sub
+    assert first.generation not in log_lines.text()
 
 
 def test_a_lapse_writes_a_lapsed_line_with_the_sub_and_never_the_generation(
-    leases: MemberLeases, record: PlaceStoreFake, alice: Principal, log_lines: LogLines
+    leases: MemberLeases, record: PlaceStoreFake, alice: Principal, log_lines: LogStream
 ) -> None:
     """LINE-36: a lapse writes one lapsed line."""
 
@@ -227,8 +229,10 @@ def test_a_lapse_writes_a_lapsed_line_with_the_sub_and_never_the_generation(
 
     generation = in_virtual_time(scenario())
 
-    assert log_lines.one("member_lease.lapsed")["sub"] == alice.sub
-    assert generation not in log_lines.everything()
+    (line,) = log_lines.events("member_lease.lapsed")
+
+    assert line["sub"] == alice.sub
+    assert generation not in log_lines.text()
 
 
 def test_leaving_running_cancels_the_lapse_service_and_waits_for_it(

@@ -7,6 +7,7 @@ import json
 from typing import Any
 
 import pytest
+from logline.testing import LogStream
 from mcp_types import TextResourceContents
 from pydantic import ValidationError
 
@@ -22,7 +23,6 @@ from agents.member import (
     member_resource_from_json,
 )
 from agents.tools import Principal
-from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import (
     UNKNOWN_RESOURCE,
     MemberApp,
@@ -243,7 +243,7 @@ def test_without_the_port_resources_list_is_an_unknown_method() -> None:
 def test_a_failing_port_answers_the_fixed_text_and_no_marker_reaches_any_log(
     front: McpPersonFront,
     app: MemberApp,
-    log_lines: LogLines,
+    log_lines: LogStream,
     method: str,
     params: dict[str, Any],
 ) -> None:
@@ -251,8 +251,8 @@ def test_a_failing_port_answers_the_fixed_text_and_no_marker_reaches_any_log(
 
     reply = answered(front, a_member("marker-principal-3b7a"), method, **params)
 
-    logged = log_lines.everything()
-    failed = log_lines.one("resource_lookup.failed")
+    logged = log_lines.text()
+    (failed,) = log_lines.events("resource_lookup.failed")
     assert (reply["error"]["code"], reply["error"]["message"]) == (-32603, _FAILED)
     assert (failed["method"], failed["error_type"], failed["level"]) == (
         method,
@@ -266,7 +266,7 @@ def test_a_failing_port_answers_the_fixed_text_and_no_marker_reaches_any_log(
 
 
 def test_a_view_listed_without_its_window_fails_the_listing_and_names_no_uri(
-    front: McpPersonFront, app: MemberApp, log_lines: LogLines
+    front: McpPersonFront, app: MemberApp, log_lines: LogStream
 ) -> None:
     alice = a_member("alice")
     del app.readable[alice][window_uri("p1")]
@@ -274,8 +274,9 @@ def test_a_view_listed_without_its_window_fails_the_listing_and_names_no_uri(
     reply = answered(front, alice, "resources/list")
 
     assert (reply["error"]["code"], reply["error"]["message"]) == (-32603, _FAILED)
-    assert log_lines.one("resource_lookup.failed")["error_type"] == "_ViewWithoutWindowError"
-    assert view_uri("p1") not in log_lines.everything()
+    (line,) = log_lines.events("resource_lookup.failed")
+    assert line["error_type"] == "_ViewWithoutWindowError"
+    assert view_uri("p1") not in log_lines.text()
 
 
 @pytest.mark.parametrize(
@@ -305,7 +306,7 @@ def test_a_cancelled_port_is_not_a_failure_and_propagates(
 def test_a_port_returning_an_unusable_value_answers_the_fixed_text_and_logs_the_type(
     front: McpPersonFront,
     app: MemberApp,
-    log_lines: LogLines,
+    log_lines: LogStream,
     method: str,
     params: dict[str, Any],
     unusable: Any,
@@ -316,7 +317,7 @@ def test_a_port_returning_an_unusable_value_answers_the_fixed_text_and_logs_the_
 
     reply = answered(front, a_member("alice"), method, **params)
 
-    failed = log_lines.one("resource_lookup.failed")
+    (failed,) = log_lines.events("resource_lookup.failed")
     assert (reply["error"]["code"], reply["error"]["message"]) == (-32603, _FAILED)
     assert (failed["method"], failed["error_type"]) == (method, raised)
 
@@ -379,7 +380,7 @@ def test_a_repeated_member_is_refused_before_resources_dispatch(
 
 
 def test_an_answer_carrying_the_request_bearer_is_withheld_and_the_log_names_the_method_only(
-    front: McpPersonFront, app: MemberApp, log_lines: LogLines
+    front: McpPersonFront, app: MemberApp, log_lines: LogStream
 ) -> None:
     token = "head.payload.sigOfTheRequest"
     alice = a_member("alice")
@@ -394,12 +395,10 @@ def test_an_answer_carrying_the_request_bearer_is_withheld_and_the_log_names_the
 
     sent = asyncio.run(driven())
 
-    withheld = log_lines.one("answer.withheld")
+    (withheld,) = log_lines.events("answer.withheld")
     assert sent[0]["status"] == 500
     assert (withheld["method"], "tool_name" in withheld) == ("resources/read", False)
-    assert not any(
-        word in log_lines.everything() for word in ("sigOfTheRequest", "p1", "member://")
-    )
+    assert not any(word in log_lines.text() for word in ("sigOfTheRequest", "p1", "member://"))
 
 
 ALICE = a_member("alice")
