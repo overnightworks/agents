@@ -530,9 +530,7 @@ def test_an_unexpected_end_of_the_lapse_service_writes_one_error_line_and_turns_
         {field: value for field, value in stopped.items() if field != "exception"}
     )
     assert [
-        line["event"]
-        for line in log_lines.all()
-        if str(line["logger"]).startswith("agents") and line["level"] == "error"
+        line["event"] for line in log_lines.all(logger_prefix="agents") if line["level"] == "error"
     ] == ["listen_lapse_service.stopped"]
 
 
@@ -546,7 +544,7 @@ def test_an_idle_front_writes_no_line_of_its_own(
 ) -> None:
     served(_idle_front(signalling_front, 5 * LAPSE_POLL_SECONDS))
 
-    assert [line for line in log_lines.all() if str(line["logger"]).startswith("agents")] == []
+    assert log_lines.all(logger_prefix="agents") == []
 
 
 def test_a_lapse_writes_one_lapsed_line_for_the_principal(

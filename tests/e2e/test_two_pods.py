@@ -274,16 +274,10 @@ def test_two_pods_following_one_store_write_one_opened_line_and_one_lapsed_line(
             async with pod_a.opened(WRITTEN_MEMBER) as stream:
                 await pod_a.acknowledged(WRITTEN_MEMBER, stream, [STANDING_URI], tools=False)
 
-            async def lapsed() -> bool:
-                return bool(log_lines.events("listening.lapsed"))
-
-            await until(
-                lapsed,
-                seconds=LISTEN_ALLOWANCE_SECONDS
-                + CLAIM_FOR.total_seconds()
-                + LAPSE_POLL_SECONDS
-                + 5,
-            )
+            async with asyncio.timeout(
+                LISTEN_ALLOWANCE_SECONDS + CLAIM_FOR.total_seconds() + LAPSE_POLL_SECONDS + 5
+            ):
+                await log_lines.await_for("listening.lapsed")
             await asyncio.sleep(2 * LAPSE_POLL_SECONDS)
 
     asyncio.run(scenario())
