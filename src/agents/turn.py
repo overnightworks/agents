@@ -39,6 +39,12 @@ def base64_length(size: int) -> int:
 
 
 MAX_EVENT_BYTES: Final = 1_048_576
+"""The bound of one event's payload. One tool result, its text's UTF-8 bytes and its image's bytes
+together, may not pass it: the model reads a fixed ``is_error`` sentence instead, the call stays
+run and the turn continues. One round's text may not pass it either, judged per piece: the
+crossing piece is not shown and the round is ``failed: provider_error``. One request of a turn is
+bound to 4 times it (``gateway_request.MAX_REQUEST_BYTES``) and one event line of the stream to 6
+times it plus 64 KiB (``streamed_round``)."""
 MAX_RUN_FILES_BYTES: Final = 33_554_432
 MAX_TOOL_INPUT_DEPTH: Final = 128
 MAX_AGENT_LENGTH: Final = 64
@@ -93,7 +99,15 @@ _REJECTION_OUTCOMES: Final = {
 
 
 def outcome_of_stop(code: RejectionCode | FailureCode) -> StopOutcome:
-    """The one decider of what a stopped turn means to a person: every failure is unavailable."""
+    """The one decider of what a stopped turn means to a person: every failure is unavailable.
+
+    ``NOT_ENABLED`` (refused ``not_enabled`` or ``forbidden``) is permanent until the person's
+    access changes, and ``BUDGET_SPENT`` until the budget changes: a person over budget learns
+    that the budget is spent, never an outage. ``BUSY`` can pass: a retry helps after
+    ``TurnStopped.retry_after_s``, or after the app's own fallback when the gateway gave none.
+    ``UNAVAILABLE`` is every ``FailureCode``: maybe later, by the person.
+    ``agents-vocabulary.json`` is generated from ``StopOutcome``.
+    """
     if isinstance(code, RejectionCode):
         return _REJECTION_OUTCOMES[code]
     return StopOutcome.UNAVAILABLE
@@ -295,7 +309,11 @@ def _refuse_non_jpeg(content: bytes) -> bytes:
 
 
 class ToolImage(StrictModel):
-    """One JPEG still picture a tool hands the agent's own model, as its bytes."""
+    """One JPEG still picture a tool hands the agent's own model, as its bytes.
+
+    The bytes are written as canonical standard base64 in JSON and refused when empty or when they
+    do not start with the JPEG start-of-image marker. JPEG is the one media type a tool sends.
+    """
 
     content: Annotated[Base64Content, AfterValidator(_refuse_non_jpeg)]
 
@@ -369,7 +387,12 @@ def refuse_undeferred_loads(loads: tuple[str, ...], loadable: frozenset[str]) ->
 class RoundCall(StrictModel):
     """One call of a tool round with the answer the model was shown.
 
-    ``loads`` names the deferred tools the answer loads; it comes with no text, error or image.
+    ``call_id`` is only non-empty, because the gateway mints the ids of a turn; a host that writes
+    a round mints ids from ``[A-Za-z0-9_-]``, the form the route accepts. ``arguments`` is the JSON
+    text of the object as the model spelled it. ``result``, ``is_error``, ``image`` and ``loads``
+    are the answer the model was shown, a call that one call per reply did not run included, as an
+    error with the not-run text. ``loads`` names the deferred tools the answer loads; it comes
+    with no text, error or image.
     """
 
     call_id: NonEmptyUnicodeText
@@ -393,6 +416,18 @@ class ToolRound(StrictModel):
 
     A call a backend did not run, because it served one call per reply, holds the answer the
     model was shown: an error that says so.
+
+    A host that replays the tool rounds of a finished turn, images included, puts them in
+    ``Turn.messages`` before the turn's answer, written as the turn sent them: the stream's
+    ``ToolCallEvent`` and ``ToolResultEvent`` give each served call's id, tool, parsed ``input``
+    and answer, but not the ``arguments`` text as the model spelled it, and no event for a call
+    one call per reply did not run. A round written with re-serialised ``arguments``, or without
+    the not-run calls, still replays, but the provider's cache keeps the prefix only up to it,
+    and leaving a round out breaks the prefix at the first one left out. A turn that a tool
+    answer ended has no answer message: its last round is its last message, so a host records no
+    assistant ``TurnMessage`` for its empty ``FinalEvent.text``, which would render as
+    ``content: ""``, a message some providers refuse. Replayed rounds do not count against
+    ``max_tool_calls``; only the calls of the turn's own rounds do.
     """
 
     text: NonEmptyUnicodeText | None = None
@@ -406,6 +441,11 @@ class Turn(StrictModel):
     up to the first round whose ``arguments`` or not-run calls differ from what the turn sent.
     It names no provider, model, route, user or MCP endpoint: the backend decides those from the
     caller's identity and the app's configuration.
+
+    A call id appears once across the rounds, or ``Turn`` is refused; a replayed id that the model
+    reuses ends the round ``failed: provider_error``, detail ``malformed_reply``, with no handler
+    run. A tool that a round loaded stays in ``TurnRequest.deferred_tools`` when the round is
+    replayed.
     """
 
     system: UnicodeText
@@ -439,7 +479,12 @@ class TurnUsage(StrictModel):
     ``cache_write_1h_tokens`` is the part of the writes that has the one-hour lifetime, never more
     than the total; ``cache_write_5m_tokens`` is the rest, which has the provider's default
     lifetime of five minutes. ``requests`` is how many model requests made up these counts: one
-    per round.
+    per round: a turn with no tool round counts 1, one with two tool rounds counts 3, and one whose
+    last tool round a tool answer ended counts one per tool round. The counts are summed over every
+    round of the turn and the library passes the gateway's through unchecked: it does not verify
+    that ``cached_input_tokens`` is no larger than ``input_tokens``. A turn's usage is ``None``,
+    never a partial sum, when any round sent none or one with an unreadable count, and for a
+    picture turn.
     """
 
     input_tokens: TokenCount
@@ -474,7 +519,10 @@ class RoundUsage(StrictModel):
     """One model round of a text turn: when its request started and what it used.
 
     ``started_at`` is read from the backend's clock just before the request is opened and is
-    held in UTC. ``usage`` is ``None`` when the round sent none or sent one that cannot be read.
+    held in UTC; a naive time from the backend's clock fails the turn with a validation error.
+    ``usage`` is ``None`` when the round sent none or sent one that cannot be read. A host reads
+    the last round's ``input_tokens`` and start from ``FinalEvent.rounds[-1]``; a picture turn has
+    no rounds, and a turn that ends with ``TurnStopped`` reports none, though its rounds were paid.
     """
 
     started_at: Annotated[AwareDatetime, AfterValidator(lambda moment: moment.astimezone(UTC))]
@@ -488,7 +536,8 @@ PositivePrice = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 class PriceStep(StrictModel):
     """The prices per token that hold once the prompt has more than ``above_prompt_tokens`` tokens.
 
-    A price the gateway names no step for is ``None``: the base price holds.
+    The prices are per token for input, output, cache reads and the five-minute and one-hour cache
+    writes. A price the gateway names no step for is ``None``: the base price holds.
     """
 
     above_prompt_tokens: Annotated[int, Field(gt=0)]
@@ -502,10 +551,13 @@ class PriceStep(StrictModel):
 class ModelPrices(StrictModel):
     """A model's context window and its prices per token, as the gateway reports them.
 
-    ``context_window_tokens`` is the most prompt tokens a request may hold. The cache write is
-    priced by lifetime: five minutes, and one hour, which is ``None`` where the model has no
-    such price. ``steps`` lists the prices that hold above a prompt-token threshold, ordered by
-    threshold and empty when the model has none. The record reports; its reader decides.
+    ``context_window_tokens`` is the most prompt tokens a request may hold. ``input_per_token``,
+    ``output_per_token``, ``cache_read_per_token`` and ``cache_write_5m_per_token`` are the base
+    prices per token. The cache write is priced by lifetime: five minutes, and one hour, which is
+    ``None`` where the model has no such price. ``steps`` lists the prices that hold above a
+    prompt-token threshold, ordered by threshold and empty when the model has none. The record
+    reports; a host's pure decision combines it with ``TurnUsage`` and no decision lives in the
+    client.
     """
 
     context_window_tokens: Annotated[int, Field(gt=0)]
@@ -532,7 +584,12 @@ class Principal(StrictModel):
 
 
 def person_fingerprint(principal: Principal) -> str:
-    """One recipe for every caller: a change splits every person's budget."""
+    """One recipe for every caller: a change splits every person's budget.
+
+    ``"fp-"`` followed by the SHA-256 hex digest of the UTF-8 JSON ``[iss, sub]`` (not escaped to
+    ASCII, compact separators), 67 characters. ``iss`` is passed exactly as the app bound it, so
+    two spellings of one issuer split one person's budget.
+    """
     identity = json.dumps([principal.iss, principal.sub], ensure_ascii=False, separators=(",", ":"))
     return "fp-" + hashlib.sha256(identity.encode("utf-8")).hexdigest()
 

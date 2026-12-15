@@ -78,6 +78,8 @@ def test_a_connection_the_gateway_closed_while_idle_still_serves_the_next_turn(s
 
 
 def test_closing_the_backend_ends_its_connection_and_refuses_further_turns(scenario):
+    """HOST-1: the host closes the backend it composed, and a turn after that raises."""
+
     async def drive():
         async with serving_keep_alive() as gateway:
             backend = GatewayBackend(scenario.config(origin=gateway.origin))
@@ -120,6 +122,7 @@ def test_a_tail_after_done_over_the_size_bound_is_dropped_without_waiting_for_it
 
 
 def test_closing_the_backend_during_a_turn_refuses_its_next_round(shop):
+    """HOST-1: the host closes the backend it composed, and a round after that raises."""
     gateway = FakeGateway(tool_round(tool_call("c1", "close", {})), completion("never"))
     holder = []
 

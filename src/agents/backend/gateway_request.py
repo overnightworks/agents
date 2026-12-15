@@ -1,6 +1,39 @@
 """The gateway's request bodies: the chat completion with its messages and tools, and the picture.
 
 Pure: it imports no HTTP library and not ``backend.gateway``, which calls it.
+
+A text turn is ``POST <origin>/v1/chat/completions``, and the body holds exactly ``model`` (the
+request's ``text/<model>`` name), ``messages`` (the system prompt, then the turn's messages, then
+the round's calls and results), ``user``, ``stream`` (``true``), ``stream_options``
+(``{"include_usage": true}``, on every round) and, when the agent has tools, ``tools`` (OpenAI
+function tools of each declaration's ``name``, ``description`` and ``parameters``, with
+``"defer_loading": true`` on each deferred tool). It never holds ``parallel_tool_calls``,
+``max_tokens``, ``metadata``, ``tags``, ``fallbacks``, ``num_retries``, ``mock_response``,
+``api_key`` or a cache marker, and it does not depend on ``one_call_per_reply``. The headers are
+``Authorization: Bearer <key>``, ``Content-Type: application/json`` and the transport's own
+defaults, with no ``x-litellm-*`` or ``anthropic-*`` header. ``user`` is
+``agents.turn.person_fingerprint`` of the person, so one person has one budget in text and
+pictures.
+
+The same values in the same order give the same bytes, and within a turn a round's body begins
+with the round before: its ``model``, its ``tools`` and its messages up to that round's last
+message are byte-identical. The library sorts nothing, so a host that wants the provider's cache
+to hit across turns keeps its tool order and its schemas' key order.
+
+Each round is rendered once, by ``round_messages``, for the turn and for a replay: an assistant
+message whose ``content`` is the round's text or ``null`` and whose ``tool_calls`` carry each
+call's arguments as the text the model sent, then one ``tool`` message per call in reply order.
+An answer that loads is its ``tool_reference`` parts alone. A result with an ``image`` is a
+``tool`` message whose ``content`` is a list: an ``image_url`` part whose URL is
+``data:image/jpeg;base64,`` followed by the image, then a ``text`` part (after ``Error: `` for an
+error) unless the text is blank. Every later round sends that message again, image included, and
+counts it in its ``input_tokens``.
+
+A picture is ``POST <origin>/v1/images/generations`` with a text turn's headers and the same
+request bound, and its body is exactly ``model`` (the request's ``image/<model>`` name),
+``prompt`` (the agent's prompt, a blank line, the message), ``size`` and ``user``; ``n`` and
+``response_format`` are never sent. A picture request holds exactly one user message and no tools,
+refused when the ``TurnRequest`` is built.
 """
 
 from __future__ import annotations
@@ -22,6 +55,8 @@ from agents.turn import (
 )
 
 MAX_REQUEST_BYTES: Final = 4 * MAX_EVENT_BYTES
+"""The most one request of a turn serialises to, images as base64; a larger one is not sent and
+the turn is ``failed: limit_exceeded``. An assembled round of a reply is held to it too."""
 # The chat format has no error flag on a tool message, so the text carries it to the model.
 _ERROR_PREFIX: Final = "Error: "
 

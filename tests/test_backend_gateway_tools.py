@@ -339,6 +339,8 @@ def test_the_model_reads_an_error_outcome_differently_from_a_success_of_the_same
 def test_an_unusable_outcome_of_a_side_effecting_handler_is_an_error_and_the_turn_goes_on(
     shop, unusable
 ):
+    """HOST-4: a handler's unusable outcome is an error to the model and the turn goes on."""
+
     async def answer() -> ToolOutcome:
         return unusable
 

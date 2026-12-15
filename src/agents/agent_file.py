@@ -8,6 +8,16 @@ and two required ones: ``model``, a ``text/<model>`` name for a text agent, and
 ``image/<model>`` name and it selects no tools. ``voice: {windowBytes: <positive integer>}``
 bounds what each decision of the voice loop sends; a picture agent carries none. ``offered_to``
 is a display filter for the app's own UI; the boundary is the gateway's group check.
+
+An app declares its agents as ``src/<pkg>/agents/<name>.md``, which ``load_agent`` reads into an
+``AgentDefinition``. The front matter holds ``name``, ``description``, ``tools``, ``model``,
+``maxDurationSeconds``, ``maxToolCalls``, ``picture``, ``voice`` and ``appRoles``, which is
+exactly ``[admin]`` or ``[admin, user]``; the Markdown body is the prompt. ``model`` is a
+``text/<model>`` name (lower-case letters, digits, ``.`` and ``-``), ``maxDurationSeconds`` and
+``maxToolCalls`` are positive integers, and a picture agent selects no ``tools`` and carries no
+``maxToolCalls``. A tool the file names must be declared, once. The file is read strictly: an
+unknown or duplicate key, malformed front matter, an unquoted type mismatch and a name that
+differs from the file's stem are refused with the file and the field named, never the value.
 """
 
 from __future__ import annotations
@@ -119,12 +129,24 @@ class _FrontMatter(BaseModel):
 class TurnRequest(BaseModel):
     """What a backend runs: the agent, its turn, its tools and the model, time and call bounds.
 
-    ``max_tool_calls`` is ``None`` exactly when the agent has no tools. ``one_call_per_reply``
-    asks a backend to serve one tool call per model reply; without tools it holds nothing.
+    ``agent`` is the agent's name, ``turn`` the conversation, ``roles`` the app roles that may run
+    it and ``tools`` the agent's selected ``ToolDeclaration``s. ``max_duration_seconds`` is the one
+    deadline around the whole turn. ``max_tool_calls`` is ``None`` exactly when the agent has no
+    tools. ``picture_size`` is ``None`` for a text agent; the request refuses a ``model`` that is
+    not ``image/…`` with a size, or not ``text/…`` without one, and a picture request that holds
+    other than one user message or any tool. ``one_call_per_reply`` asks a backend to serve one
+    tool call per model reply and answer the rest as not run, which costs one more model round
+    for every further act; without tools it holds nothing, and the request's body is the same
+    with or without it.
 
     ``deferred_tools`` names tools of ``tools`` sent without their definition loaded, not every
     tool; an answer loads one by naming it in ``loads``, so every recorded round's ``loads`` names
-    only deferred tools. Deferral needs a gateway model that honours it.
+    only deferred tools. Deferral needs a gateway model that honours it: the adapter sends the
+    names as they are and does not check the model; a call to a deferred tool that no result
+    loaded is served like any offered tool. The request refuses with ``ValueError``, before
+    anything is sent, a deferred name that is not in ``tools``, every tool deferred, and a
+    recorded round's ``loads`` name that is not deferred. A backend validates it again at ``run``,
+    so a ``model_copy`` cannot bypass these.
     """
 
     model_config = ConfigDict(frozen=True, revalidate_instances="always")
@@ -181,7 +203,16 @@ class TurnRequest(BaseModel):
 
 
 class AgentDefinition(BaseModel):
-    """One agent as its file states it, with the app's tool declarations it selected."""
+    """One agent as its file states it, with the app's tool declarations it selected.
+
+    ``prompt`` is the file's Markdown body, ``roles`` its ``appRoles`` and ``tools`` the
+    declarations of the tools it names, in the file's order. ``voice_window_bytes`` carries the
+    file's ``voice: {windowBytes: ...}``, which lets the agent run the voice loop and bounds what
+    each of its decisions sends. ``picture_size`` makes a picture agent, whose ``model`` is an
+    ``image/<model>`` name; it selects no tools and carries no ``max_tool_calls`` or voice, in its
+    file or in a definition built by hand. ``max_tool_calls`` is required exactly when ``tools``
+    is not empty and refused when it is. ``request`` builds the ``TurnRequest``.
+    """
 
     model_config = ConfigDict(frozen=True)
 

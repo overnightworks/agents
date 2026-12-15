@@ -1,4 +1,8 @@
-"""The ``agent`` section every app embeds in its own configuration."""
+"""The ``agent`` section every app embeds in its own configuration, as ``AgentConfig``.
+
+``agent/settings.py`` is the one place of an app that imports it. Deployment facts, the gateway
+origin and the key file, come from the host's ``AgentConfig`` and nowhere else.
+"""
 
 from __future__ import annotations
 
@@ -51,7 +55,12 @@ AbsolutePath = Annotated[Path, AfterValidator(_absolute_path)]
 
 
 class ChatGateway(BaseModel):
-    """The inference gateway: its origin, the file holding the app's key and the CA for HTTPS."""
+    """The inference gateway: its origin, the file holding the app's key and the CA for HTTPS.
+
+    ``origin`` is a scheme, host and optional port: no path, query, fragment or userinfo.
+    ``key_file`` and ``ca_file`` are absolute paths, ``~`` not expanded. ``ca_file`` is required
+    for HTTPS, where it is the only trust, and forbidden for HTTP.
+    """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -69,7 +78,9 @@ class ChatGateway(BaseModel):
 class AgentConfig(BaseModel):
     """What an app tells its backend: its gateway and its API group.
 
-    Every field is a host fact, so none has a default and a malformed value fails loud.
+    Every field is a host fact, so none has a default and a malformed value fails loud; any other
+    key, a ``backend`` one included, is refused. ``api_group`` is the group a person must be in
+    for a turn to be served.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")

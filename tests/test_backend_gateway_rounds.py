@@ -252,6 +252,7 @@ def test_a_round_or_a_turn_that_cannot_replay_is_refused(build):
 def test_a_reply_reusing_a_replayed_call_id_ends_the_round_failed_without_running_a_handler(
     shop,
 ):
+    """HOST-3: a replayed call id that the model reuses ends the round failed."""
     shop.add_tool("lookup")
     history = a_history(a_tool_round(a_round_call("c1")))
 
@@ -404,6 +405,7 @@ REPLAY_CASES = {
 
 @pytest.mark.parametrize("arrange", REPLAY_CASES.values(), ids=REPLAY_CASES.keys())
 def test_the_recorded_rounds_replay_byte_equal_to_what_the_turn_sent(shop, arrange):
+    """HOST-2: a replaying host writes each round as the turn sent it."""
     case = arrange(shop)
 
     _, stopped, gateway = shop.run(

@@ -58,7 +58,7 @@ async with GatewayBackend(settings.agent, tools=hand_tools) as backend:
 The backend keeps its gateway connections open between turns; leaving the `async with` closes them.
 
 `person` is a `TurnPerson`, always the verified person. A turn that ends short of its answer raises
-`TurnStopped`, which says whether it was refused or failed and what that means to a person. [docs/connector.md](docs/connector.md) has the full contract.
+`TurnStopped`, which says whether it was refused or failed and what that means to a person. The docstrings of `agents.backend`, `agents.turn` and `agents.tools` hold the contract; [docs/connector.md](docs/connector.md) holds what a host does.
 
 ## Where to read
 
@@ -66,7 +66,7 @@ The backend keeps its gateway connections open between turns; leaving the `async
 |---|---|
 | deciding whether this fits | [docs/VISION.md](docs/VISION.md): why it exists and what it is not |
 | changing the client | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): building blocks, trust, constraints |
-| an app author | [docs/connector.md](docs/connector.md): agent files, tools, the gateway backend, the MCP person front, the log |
+| an app author | [docs/connector.md](docs/connector.md): the host duties of the turn and the tools, the MCP person front, the log |
 | an app author adding the control to call an agent | [docs/calling.md](docs/calling.md): the rules every app follows to call and send away an agent |
 | an app author letting an agent hear the people at a place | [docs/hearing.md](docs/hearing.md): the rules every app follows when an agent hears people |
 | an app author whose tool keeps what an agent's relayed call carries | [docs/keeping.md](docs/keeping.md): what the call may carry, what the app keeps and erases |

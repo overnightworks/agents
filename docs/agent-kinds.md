@@ -30,7 +30,7 @@ Each part has one owner, as the code policy's rule "one owner, no parallel copie
 
 - This library: [the turn](connector.md#the-turn), [the tool contract](connector.md#the-tool-contract),
   [the member place](connector.md#the-member-module) and
-  [`StopOutcome`](connector.md#the-turn).
+  `agents.turn.StopOutcome`.
 - design: the page parts, `AgentControl` (the calling control) and `HelperChat` (the helper chat).
 - speech: sound.
 - Each app: its agent file, tools, words (stop wording included), store and page layout.
