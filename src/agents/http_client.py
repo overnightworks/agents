@@ -1,8 +1,8 @@
 """The outbound HTTP policy the clients of ``agents`` share: one place builds their client.
 
-The gateway backend and the member client's session, which sends a runner's requests to an app,
-build theirs here, so the policy holds for both: no proxy variable, no redirect, no cookie and the
-keep-alive expiry of a pooled connection. A pooled connection idle longer than the expiry is not
+Every client of ``agents`` builds its client here (the gateway backend, the member client's session
+and the sharing reader), so the policy holds for all: no proxy variable, no redirect, no cookie and
+the keep-alive expiry of a pooled connection. A pooled connection idle longer than the expiry is not
 reused, so a request is not written into a connection a common server is about to close.
 """
 
