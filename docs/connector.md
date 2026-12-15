@@ -79,10 +79,7 @@ lease](#the-standard-path)), a decline none. An app that does not serve `decline
 
 An accept's `looks`, `figure` and `voices` are checked for form only: the `url` of a figure, a clip
 or a room is an `https` address and its `sha256` 64 lowercase hexadecimal characters, as
-`HttpsFileRef` and `FigureRef` check (CALLING-41). The app decides the rest: it shows the first look
-it can, fetches a file only from sources it allows, serves only bytes whose digest matches, passes
-the voices unchanged and in order to its speech service, and reads an absent field as its own
-default.
+`HttpsFileRef` and `FigureRef` check (CALLING-41).
 
 A handler never refuses a member-tool call that does not fit its arguments record: the front checks
 it before the handler runs, and a host that types its own arguments uses `member_arguments`. A tool
@@ -140,14 +137,15 @@ token states.
 - HOST-10: A lease renews in the `admitted` hook, which a request the front refuses or a dead front
   answers never reaches.
 
-The host never renews a lease from the synchronous `resolve_person`. A runner that calls again within `LEASE_SECONDS` keeps its lease. The lease says nothing about
-listening: a call from an agent that listens nowhere renews it too, and the listen is the offer rule
-only. A generation is compared by equality only and is never shown to a person or logged, because
-it is a value that can end the lease. The host enters `leases.running()` once in its lifespan, on
-every pod, and the lapse action of `lease_ended(principal, generation)` is idempotent and fenced by
-the generation: one atomic step in the app's own store that acts only if the generation it stored
-is the lapsed one. What each app owns: its places and who stands where, the lapse action, and
-reconciling after a Redis restart where `holds` is false.
+The host never renews a lease from the synchronous `resolve_person`. A runner that calls again
+within `LEASE_SECONDS` keeps its lease. The lease says nothing about listening: a call from an agent
+that listens nowhere renews it too, and the listen is the offer rule only. A generation is compared
+by equality only and is never shown to a person or logged, because it is a value that can end the
+lease. The host enters `leases.running()` once in its lifespan, on every pod, and the lapse action
+of `lease_ended(principal, generation)` is idempotent and fenced by the generation: one atomic step
+in the app's own store that acts only if the generation it stored is the lapsed one. What each app
+owns: its places and who stands where, the lapse action, and reconciling after a Redis restart where
+`holds` is false.
 
 ## A marked route as a tool
 
@@ -219,6 +217,8 @@ never from a read of the item:
 - that the people erase of a listener, of a person in `concerned` alone and of the agent's account
   each deletes the item a passed keeping call wrote, for the other holders too, and that a second
   erase of the same subject reads zero (KEEP-21, KEEP-26, KEEP-27, KEEP-28).
+
+`KeepScenarios` proves the item itself; what derives from it and the trash are outside it.
 
 ## The log
 

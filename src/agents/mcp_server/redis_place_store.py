@@ -333,19 +333,18 @@ class RedisPlaceStore:
 
     ``key_prefix`` is the app's one segment (``[a-z0-9][a-z0-9-]*``), the value it gives its own
     tandem; one ending in ``-agents`` raises ``ValueError``. ``redis`` is the app's
-    ``redis.asyncio`` client, the ``tandem.Client`` of the parameter, and its duties are the
-    host's: it carries a ``Retry``, without which the first re-read after a Redis restart can fail
-    on a stale pooled connection, and sets ``socket_timeout`` and ``socket_connect_timeout``,
-    without which a publish to a silent Redis waits for ever (tandem's README names both). It is
-    built without ``decode_responses=True``: on a decoding client redis-py drops the connection on
-    a payload that is no UTF-8, so each one costs a resync (an open gap on
-    overnightworks/tandem#2). The first ``changed`` or ``tools_changed`` after a Redis restart may
-    raise ``PlaceStoreError`` once the ``Retry`` gives up, and a host relies on the listen's read
-    within ``LISTEN_BOUND_SECONDS``. A publish is one send under that ``Retry``, so a change may
-    arrive twice; a second arrival costs one more read. A stream's deadline and the answers a pod
-    reads are on Redis ``TIME``. ``lease_lasts`` and
-    ``claim_for`` are the spans of a member's lease and of a claim on a due deadline or lapse; they
-    stay ``LEASE_SECONDS`` and ``CLAIM_FOR`` unless a harness runs the store on shorter ones.
+    ``redis.asyncio`` client, the ``tandem.Client`` of the parameter, and its duties are the host's:
+    it carries a ``Retry``, without which the first re-read after a Redis restart can fail on a
+    stale pooled connection, and sets ``socket_timeout`` and ``socket_connect_timeout``, without
+    which a publish to a silent Redis waits for ever (tandem's README names both). It is built
+    without ``decode_responses=True``: on a decoding client redis-py drops the connection on a
+    payload that is no UTF-8, so each one costs a resync. The first ``changed`` or ``tools_changed``
+    after a Redis restart may raise ``PlaceStoreError`` once the ``Retry`` gives up, and a host
+    relies on the listen's read within ``LISTEN_BOUND_SECONDS``. A publish is one send under that
+    ``Retry``, so a change may arrive twice; a second arrival costs one more read. A stream's
+    deadline and the answers a pod reads are on Redis ``TIME``. ``lease_lasts`` and ``claim_for``
+    are the spans of a member's lease and of a claim on a due deadline or lapse; they stay
+    ``LEASE_SECONDS`` and ``CLAIM_FOR`` unless a harness runs the store on shorter ones.
     """
 
     def __init__(

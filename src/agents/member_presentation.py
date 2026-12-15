@@ -10,10 +10,7 @@ host, no user part, query or fragment, no whitespace, backslash or other non-pri
 none of ``%``, ``"``, ``<``, ``>``, ``^``, backtick, ``{``, ``|`` or ``}`` in the host, and a port
 that is empty or a number from 0 to 65535; its ``sha256`` is 64 lowercase hexadecimal characters.
 A clip of ``FigureRef.gestures`` and a ``FigureLook.room`` are such references, and a malformed
-one refuses the accept's arguments. An app treats a clip and a room as it treats the figure: it
-fetches only from sources it allows and serves only bytes whose digest matches. A well-formed
-room that figure refuses shows none and the accept stands. The app, not the record, decides which
-look it can show, which voice its speech service offers and whether to fetch a file.
+one refuses the accept's arguments.
 """
 
 from __future__ import annotations

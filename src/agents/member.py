@@ -313,8 +313,7 @@ class Standing(StrictModel):
     invitation: Invitation | None = None
     serves_view: bool = Field(default=False, exclude_if=is_false)
     """Whether the app serves this place's ``PlaceView`` beside its window; both URIs are then
-    listed among the member's current resources, and a view listed without its place's window is
-    a host defect the person front answers as a raising port. Unset, no pulse for the view is
+    listed among the member's current resources. Unset, no pulse for the view is
     delivered, and the key is left out of the JSON."""
     parent: ParentPlace | None = Field(default=None, exclude_if=is_none)
     """The place this place lies inside, if another app's place holds it; the app sets it from
@@ -480,8 +479,7 @@ def member_arguments[ArgumentsT: StrictModel](
     """The arguments as the model, parsed as JSON as an agent sends them (a list is a ``Voices``
     tuple); a ``ValidationError`` when they do not fit it.
 
-    The person front checks a call of a member tool with it before the handler runs, so a host's
-    handler never refuses a malformed call and a host that types its own arguments uses it too.
+    The person front checks a call of a member tool with it before the handler runs.
     A call that does not fit answers an ``is_error`` result whose text is ``the arguments do not
     fit the tool: `` and each failing path in dots with its pydantic error type in parentheses,
     once each and sorted. A key that is a word of the vocabulary the record declares, such as a
