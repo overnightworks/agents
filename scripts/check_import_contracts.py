@@ -45,21 +45,23 @@ EXTRA_MODULES: Final = (
     "agents.conformance",
     "agents.http_client",
 )
+IMPORTS_HTTPX: Final = "imports httpx2"
+IMPORTS_LOGLINE: Final = "imports logline"
 # Per base contract, the base modules it leaves out and why; a module the contract must not name
 # imports what the contract forbids.
 BASE_CONTRACTS: Final = {
     "client-base-stays-free-of-the-extras": {},
     "client-base-stays-free-of-http": {
-        "agents.backend.fake_gateway": "imports httpx2",
-        "agents.backend.gateway": "imports httpx2",
-        "agents.backend.gateway_round": "imports httpx2",
-        "agents.backend.gateway_transport": "imports httpx2",
+        "agents.backend.fake_gateway": IMPORTS_HTTPX,
+        "agents.backend.gateway": IMPORTS_HTTPX,
+        "agents.backend.gateway_round": IMPORTS_HTTPX,
+        "agents.backend.gateway_transport": IMPORTS_HTTPX,
     },
     "client-base-and-voice-import-no-logline": {
-        "agents.backend.gateway": "imports logline",
-        "agents.backend.gateway_round": "imports logline",
-        "agents.backend.gateway_transport": "imports logline",
-        "agents.backend.tool_result": "imports logline",
+        "agents.backend.gateway": IMPORTS_LOGLINE,
+        "agents.backend.gateway_round": IMPORTS_LOGLINE,
+        "agents.backend.gateway_transport": IMPORTS_LOGLINE,
+        "agents.backend.tool_result": IMPORTS_LOGLINE,
     },
 }
 
