@@ -137,7 +137,7 @@ them. An app that shows only judged text reads `FinalEvent`.
 `requests`, all summed over every round of the turn. `requests` is a required positive count of the
 model requests the turn made: each round counts 1, so a turn with no tool round counts 1 and one
 with two tool rounds counts 3, and one whose last tool round a tool answer ended counts one per
-round, 2 for one tool round. `input_tokens` is everything the model read, cached tokens included;
+tool round, 1 for one tool round and 2 for two. `input_tokens` is everything the model read, cached tokens included;
 `cached_input_tokens` is the part read from the provider's cache, `cache_write_tokens` the part
 written to it, `output_tokens` what the model wrote. `cache_write_1h_tokens` is the part of the
 writes with the one-hour lifetime (default 0, never above `cache_write_tokens`; a `TurnUsage` built
