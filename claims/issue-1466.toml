@@ -1,0 +1,8 @@
+claim_id = "24bf7d6e8d1041a4bb320c4165a93303"
+agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
+role = "builder"
+base = "3c3833d3bd57477a6d40ae317d4318854b6c79d3"
+branch = "claude/issue-1466-logline-1-22-assert-no-secret"
+scope = ["pyproject.toml", "tests/test_backend_gateway_request_lines.py", "tests/test_backend_gateway_tools.py", "tests/test_mcp_server_leases.py", "tests/test_mcp_server_listen.py", "tests/test_mcp_server_listen_liveness.py", "tests/test_mcp_server_listen_view.py", "tests/test_mcp_server_person.py", "tests/test_mcp_server_place_wake.py", "tests/test_mcp_server_redis_place_store.py", "tests/test_mcp_server_resources.py", "tests/test_mcp_server_route_call.py", "tests/test_mcp_server_skills.py", "uv.lock"]
+opened_commit = "468c4e301c38a5b492c5665ac33236e4a19dfd30"
+whole_reason = "One mechanical move of every absent-value check over log text to assert_no_secret, with the pin that makes it check."
