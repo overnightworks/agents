@@ -1,7 +1,0 @@
-claim_id = "5c0159a2ab7447dba8a79280808a0e45"
-agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
-role = "builder"
-base = "d550a05bfaf949e2f1004a62215b5af25f62fef3"
-branch = "claude/issue-1474-no-book-entry"
-scope = ["src/agents/calling.py", "tests/test_calling.py"]
-opened_commit = "51ea48e798fbb811f77d4644acc9fa8d5f02d78c"
