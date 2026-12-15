@@ -163,9 +163,9 @@ class SharingReader:
         except httpx2.HTTPError as error:
             self._fail(SharingRoundFailure.UNREACHABLE, error_type=type(error).__name__)
         else:
-            self._judge(response, self._clock())
+            self._take(response, self._clock())
 
-    def _judge(self, response: httpx2.Response, fetched_at: datetime) -> None:
+    def _take(self, response: httpx2.Response, fetched_at: datetime) -> None:
         if response.status_code != 200:
             self._fail(SharingRoundFailure.STATUS, status=response.status_code)
             return
@@ -176,7 +176,7 @@ class SharingReader:
             return
         if received.issuer != self._issuer:
             self._fail(SharingRoundFailure.OTHER_ISSUER)
-        elif received.valid_until <= fetched_at:
+        elif valid_sharing_list(received, fetched_at) is None:
             self._fail(SharingRoundFailure.EXPIRED)
         else:
             self._held = received
