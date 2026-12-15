@@ -1,0 +1,8 @@
+claim_id = "a5af2268f23144ed98dde2721a5f754b"
+agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
+role = "builder"
+base = "fcb3db5a695bb3b5118b3808dc5ed9095f3cff16"
+branch = "claude/issue-1438-a-tool-answer-ends-its-turn"
+scope = [".aco/ahead-of-caller.toml", "docs/ARCHITECTURE.md", "docs/connector.md", "src/agents/backend/gateway.py", "src/agents/backend/tool_result.py", "src/agents/mcp_server/tool_calls.py", "src/agents/tools.py", "src/agents/turn_events.py", "tests/test_backend_gateway_tools.py", "tests/test_mcp_server_person.py", "tests/test_mcp_server_person_results.py"]
+opened_commit = "a7678a3be125ae4f7db6dd25e63714916df5517c"
+whole_reason = "One field, the backend's ending, the front's refusal, their documents and tests change together; a split would release a field nothing honours."
