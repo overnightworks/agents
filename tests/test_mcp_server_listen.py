@@ -24,7 +24,8 @@ from agents.mcp_server.person import McpPersonFront
 from agents.member import LISTEN_BOUND_SECONDS, STANDING_URI
 from agents.tools import Principal
 from tests.support import listen_support
-from tests.support.log_lines import LogLines, log_lines
+from tests.support.listen_support import served
+from tests.support.log_lines import LogLines
 from tests.support.mcp_server_support import (
     ListenConnection,
     MemberApp,
@@ -50,19 +51,10 @@ from tests.support.place_store_support import a_member, settled
 
 pytestmark = pytest.mark.integration
 
-alice = listen_support.alice
-bob = listen_support.bob
-app = listen_support.app
-changes = listen_support.changes
-place_store = listen_support.place_store
-front = listen_support.front
-served = listen_support.served
 
 _SUBSCRIPTION_ID = "io.modelcontextprotocol/subscriptionId"
 _FAILED_TEXT = "the resource failed"
 _ACKNOWLEDGED = "notifications/subscriptions/acknowledged"
-
-log_lines = log_lines
 
 
 def open_and_leave(

@@ -23,9 +23,8 @@ from agents.mcp_server.place_store import (
 from agents.mcp_server.redis_place_store import CLAIM_FOR, RedisPlaceStore
 from agents.member import LEASE_SECONDS, MemberFacts
 from agents.turn import Principal
-from tests.support import redis_listen_support
 from tests.support.faulty_redis import FakeEvalshaStopsAfter
-from tests.support.log_lines import LogLines, log_lines
+from tests.support.log_lines import LogLines
 from tests.support.place_store_support import (
     SteppedClock,
     a_member,
@@ -38,18 +37,11 @@ from tests.support.waiting import WAIT_SECONDS, until
 
 pytestmark = pytest.mark.integration
 
-redis_clock = redis_listen_support.redis_clock
-log_lines = log_lines
 
 _PREFIX = "notes"
 _ALICE = a_member("alice")
 _FACTS = a_member_facts()
 _SWEEPS_THAT_FIND_NOTHING_MORE = 3
-
-
-@pytest.fixture
-def server() -> FakeServer:
-    return FakeServer()
 
 
 def a_pod(server: FakeServer, *, decoding: bool = False) -> RedisPlaceStore:

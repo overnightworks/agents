@@ -14,7 +14,6 @@ from agents.voice import (
     VoiceRefused,
     Woke,
 )
-from tests.support import voice_support
 from tests.support.backend_fake import ScriptedBackend, completion, finish, piece
 from tests.support.voice_lines import a_line, speaking
 from tests.support.voice_support import (
@@ -31,8 +30,6 @@ from tests.support.voice_support import (
     the_hold_ends,
     the_person_finishes,
 )
-
-place = voice_support.place
 
 
 def test_a_newer_talk_over_with_words_during_the_decision_makes_its_choice_stale_and_gets_its_own(

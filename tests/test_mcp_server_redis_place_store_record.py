@@ -15,8 +15,7 @@ from fakeredis import FakeAsyncRedis, FakeServer
 from agents.mcp_server.place_store import ListeningTurn, PlaceStoreError, ResourceChange
 from agents.mcp_server.redis_place_store import RedisPlaceStore
 from agents.member import LISTEN_ALLOWANCE_SECONDS, LISTEN_BOUND_SECONDS, STANDING_URI
-from tests.support import redis_listen_support
-from tests.support.log_lines import LogLines, log_lines
+from tests.support.log_lines import LogLines
 from tests.support.place_store_support import a_member, lapsing
 from tests.support.redis_listen_support import (
     Event,
@@ -34,9 +33,6 @@ from tests.support.waiting import until
 
 pytestmark = pytest.mark.integration
 
-redis_clock = redis_listen_support.redis_clock
-server = redis_listen_support.server
-log_lines = log_lines
 
 _PREFIX = "notes"
 _ALICE = a_member("alice")

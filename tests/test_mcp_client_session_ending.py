@@ -17,7 +17,6 @@ from agents.member_outcomes import (
     StatusFailure,
     Unreachable,
 )
-from tests.support import member_session_support
 from tests.support.mcp_server_support import (
     MemberApp,
 )
@@ -44,11 +43,6 @@ from tests.support.sdk_transport import (
 )
 
 pytestmark = [pytest.mark.anyio, pytest.mark.integration]
-
-anyio_backend = member_session_support.anyio_backend
-app = member_session_support.app
-gate = member_session_support.gate
-bearer = member_session_support.bearer
 
 
 # What the caller's own code raises.
@@ -100,12 +94,12 @@ async def raises_after_a_refused_call(
     ids=["defect", "os error"],
 )
 async def test_a_leaf_the_body_raises_after_a_4xx_reaches_the_caller_unchanged(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, own: Exception
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, own: Exception
 ) -> None:
     raised = ExceptionGroup("own", [own])
 
     with pytest.raises(type(own)) as caught:
-        await raises_after_a_refused_call(app, gate, bearer, raised)
+        await raises_after_a_refused_call(gate_app, gate, bearer, raised)
 
     assert caught.value is own
 
@@ -164,9 +158,9 @@ async def test_a_leaf_the_body_raises_keeps_the_context_it_was_raised_in(
 
 @pytest.mark.parametrize("method", [READ, CALL], ids=["a read", "a tool call"])
 async def test_a_request_whose_answer_names_no_request_ends_as_unreachable(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, method: str
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, method: str
 ) -> None:
-    stands(app)
+    stands(gate_app)
     gate.script(method, lambda reply: reply.raw_result({}, answering="no-request"))
 
     async def sends_the_request() -> None:
@@ -251,13 +245,13 @@ async def test_an_answer_landing_after_the_close_is_unreachable_beside_the_failu
 
 
 async def test_an_answer_refused_before_the_close_does_not_outrank_the_failure_that_closed_it(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, late_answer: Any
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, late_answer: Any
 ) -> None:
     late_answer()
 
     with pytest.raises(ExceptionGroup) as caught:
         await raises_after_a_refused_call(
-            app, gate, bearer, Unreachable("the stream outlasted its deadline")
+            gate_app, gate, bearer, Unreachable("the stream outlasted its deadline")
         )
 
     assert [type(leaf) for leaf in _leaves(caught.value)] == [Unreachable, Unreachable]

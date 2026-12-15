@@ -27,7 +27,6 @@ from agents.backend.fake_gateway import (
     tool_round,
 )
 from agents.backend.gateway import GatewayBackend
-from tests.support import gateway_turn_support
 from tests.support.gateway_turn_support import (
     FailingTransport,
     HangingTransport,
@@ -41,15 +40,12 @@ from tests.support.gateway_turn_support import (
     read_prices,
 )
 from tests.support.keep_alive_gateway import serving_keep_alive
-from tests.support.log_lines import LogLine, LogLines, log_lines
+from tests.support.log_lines import LogLine, LogLines
 from tests.support.provider_stream import a_chunk, a_fragment, an_event_stream
 from tests.support.virtual_time import VirtualTimeLoop
 
 pytestmark = pytest.mark.integration
 
-scenario = gateway_turn_support.scenario
-shop = gateway_turn_support.shop
-log_lines = log_lines
 
 MODEL_REQUEST = "model_request.ended"
 PICTURE_REQUEST = "picture_request.ended"

@@ -18,7 +18,6 @@ from agents.voice import (
     StayedSilent,
     Woke,
 )
-from tests.support import voice_support
 from tests.support.backend_fake import (
     Raises,
     ScriptedBackend,
@@ -51,8 +50,6 @@ from tests.support.voice_support import (
     the_person_finishes,
     the_talk_over_settles,
 )
-
-place = voice_support.place
 
 
 def test_the_first_words_of_a_talk_over_pause_the_playing_sentence_and_start_no_other(place):
