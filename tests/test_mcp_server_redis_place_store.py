@@ -129,6 +129,7 @@ def test_a_wake_is_handled_in_the_trace_of_the_pod_that_sent_it(
 def test_a_payload_that_is_no_address_is_skipped_and_refused_by_its_length_only(
     server: FakeServer, log_lines: LogLines
 ) -> None:
+    """LINE-40: a payload that is no address is a refused line."""
     foreign = [
         "not json at all",
         json.dumps({"kind": "resource"}),

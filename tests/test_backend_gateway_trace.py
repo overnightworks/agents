@@ -38,6 +38,7 @@ REQUESTS: list[tuple[Callable[[Scenario, FakeGateway], None], Reply]] = [
 
 @pytest.mark.parametrize(("send", "reply"), REQUESTS, ids=["completions", "pictures"])
 def test_a_request_inside_a_trace_carries_the_traces_id(scenario, send, reply):
+    """LINE-13: a request carries the host's traceparent."""
     gateway = FakeGateway(reply)
 
     with unit_trace(None):

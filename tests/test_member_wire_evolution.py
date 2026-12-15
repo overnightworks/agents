@@ -64,6 +64,7 @@ def with_key_at(wire: dict[str, Any], path: tuple[str | int, ...]) -> str:
 def test_a_resource_record_with_an_unknown_key_reads_as_without_it(
     record: type[MemberResourceRecord], wire: dict[str, Any], path: tuple[str | int, ...]
 ) -> None:
+    """REL-14: the tolerant reader ignores an unknown key at any depth."""
     read = member_resource_from_json(record, with_key_at(wire, path))
 
     assert read == member_resource_from_json(record, json.dumps(wire))
@@ -74,6 +75,7 @@ def test_a_resource_record_with_an_unknown_key_reads_as_without_it(
 def test_the_default_parse_still_refuses_a_resource_record_with_an_unknown_key(
     record: type[MemberResourceRecord], wire: dict[str, Any], path: tuple[str | int, ...]
 ) -> None:
+    """REL-19: the default parse refuses an unknown key, so the receiver takes the release first."""
     payload = with_key_at(wire, path)
 
     with pytest.raises(ValidationError):
@@ -148,6 +150,7 @@ def test_an_interrupted_without_a_place_is_refused() -> None:
     ],
 )
 def test_a_reader_of_an_older_release_ignores_what_a_hold_adds(written: str) -> None:
+    """REL-16 and REL-20: an older reader ignores an optional field a hold adds."""
     window = member_resource_from_json(WindowOfAnOlderRelease, written)
 
     assert window.interrupted == OlderInterrupted(id="h-1")
@@ -166,6 +169,7 @@ class ShapedWindow(PlaceWindow):
 
 
 def test_an_unknown_variant_of_a_tagged_union_is_refused_by_the_tolerant_reader() -> None:
+    """REL-17: a new variant of a union is a change."""
     known = json.dumps(mutated(WINDOW, shape={"tag": "circle", "added_later": 1}))
     unknown = json.dumps(mutated(WINDOW, shape={"tag": "hexagon", "added_later": 1}))
 
@@ -175,6 +179,7 @@ def test_an_unknown_variant_of_a_tagged_union_is_refused_by_the_tolerant_reader(
 
 
 def test_a_views_state_keeps_an_unknown_key_of_the_apps_document() -> None:
+    """REL-15: a view state keeps every key."""
     state = {"added_later": 1, "group": {"added_later": [None, 1.5]}}
     wire = json.dumps(mutated(VIEW, state=state))
 
@@ -196,5 +201,6 @@ def test_a_views_state_keeps_an_unknown_key_of_the_apps_document() -> None:
 def test_a_record_built_with_an_unknown_field_is_refused(
     record: type[Any], fields: dict[str, Any]
 ) -> None:
+    """REL-13: a record built with an unknown field is refused."""
     with pytest.raises(ValidationError):
         record(**fields, added_later=1)

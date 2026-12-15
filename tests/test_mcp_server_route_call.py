@@ -360,6 +360,7 @@ def test_an_unusable_response_gives_one_failed_result_that_repeats_nothing_of_th
     reason: str,
     status: int | None,
 ) -> None:
+    """LINE-27: an unusable response is one failed route line."""
     outcome = run(app, echo_target, {"value": "x"})
 
     failed = log_lines.one("route_answer.failed")

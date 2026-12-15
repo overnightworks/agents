@@ -66,9 +66,11 @@ The backend keeps its gateway connections open between turns; leaving the `async
 |---|---|
 | deciding whether this fits | [docs/VISION.md](docs/VISION.md): why it exists and what it is not |
 | changing the client | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): building blocks, trust, constraints |
-| an app author | [docs/connector.md](docs/connector.md): agent files, tools, the gateway backend, the MCP person front |
+| an app author | [docs/connector.md](docs/connector.md): agent files, tools, the gateway backend, the MCP person front, the log |
 | an app author adding the control to call an agent | [docs/calling.md](docs/calling.md): the rules every app follows to call and send away an agent |
 | an app author letting an agent hear the people at a place | [docs/hearing.md](docs/hearing.md): the rules every app follows when an agent hears people |
+| an app author whose tool keeps what an agent's relayed call carries | [docs/keeping.md](docs/keeping.md): what the call may carry, what the app keeps and erases |
+| a dependent taking a release | [docs/releases.md](docs/releases.md): what a release page says, how the member wire grows, which side takes a release first |
 | an agent working here | [AGENTS.md](AGENTS.md): commands, traps, release rules |
 
 The docstrings own the exact behaviour of each module.

@@ -142,6 +142,7 @@ def test_a_missing_or_extra_wheel_is_refused(tmp_path, release):
 def test_the_wheel_must_carry_the_committed_agents_vocabulary(
     tmp_path, release, wheel_vocabulary, passes
 ):
+    """REL-6: a wheel with another vocabulary is refused."""
     committed = tmp_path / "src" / "agents" / "agents-vocabulary.json"
     committed.parent.mkdir(parents=True)
     committed.write_bytes(b'{"stops": []}')
@@ -213,6 +214,7 @@ def _release_note(
 
 
 def test_the_release_page_names_the_git_tag_requirement_and_no_wheel_url(tmp_path, release):
+    """REL-1: a release page names the git tag and no wheel url."""
     note = _release_note(tmp_path, release)
 
     requirement = (
@@ -251,6 +253,7 @@ def test_the_release_note_is_written_in_the_multiline_output_form(tmp_path, rele
 def test_the_release_note_ends_with_the_member_tool_wire_line_against_the_previous_tag(
     tmp_path, release, version, previous_tags, expected
 ):
+    """REL-4: the page ends with the member-tool wire line."""
     note = _release_note(
         tmp_path, replace(release, version=version), previous_tags, _snapshot("a")
     ).splitlines()
@@ -318,6 +321,7 @@ _BREAKING = "Release notes (breaking):"
 def test_the_release_note_collects_the_breaking_paragraphs_since_the_previous_tag(
     tmp_path, release, previous_tags, commit_messages, tag_bodies, expected
 ):
+    """REL-2 and REL-3: the breaking paragraphs since the previous tag are on the page."""
     release = replace(release, version="0.4.0" if "v0.3.0" in previous_tags else "0.3.0")
     note = _release_note(
         tmp_path, release, previous_tags, "{}", commit_messages, tag_bodies

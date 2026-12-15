@@ -100,6 +100,7 @@ DECLINE_WIRE = ACCEPT_WIRE | {"reason": "busy"}
 def test_accept_invitation_arguments_with_a_malformed_field_are_refused(
     fields: dict[str, Any],
 ) -> None:
+    """REL-13: an unknown key in the arguments is refused."""
     wire = ACCEPT_WIRE | fields
 
     wire_text = json.dumps(wire)

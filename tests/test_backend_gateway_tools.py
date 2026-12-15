@@ -357,6 +357,8 @@ def test_an_unusable_outcome_of_a_side_effecting_handler_is_an_error_and_the_tur
 def test_a_raising_handler_is_a_failed_call_naming_its_class_only_and_the_model_gets_an_error(
     shop, log_lines
 ):
+    """LINE-4: a raising handler is a failed line naming its class."""
+
     async def raising() -> ToolOutcome:
         raise KeyError("secret-note-title")
 
@@ -385,6 +387,7 @@ def test_a_raising_handler_is_a_failed_call_naming_its_class_only_and_the_model_
 def test_a_handler_that_refuses_the_turn_ends_it_with_that_exception_and_no_further_round(
     shop, log_lines
 ):
+    """LINE-6: a handler's refusal of the turn is a refused line."""
     ran = []
     refusal = TurnStopped(
         TurnStopKind.REFUSED, RejectionCode.BUSY, retry_after_s=7, detail="credentials"
@@ -418,6 +421,7 @@ def test_a_handler_that_refuses_the_turn_ends_it_with_that_exception_and_no_furt
 def test_a_handler_that_fails_the_turn_is_a_failed_call_at_warning_and_ends_the_turn(
     shop, log_lines
 ):
+    """LINE-7: a handler's failing of the turn is a failed warning."""
     failure = TurnStopped(TurnStopKind.FAILED, FailureCode.PROVIDER_ERROR, detail="credentials")
 
     async def failing() -> ToolOutcome:
@@ -443,6 +447,7 @@ def test_a_handler_that_fails_the_turn_is_a_failed_call_at_warning_and_ends_the_
 def test_a_returned_error_is_one_refused_line_with_the_name_and_id_never_arguments_or_content(
     shop, log_lines, image
 ):
+    """LINE-3: a returned error is a refused line."""
     shop.add_tool("lookup", answer=a_seeing_answer("content-canary", image, is_error=True))
 
     shop.run(tool_round(tool_call("c1", "lookup", {"k": "argument-canary"})), completion("ok"))
@@ -459,6 +464,7 @@ def test_a_returned_error_is_one_refused_line_with_the_name_and_id_never_argumen
 
 
 def test_a_valid_result_is_one_ok_line(shop, log_lines):
+    """LINE-1 and LINE-2: a valid result closes the call with one ok line."""
     shop.add_tool("lookup")
 
     shop.run(tool_round(tool_call("c1", "lookup", {})), completion("ok"))
@@ -492,6 +498,7 @@ def test_crossing_max_tool_calls_fails_with_limit_exceeded(shop, replies, calls_
 
 
 def test_a_deadline_during_a_handler_cancels_it_and_ends_the_turn_at_the_limit(shop, log_lines):
+    """LINE-8: a deadline during a handler is a cancelled line."""
     cancelled = []
 
     async def stuck() -> ToolOutcome:
@@ -570,6 +577,7 @@ def test_a_call_id_reused_in_a_later_round_refuses_that_round_after_the_first_ca
 
 
 def test_cancelling_between_a_call_and_its_result_reaches_the_caller_unchanged(shop, log_lines):
+    """LINE-8: a client cancelling is a cancelled line."""
     started = asyncio.Event()
 
     async def stuck() -> ToolOutcome:
@@ -608,6 +616,8 @@ def test_cancelling_between_a_call_and_its_result_reaches_the_caller_unchanged(s
 def test_a_tool_result_over_the_event_bound_is_replaced_and_the_call_still_ran(
     shop, log_lines, extra_bytes, reaches_the_model
 ):
+    """LINE-5: a result over the bound is a refused line."""
+
     async def big() -> ToolOutcome:
         return ToolOutcome("a" * (MAX_EVENT_BYTES + extra_bytes), is_error=False)
 

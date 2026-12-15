@@ -25,6 +25,7 @@ def root(tmp_path: Path) -> Path:
 def test_the_file_holds_the_stop_outcomes_in_declared_order_at_shape_version_one(
     root: Path,
 ) -> None:
+    """REL-5: the vocabulary holds the stop outcomes in declared order."""
     assert generator.main(root=root) == 0
 
     document = written(root)

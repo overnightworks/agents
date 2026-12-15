@@ -390,6 +390,7 @@ def test_two_tools_failing_differently_answer_one_failed_result_without_their_me
 def test_a_result_carrying_the_request_bearer_is_withheld_and_the_log_names_no_caller_text(
     person_front: McpPersonFront, person: Person, log_lines: LogLines, spelling: str
 ) -> None:
+    """LINE-23: a withheld answer is one line naming its method."""
     token = "head.payload.sigOfTheRequest"
     person.outcome = ToolOutcome(f"debug: {token}", is_error=False)
 
@@ -521,6 +522,7 @@ def test_a_tool_call_writes_one_ended_line_with_its_outcome_and_the_tool_name(
     failure: Exception | None,
     expected: tuple[str, str | None, str, str | None],
 ) -> None:
+    """LINE-1: the person front closes a tool call without a tool call id."""
     person.outcome = outcome
     person.failure = failure
 

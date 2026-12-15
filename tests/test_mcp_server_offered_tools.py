@@ -199,6 +199,7 @@ def test_a_broken_offer_answers_one_fixed_failure_and_logs_only_the_exception_ty
     breakage: dict[str, Any],
     error_type: str,
 ) -> None:
+    """LINE-25: a failed offer is one line with its error type."""
     for field_name, value in breakage.items():
         setattr(offer, field_name, value)
     params = call_params("bid") if method == "tools/call" else {}

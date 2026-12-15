@@ -607,6 +607,7 @@ def test_a_speak_answer_whose_marker_is_not_exactly_true_is_refused(
 def test_a_speak_answer_with_an_unknown_or_missing_field_is_refused(
     record: type[Spoken | Written], wire: dict[str, Any]
 ) -> None:
+    """REL-13: a runner refuses an unknown key in an answer."""
     with pytest.raises(ValidationError):
         record.model_validate_json(json.dumps(wire))
 

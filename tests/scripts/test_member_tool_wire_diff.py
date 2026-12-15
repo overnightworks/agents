@@ -137,6 +137,7 @@ CHANGED = "**Member-tool wire:** changed: resources: Alpha."
 def test_an_added_optional_field_on_a_resource_record_is_named_as_added(
     before: type[StrictModel], after: type[StrictModel]
 ) -> None:
+    """REL-11: a gained optional field is named as added."""
     assert line_for(before, after) == ADDED
 
 
@@ -230,6 +231,7 @@ def test_an_added_optional_field_on_a_resource_record_is_named_as_added(
 def test_a_resource_schema_difference_other_than_an_added_optional_field_is_named_as_changed(
     before: type[StrictModel], after: type[StrictModel]
 ) -> None:
+    """REL-9: a changed resource record is named under resources."""
     assert line_for(before, after) == CHANGED
 
 
@@ -486,6 +488,7 @@ TOOL_CHANGED = "**Member-tool wire:** changed: speak."
 def test_a_tool_difference_is_named_as_descriptions_only_or_changed(
     before: dict[str, object], after: dict[str, object], line: str
 ) -> None:
+    """REL-9 and REL-10: a tool difference is named as changed, or as descriptions only if prose."""
     assert tool_line(before, after) == line
 
 
@@ -513,6 +516,7 @@ def test_a_prose_only_release_with_a_gained_record_names_descriptions_only_then_
 
 
 def test_the_parts_come_as_changed_then_descriptions_only_then_fields_added() -> None:
+    """REL-12: the parts of the line come in order, each ending in a period."""
     before = {
         "speak": tool_of(record("S", "First.", one=(int, ...))),
         "gesture": tool_of(record("G", one=(int, ...))),
@@ -588,6 +592,7 @@ def relayed_wire_of(**records: type[StrictModel]) -> str:
 def test_a_change_to_the_relayed_call_section_is_named_apart_from_the_resources(
     before: type[StrictModel], after: type[StrictModel], line: str
 ) -> None:
+    """REL-9: a changed relayed call record is named apart."""
     assert diff.note_line(relayed_wire_of(Alpha=before), relayed_wire_of(Alpha=after)) == line
 
 

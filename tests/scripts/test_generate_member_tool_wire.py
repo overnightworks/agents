@@ -22,6 +22,7 @@ pytestmark = pytest.mark.integration
 
 
 def test_the_committed_snapshot_is_what_the_code_renders() -> None:
+    """REL-8: the committed wire file is what the generator writes."""
     committed = (generator.ROOT / generator.WIRE_PATH).read_text(encoding="utf-8")
 
     assert committed == generator.render()
@@ -33,6 +34,7 @@ def test_every_member_tool_declares_its_answers() -> None:
 
 
 def test_the_snapshot_holds_arguments_and_results_of_each_tool_at_shape_version_one() -> None:
+    """REL-7: the wire file holds each tool and its answers."""
     document = json.loads(generator.render())
 
     assert document["version"] == 1
@@ -52,12 +54,14 @@ def test_main_writes_the_snapshot_under_the_root(tmp_path: Path) -> None:
 
 
 def test_the_snapshot_holds_the_schema_of_each_resource_record_by_name() -> None:
+    """REL-7: the wire file holds each resource record."""
     resources = json.loads(generator.render())["resources"]
 
     assert resources.keys() == {record.__name__ for record in MEMBER_RESOURCE_RECORDS}
 
 
 def test_the_snapshot_holds_the_schema_of_each_relayed_call_record_by_name() -> None:
+    """REL-7: the wire file holds each relayed call record."""
     relayed_call = json.loads(generator.render())["relayed_call"]
 
     assert relayed_call.keys() == {record.__name__ for record in RELAYED_CALL_RECORDS}

@@ -6,7 +6,9 @@ person front, the skills it reads and the voice loop. The standard path is that 
 announces a change through the standard's subscriptions; [the standard path](#the-standard-path)
 says what a host wires and what a runner relies on. The
 docstrings of `agent_file`, `tools`, `turn`, `backend` and `mcp_server` are exact where this file is
-short; the shape of the client is in [ARCHITECTURE.md](ARCHITECTURE.md).
+short; the shape of the client is in [ARCHITECTURE.md](ARCHITECTURE.md). What a relayed call may
+keep is [keeping.md](keeping.md); what a release page says and which side takes a release first is
+[releases.md](releases.md); [the log](#the-log) lists the lines a host matches.
 
 ## The turn
 
@@ -89,42 +91,6 @@ never stored beside it:
 
 `retry_after_s` comes only with `busy`, as the gateway gave it, on `TurnStopped` and on the voice
 loop's `DecisionFailed` alike; the outcome never changes it.
-
-Every release's wheel carries `agents/agents-vocabulary.json`, the values of `StopOutcome` in
-declared order, which `scripts/generate_agents_vocabulary.py` writes from the enum. A kit that shows
-outcomes pins the wheel by its release url and the sha256 digest GitHub records for the asset, and
-reads that one member. Its `version` is the file's shape version: a changed token is a release, a
-new set key keeps the version, only a changed shape raises it. CI fails when the file and the code
-differ, and the release refuses a wheel whose member differs from the committed file.
-
-`scripts/member-tool-wire.json` is the member-tool wire a person front declares: for each tool of
-`MEMBER_TOOL_ARGUMENTS`, the schema of its arguments and of each answer record in
-`MEMBER_TOOL_RESULTS`, refusals included, under `resources` the schema of each record a member
-resource carries, listed in `MEMBER_RESOURCE_RECORDS`, and under `relayed_call` the schema of
-each record in `RELAYED_CALL_RECORDS` (`CallMeta`, `RelayedCallRefused` and `AnswerParties`). `scripts/generate_member_tool_wire.py` writes
-it and CI fails when it and the code differ. Every release note ends with a `**Member-tool wire:**`
-line, made from the previous release's snapshot by `scripts/member_tool_wire_diff.py`, so a runner
-that serves an app reads it there.
-The wire line says `unchanged`, or names in this order: `changed:` the
-tools added, removed or whose arguments or answers differ in anything but a `title` or
-`description` keyword (a gained optional property included), after `resources:` the resource
-records whose schema differs in anything else, and after `relayed call:` the same of the
-`relayed_call` records; `descriptions only:` the tools that differ in those
-prose keywords alone, which reach the model but never change what a runner sends or accepts; and
-`fields added:` the resource and `relayed_call` records that only gained optional fields. The first part that is
-present follows the label in lower case, each later one starts upper case (`descriptions only:` or
-`Descriptions only:`, `fields added:` or `Fields added:`) and ends with a period, so a runner's
-check matches the labels without regard to case. A name under `descriptions only:` changes no
-shape, so a runner's check holds no release on it. The line names
-no side: "Rollout order" below owns which side takes a release first, and a release that needs
-another order says so there. The guard
-compares schemas: a rule across fields or a validator does not show in one, so its author names it.
-
-Above the wire line a `**Breaking changes:**` line says `none.` or lists, per pull request since
-the previous tag, its title and the paragraph that starts a line with `Release notes (breaking):`
-in its description (the squash commit's body), which a pull request that breaks a public import
-path, a port or the wire's meaning carries; the paragraph runs to the first blank line and may hold
-a bullet list.
 
 `AssistantTextEvent` is a piece of the assistant's text, yielded as the gateway streams it, before
 its round is judged. Pieces come from every round, including a round that ends in tool calls: its
@@ -250,9 +216,6 @@ argument is one named by the root `properties` or by an `anyOf`, `oneOf` or `all
 and one open schema of a name opens that argument. The member client reads the alternatives of a
 tool's schema the same way when it decides which arguments a tool declares.
 `route_tools` and a strict record already forbid further arguments.
-
-A new field of `ToolFacts`, a new `ToolKind` or a new `FillKind` waits for the runner's release
-(see "How the member wire grows").
 
 `HandTool` is a declaration with the async handler `(Principal, JsonObject) -> ToolOutcome` that
 serves it in the app's own process; `ToolOutcome` is `content`, `is_error`, `image`, which is
@@ -452,13 +415,6 @@ file's model runs. A name of the wrong kind raises `ValueError` before any reque
 gateway may later withdraw a name an app stored: that turn ends `failed: provider_unavailable`
 and the client does not fall back to the file's model.
 
-Every request to the gateway (completions, pictures) carries the host's
-`traceparent` through the host's `logline.configure`, and none outside a trace. The client sets no level on the `httpx2`
-or `httpcore2` logger: `logline.configure` caps both at WARNING, so a host without it gets the
-httpx2 INFO line with the gateway URL and httpcore's DEBUG response headers under its own root
-level. The key stays out of the log even under DEBUG, because `httpcore2` prints a request by its
-method only.
-
 ### Model prices
 
 `await backend.model_prices(model)` returns the `ModelPrices` (`agents.turn`) of a model, `model`
@@ -505,88 +461,119 @@ still reported by a turn and not by this answer; an error `groups()` raises pass
 unchanged. A host asks it where a person must learn before the click whether the gateway would serve
 them. It is on the `HeldAgentBackend` port.
 
-### The log
+## The log
+
+Decided by the head.
 
 The library logs through standard-library loggers named under `agents` and logline's guide
 (`overnightworks-logline`, one JSON line per finished step, no content): a host calls
 `logline.configure` once at its entry point and gets the lines with the running trace id. Without
 `configure` the same records pass through the host's own logging setup. The host pins
 `overnightworks-logline` at one tag itself; the `backend` and `mcp-server` extras declare only the
-version range. A field never holds a prompt, reply, arguments, key, a handler's message or a
-generation; only ids and closed codes.
+version range. The log is part of the host contract, because a host configures logline and matches
+these lines by name and field. A field never holds a prompt, reply, arguments, key, a handler's
+message or a generation; only ids and closed codes.
 
-`tool_call.ended` closes every tool call, with `tool_name`, `duration_ms` and `outcome`; the
-gateway client adds `tool_call_id`, the person front has none:
+### Tool calls
 
-| Case | `outcome`, `reason`, level |
-|---|---|
-| a valid result | `ok`, INFO |
-| the handler returns `is_error` | `refused`, `tool_error`, INFO |
-| the handler raises | `failed`, `error_type` the class name, WARNING, no traceback |
-| the result is over `MAX_EVENT_BYTES` | `refused`, `result_too_large`, INFO |
-| a handler's `TurnStopped` refusing the turn (client only) | `refused`, its code, INFO |
-| a handler's `TurnStopped` failing the turn (client only) | `failed`, its code as `reason`, WARNING |
-| the deadline, the host's close, a client cancelling | `cancelled`, INFO |
+- LINE-1: `tool_call.ended` closes every tool call with `tool_name`, `duration_ms` and `outcome`; the gateway client adds `tool_call_id`, and the person front has none.
 
-The person front writes single lines for what it holds back: `answer.withheld` (`method` from the
-served methods, and `tool_name` for an offered tool), `listen_stream.cut`, `tool_offer.failed` and
-`resource_lookup.failed` (`method` and `error_type`). The route writes `route_answer.failed`, a
-WARNING, with `reason` (`no_status`, `incomplete`, `too_large`, `status`, `not_text`) and `status`
-when the app sent one. The inner route request carries the outer trace id under a new span id.
+| ID | Case | `outcome`, `reason`, level |
+|---|---|---|
+| LINE-2 | a valid result | `ok`, INFO |
+| LINE-3 | the handler returns `is_error` | `refused`, `tool_error`, INFO |
+| LINE-4 | the handler raises | `failed`, `error_type` the class name, WARNING, no traceback |
+| LINE-5 | the result is over `MAX_EVENT_BYTES` | `refused`, `result_too_large`, INFO |
+| LINE-6 | a handler's `TurnStopped` refusing the turn (client only) | `refused`, its code, INFO |
+| LINE-7 | a handler's `TurnStopped` failing the turn (client only) | `failed`, its code as `reason`, WARNING |
+| LINE-8 | the deadline, the host's close, a client cancelling | `cancelled`, INFO |
 
-Each request to the gateway writes one line when it ends: `model_request.ended` per round of a
-turn, `picture_request.ended` and `model_prices_request.ended`. A line carries `duration_ms`,
-`outcome` and the response's `status` once one came; `connect_ms`, the time to open a new
-connection (TCP connect, and the TLS handshake where there is one), only on a request that opened
-one, whether or not a response came, never on a reused connection or a failed connect; a round's line also carries `first_output_ms`
-at its first text piece and `input_tokens`, `output_tokens`, `cached_input_tokens`,
-`cache_write_tokens` and `cache_write_1h_tokens` when the gateway sent a usage; a round that asked
-for calls under `one_call_per_reply` also carries `calls_not_run`, the number of its calls left
-unserved (0 or more). The `reason` is the stop's detail, or its code
-when it has none; a failed line is a WARNING, because the turn reports the stop itself:
+### Requests to the gateway
 
-| Case | `outcome`, `reason`, level |
-|---|---|
-| answered 200 and read whole | `ok`, INFO |
-| 429 | `refused`, `busy`, INFO |
-| 422 with the `budget_exceeded` error type | `refused`, `budget_spent`, INFO |
-| another 4xx | `failed`, `gateway_refused`, with the `status` |
-| 5xx, or an error event in a 200 stream | `failed`, `gateway_failed` |
-| a reply that is no round or picture, or a round that is not whole (a name not offered, an empty call id, a call id named twice or used in an earlier round, a replayed round's included, or a call id or text that is no valid Unicode) | `failed`, `malformed_reply` |
-| a connection refused or lost | `failed`, `connection_failed`, with no `status` unless one came before |
-| the turn's deadline | `failed`, `limit_exceeded` |
-| the host's close | `cancelled` |
+- LINE-9: Each request to the gateway writes one line when it ends: `model_request.ended` per round of a turn, `picture_request.ended` and `model_prices_request.ended`, with `duration_ms`, `outcome` and the response's `status` once one came.
 
-The place store and the listen record write one `<noun>.ended` line per call of the
-store, with `duration_ms` and `outcome`; a call that fails is `failed` with `error_type`, the class
-of the failure. A failed call adds `cause_type`: the type of the innermost cause a `PlaceStoreError`
-stands for, such as the lost connection or the refusal the store library met.
-No line carries a URI, a generation or content:
+- LINE-10: A request that opened a new connection (TCP connect, and the TLS handshake where there is one) writes `connect_ms`, whether or not a response came, and never on a reused connection or a failed connect.
 
-| Line | Fields beside the timer's |
-|---|---|
-| `place_publish.ended` | `signal_kind` (`resource` or `tools`) |
-| `listen_acknowledgement.ended` | `uri_count`, `turned_count` |
-| `listen_end.ended` | none; a failed end or one past its cap is `failed`, WARNING |
-| `listening_lookup.ended`, `listeners_lookup.ended` | `principal_count` on the second |
+- LINE-11: A round's line carries `first_output_ms` at its first text piece, and `input_tokens`, `output_tokens`, `cached_input_tokens`, `cache_write_tokens` and `cache_write_1h_tokens` when the gateway sent a usage.
+
+- LINE-12: A round that asked for calls under `one_call_per_reply` carries `calls_not_run`, the number of its calls left unserved (0 or more).
+
+- LINE-13: A line carries the id of the trace it is written in, and every request to the gateway (completions, pictures) carries the host's `traceparent`, and none outside a trace.
+
+The `reason` is the stop's detail, or its code when it has none; a failed line is a WARNING, because the turn reports the stop itself:
+
+| ID | Case | `outcome`, `reason`, level |
+|---|---|---|
+| LINE-14 | answered 200 and read whole | `ok`, INFO |
+| LINE-15 | 429 | `refused`, `busy`, INFO |
+| LINE-16 | 422 with the `budget_exceeded` error type | `refused`, `budget_spent`, INFO |
+| LINE-17 | another 4xx | `failed`, `gateway_refused`, with the `status` |
+| LINE-18 | 5xx, or an error event in a 200 stream | `failed`, `gateway_failed` |
+| LINE-19 | a reply that is no round or picture, or a round that is not whole | `failed`, `malformed_reply` |
+| LINE-20 | a connection refused or lost | `failed`, `connection_failed`, with no `status` unless one came before |
+| LINE-21 | the turn's deadline | `failed`, `limit_exceeded` |
+| LINE-22 | the host's close | `cancelled` |
+
+A round is not whole when it names a tool not offered, has an empty call id, names a call id twice or one of an earlier round (a replayed round's included), or holds a call id or text that is no valid Unicode.
+
+### Lines of the person front
+
+- LINE-23: The person front writes `answer.withheld` when it holds an answer back, with `method` from the served methods and `tool_name` for an offered tool.
+
+- LINE-24: The person front writes `listen_stream.cut` when it cuts a listen stream before a frame.
+
+- LINE-25: The person front writes `tool_offer.failed` when its offer of tools fails, with `error_type`.
+
+- LINE-26: The person front writes `resource_lookup.failed` when a resource lookup fails, with `method` and `error_type`.
+
+- LINE-27: The route writes `route_answer.failed`, a WARNING, with `reason` (`no_status`, `incomplete`, `too_large`, `status`, `not_text`) and `status` when the app sent one.
+
+The inner route request carries the outer trace id under a new span id. The front sets no level on any logger: the SDK's server loggers follow the host's logging setup (`logline.configure` caps the `mcp` tree at WARNING), and the front's own logger names only the tool and the exception's class.
+
+### The place store and the listen record
+
+- LINE-28: The place store and the listen record write one `<noun>.ended` line per call of the store, with `duration_ms` and `outcome`; a failed call is `failed` with `error_type`, its class, and `cause_type`, the innermost cause a `PlaceStoreError` stands for.
+
+No line carries a URI, a generation or content. The lines and their fields beside the timer's:
+
+| ID | Line | Fields |
+|---|---|---|
+| LINE-29 | `place_publish.ended` | `signal_kind` (`resource` or `tools`) |
+| LINE-30 | `listen_acknowledgement.ended` | `uri_count`, `turned_count` |
+| LINE-31 | `listen_end.ended` | none; a failed end or one past its cap is `failed`, WARNING |
+| LINE-32 | `listening_lookup.ended`, `listeners_lookup.ended` | `principal_count` on the second |
 
 The lease writes no timed line of its own: tandem's `lease_renewal.ended`, `lease_state_read.ended` and `lease_roster_read.ended` time each renew and read, each with `lease_family`, `outcome` and, on failure, `error_type`.
 
-State changes and background runs write their own lines, carrying `sub` where they name a person:
+### State changes and background runs
 
-| Line | When |
-|---|---|
-| `listening.opened` | once for each URI an acknowledgement turned to yes, written by the pod that took it |
-| `listening.lapsed` | once for each URI a lapse turned to no, written by the pod that claimed the lapse |
-| `member_lease.opened` | a renewal started a lease |
-| `member_lease.lapsed` | a lapse is handed to `lease_ended`; it may repeat as the handover may |
-| `listen_lapse_service.stopped` | the listen lapse service ended on an exception that is no failure of the store, ERROR, `error_type` and the traceback; it is not restarted and the front turns dead |
-| `place_subscription.renewed` | a later confirmation of the subscription, with `stream_count` |
-| `place_subscription.failed` | the subscription failed for good, ERROR, `error_type` of its cause |
-| `place_signal.refused` | a payload on the channel that is no address: `reason` `not_an_address` and `character_count`, INFO |
-| `host_callback.failed` | `listening_changed` or `listening_resynced` raised: `callback` and `error_type`, ERROR |
-| `lease_lapse_service.stopped` | the lease lapse service ended on an exception, ERROR (a store error that escapes `serve_lapses` ends it too, though a store rides those out), `error_type` and the traceback; it is not restarted and `MemberLeases.dead` turns true |
-| tandem's `lapse_round.ended` (LOG-11), `deadline_round.ended` (LOG-29) and `deadline_handling.ended` (LOG-28) | what the two lapse services write while they serve: a round that claimed a lapse or failed on the store, and each handling, with tandem's `deadline_kind` `listen` for the listen record. An outage or a refusal of the store is ridden out and told there, never by a line of agents' |
+These lines carry `sub` where they name a person.
+
+| ID | Line | When |
+|---|---|---|
+| LINE-33 | `listening.opened` | once for each URI an acknowledgement turned to yes, written by the pod that took it |
+| LINE-34 | `listening.lapsed` | once for each URI a lapse turned to no, written by the pod that claimed the lapse |
+| LINE-35 | `member_lease.opened` | a renewal started a lease |
+| LINE-36 | `member_lease.lapsed` | a lapse is handed to `lease_ended`; it may repeat as the handover may |
+| LINE-37 | `listen_lapse_service.stopped` | the listen lapse service ended on an exception that is no failure of the store, ERROR, `error_type` and the traceback; it is not restarted and the front turns dead |
+| LINE-38 | `place_subscription.renewed` | a later confirmation of the subscription, with `stream_count` |
+| LINE-39 | `place_subscription.failed` | the subscription failed for good, ERROR, `error_type` of its cause |
+| LINE-40 | `place_signal.refused` | a payload on the channel that is no address: `reason` `not_an_address` and `character_count`, INFO |
+| LINE-41 | `host_callback.failed` | `listening_changed` or `listening_resynced` raised: `callback` and `error_type`, ERROR |
+| LINE-42 | `lease_lapse_service.stopped` | the lease lapse service ended on an exception, ERROR (a store error that escapes `serve_lapses` ends it too, though a store rides those out), `error_type` and the traceback; it is not restarted and `MemberLeases.dead` turns true |
+
+Tandem's `lapse_round.ended`, `deadline_round.ended` and `deadline_handling.ended` are what the two lapse services write while they serve: a round that claimed a lapse or failed on the store, and each handling, with tandem's `deadline_kind` `listen` for the listen record. An outage or a refusal of the store is ridden out and told there, never by a line of agents'.
+
+### Levels and traces
+
+The client sets no level on the `httpx2` or `httpcore2` logger: `logline.configure` caps both at WARNING, so a host without it gets the httpx2 INFO line with the gateway URL and httpcore's DEBUG response headers under its own root level. The key stays out of the log even under DEBUG, because `httpcore2` prints a request by its method only.
+
+At DEBUG the MCP SDK's own client trace logs each request it sends whole, so a relayed call's
+`CallMeta` puts its `listeners` and `concerned` person ids on that trace. Measured with the SDK and
+HTTP library this release pins, the trace holds no answer: the answer's `_meta`, `ANSWER_PARTIES_META_KEY`
+and its sets are in no log record of the client or the served front, while the library's own lines
+and exception texts carry none either. A host's DEBUG logger is its deliberate setting, and the
+library never changes its levels.
 
 ## The person front
 
@@ -615,7 +602,7 @@ a `Caller` whose `agent_account` is not a bool.
 
 `admitted` is an optional hook, `AdmittedCall = Callable[[Caller, Scope], Awaitable[None]]`
 (exported by `agents.mcp_server`), for the async step the synchronous `resolve_person` cannot take:
-an app renews the member's lease in it ([the lease](#the-lease)). The front awaits it once
+an app renews the member's lease in it ([the lease](#the-standard-path)). The front awaits it once
 for each request it dispatches, with the resolved `Caller` and the scope the front was called
 with, after its own refusals (an `Origin`, a method but POST, a body past `MAX_EVENT_BYTES`, a
 parse error, a request outside the served revision) and before anything is dispatched, so it runs
@@ -629,9 +616,9 @@ A tool is `PersonTool(declaration, handler)`; the handler is
 `PersonToolHandler = Callable[[PersonRequest, JsonObject], Awaitable[ToolOutcome]]`, and
 `PersonRequest(caller, scope, call)` carries the request's `Caller` (its `principal` and
 whether it is an `agent_account`, read as `request.caller`), the request's ASGI scope and, for a
-call the guard passed, its `CallMeta` ([keeping from a relayed call](#keeping-from-a-relayed-call)); the scope holds the bearer, `Host` and client address a handler replays.
+call the guard passed, its `CallMeta` ([keeping from a relayed call](keeping.md)); the scope holds the bearer, `Host` and client address a handler replays.
 A handler tells whom its answer to such a call showed with `tell_answer_parties(request.scope, AnswerParties(audience, present))`
-([KEEP-18](#keeping-from-a-relayed-call)); `agents.mcp_server.route_call` owns it, with `relayed_call`. A name given twice raises
+([KEEP-18](keeping.md)); `agents.mcp_server.route_call` owns it, with `relayed_call`. A name given twice raises
 `ValueError` at construction. An outcome answers one `text` content
 block with its `content` and, with an `image`, an `image` content block after it, `mimeType`
 `image/jpeg` and the image as base64 `data`; a text that is blank or only whitespace beside an
@@ -684,10 +671,6 @@ result with one fixed text; its `tool_call.ended` line names the tool and the ex
 and nothing of its message reaches the wire or the log. An answer
 that carries the signature of the request's own bearer is replaced by an empty 500.
 
-The front sets no level on any logger: the SDK's server loggers follow the host's logging setup
-(`logline.configure` caps the `mcp` tree at WARNING). The front's own logger names only
-the tool and the exception's class.
-
 ## The member client
 
 `agents.mcp_client` (the `mcp-client` extra) is what a runner sends an app's member endpoint, the
@@ -703,7 +686,7 @@ connection pool, so its keepalive expiry is the caller's to set below the server
 - tools: `declared_tools`, which refuses a listing with a declaration that fails validation or a
   name given twice as `UnusableAnswer(invalid_answer)` and keeps nothing from it, and returns each
   tool's facts as listed, or `None` for a tool that lists none (facts that fail validation are such
-  a declaration, so the whole listing fails; see "How the member wire grows"), `kept_tools`,
+  a declaration, so the whole listing fails; see REL-18 in [releases.md](releases.md)), `kept_tools`,
   `tools_notices` and `invoke(name, arguments, *, meta=None)`, whose
   `ToolOutcome` holds the one picture an app answers with, its representation free of any byte. A
   name the app never declared is no outcome: `invoke` raises `StatusFailure` with status 400. A
@@ -739,7 +722,7 @@ declares none, so the queue answers `stopped`, and a `keeps_queue` or `told_chan
 **A relayed call.** `invoke`, `speak` and `continue_speaking` take `meta=`, a `CallMeta` that the
 client sends in the call's `_meta` under `CALL_META_KEY`; `accept`, `decline`, `stop_speaking`,
 `set_turn_state`, `gesture` and `set_framing` take none. A runner that sends one reads
-[the person front's guard](#keeping-from-a-relayed-call) back as values, never as an exception:
+[the person front's guard](keeping.md) back as values, never as an exception:
 
 - `Relayed(answer, guarded, parties)` holds only an answer the app sent: the `ToolOutcome` of `invoke`, the
   `SpeakAnswer` or `SpeakRefusal` of `speak`, the `ContinueSpeakingRefusal` or `None` of
@@ -747,7 +730,7 @@ client sends in the call's `_meta` under `CALL_META_KEY`; `accept`, `decline`, `
   `continue_speaking`'s `Delivery.NOT_SERVED`, which sends nothing, stays outside it whatever the
   meta. `guarded` is true when the front compared the call's `told_present` with the people at its
   place, and false when it could not (the window states no `present`, the tool acts at no place, or
-  the front takes no meta for the tool, [KEEP-11](#keeping-from-a-relayed-call), and the handler
+  the front takes no meta for the tool, [KEEP-11](keeping.md), and the handler
   is handed no call). A mark that is neither absent nor true is `UnusableAnswer(invalid_answer)`.
   `parties` is the `AnswerParties` the app told of its answer, read from the result's `_meta` under
   `ANSWER_PARTIES_META_KEY`: `None` when the app told none, which a runner reads as unknown, and
@@ -772,15 +755,8 @@ caller's latest read of its window.
 The client sends the meta wherever the runner passes it and checks no capability of the front. A
 front whose host resolves a bare `Principal` refuses `not_an_agent_account` every call it guards,
 so each host resolves a `Caller` before a runner sends it a `CallMeta`; a tool the front leaves
-alone ([KEEP-11](#keeping-from-a-relayed-call)) answers `Relayed(answer, guarded=False)` on such a
+alone ([KEEP-11](keeping.md)) answers `Relayed(answer, guarded=False)` on such a
 host too.
-
-At DEBUG the MCP SDK's own client trace logs each request it sends whole, so a relayed call's
-`CallMeta` puts its `listeners` and `concerned` person ids on that trace. Measured with the SDK and
-HTTP library this release pins, the trace holds no answer: the answer's `_meta`, `ANSWER_PARTIES_META_KEY`
-and its sets are in no log record of the client or the served front, while the library's own lines
-and exception texts carry none either. A host's DEBUG logger is its deliberate setting, and the
-library never changes its levels.
 
 **What leaves a session.** A `CallFailure` (`StatusFailure`, `Unreachable` or `UnusableAnswer` of
 `agents.member_outcomes`), `asyncio.CancelledError`, a defect, and anyio's late-answer errors
@@ -1008,7 +984,7 @@ and the records of the tools `SPEAK_TOOL`, `STOP_SPEAKING_TOOL` and `CONTINUE_SP
 with its `ContinueSpeakingRefusal`), and of being talked over and held (`TalkedOver`,
 `Interrupted`, `HoldPlace`) ([hearing and speaking](#hearing-and-speaking)), and `CallMeta(told_present, listeners,
 concerned)` with `RelayedCallRefused(refused)` and its `RelayedCallRefusal` for a relayed call
-([keeping from a relayed call](#keeping-from-a-relayed-call)). `spoken` is true for a line said aloud and
+([keeping from a relayed call](keeping.md)). `spoken` is true for a line said aloud and
 heard, false for a written one; every dumped entry carries it, and an entry without it reads as
 written. `cut` is true only on a spoken line whose sentence was cut before its end, and a line that
 is not cut dumps without the key. `act` is true only on a written line that says what someone did
@@ -1027,23 +1003,6 @@ empty window is valid and its `starts_at` is the `seq` the next line gets. A pla
 `kind` or `id` stays inside its segment;
 `place_ref_from_window_uri(uri)` returns the `PlaceRef` for that canonical spelling only and
 `None` for anything else. A URI is no credential.
-
-**How the member wire grows.** The member records are strict: building one with an unknown field
-fails, an app refuses an unknown argument key from every caller, and a runner an unknown key in an
-answer. A runner reads a standing, window or view through `member_resource_from_json`, which
-ignores a key its release does not know, at any depth, and checks every field, enum value and rule
-across fields it knows as before; a view's `state` is the app's document and keeps every key. A
-release adds a field to a resource record without the runner taking it first only when the field
-is optional, left out of the JSON while unset, and means nothing a runner that ignores it acts
-wrongly on; a field that restricts what the member may do or changes the meaning of a field the
-runner knows (as `act` does for a line's text) is a change. A union of two or more records inside a
-resource record is told apart by a required tag, never by which keys are present, and a new
-variant is a change. A runner on a release before the function, or one that parses with the
-default, refuses every key it does not know, so until the deployed runner reads through the
-function a change and an added field alike wait for the runner's release. The facts in a tool's
-`_meta` are read strictly, so a fact, kind or fill kind the runner's release does not know makes
-`declared_tools` refuse the whole listing and waits for that release too; a runner that does not
-know the facts key at all ignores it.
 
 **A trace on a line and on a view.** `PlaceEntry` and `PlaceView` carry an optional `traceparent`,
 a W3C trace context the app set when the line entered or the view's `revision` moved: the app writes
@@ -1223,112 +1182,6 @@ own agent never learns the account ids of the people it hears. A runner on a rel
 How a person calls an agent to a place and sends it away is the same in every app:
 [calling.md](calling.md).
 
-## Keeping from a relayed call
-
-Ruled by the operator.
-
-A runner relays a call of its agent to an app's tool, and the call may keep what the turn's words
-or a model request drew from people. The person front decides, before the app's handler runs,
-whether such a call may go on; the app never sees a call it refused. A person's own agent sends no
-meta and its calls run as always. The meta names neither the place nor the origin: the front takes
-the place from the call's arguments, and the origin is the verified caller as an agent party.
-(L) marks a rule of the library and (A) a rule of each keeping app.
-
-- KEEP-1: (L) A runner sends a relayed call's `CallMeta` in its `_meta` under `CALL_META_KEY`:
-  `told_present`, and `listeners` and `concerned` as stable person ids. The sets are disjoint, hold
-  no one twice and share one issuer.
-
-- KEEP-2: (L) A meta that breaks KEEP-1 answers `-32602` with a fixed text that names only the
-  declared fields that failed, never an id, an undeclared key or a validator's words.
-
-- KEEP-3: (L) A keeping call whose meta lacks `listeners` or `concerned` is refused
-  `people_missing`. An empty set is a set: only an absent one is missing.
-
-- KEEP-4: (L) A tool keeps when its facts say `keeps`; the guard reads no facts for a member tool,
-  so a member tool keeps nothing. A call that does not keep needs neither set.
-
-- KEEP-5: (L) A call is refused `not_held` when the app's window read of the place, as the caller,
-  is `None`: the caller holds no seat there. It is `SetTurnStateRefusal`'s `not_held` and differs
-  from `audience_changed`.
-
-- KEEP-6: (L) A call is refused `audience_changed` when the window's `present` holds a party
-  outside `told_present`. A party that left refuses nothing, since `present` errs only wide.
-
-- KEEP-7: (L) A meta counts only from an agent account (`Caller.agent_account`); from any other
-  caller the call is refused `not_an_agent_account`. A call without a meta is judged by none of
-  these rules, whoever sends it.
-
-- KEEP-8: (L) A call that passed after the guard compared the window's `present` with
-  `told_present` answers with `_meta` `GUARDED_META_KEY` true, whatever its result.
-
-- KEEP-9: (L) A window without `present`, a call without a meta, a tool with no place and `speak`
-  on a front without `resources` pass without the mark.
-
-- KEEP-10: (L) `speak` and `continue_speaking` take their place from their own arguments and are
-  guarded with no facts declared. An app's tool that is no `enters_place` tool takes it from its
-  facts' `place_argument` and `place_kind`.
-
-- KEEP-11: (L) A tool without facts, an `enters_place` tool and the member tools `stop_speaking`,
-  `accept_invitation`, `decline_invitation`, `set_turn_state`, `gesture` and `set_framing` are
-  never refused or marked and hand the app no call.
-
-- KEEP-12: (L) A call that passes reaches the app's handler as `PersonRequest.call`, the
-  `CallMeta` with its person ids.
-
-- KEEP-13: (L) A marked route reads the call's meta from its scope with `relayed_call(scope)`; the
-  inner scope carries it, and a request from outside, whose scope a server builds from the
-  connection, holds none.
-
-- KEEP-14: (L) A window read that raises, or answers a record that is no window, gives the
-  failed-resource answer `-32603`; the handler does not run and only the exception's type is logged.
-
-- KEEP-15: (L) A missing or malformed place argument of a call that carries a meta answers
-  `-32602`, and the handler does not run.
-
-- KEEP-16: (L) A front with a keeping app tool needs a `Caller` from `resolve_person`: a bare
-  `Principal` raises `TypeError` at the first request, a host defect.
-
-- KEEP-17: (L) An app's tool whose facts name a `place_argument` and that is no `enters_place` tool
-  is refused with `ValueError` at construction when the front has no `resources` to read its
-  window or its facts name no `place_kind`.
-
-- KEEP-18: (L) A handler or marked route of a passed relayed call tells `AnswerParties` with
-  `tell_answer_parties`; the front answers them in the result's `_meta` under
-  `ANSWER_PARTIES_META_KEY`, whatever the result, none after a handler raised.
-
-- KEEP-19: (L) A call without a meta, a tool that takes none (KEEP-11) and an outside request to the
-  same marked route carry no parties; there `tell_answer_parties` changes nothing.
-
-- KEEP-20: (L) A call whose meta names a party or person of an issuer other than the caller's is
-  refused `another_issuer`: an app keeps bare subs, and another issuer's sub would name a stranger
-  here.
-
-- KEEP-21: (A) An app keeps the `listeners` and `concerned` of a keeping call that passed with the
-  item the call writes, as the stable person ids the call carried.
-
-- KEEP-25: (A) An app's tool whose calls keep an item declares `keeps`, so a relayed call of it whose
-  meta lacks either set is refused `people_missing` (KEEP-3) and keeps nothing.
-
-- KEEP-26: (A) An app's people erase of a person named in `listeners` or in `concerned` of a call
-  that wrote an item deletes the item, past any trash.
-
-- KEEP-27: (A) An app's people erase of an agent's account deletes the items that agent's calls kept,
-  past any trash, whoever listened.
-
-- KEEP-28: (A) A second people erase of the same subject reads zero in both lists, as the people
-  contract's Idempotent rule says: what the first deleted is counted no more.
-
-`AnswerParties` keeps the party rules: `audience` within `present`, no party twice and one issuer;
-empty sets are valid. What an `at_place` answer tells is [HEARING-149, HEARING-153 and HEARING-154](hearing.md).
-
-The refusals are `RelayedCallRefused(refused)` as JSON in an `is_error` result, with the codes of
-`RelayedCallRefusal`. A party that joins after the guard's window read and before the handler
-writes is not caught; the race waits for usage evidence. `scripts/member-tool-wire.json` holds the
-schemas of `CallMeta`, `RelayedCallRefused` and `AnswerParties` under `relayed_call`; all are
-additive, and a runner that sends no meta sees no change. An older runner ignores the new `_meta`
-key. The member client sends the meta and reads the refusals and the parties back:
-[A relayed call](#the-member-client).
-
 ## The calling module
 
 `agents.calling` decides how an agent is called to a place and sent away, by the rules of
@@ -1430,7 +1283,7 @@ with the port, `resources.subscribe` true with `changes`, and `tools.listChanged
 **The place store.** `store` is a `PlaceStore` (exported by `agents.mcp_server`) shared by every
 pod of the app; `RedisPlaceStore(redis, *, key_prefix)`, imported from
 `agents.mcp_server.redis_place_store` and installed with the `redis` extra, is the implementation
-of an app that runs more than one pod, and is the `LeaseRecord` of [the lease](#the-lease) too.
+of an app that runs more than one pod, and is the `LeaseRecord` of [the lease](#the-standard-path) too.
 `AgentPlaceStore` (exported by `agents.mcp_server`) names that pair: a host that hands one store to
 both `ResourceChanges` and `MemberLeases` types it so, and both adapters satisfy it.
 `InMemoryPlaceStore()`, imported from `agents.mcp_server.memory_place_store` (a test kit, so
@@ -1439,7 +1292,7 @@ both `ResourceChanges` and `MemberLeases` types it so, and both adapters satisfy
 keeps its signals, its listen record, its leases and its subscriptions in the object, and it reads
 time from `clock`, a constructor option that is the running loop's time by default, so a virtual
 clock moves a stream's deadline and a lease's expiry. `fail_subscriptions(failure)` ends the
-subscriptions for good. Its leases follow [the lease](#the-lease) with no timer: a lease lapses
+subscriptions for good. Its leases follow [the lease](#the-standard-path) with no timer: a lease lapses
 once `clock` reads past its due time, and the lapse reaches `serve_lapses` within about a second of
 the running loop's time after that, with no renewal, as with `RedisPlaceStore`. A handler that
 raises gets its lapse again once `clock` reads five seconds later, as with `RedisPlaceStore`, which
@@ -1687,7 +1540,7 @@ or `en`, its `style`, free text such as `louder and angrier` that the app passes
 neither bounds nor checks, and its `mood`, a `FigureMood`, one of figure's moods and no free text;
 a speak without one dumps without the key, and an app whose shown look plays no mood ignores the `mood`
 ([CALLING-38](calling.md)), and optionally `interrupted`, the id of the hold the sentence answers
-instead of the held rest ([Holding and going on](#holding-and-going-on)); without it, the key stays
+instead of the held rest ([Holding and going on](#hearing-and-speaking)); without it, the key stays
 out of the JSON. The record checks only their form; the app decides the rest ([HEARING-20](hearing.md)), and the speech service owns the
 style's bound and check ([HEARING-23](hearing.md)). On success it answers `Spoken(spoken)`,
 `{"spoken": true}`, when the sentence starts to play, with no length, or `Written(written)`,
@@ -1824,26 +1677,6 @@ tool call with the id that comes anyway acts as in Held. The member's pause, its
 and a new window's generation end such a hold as any hold, with no `went_on`
 ([HEARING-30](hearing.md)).
 
-**Rollout order.** Answers and arguments are strict: a runner takes the release before its app
-answers `DroppedSpeaking`, `held`, `not_interrupted` or `stale`, and an app on an older release
-refuses a `speak` with `interrupted`, so a runner sends it only once its app has shipped the hold.
-`told_changes` of `continue_speaking`, `speak` and `stop_speaking` and `Interrupted.worded_changes`
-are runners-first: an app states `worded_changes` only in the change that declares `told_changes`
-on its three tools, and only once every runner it serves has adopted this release. A runner of an
-older release names no `told_changes`, so its choice is never stale, and it cannot read
-`worded_changes`. Runners take each release first; then apps drop the line of a sentence that not
-every seat heard a word of, and declare what they add later. An app drops that line only once every
-runner it serves has adopted this release. A runner takes the release that requires `place` on every
-hold only once every app it serves states `place`; an app that cannot tell how far its sentence
-played sends `hold_place(sentence, None)`. An app sets `wordless` and goes on by itself only once every runner it serves has
-adopted this release: a runner of an older release ignores `wordless` and `went_on` and decides a
-hold whose record has gone, and that decision would race the app's going on by itself. An app that
-declares its tools from `ContinueSpeakingArguments` and `SpeakArguments` serves `finish` and
-`keeps_queue` in the same change as the pin that brings them; one that does not serve them must not
-declare them.
-
-
-
 **What each app that hears and speaks owns**, besides what [hearing.md](hearing.md) gives it:
 
 - It appends the member's own sentences as `own` and `spoken` when they end, a sentence cut before
@@ -1962,8 +1795,9 @@ percent-encoded as UTF-8; nothing decodes either again. An absent or `null`
 query value is omitted, the empty string is sent as `name=`, a string as itself and any other
 scalar as its JSON text. The inner scope holds only
 `type`, `asgi`, `http_version`, `scheme`, `server`, `client` and `root_path` from the outer one
-and, for a call the guard passed with a `CallMeta`, the key `relayed_call(scope)` reads (KEEP-13)
-and in which the route tells its answer's parties with `tell_answer_parties(scope, ...)` (KEEP-18),
+and, for a call the guard passed with a `CallMeta`, the key `relayed_call(scope)` reads ([KEEP-13](keeping.md))
+and in which the route tells its answer's parties with `tell_answer_parties(scope, ...)`
+([KEEP-18](keeping.md)),
 plus the call's own method, path, `raw_path`, query and headers: `Authorization`, `Host`, every
 `X-Forwarded-For` line, `X-Forwarded-Proto`, and the generated `Content-Length` (and
 `Content-Type: application/json` with a body). It carries no cookie, `Origin`,
