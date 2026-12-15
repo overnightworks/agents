@@ -105,10 +105,12 @@ async def gate(
     without the marker gets a gate with no tools and no changes."""
     marker = request.node.get_closest_marker(GATE_FRONT_MARKER)
     front: dict[str, Any] = {}
-    if marker and marker.args[0] is GateFront.TOOLS:
-        front = {"tools": tools.served()}
-    elif marker:
-        front = {"changes": memory_changes}
+    if marker:
+        match GateFront(marker.args[0]):
+            case GateFront.TOOLS:
+                front = {"tools": tools.served()}
+            case GateFront.CHANGES:
+                front = {"changes": memory_changes}
     async with served(gate_app, caplog, **front) as gate:
         yield gate
 
