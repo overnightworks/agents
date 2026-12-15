@@ -1,0 +1,8 @@
+claim_id = "c8b385f94fdd4119a952b7492489862b"
+agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
+role = "builder"
+base = "505de11dbc98f67944d3eacdf78c43bce4fc0b12"
+branch = "claude/issue-1449-gateway-side-documented-in-docstrings"
+scope = ["AGENTS.md", "README.md", "docs/agent-kinds.md", "docs/connector.md", "src/agents/agent_file.py", "src/agents/backend/__init__.py", "src/agents/backend/gateway.py", "src/agents/backend/gateway_request.py", "src/agents/backend/gateway_round.py", "src/agents/backend/gateway_transport.py", "src/agents/backend/model_prices.py", "src/agents/backend/streamed_round.py", "src/agents/backend/tool_result.py", "src/agents/config.py", "src/agents/http_client.py", "src/agents/tools.py", "src/agents/turn.py", "src/agents/turn_events.py", "tests/test_backend_gateway_pooling.py", "tests/test_backend_gateway_rounds.py", "tests/test_backend_gateway_tools.py"]
+opened_commit = "6e7426a637f79d94ed4f8ceca533812c63b66be1"
+whole_reason = "One document's gateway half moves into the docstrings of the modules it describes; split from S2 already, its parts share connector.md and the intro."
