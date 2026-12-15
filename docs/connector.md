@@ -31,6 +31,9 @@ does with the ports, the events and the stops the docstrings of `agents.backend`
 - HOST-3: A replayed call id that the model reuses ends the round `failed: provider_error`, detail
   `malformed_reply`, and no handler runs.
 
+A host that wants its history cached marks, with `TurnMessage.ends_cached_prefix`, the last message
+its later turns send byte-identical, never one that changes between turns.
+
 A host that writes a round mints its call ids from `[A-Za-z0-9_-]`, the form the route accepts. A
 host that replays turns records no assistant `TurnMessage` for the empty `FinalEvent.text` of a turn
 that a tool answer ended: it would render as `content: ""`, a message some providers refuse. One

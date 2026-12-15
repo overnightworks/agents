@@ -358,8 +358,17 @@ class TurnRole(StrEnum):
 
 
 class TurnMessage(StrictModel):
+    """One message of the conversation.
+
+    ``ends_cached_prefix`` marks the last message of the prefix the caller's later turns send
+    byte-identical, so the provider's cache holds the tools, the system prompt and the messages up
+    to it for five minutes. A history that ends with a replayed ``ToolRound`` can mark only the
+    message before that round.
+    """
+
     role: Annotated[TurnRole, Field(strict=False)]
     text: UnicodeText
+    ends_cached_prefix: bool = False
 
 
 def refuse_unrenderable_loads(
@@ -440,6 +449,7 @@ class Turn(StrictModel):
     It names no provider, model, route, user or MCP endpoint: the backend decides those from the
     caller's identity and the app's configuration.
 
+    At most one message ends the cached prefix, and not a blank one, or ``Turn`` is refused.
     A call id appears once across the rounds, or ``Turn`` is refused; a replayed id that the model
     reuses ends the round ``failed: provider_error``, detail ``malformed_reply``, with no handler
     run. A tool that a round loaded stays in ``TurnRequest.deferred_tools`` when the round is
@@ -462,6 +472,15 @@ class Turn(StrictModel):
         call_ids = [call.call_id for each in self.rounds for call in each.calls]
         if len(set(call_ids)) != len(call_ids):
             raise ValueError("a call id appears twice across the tool rounds")
+        return self
+
+    @model_validator(mode="after")
+    def _refuse_a_cached_prefix_mark_that_cannot_hold(self) -> Turn:
+        marked = [message for message in self.conversation if message.ends_cached_prefix]
+        if len(marked) > 1:
+            raise ValueError("more than one message ends the cached prefix")
+        if marked and not marked[0].text.strip():
+            raise ValueError("a message that ends the cached prefix has blank text")
         return self
 
 

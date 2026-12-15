@@ -8,8 +8,13 @@ the round's calls and results), ``user``, ``stream`` (``true``), ``stream_option
 (``{"include_usage": true}``, on every round) and, when the agent has tools, ``tools`` (OpenAI
 function tools of each declaration's ``name``, ``description`` and ``parameters``, with
 ``"defer_loading": true`` on each deferred tool). It never holds ``parallel_tool_calls``,
-``max_tokens``, ``metadata``, ``tags``, ``fallbacks``, ``num_retries``, ``mock_response``,
-``api_key`` or a cache marker, and it does not depend on ``one_call_per_reply``. The headers are
+``max_tokens``, ``metadata``, ``tags``, ``fallbacks``, ``num_retries``, ``mock_response`` or
+``api_key``, and it does not depend on ``one_call_per_reply``. It holds a cache marker only when
+the turn marks a message as the end of its cached prefix (``TurnMessage.ends_cached_prefix``): that
+message is one text part carrying ``cache_control: {"type": "ephemeral"}``, and every round's body
+of that turn also carries the top-level ``cache_control`` of the same value, so the provider moves
+the tail's breakpoint from round to round. Neither mark carries a lifetime, so both last the
+provider's five minutes, and the library adds no message mark of its own. The headers are
 ``Authorization: Bearer <key>``, ``Content-Type: application/json`` and the transport's own
 defaults, with no ``x-litellm-*`` or ``anthropic-*`` header. ``user`` is
 ``agents.turn.person_fingerprint`` of the person, so one person has one budget in text and
@@ -51,6 +56,7 @@ from agents.turn import (
     TOOL_IMAGE_MEDIA_TYPE,
     RoundCall,
     ToolRound,
+    TurnMessage,
     written_base64,
 )
 
@@ -61,9 +67,17 @@ the turn is ``failed: limit_exceeded``. An assembled round of a reply is held to
 _ERROR_PREFIX: Final = "Error: "
 
 
+class _CacheControl(TypedDict):
+    type: Literal["ephemeral"]
+
+
+_CACHE_MARK: Final[_CacheControl] = {"type": "ephemeral"}
+
+
 class _TextPart(TypedDict):
     type: Literal["text"]
     text: str
+    cache_control: NotRequired[_CacheControl]
 
 
 class _ImageUrl(TypedDict):
@@ -117,6 +131,7 @@ class _Body(TypedDict):
     stream: bool
     stream_options: _StreamOptions
     tools: NotRequired[list[_FunctionTool]]
+    cache_control: NotRequired[_CacheControl]
 
 
 def opening_messages(request: TurnRequest) -> list[Message]:
@@ -125,8 +140,15 @@ def opening_messages(request: TurnRequest) -> list[Message]:
         if isinstance(message, ToolRound):
             messages += round_messages(message)
         else:
-            messages.append(Message(role=message.role.value, content=message.text))
+            messages.append(_conversation_message(message))
     return messages
+
+
+def _conversation_message(message: TurnMessage) -> Message:
+    if not message.ends_cached_prefix:
+        return Message(role=message.role.value, content=message.text)
+    part: _TextPart = {"type": "text", "text": message.text, "cache_control": _CACHE_MARK}
+    return Message(role=message.role.value, content=[part])
 
 
 def round_messages(tool_round: ToolRound) -> list[Message]:
@@ -196,6 +218,8 @@ def request_body(request: TurnRequest, messages: list[Message], user: str) -> st
             _tool_entry(tool, deferred=tool.name in request.deferred_tools)
             for tool in request.tools
         ]
+    if any(message.ends_cached_prefix for message in request.turn.conversation):
+        body["cache_control"] = _CACHE_MARK
     return json.dumps(body)
 
 
