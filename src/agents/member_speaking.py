@@ -24,6 +24,7 @@ from agents.member_place import PlaceRef
 from agents.turn import MarkerTrue, NonEmptyUnicodeText, StrictModel, UnicodeText, is_false, is_none
 
 __all__ = [
+    "ChangeCount",
     "ContinueSpeakingArguments",
     "ContinueSpeakingRefusal",
     "ContinueSpeakingRefused",
@@ -50,6 +51,7 @@ __all__ = [
     "Written",
     "has_words",
     "hold_place",
+    "require_the_hold_the_sentence_answers",
     "words_of",
 ]
 
