@@ -46,8 +46,7 @@ class RequestedCall:
 class ServedCall:
     """A call's result event and whether its answer asks to end the turn after the round.
 
-    A failed call and an error answer never ask: ``ends_turn`` is true only for a usable answer
-    with no error that asked.
+    A failed call never asks: ``ends_turn`` is true only for a usable answer that asked.
     """
 
     result: ToolResultEvent
@@ -126,7 +125,7 @@ def _result_event(
         return ServedCall(_failed_event(call, too_large_text))
     if event.is_error:
         step.refuse(ToolRefusal.TOOL_ERROR)
-    return ServedCall(event, ends_turn=ends_turn and not event.is_error)
+    return ServedCall(event, ends_turn=ends_turn)
 
 
 def _failed_event(call: RequestedCall, text: str) -> ToolResultEvent:
