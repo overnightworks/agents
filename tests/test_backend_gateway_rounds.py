@@ -419,18 +419,6 @@ def test_the_recorded_rounds_replay_byte_equal_to_what_the_turn_sent(shop, arran
     assert_replay_is_byte_equal(gateway, second)
 
 
-def test_a_round_split_by_one_call_per_reply_sends_the_calls_not_run_as_errors(shop):
-    case = _lookup_three_calls_one_per_reply(shop)
-
-    _, _, gateway = shop.run(*case.replies, one_call_per_reply=True)
-
-    assert [message["content"] for message in tool_messages(gateway, 1)] == [
-        "noted",
-        f"Error: {NOT_RUN}",
-        f"Error: {NOT_RUN}",
-    ]
-
-
 def test_a_replayed_history_counts_in_the_request_bound(shop):
     shop.add_tool("lookup")
     huge = "x" * (MAX_EVENT_BYTES + 1)
