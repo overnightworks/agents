@@ -1,8 +1,0 @@
-claim_id = "0aff4326ae0e458382b7c138afac6dba"
-agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
-role = "builder"
-base = "01ec498b68ef28126f6c9b14f791f88bfaf2bf65"
-branch = "claude/issue-1456-the-reader-that-fetches-the-served-shari"
-scope = [".github/workflows/ci.yml", ".importlinter", "AGENTS.md", "README.md", "docs/ARCHITECTURE.md", "docs/calling.md", "docs/connector.md", "pyproject.toml", "scripts/check_import_contracts.py", "src/agents/background.py", "src/agents/config.py", "src/agents/mcp_server/leases.py", "src/agents/mcp_server/listen.py", "src/agents/mcp_server/place_store.py", "src/agents/sharing.py", "src/agents/sharing_fetch.py", "tests/scripts/test_check_import_contracts.py", "tests/support/served_sharing_list.py", "tests/test_backend_config.py", "tests/test_mcp_server_leases.py", "tests/test_mcp_server_listen_liveness.py", "tests/test_sharing.py", "tests/test_sharing_fetch.py", "uv.lock"]
-opened_commit = "6b9432f601ebeb1b66ffd4995d2e12ab034e4881"
-whole_reason = "The reader, its parse rule, its extra, the moved background-service helper and their rules are one proof the first host needs whole."
