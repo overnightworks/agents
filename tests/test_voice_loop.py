@@ -16,7 +16,6 @@ from agents.voice import (
     Woke,
 )
 from agents.voice.reply import PROTOCOL_TEXT
-from tests.support import voice_support
 from tests.support.backend_fake import (
     Raises,
     ScriptedBackend,
@@ -44,8 +43,6 @@ from tests.support.voice_support import (
     the_first_line_settles,
     written_piece_by_piece,
 )
-
-place = voice_support.place
 
 
 def test_a_spoken_line_that_wakes_sends_one_request_with_prompt_protocol_context_and_the_line(

@@ -49,7 +49,6 @@ from agents.member_outcomes import (
     jsonrpc_code,
     status_code,
 )
-from tests.support import member_session_support
 from tests.support.mcp_server_support import MemberApp, a_standing, a_view, view_uri, window_uri
 from tests.support.member_session_support import (
     LIMIT_SECONDS,
@@ -76,21 +75,14 @@ from tests.support.voice_lines import a_line
 
 pytestmark = [pytest.mark.anyio, pytest.mark.integration]
 
-anyio_backend = member_session_support.anyio_backend
-app = member_session_support.app
-gate = member_session_support.gate
-bearer = member_session_support.bearer
-place = member_session_support.place
-table = member_session_support.table
-
 
 # What the session reads.
 
 
 async def test_a_read_answers_every_standing_of_the_member(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
-    app.readable[a_member(SUBJECT)] = {
+    gate_app.readable[a_member(SUBJECT)] = {
         STANDING_URI: MemberStanding(
             standings=(
                 a_standing(ROOM, StandingState.INVITED),
@@ -109,13 +101,13 @@ async def test_a_read_answers_every_standing_of_the_member(
 
 
 async def test_a_window_holds_the_lines_of_the_place_and_marks_the_members_own(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, place: PlaceRef
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef
 ) -> None:
     heard, own = secrets.token_hex(4), secrets.token_hex(4)
-    stands(app, **{window_uri(ROOM): a_window(a_line(1, heard), a_line(2, own, own=True))})
+    stands(gate_app, **{window_uri(ROOM): a_window(a_line(1, heard), a_line(2, own, own=True))})
 
     async with opened(gate, bearer) as session:
-        window = await session.read_place(place)
+        window = await session.read_place(call_place)
 
     assert window is not None
     assert [(each.seq, each.text, each.own) for each in window.entries] == [
@@ -125,10 +117,10 @@ async def test_a_window_holds_the_lines_of_the_place_and_marks_the_members_own(
 
 
 async def test_a_window_with_an_act_line_is_read_with_the_mark_kept(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, place: PlaceRef
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef
 ) -> None:
     stands(
-        app,
+        gate_app,
         **{
             window_uri(ROOM): a_window(
                 a_line(1, "took a card", spoken=False, act=True),
@@ -138,7 +130,7 @@ async def test_a_window_with_an_act_line_is_read_with_the_mark_kept(
     )
 
     async with opened(gate, bearer) as session:
-        window = await session.read_place(place)
+        window = await session.read_place(call_place)
 
     assert window is not None
     assert [(each.text, each.act) for each in window.entries] == [
@@ -148,7 +140,7 @@ async def test_a_window_with_an_act_line_is_read_with_the_mark_kept(
 
 
 async def test_a_window_with_a_voice_state_a_cut_line_and_people_talking_over_him_is_read_whole(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, place: PlaceRef
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef
 ) -> None:
     window = a_window(
         a_line(1, "heard", cut=True),
@@ -157,37 +149,41 @@ async def test_a_window_with_a_voice_state_a_cut_line_and_people_talking_over_hi
         ),
         voice_state=VoiceState.UNAVAILABLE,
     )
-    stands(app, **{window_uri(ROOM): window})
+    stands(gate_app, **{window_uri(ROOM): window})
 
     async with opened(gate, bearer) as session:
-        read = await session.read_place(place)
+        read = await session.read_place(call_place)
 
     assert read == window
 
 
 @pytest.mark.parametrize("arrangement", ["not in the place", "answered inside a 200"])
 async def test_a_window_the_app_shows_the_member_no_more_is_none(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, arrangement: str
+    gate_app: MemberApp,
+    gate: ScriptedGate,
+    bearer: SecretStr,
+    call_place: PlaceRef,
+    arrangement: str,
 ) -> None:
-    stands(app)
+    stands(gate_app)
     if arrangement == "answered inside a 200":
-        stands(app, **{window_uri(ROOM): a_window()})
+        stands(gate_app, **{window_uri(ROOM): a_window()})
         gate.script(READ, lambda reply: reply.error(INVALID_PARAMS, status=HTTPStatus.OK))
 
     async with opened(gate, bearer) as session:
-        window = await session.read_place(place)
+        window = await session.read_place(call_place)
 
     assert window is None
 
 
 async def test_a_window_read_the_app_refuses_is_a_failure_and_no_missing_window(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, place: PlaceRef
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef
 ) -> None:
-    stands(app, **{window_uri(ROOM): a_window()})
+    stands(gate_app, **{window_uri(ROOM): a_window()})
     gate.script(READ, answering(HTTPStatus.FORBIDDEN))
 
     with pytest.raises(StatusFailure):
-        await reads_the_window(gate, bearer, place)
+        await reads_the_window(gate, bearer, call_place)
 
 
 @pytest.mark.parametrize(
@@ -199,24 +195,24 @@ async def test_a_window_read_the_app_refuses_is_a_failure_and_no_missing_window(
     ids=["not a window", "not text"],
 )
 async def test_a_window_that_is_no_window_is_an_unusable_answer(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, place: PlaceRef, contents: Any
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef, contents: Any
 ) -> None:
     async def answers_wrongly(reply: GateReply) -> None:
         await reply.result(ReadResourceResult(contents=[contents], ttl_ms=0, cache_scope="private"))
 
-    stands(app, **{window_uri(ROOM): a_window()})
+    stands(gate_app, **{window_uri(ROOM): a_window()})
     gate.script(READ, answers_wrongly)
 
     with pytest.raises(UnusableAnswer) as failure:
-        await reads_the_window(gate, bearer, place)
+        await reads_the_window(gate, bearer, call_place)
 
     assert failure.value.code == INVALID_ANSWER_CODE
 
 
 async def test_a_read_the_app_answers_with_a_request_for_input_is_an_unusable_answer(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
-    stands(app)
+    stands(gate_app)
     gate.script(
         READ, lambda reply: reply.raw_result({"resultType": "input_required", "requestState": "x"})
     )
@@ -228,10 +224,10 @@ async def test_a_read_the_app_answers_with_a_request_for_input_is_an_unusable_an
 
 
 async def test_a_view_holds_the_revision_the_wait_and_the_state_as_the_app_sent_them(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, table: PlaceRef
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, table: PlaceRef
 ) -> None:
     sent = a_view(revision=7).model_copy(update={"awaits_you": True})
-    stands(app, **{view_uri(table.id): sent})
+    stands(gate_app, **{view_uri(table.id): sent})
 
     async with opened(gate, bearer) as session:
         view = await session.read_view(table)
@@ -241,11 +237,11 @@ async def test_a_view_holds_the_revision_the_wait_and_the_state_as_the_app_sent_
 
 @pytest.mark.parametrize("arrangement", ["not in the place", "answered inside a 200"])
 async def test_a_view_the_app_shows_the_member_no_more_is_none(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, table: PlaceRef, arrangement: str
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, table: PlaceRef, arrangement: str
 ) -> None:
-    stands(app)
+    stands(gate_app)
     if arrangement == "answered inside a 200":
-        stands(app, **{view_uri(table.id): a_view()})
+        stands(gate_app, **{view_uri(table.id): a_view()})
         gate.script(READ, lambda reply: reply.error(INVALID_PARAMS, status=HTTPStatus.OK))
 
     async with opened(gate, bearer) as session:
@@ -255,13 +251,13 @@ async def test_a_view_the_app_shows_the_member_no_more_is_none(
 
 
 async def test_a_view_that_is_no_view_is_an_unusable_answer(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, table: PlaceRef
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, table: PlaceRef
 ) -> None:
     async def answers_wrongly(reply: GateReply) -> None:
         contents = TextResourceContents(uri=STANDING_URI, text="{}", mime_type="application/json")
         await reply.result(ReadResourceResult(contents=[contents], ttl_ms=0, cache_scope="private"))
 
-    stands(app, **{view_uri(table.id): a_view()})
+    stands(gate_app, **{view_uri(table.id): a_view()})
     gate.script(READ, answers_wrongly)
 
     async with opened(gate, bearer) as session:
@@ -272,7 +268,7 @@ async def test_a_view_that_is_no_view_is_an_unusable_answer(
 
 
 async def test_two_calls_at_once_each_see_the_answer_of_their_own_request(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, place: PlaceRef
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, call_place: PlaceRef
 ) -> None:
     """The standing is refused with a status while the window's connection is cut after that."""
     refused = asyncio.Event()
@@ -285,13 +281,13 @@ async def test_two_calls_at_once_each_see_the_answer_of_their_own_request(
             await refused.wait()
             await reply.cut()
 
-    stands(app, **{window_uri(ROOM): a_window()})
+    stands(gate_app, **{window_uri(ROOM): a_window()})
     gate.script(READ, either_one, either_one)
 
     async with opened(gate, bearer) as session:
         async with asyncio.timeout(LIMIT_SECONDS):
             standing, window = await asyncio.gather(
-                session.read_standing(), session.read_place(place), return_exceptions=True
+                session.read_standing(), session.read_place(call_place), return_exceptions=True
             )
 
     assert isinstance(standing, StatusFailure)
@@ -303,9 +299,9 @@ async def test_two_calls_at_once_each_see_the_answer_of_their_own_request(
 
 
 async def test_a_renewed_token_is_the_bearer_of_the_next_call(
-    app: MemberApp, gate: ScriptedGate
+    gate_app: MemberApp, gate: ScriptedGate
 ) -> None:
-    stands(app)
+    stands(gate_app)
     first, renewed = (SecretStr(secrets.token_urlsafe(24)) for _ in range(2))
     gate.let_in(first.get_secret_value(), SUBJECT)
     gate.let_in(renewed.get_secret_value(), SUBJECT)
@@ -335,9 +331,9 @@ async def test_a_bearer_the_app_does_not_know_is_a_401_of_the_discovery(
 
 @pytest.mark.parametrize("inside_a_trace", [True, False], ids=["inside a trace", "outside one"])
 async def test_the_trace_of_the_caller_travels_with_every_request(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, inside_a_trace: bool
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, inside_a_trace: bool
 ) -> None:
-    stands(app)
+    stands(gate_app)
 
     with configured("agents-tests"):
         if inside_a_trace:
@@ -352,9 +348,9 @@ async def test_the_trace_of_the_caller_travels_with_every_request(
 
 
 async def test_a_transport_the_caller_passes_carries_every_request(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
-    stands(app)
+    stands(gate_app)
     carried: list[str] = []
 
     class Counting(httpx2.AsyncBaseTransport):
@@ -376,9 +372,9 @@ async def test_a_transport_the_caller_passes_carries_every_request(
 
 
 async def test_the_proxy_variables_of_the_environment_do_not_reroute_a_request(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, monkeypatch: pytest.MonkeyPatch
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    stands(app)
+    stands(gate_app)
     for name in ("HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"):
         monkeypatch.setenv(name, "http://127.0.0.1:1")
 
@@ -389,9 +385,9 @@ async def test_the_proxy_variables_of_the_environment_do_not_reroute_a_request(
 
 @pytest.mark.parametrize("status", [HTTPStatus.FOUND, HTTPStatus.TEMPORARY_REDIRECT])
 async def test_a_redirect_is_an_unusable_answer_named_by_its_status_and_not_followed(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, status: HTTPStatus
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, status: HTTPStatus
 ) -> None:
-    stands(app)
+    stands(gate_app)
     elsewhere = ScriptedGate(MemberApp())
     async with elsewhere.serving():
 
@@ -409,9 +405,9 @@ async def test_a_redirect_is_an_unusable_answer_named_by_its_status_and_not_foll
 
 @pytest.mark.parametrize("status", [HTTPStatus.TEMPORARY_REDIRECT, HTTPStatus.PERMANENT_REDIRECT])
 async def test_a_redirect_to_the_apps_own_origin_is_not_followed_either(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, status: HTTPStatus
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, status: HTTPStatus
 ) -> None:
-    stands(app)
+    stands(gate_app)
 
     async def redirects(reply: GateReply) -> None:
         await reply.status(status, {"Location": gate.url})
@@ -426,9 +422,9 @@ async def test_a_redirect_to_the_apps_own_origin_is_not_followed_either(
 
 
 async def test_a_cookie_the_app_sets_is_never_sent_back(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
-    stands(app)
+    stands(gate_app)
     gate.sets_cookie = "route=pod-1; Path=/"
 
     async with opened(gate, bearer) as session:
@@ -490,22 +486,22 @@ ANSWERS = [
 )
 @pytest.mark.parametrize(("answers", "answer"), ANSWERS)
 async def test_a_status_failure_names_the_method_and_the_answers_kind_and_none_of_its_content(
-    app: MemberApp,
+    gate_app: MemberApp,
     gate: ScriptedGate,
     bearer: SecretStr,
-    place: PlaceRef,
+    call_place: PlaceRef,
     status: HTTPStatus,
     answers: Any,
     answer: str | None,
 ) -> None:
-    stands(app, **{window_uri(ROOM): a_window()})
+    stands(gate_app, **{window_uri(ROOM): a_window()})
 
     async def scripted(reply: GateReply) -> None:
         await answers(reply, status)
 
     gate.script(READ, scripted)
     with pytest.raises(StatusFailure) as failure:
-        await reads_the_window(gate, bearer, place)
+        await reads_the_window(gate, bearer, call_place)
 
     assert (failure.value.status, failure.value.method, failure.value.answer) == (
         status,
@@ -522,9 +518,9 @@ async def drops_after_an_event_with_an_id(reply: GateReply) -> None:
 
 
 async def test_a_status_failure_of_a_stream_reconnect_names_no_method(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
-    stands(app)
+    stands(gate_app)
     gate.script(READ, drops_after_an_event_with_an_id)
     gate.script(
         NO_METHOD,
@@ -544,9 +540,9 @@ async def a_json_answer(reply: GateReply) -> None:
 
 
 async def test_a_call_whose_stream_reconnect_is_answered_with_json_is_unreachable(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
-    stands(app)
+    stands(gate_app)
     gate.script(READ, drops_after_an_event_with_an_id)
     gate.script(NO_METHOD, a_json_answer, a_json_answer)
 
@@ -555,9 +551,9 @@ async def test_a_call_whose_stream_reconnect_is_answered_with_json_is_unreachabl
 
 
 async def test_a_200_answer_that_is_no_jsonrpc_carries_one_of_the_sdks_local_parse_codes(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
-    stands(app)
+    stands(gate_app)
     gate.script(
         READ, lambda reply: reply.body(HTTPStatus.OK, "application/json", b'{"detail": "no"}')
     )
@@ -569,9 +565,9 @@ async def test_a_200_answer_that_is_no_jsonrpc_carries_one_of_the_sdks_local_par
 
 
 async def test_a_jsonrpc_error_at_a_success_status_is_an_unusable_answer_with_no_method(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
-    stands(app)
+    stands(gate_app)
     gate.script(READ, lambda reply: reply.error(UNSUPPORTED_PROTOCOL_VERSION, status=HTTPStatus.OK))
 
     with pytest.raises(UnusableAnswer) as failure:
@@ -583,9 +579,9 @@ async def test_a_jsonrpc_error_at_a_success_status_is_an_unusable_answer_with_no
 
 @pytest.mark.parametrize("status", [HTTPStatus.FORBIDDEN, HTTPStatus.SERVICE_UNAVAILABLE])
 async def test_an_error_answer_whose_body_does_not_decode_is_told_by_its_status(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr, status: HTTPStatus
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr, status: HTTPStatus
 ) -> None:
-    stands(app)
+    stands(gate_app)
     gate.script(READ, lambda reply: reply.undecodable(status))
 
     with pytest.raises(StatusFailure) as failure:
@@ -595,17 +591,17 @@ async def test_an_error_answer_whose_body_does_not_decode_is_told_by_its_status(
 
 
 async def test_an_ok_answer_whose_body_does_not_decode_is_unreachable(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
-    stands(app)
+    stands(gate_app)
     gate.script(READ, lambda reply: reply.undecodable(HTTPStatus.OK))
 
     with pytest.raises(Unreachable):
         await reads_the_standing(gate, bearer)
 
 
-async def test_an_app_that_cannot_be_reached_is_unreachable(app: MemberApp) -> None:
-    async with ScriptedGate(app).serving() as gone:
+async def test_an_app_that_cannot_be_reached_is_unreachable(gate_app: MemberApp) -> None:
+    async with ScriptedGate(gate_app).serving() as gone:
         pass
     token = SecretStr(secrets.token_urlsafe(24))
 
@@ -615,9 +611,9 @@ async def test_an_app_that_cannot_be_reached_is_unreachable(app: MemberApp) -> N
 
 
 async def test_an_app_that_cuts_the_connection_is_unreachable(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
-    stands(app)
+    stands(gate_app)
     gate.script(READ, cuts)
 
     with pytest.raises(Unreachable):
@@ -625,9 +621,9 @@ async def test_an_app_that_cuts_the_connection_is_unreachable(
 
 
 async def test_an_app_that_answers_no_more_within_the_read_time_is_unreachable(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
-    stands(app)
+    stands(gate_app)
     gate.script(READ, hangs)
 
     with pytest.raises(Unreachable):
@@ -690,9 +686,9 @@ async def test_an_app_that_cuts_the_connection_while_discovering_is_unreachable(
 
 
 async def test_a_jsonrpc_error_that_is_no_refused_revision_is_an_unusable_answer_by_its_code(
-    app: MemberApp, gate: ScriptedGate, bearer: SecretStr
+    gate_app: MemberApp, gate: ScriptedGate, bearer: SecretStr
 ) -> None:
-    stands(app)
+    stands(gate_app)
     gate.script(READ, lambda reply: reply.error(INTERNAL_ERROR, status=HTTPStatus.OK))
 
     with pytest.raises(UnusableAnswer) as failure:

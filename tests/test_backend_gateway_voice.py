@@ -6,7 +6,6 @@ import pytest
 
 from agents.backend.gateway import GatewayBackend
 from agents.voice import DecisionFailed, SentenceStarted
-from tests.support import voice_support
 from tests.support.gateway_turn_support import Streamed, a_gateway_config
 from tests.support.keep_alive_gateway import serving_keep_alive
 from tests.support.provider_stream import a_chunk, an_event_stream
@@ -15,7 +14,6 @@ from tests.support.voice_support import RETURNED, RecordingVoice
 
 pytestmark = pytest.mark.integration
 
-place = voice_support.place
 
 _REAL_TIME_BOUND_SECONDS = 10.0
 

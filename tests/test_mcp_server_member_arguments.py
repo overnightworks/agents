@@ -21,7 +21,7 @@ from agents.member import (
     STOP_SPEAKING_TOOL,
     StopOutcome,
 )
-from tests.support.log_lines import LogLines, log_lines
+from tests.support.log_lines import LogLines
 from tests.support.mcp_person_support import Person, call_tool
 from tests.support.member_wire import (
     accept_wire,
@@ -36,7 +36,6 @@ from tests.support.member_wire import (
 
 pytestmark = pytest.mark.integration
 
-log_lines = log_lines
 
 _REFUSED = "the arguments do not fit the tool: "
 _FIGURE = {"url": "https://figure.test/f.vrm", "sha256": "0" * 64}
@@ -50,11 +49,6 @@ _MEMBER_TOOLS = (
     SET_FRAMING_TOOL,
     SET_TURN_STATE_TOOL,
 )
-
-
-@pytest.fixture
-def person() -> Person:
-    return Person()
 
 
 @pytest.fixture

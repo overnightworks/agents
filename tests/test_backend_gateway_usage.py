@@ -12,13 +12,11 @@ from agents.backend import TurnStopKind
 from agents.backend.fake_gateway import Reply, completion, tool_call, tool_round
 from agents.turn import FailureCode, RoundUsage
 from agents.turn_events import AssistantTextEvent, FinalEvent, ToolCallEvent, ToolResultEvent
-from tests.support import gateway_turn_support
 from tests.support.gateway_turn_support import a_clock, ending, without_rounds
 from tests.support.provider_stream import a_chunk, a_turn_usage, an_event_stream
 
 pytestmark = pytest.mark.integration
 
-shop = gateway_turn_support.shop
 START = datetime(2026, 11, 22, 9, 0, tzinfo=UTC)
 STEP = timedelta(seconds=7)
 
