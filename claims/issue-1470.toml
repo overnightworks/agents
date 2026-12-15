@@ -1,7 +1,0 @@
-claim_id = "f659529f11c146bdb06dedcd9a70bde6"
-agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
-role = "builder"
-base = "3c3833d3bd57477a6d40ae317d4318854b6c79d3"
-branch = "claude/issue-1470-member-session-listen-body-failure"
-scope = ["src/agents/mcp_client/member_session.py"]
-opened_commit = "0fe17ebafb96162fa36d86d740c57e399c205408"
