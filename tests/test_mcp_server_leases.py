@@ -213,7 +213,7 @@ def test_only_a_renewal_that_started_a_lease_writes_an_opened_line_with_the_sub(
     (line,) = log_lines.events("member_lease.opened")
 
     assert line["sub"] == alice.sub
-    assert first.generation not in log_lines.text()
+    log_lines.assert_no_secret(first.generation)
 
 
 def test_a_lapse_writes_a_lapsed_line_with_the_sub_and_never_the_generation(
@@ -232,7 +232,7 @@ def test_a_lapse_writes_a_lapsed_line_with_the_sub_and_never_the_generation(
     (line,) = log_lines.events("member_lease.lapsed")
 
     assert line["sub"] == alice.sub
-    assert generation not in log_lines.text()
+    log_lines.assert_no_secret(generation)
 
 
 def test_leaving_running_cancels_the_lapse_service_and_waits_for_it(

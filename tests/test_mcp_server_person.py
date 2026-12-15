@@ -373,7 +373,7 @@ def test_two_tools_failing_differently_answer_one_failed_result_without_their_me
     assert results[0] == results[1]
     assert results[0]["isError"] is True
     assert results[0]["content"][0]["text"] != ""
-    assert "secret" not in log_lines.text()
+    log_lines.assert_no_secret("secret")
     assert not any("secret" in json.dumps(result) for result in results)
     assert [
         (line["tool_name"], line["error_type"]) for line in log_lines.events("tool_call.ended")
@@ -407,7 +407,8 @@ def test_a_result_carrying_the_request_bearer_is_withheld_and_the_log_names_no_c
         "tools/call",
         "read_note",
     )
-    assert not any(word in log_lines.text() for word in ("sigOfTheRequest", "caller text"))
+    for word in ("sigOfTheRequest", "caller text"):
+        log_lines.assert_no_secret(word)
 
 
 def test_a_handler_rewriting_the_scope_headers_cannot_keep_the_request_bearer_in_its_answer(
@@ -538,7 +539,8 @@ def test_a_tool_call_writes_one_ended_line_with_its_outcome_and_the_tool_name(
     )
     assert observed == expected
     assert "tool_call_id" not in ended
-    assert not any(word in log_lines.text() for word in ("an argument", "a secret", "aaaa"))
+    for word in ("an argument", "a secret", "aaaa"):
+        log_lines.assert_no_secret(word)
 
 
 def test_a_client_that_cancels_a_running_call_leaves_one_cancelled_line(
@@ -771,4 +773,4 @@ def test_no_credential_marker_reaches_any_log_under_debug_or_normal_logging(
     ]
     assert not any(_MARKER in " ".join(fields) for fields in logged), logged
     assert _MARKER not in caplog.text
-    assert _MARKER not in log_lines.text()
+    log_lines.assert_no_secret(_MARKER)

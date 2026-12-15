@@ -322,8 +322,8 @@ def test_an_error_event_is_a_gateway_failed_line_that_carries_none_of_the_event(
 
     (line,) = log_lines.events(MODEL_REQUEST)
     assert (line["outcome"], line["reason"], line["status"]) == ("failed", "gateway_failed", 200)
-    assert "api_error" not in log_lines.text()
-    assert "leaks" not in log_lines.text()
+    log_lines.assert_no_secret("api_error")
+    log_lines.assert_no_secret("leaks")
 
 
 def test_a_reply_that_is_no_round_is_a_malformed_reply_line(scenario, log_lines):
@@ -334,7 +334,7 @@ def test_a_reply_that_is_no_round_is_a_malformed_reply_line(scenario, log_lines)
 
     (line,) = log_lines.events(MODEL_REQUEST)
     assert (line["outcome"], line["reason"]) == ("failed", "malformed_reply")
-    assert "marker-in-the-wire" not in log_lines.text()
+    log_lines.assert_no_secret("marker-in-the-wire")
 
 
 @pytest.mark.parametrize(
@@ -497,7 +497,6 @@ def test_no_line_holds_the_key_a_prompt_a_reply_or_a_body(scenario, log_lines, r
     request_kind.send(scenario, FakeGateway(request_kind.ok))
     request_kind.send(scenario, FakeGateway(Reply(500, body=body)))
 
-    written = log_lines.text()
-    assert scenario.key not in written
+    log_lines.assert_no_secret(scenario.key)
     for marker in ("marker-in-the-wire", "Answer briefly.", "Hello", "a cat", "UE5H"):
-        assert marker not in written
+        log_lines.assert_no_secret(marker)

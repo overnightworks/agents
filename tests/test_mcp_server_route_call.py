@@ -371,7 +371,7 @@ def test_an_unusable_response_gives_one_failed_result_that_repeats_nothing_of_th
         status,
         "warning",
     )
-    assert "stack trace with secret" not in log_lines.text()
+    log_lines.assert_no_secret("stack trace with secret")
 
 
 def test_a_body_exactly_at_the_bound_is_given(

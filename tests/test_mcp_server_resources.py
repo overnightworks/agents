@@ -251,7 +251,6 @@ def test_a_failing_port_answers_the_fixed_text_and_no_marker_reaches_any_log(
 
     reply = answered(front, a_member("marker-principal-3b7a"), method, **params)
 
-    logged = log_lines.text()
     (failed,) = log_lines.events("resource_lookup.failed")
     assert (reply["error"]["code"], reply["error"]["message"]) == (-32603, _FAILED)
     assert (failed["method"], failed["error_type"], failed["level"]) == (
@@ -259,10 +258,8 @@ def test_a_failing_port_answers_the_fixed_text_and_no_marker_reaches_any_log(
         "RuntimeError",
         "error",
     )
-    assert not any(
-        marker in logged
-        for marker in ("marker-uri-91c2", "marker-principal-3b7a", "marker-failure-5d1e")
-    )
+    for marker in ("marker-uri-91c2", "marker-principal-3b7a", "marker-failure-5d1e"):
+        log_lines.assert_no_secret(marker)
 
 
 def test_a_view_listed_without_its_window_fails_the_listing_and_names_no_uri(
@@ -277,7 +274,7 @@ def test_a_view_listed_without_its_window_fails_the_listing_and_names_no_uri(
     assert (reply["error"]["code"], reply["error"]["message"]) == (-32603, _FAILED)
     (line,) = log_lines.events("resource_lookup.failed")
     assert line["error_type"] == "_ViewWithoutWindowError"
-    assert view_uri("p1") not in log_lines.text()
+    log_lines.assert_no_secret(view_uri("p1"))
 
 
 @pytest.mark.parametrize(
@@ -399,7 +396,8 @@ def test_an_answer_carrying_the_request_bearer_is_withheld_and_the_log_names_the
     (withheld,) = log_lines.events("answer.withheld")
     assert sent[0]["status"] == 500
     assert (withheld["method"], "tool_name" in withheld) == ("resources/read", False)
-    assert not any(word in log_lines.text() for word in ("sigOfTheRequest", "p1", "member://"))
+    for word in ("sigOfTheRequest", "p1", "member://"):
+        log_lines.assert_no_secret(word)
 
 
 ALICE = a_member("alice")

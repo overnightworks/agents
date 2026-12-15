@@ -116,7 +116,7 @@ def test_a_publish_is_one_ok_line_with_its_kind_and_no_address(
 
     (published,) = log_lines.events("place_publish.ended")
     assert (published["outcome"], published["signal_kind"]) == ("ok", signal_kind)
-    assert STANDING_URI not in log_lines.text()
+    log_lines.assert_no_secret(STANDING_URI)
 
 
 def test_a_signal_another_pod_published_reaches_the_streams_of_its_member_only(
@@ -321,8 +321,8 @@ def test_a_subscription_failing_for_good_writes_one_error_line_with_the_type_of_
 
     (failed,) = log_lines.events("place_subscription.failed")
     assert (failed["level"], failed["error_type"]) == ("error", "PermissionError")
-    assert "secret detail" not in log_lines.text()
-    assert "no permission for the channel" not in log_lines.text()
+    log_lines.assert_no_secret("secret detail")
+    log_lines.assert_no_secret("no permission for the channel")
 
 
 def test_a_listen_that_passed_the_dead_check_before_the_subscription_failed_opens_no_stream(

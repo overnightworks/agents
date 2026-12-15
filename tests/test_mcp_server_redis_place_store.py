@@ -153,7 +153,7 @@ def test_a_payload_that_is_no_address_is_skipped_and_refused_by_its_length_only(
     assert [(line["level"], line["reason"], line["character_count"]) for line in refused] == [
         ("info", "not_an_address", len(payload)) for payload in foreign
     ]
-    assert "not json at all" not in log_lines.text()
+    log_lines.assert_no_secret("not json at all")
 
 
 def test_a_failing_store_raises_place_store_error_from_publish(server: FakeServer) -> None:
