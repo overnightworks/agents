@@ -758,8 +758,11 @@ def _public_names_defined_in(module_name: str) -> set[str]:
     names: set[str] = set()
     for node in ast.parse(Path(module.__file__).read_text(encoding="utf-8")).body:
         match node:
-            case ast.ClassDef(name=name) | ast.FunctionDef(name=name) | ast.TypeAlias(
-                name=ast.Name(id=name)
+            case (
+                ast.ClassDef(name=name)
+                | ast.FunctionDef(name=name)
+                | ast.AsyncFunctionDef(name=name)
+                | ast.TypeAlias(name=ast.Name(id=name))
             ):
                 names.add(name)
             case ast.Assign(targets=targets):
