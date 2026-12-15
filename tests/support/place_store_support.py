@@ -11,11 +11,12 @@ from __future__ import annotations
 import asyncio
 from collections.abc import AsyncGenerator, Awaitable, Callable, Collection, Mapping
 from contextlib import asynccontextmanager, suppress
+from dataclasses import dataclass
 from datetime import timedelta
 from functools import partial
 from typing import Final, NoReturn
 
-from agents.mcp_server.memory_place_store import InMemoryPlaceStore
+from agents.mcp_server.memory_place_store import Follower, InMemoryPlaceStore
 from agents.mcp_server.place_store import (
     LeaseRecord,
     LeaseRenewal,
@@ -31,6 +32,16 @@ from agents.member import MemberFacts
 from agents.turn import Principal
 
 ISSUER: Final = "https://issuer.test"
+
+
+@dataclass
+class SteppedClock:
+    """A clock a test moves by hand."""
+
+    now: float = 0.0
+
+    def __call__(self) -> float:
+        return self.now
 
 
 def a_member(sub: str = "alice", iss: str = ISSUER) -> Principal:
@@ -92,19 +103,19 @@ async def serving_lapses(
 class DrivenPlaceStore(InMemoryPlaceStore):
     """An ``InMemoryPlaceStore`` whose subscriptions, signals and lapses a test steps by hand.
 
-    ``resubscribe`` confirms every subscription again, as after a reconnect, and the first
-    confirmation too when ``confirms_subscription`` is false. ``hold_signals`` keeps every
-    subscription from handling signals, turns, reconfirmations and failures until
-    ``release_signals``, which replays them in the order they came, as a slow network does. A
-    lapse reaches ``serve_lapses`` when ``lapse_due`` runs or at the next renewal of any lease;
-    a scheduler steps its clock to ``next_lapse_at()``, the earliest time a lapse is due, a retry
-    after a handler raised included, and calls ``lapse_due()`` there; a retry needs no call.
+    ``confirms_subscription`` false confirms no subscription on entry, and ``resubscribe`` confirms
+    every subscription, as after a reconnect. ``hold_signals`` keeps every subscription from
+    handling signals, turns, reconfirmations and failures until ``release_signals``, which replays
+    them in the order they came, as a slow network does. ``unsettle_roster`` makes ``live``
+    unsettled, and ``state`` answer ``holds=True`` with no generation for a principal without a
+    lease, for one lease span.
     """
 
     def __init__(
         self, *, confirms_subscription: bool = True, clock: Callable[[], float] = loop_time
     ) -> None:
-        super().__init__(confirms_subscription=confirms_subscription, clock=clock)
+        super().__init__(clock=clock)
+        self._confirms_subscription = confirms_subscription
         self._held: list[Callable[[], None]] | None = None
 
     def resubscribe(self) -> None:
@@ -119,17 +130,12 @@ class DrivenPlaceStore(InMemoryPlaceStore):
         for step in held:
             step()
 
-    def lapse_due(self) -> None:
-        """Hands every lapse due at the clock's reading to the callers serving."""
-        self._queue_expired()
-        self._lapse_wake.set()
+    def unsettle_roster(self) -> None:
+        self._unsettle_roster()
 
-    def next_lapse_at(self) -> float | None:
-        """The earliest time a lapse is due on the clock, or ``None`` when no lease runs and no
-        lapse waits; a time already past means ``lapse_due`` has a lapse to hand over."""
-        due = [lease.due for lease in self._leases.values()]
-        due.extend(lapse.due for lapse in self._lapses)
-        return min(due, default=None)
+    def _confirm_entered(self, follower: Follower) -> None:
+        if self._confirms_subscription:
+            super()._confirm_entered(follower)
 
     def fail_subscriptions(self, failure: Exception) -> None:
         self._deliver_to_followers_now_present(failure)
