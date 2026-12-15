@@ -4,6 +4,17 @@
 closing the generator runs the backend's cleanup; ``HeldAgentBackend`` is the port a host
 holds, which also answers ``admission`` and closes with ``aclose``. This module imports no HTTP
 library; ``backend.gateway`` and ``backend.fake_gateway`` need the ``backend`` extra.
+
+An app installs its backend as ``src/<app>/agent/backend.py`` and its tools in
+``src/<app>/agent/tools.py``. Code that only runs turns takes ``AgentBackend``; a host names
+``GatewayBackend``, the one implementation, only where it builds it. ``GatewayBackend`` is
+``@final`` and derives from ``HeldAgentBackend``, so pyright over ``src`` fails on a member that
+is missing or differs. ``model_prices`` is on neither port.
+
+A turn ends short of its answer with one exception, ``TurnStopped``. A cancel reaches the caller
+as ``CancelledError``. The library never re-runs a turn: a re-run is a new turn that the app or
+the person starts, and what the stopped turn already yielded stays shown. A host that re-runs
+one by itself knows what its own tools did, which the library cannot know.
 """
 
 from __future__ import annotations
@@ -39,7 +50,11 @@ GroupSource = Callable[[], Awaitable[frozenset[str]]]
 
 @dataclass(frozen=True)
 class TurnPerson:
-    """The verified person a turn is for: who they are, their app role and their groups."""
+    """The verified person a turn is for: who they are, their app role and their groups.
+
+    ``principal`` is the verified ``(iss, sub)``, and ``groups`` an async callable that returns the
+    person's groups; a turn calls it once. A ``TurnPerson`` is always a person, never the app.
+    """
 
     principal: Principal
     role: AgentRole
@@ -47,6 +62,8 @@ class TurnPerson:
 
 
 class TurnStopKind(StrEnum):
+    """Whether the turn was refused (a ``RejectionCode``) or failed (a ``FailureCode``)."""
+
     REFUSED = "refused"
     FAILED = "failed"
 
@@ -55,7 +72,10 @@ class TurnStopped(Exception):
     """The one way a turn ends short of its answer.
 
     ``code`` is required: a ``RejectionCode`` when refused, a ``FailureCode`` when failed.
-    ``detail`` is a closed label, never text from the wire or a token.
+    ``detail`` is a closed label, never text from the wire or a token. ``retry_after_s`` comes
+    only with ``RejectionCode.BUSY``, as the gateway gave it, and the outcome never changes it.
+    ``outcome`` is what the stop means to a person, a ``StopOutcome`` derived from ``code`` and
+    never stored beside it.
     """
 
     def __init__(
@@ -78,6 +98,8 @@ class TurnStopped(Exception):
 
 
 class AgentBackend(Protocol):
+    """The port that runs a turn: ``run`` is an async generator of ``TurnEvent``s."""
+
     def run(self, request: TurnRequest, person: TurnPerson) -> AsyncGenerator[TurnEvent, None]:
         """Stream the turn's events; raise ``TurnStopped`` when it ends short of its answer."""
         ...

@@ -3,6 +3,13 @@
 ``model_prices_in`` reads an answer; ``model_info_of`` writes an entry as the gateway does, for
 ``FakeGateway``. A structure the answer should have and lacks raises ``ValueError``,
 ``KeyError`` or ``TypeError``, which the backend reports as a malformed reply.
+
+The entries whose ``model_name`` is the asked model give ``max_input_tokens`` and, from their
+``model_info``, the input, output, cache-read, five-minute and one-hour write prices, and a step
+for each ``<price>_above_<N>k_tokens`` key that holds a price (N thousand tokens; other tiers such
+as ``_batches`` are not read). A price that is not a finite number is a malformed reply. A model's
+answer has one price record or none, as ``ModelPricesFailure`` lists. In a host's proof,
+``backend.fake_gateway.model_info(model_entry(name, prices))`` is the scripted answer.
 """
 
 from __future__ import annotations
@@ -36,13 +43,21 @@ _THOUSAND: Final = 1000
 
 
 class ModelPricesFailure(StrEnum):
+    """Why an answer gives no one price record: the gateway lists no entry named the model
+    (``model_not_listed``), entries of that name differ in a value read (``entries_differ``), or
+    an input, output, cache-read or five-minute write price is missing, which is null, absent
+    or 0 (``base_price_missing``)."""
+
     MODEL_NOT_LISTED = "model_not_listed"
     ENTRIES_DIFFER = "entries_differ"
     BASE_PRICE_MISSING = "base_price_missing"
 
 
 class ModelPricesError(Exception):
-    """The answer is well formed and gives no one usable price record for the model."""
+    """The answer is well formed and gives no one usable price record for the model.
+
+    It is raised from a frame that holds neither the key nor the reply.
+    """
 
     def __init__(self, reason: ModelPricesFailure) -> None:
         super().__init__(reason.value)

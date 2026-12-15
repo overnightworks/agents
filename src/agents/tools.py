@@ -3,7 +3,8 @@
 This module is the one owner of ``ToolDeclaration`` and its ``ToolEffect``. ``HandTool`` is a
 declaration with the handler an app serves it with, for the person a turn acts for;
 ``ToolOutcome`` is what a handler answers. ``Principal``, ``JsonObject`` and ``ToolImage`` are
-re-exported so an app's tools import only this module.
+re-exported so an app's tools import only this module, which imports neither ``mcp_wire`` nor
+anything of the MCP extra (``.importlinter`` proves it).
 """
 
 from __future__ import annotations
@@ -104,7 +105,13 @@ class ToolFacts(BaseModel):
     whether it keeps free content of the call or publishes.
 
     ``place_argument`` names the argument that holds the place, of the kind ``place_kind``;
-    ``filled`` names the argument the runner fills for each ``FillKind``.
+    ``filled`` names the argument the runner fills for each ``FillKind`` and hides from its model.
+    ``GatewayBackend`` only carries the fact: it still sends a tool's complete parameters, the
+    filled arguments included. ``keeps`` says whether the tool keeps free content of the call and
+    ``publishes`` whether it publishes. A tool without facts lists no ``facts`` key, and its calls
+    are the same. A declaration is refused when its facts name a place or filled argument its
+    schema lacks, when an ``at_place`` or ``enters_place`` tool has no place argument, and when an
+    ``enters_place`` tool keeps or publishes.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -137,8 +144,9 @@ class ToolDeclaration(BaseModel):
     """One tool as a model sees it: its name, its purpose, its arguments.
 
     ``effect`` and ``facts`` are for the host, not the model: the gateway projection picks its
-    fields explicitly, so they never reach a prompt. ``effect`` defaults to side-effecting because
-    a tool nobody classified must be assumed to change state.
+    fields explicitly, so they never reach a prompt; the person front reads ``effect`` for the MCP
+    read-only hint. ``effect`` defaults to side-effecting because a tool nobody classified must be
+    assumed to change state. ``parameters`` is the argument schema; ``facts`` says what the tool is.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -240,7 +248,10 @@ def closed_arguments(parameters: JsonObject) -> frozenset[str]:
     """The arguments whose every declared schema is closed: an enumeration, a single const, a
     boolean or an integer bounded on both sides, or one of these made nullable by an ``anyOf`` with
     a null schema, whose null counts as a value. A closed schema holds at most
-    ``CLOSED_VALUES_MAX`` values."""
+    ``CLOSED_VALUES_MAX`` values, null included, so it carries at most 8 bits. A declared argument
+    is one named by the root ``properties`` or by an ``anyOf``, ``oneOf`` or ``allOf`` alternative,
+    and one open schema of a name opens that argument; the member client reads a tool's
+    alternatives the same way when it decides which arguments the tool declares."""
     return frozenset(
         name
         for name, schemas in declared_arguments(parameters).items()
@@ -261,8 +272,9 @@ def is_closed(declaration: ToolDeclaration) -> bool:
 
     A tool without facts has stated neither, so it is not closed. The arguments its facts name, the
     place and the filled ones, count as closed. A root schema that does not forbid further
-    arguments (``additionalProperties: false``) can admit free content its properties do not show,
-    so the tool is not closed.
+    arguments (``additionalProperties: false``, no ``patternProperties``, no ``$ref``) can admit
+    free content its properties do not show, so the tool is not closed. ``route_tools`` and a
+    strict record already forbid further arguments.
     """
     facts = declaration.facts
     if facts is None or facts.keeps or facts.publishes:
@@ -280,8 +292,21 @@ class ToolOutcome:
     """What a tool answers: the text a model is shown, whether the call failed and, for a tool that
     lets the agent see, the one picture the model reads next to the text.
 
+    ``content`` is the model's text and ``image`` is ``None`` unless the tool lets the agent see.
     ``loads`` names the deferred tools the answer loads. An answer that loads is references
-    alone: no text, no error and no image.
+    alone: its ``content`` is blank, it has no error and no image, and it names each tool once,
+    only tools of the request's ``deferred_tools``. The next round's ``tool`` message holds one
+    ``tool_reference`` part per name, in order, and the host gets the names on
+    ``ToolResultEvent.loads``. An answer that breaks these rules, or an ``ends_turn`` that is not
+    a bool, is a host defect: the call ends ``failed``, the model reads ``Error: The tool
+    failed.`` and the turn goes on. The MCP person front answers the same texts, ``The tool
+    failed.`` and ``The tool result was too large to return.`` (``agents.turn``), and treats an
+    outcome with ``loads`` or ``ends_turn`` as that failure, since it defers no tool and ends no
+    turn of the person's own agent. A handler that raises is the same defect: the model is told
+    the call failed and only the exception's class name is written; ``TurnStopped`` is the one
+    exception, which ends the turn unchanged. A returned ``is_error`` goes to the model as
+    ``Error: `` followed by the content, and the turn goes on. A result over ``MAX_EVENT_BYTES``
+    is replaced by a fixed error sentence.
 
     ``ends_turn`` asks the backend to end the turn after this answer's round without a further
     model request. It takes effect when every call of the round ran, no answer of the round is an
@@ -302,7 +327,13 @@ type HandToolHandler = Callable[[Principal, JsonObject], Awaitable[ToolOutcome]]
 
 @dataclass(frozen=True)
 class HandTool:
-    """A tool the app serves itself, for the person a turn acts for."""
+    """A tool the app serves itself, in its own process, for the person a turn acts for.
+
+    ``handler`` is ``async (Principal, JsonObject) -> ToolOutcome``; ``JsonObject`` is a
+    ``dict[str, JsonValue]``, so a handler narrows a nested value with ``isinstance`` before it
+    reads it. A tool's ``content`` and ``image`` reach the model, and so the gateway and the
+    provider the model names.
+    """
 
     declaration: ToolDeclaration
     handler: HandToolHandler

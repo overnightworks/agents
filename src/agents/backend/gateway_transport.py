@@ -2,6 +2,28 @@
 
 The app's key is read here and sent as the bearer; it is written to no exception or log record.
 This module writes no line itself: a request's line is the timer its caller builds.
+
+A request goes out as ``POST`` (``GET`` for the model list) with no redirect followed, no cookie
+stored or sent and no proxy variable read, and HTTPS trusts the configured ``ca_file`` alone
+(``agents.http_client``). The key is one printable ASCII line of at most 1024 bytes; any other
+content is ``failed: provider_unavailable``, detail ``key_unusable``.
+
+The status of the gateway's answer decides how the request ends:
+
+- 200 passes to the caller to read.
+- 429 is ``refused: busy``; ``retry_after_s`` comes from the ``Retry-After`` delay-seconds, at most
+  ``MAX_RETRY_AFTER_S``, and an HTTP-date or no header gives none.
+- 422 whose error ``type`` is ``budget_exceeded`` (a spent person or app budget) is
+  ``refused: budget_spent``, decided from the status and the checked error type, never the
+  message; the body is read within ``MAX_EVENT_BYTES`` only to find it.
+- Another 4xx is ``failed: provider_unavailable``, detail ``gateway_refused``, with no body read.
+- 1xx, a 2xx other than 200, 3xx and 5xx are ``failed: provider_unavailable``, detail
+  ``gateway_failed``, with no body read and a ``Retry-After`` ignored.
+- A connection refused or reset or lost while the stream runs, a TLS failure and an origin the
+  HTTP library refuses are ``failed: provider_unavailable``, detail ``connection_failed``.
+
+A person or app over budget reads as ``budget_spent``, no outage. ``detail`` is the reason of the
+request's line.
 """
 
 from __future__ import annotations
@@ -172,7 +194,7 @@ def limit_exceeded() -> TurnStopped:
 
 
 async def _raise_unless_ok(response: httpx2.Response) -> None:
-    """A 200 passes; any other status ends the turn or the list as the status table says."""
+    """A 200 passes; any other status ends the turn or the list as the module docstring says."""
     status = response.status_code
     if status == HTTPStatus.OK:
         return
