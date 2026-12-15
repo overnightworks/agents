@@ -1,8 +1,0 @@
-claim_id = "89e97dc2911c43978c0765ca39859325"
-agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
-role = "builder"
-base = "5287b1e77940b83ec9cc8c7530251c0774b80964"
-branch = "claude/issue-1440-agents-member-is-the-one-public-path"
-scope = ["docs/connector.md", "src/agents/member.py", "src/agents/member_place.py", "src/agents/member_speaking.py", "tests/test_member.py"]
-opened_commit = "e8e66bd66957994c3cacd430219d5dadbefc00ca"
-whole_reason = "One public path, its test and its one document section change together."
