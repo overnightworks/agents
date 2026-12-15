@@ -85,8 +85,8 @@ flowchart TB
 - **`redis` extra:** `RedisPlaceStore`, the only module that imports tandem, which brings `redis`.
   It holds the wakes (an address, never content), the listen record and the leases that an app's
   pods share.
-- **`sharing` extra:** `SharingReader` fetches platform's people-sharing list over plain HTTP and
-  keeps the last good one.
+- **`sharing` extra:** `SharingReader` fetches platform's sharing list over HTTP and keeps the last
+  good one.
 - **`voice` extra:** the voice loop on the `AgentBackend` port, with `VoiceOut` and `WakeRule`. It
   shares `floor` with the member wire's hold, and no sound enters the library.
 
@@ -117,8 +117,8 @@ prefix. The client holds no state between turns, except the pooled connections t
 the voice loop's conversation; with the `redis` extra, leases and listen records live in Redis, the
 one state outside a process.
 
-The voice loop runs in the host's process, one decision in flight at a time; a person talking over
-the answer gets one hold decision.
+The voice loop runs in the host's process, one decision at a time; a talk-over
+gets one hold decision, which a wordless one ends by itself.
 
 The host mounts the person front behind its own authentication gate. The front resolves the person
 through a port, runs the host's `admitted` hook and replays a marked route as an in-process
@@ -154,7 +154,7 @@ section; tools and MCP handlers are ports. Nothing defaults; a malformed value f
 - *A standing's parent place and a member's stated turn state grant nothing;* they only change how
   the member is shown.
 - *The sharing list is platform's and fails closed.* The reader decides nothing, holds every sub
-  in memory and logs none.
+  in memory, logs none.
 - *A skill is an app's own text and widens no grant.* The runner tags it with its origin and
   ignores `allowed-tools`.
 - *Party fields go only to the realm's agent accounts.* The front strips them at any depth for
@@ -164,8 +164,8 @@ section; tools and MCP handlers are ports. Nothing defaults; a malformed value f
   a dropped argument would let a call succeed part-read.
 
 **Proof strategy.** Behaviour is proven through real entry points: `GatewayBackend.run` against
-`FakeGateway`, `load_agent` against files, and the person front as an ASGI app. No live provider is
-needed. Two processes of a minimal host on real Redis prove the wake, listen record and
+`FakeGateway`, `load_agent` against files, and the person front as an ASGI app, with no live
+provider. Two processes of a minimal host on real Redis prove the wake, listen record and
 lease across pods (`scripts/run_redis_tests.sh`); CI measures branch coverage of both together.
 
 **Core and adapters.** A module is an adapter when it owns IO, a socket, a process or a clock of

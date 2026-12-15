@@ -471,7 +471,6 @@ forbidden_modules =
     tandem
     uvicorn
 
-# Sound stays with the app and the speech service: the client carries no sound.
 # agents.sharing_fetch is the one module of the `sharing` extra: httpx2 and the standard library
 # only, so an app that fetches the list pulls in neither the MCP SDK nor logline.
 [importlinter:contract:sharing-fetch-needs-only-its-extra]
@@ -498,6 +497,7 @@ forbidden_modules =
     syntok
     tandem
 
+# Sound stays with the app and the speech service: the client carries no sound.
 [importlinter:contract:client-imports-no-speech-library]
 name = agents imports no speech library
 type = forbidden

@@ -154,7 +154,7 @@ Decided by the head.
 The people-sharing list's format is platform's, and its numbers are the format's.
 
 - CALLING-70: (L) The reader fetches the list from the address the app's configuration names at
-  least every 5 seconds, and refuses as malformed a list whose `valid_until` lies more than 60
+  least every 5 seconds, and refuses a list whose `valid_until` lies more than 60
   seconds past its fetch.
 
 - CALLING-71: (L) A fetch that fails keeps the last good list, which becomes unknown at its

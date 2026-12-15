@@ -213,7 +213,7 @@ def test_a_served_list_without_a_key_is_malformed(key: str) -> None:
         pytest.param(sharing_body(valid_until="2026-11-29T12:01:00"), id="an end with no zone"),
     ],
 )
-def test_a_malformed_served_list_is_refused_as_malformed_calling_70(data: bytes) -> None:
+def test_a_malformed_served_list_is_refused_as_malformed_calling_56(data: bytes) -> None:
     assert refusal_of(data) is SharingListRefusal.MALFORMED
 
 
@@ -229,7 +229,7 @@ def test_a_malformed_served_list_is_refused_as_malformed_calling_70(data: bytes)
         pytest.param(b'{"version": 2}', id="version 2 with nothing else"),
     ],
 )
-def test_a_version_that_is_an_integer_other_than_1_is_refused_as_unknown_calling_70(
+def test_a_version_that_is_an_integer_other_than_1_is_refused_as_unknown_calling_56(
     data: bytes,
 ) -> None:
     assert refusal_of(data) is SharingListRefusal.UNKNOWN_VERSION
