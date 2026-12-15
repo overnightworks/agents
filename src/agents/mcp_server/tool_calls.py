@@ -175,8 +175,9 @@ class ServedTools:
                 if too_large_text is not None:
                     outcome = ToolOutcome(too_large_text, is_error=True)
                 else:
-                    # the front defers no tool, so it has none to load
+                    # the front defers no tool, so it has none to load, and ends no turn
                     refuse_undeferred_loads(outcome.loads, frozenset())
+                    _refuse_ending_the_turn(outcome)
                     if outcome.is_error:
                         step.refuse(ToolRefusal.TOOL_ERROR)
                 return written(
@@ -184,6 +185,13 @@ class ServedTools:
                 )
         except Exception:  # the timer wrote the line; only the class name is ever logged
             return written(ToolOutcome(TOOL_FAILED_TEXT, is_error=True))
+
+
+def _refuse_ending_the_turn(outcome: ToolOutcome) -> None:
+    """The front holds no turn of the person's own agent, so an answer that ends one is a host
+    defect, never a silently dropped flag. Raises ``ValueError``."""
+    if outcome.ends_turn:
+        raise ValueError("a tool answer ends a turn the front does not hold")
 
 
 def _listed(declaration: ToolDeclaration) -> Tool:

@@ -40,12 +40,13 @@ from agents.turn_events import (
 from tests.support.gateway_turn_support import (
     TURN_BUDGET_SECONDS,
     a_tool_request,
+    answering,
     ending,
     sent,
     shop_turn,
     without_rounds,
 )
-from tests.support.provider_stream import a_person
+from tests.support.provider_stream import a_person, a_turn_usage, usage_sent
 from tests.support.tool_images import a_tool_image
 
 pytestmark = pytest.mark.integration
@@ -132,6 +133,104 @@ def test_two_calls_in_one_round_run_in_order_each_between_its_events(shop):
     assert [name for name, _, _ in shop.seen] == ["first", "second"]
 
 
+def asks_for_the_end(text: str = "seated", **changes) -> ToolOutcome:
+    return ToolOutcome(text, is_error=False, ends_turn=True, **changes)
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [asks_for_the_end(), asks_for_the_end("", image=a_tool_image())],
+    ids=["text", "image"],
+)
+def test_a_tool_answer_that_ends_the_turn_sends_no_further_request_and_the_turn_is_answered(
+    shop, outcome
+):
+    shop.add_tool("lookup", answer=answering(outcome))
+
+    events, stopped, gateway = shop.run(
+        tool_round(
+            tool_call("c1", "lookup", {"topic": "x"}),
+            content="Looking.",
+            usage=usage_sent(100, 5),
+        ),
+        completion("never sent"),
+    )
+
+    assert stopped is None
+    assert without_rounds(events) == [
+        AssistantTextEvent(text="Looking."),
+        ToolCallEvent(tool_use_id="c1", name="lookup", input={"topic": "x"}),
+        ToolResultEvent(
+            tool_use_id="c1", content=outcome.content, is_error=False, image=outcome.image
+        ),
+        FinalEvent(text="", usage=a_turn_usage(100, 5)),
+    ]
+    assert [each.usage for each in events[-1].rounds] == [a_turn_usage(100, 5)]
+    assert len(gateway.requests) == 1
+
+
+def test_a_tool_answer_that_ends_the_turn_after_two_rounds_reports_both_requests(shop):
+    shop.add_tool("lookup", answer=answering(ToolOutcome("noted", False), asks_for_the_end()))
+
+    events, stopped, gateway = shop.run(
+        tool_round(tool_call("c1", "lookup", {}), usage=usage_sent(100, 5)),
+        tool_round(tool_call("c2", "lookup", {}), usage=usage_sent(130, 8)),
+        completion("never sent"),
+    )
+
+    assert stopped is None
+    assert [type(event) for event in events] == [
+        ToolCallEvent,
+        ToolResultEvent,
+        ToolCallEvent,
+        ToolResultEvent,
+        FinalEvent,
+    ]
+    assert events[-1].text == ""
+    assert events[-1].files == ()
+    assert events[-1].usage == a_turn_usage(230, 13, requests=2)
+    assert [each.usage for each in events[-1].rounds] == [
+        a_turn_usage(100, 5),
+        a_turn_usage(130, 8),
+    ]
+    assert len(gateway.requests) == 2
+
+
+@pytest.mark.parametrize(
+    ("answers", "calls"),
+    [
+        ([asks_for_the_end(), ToolOutcome("plain", False)], 2),
+        ([ToolOutcome("failed", True), asks_for_the_end()], 2),
+        ([ToolOutcome("failed", True, ends_turn=True)], 1),
+        ([asks_for_the_end("a" * (MAX_EVENT_BYTES + 1))], 1),
+        ([asks_for_the_end(), RuntimeError("raised")], 2),
+        ([asks_for_the_end()], 2),
+    ],
+    ids=[
+        "only-an-earlier-answer-asks",
+        "an-other-answer-is-an-error",
+        "the-asking-answer-is-an-error",
+        "the-asking-answer-is-over-the-bound",
+        "a-later-handler-raises",
+        "one-call-per-reply-left-a-call-unrun",
+    ],
+)
+def test_the_turn_goes_on_when_the_round_is_not_one_whose_last_answer_alone_asks_for_the_end(
+    shop, answers, calls
+):
+    shop.add_tool("lookup", answer=answering(*answers))
+
+    events, stopped, gateway = shop.run(
+        tool_round(*(tool_call(f"c{number}", "lookup", {}) for number in range(calls))),
+        completion("Done."),
+        one_call_per_reply=len(answers) < calls,
+    )
+
+    assert stopped is None
+    assert without_rounds(events)[-1] == FinalEvent(text="Done.")
+    assert len(gateway.requests) == 2
+
+
 _NESTED_PAST_THE_DEPTH = '{"a": ' + "[" * MAX_TOOL_INPUT_DEPTH + "]" * MAX_TOOL_INPUT_DEPTH + "}"
 
 
@@ -201,12 +300,10 @@ def test_an_error_outcome_reaches_the_model_and_the_turn_goes_on(shop):
 
 
 def test_the_model_reads_an_error_outcome_differently_from_a_success_of_the_same_text(shop):
-    outcomes = iter([ToolOutcome("same", is_error=True), ToolOutcome("same", is_error=False)])
-
-    async def answer() -> ToolOutcome:
-        return next(outcomes)
-
-    shop.add_tool("lookup", answer=answer)
+    shop.add_tool(
+        "lookup",
+        answer=answering(ToolOutcome("same", is_error=True), ToolOutcome("same", is_error=False)),
+    )
 
     _, _, gateway = shop.run(
         tool_round(tool_call("c1", "lookup", {})),
@@ -227,6 +324,7 @@ def test_the_model_reads_an_error_outcome_differently_from_a_success_of_the_same
         ToolOutcome("ok", is_error=None),
         ToolOutcome("ok", is_error="maybe"),
         SimpleNamespace(content="done"),
+        ToolOutcome("ok", is_error=False, ends_turn="yes"),
     ],
     ids=[
         "lone-surrogate",
@@ -235,6 +333,7 @@ def test_the_model_reads_an_error_outcome_differently_from_a_success_of_the_same
         "error-flag-none",
         "error-flag-text",
         "no-error-flag",
+        "end-flag-text",
     ],
 )
 def test_an_unusable_outcome_of_a_side_effecting_handler_is_an_error_and_the_turn_goes_on(

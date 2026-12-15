@@ -37,6 +37,14 @@ def an_event_stream(*events: dict | str, done: bool = True) -> bytes:
     return "".join(f"data: {line}\n\n" for line in lines).encode()
 
 
+def usage_sent(prompt_tokens: int, completion_tokens: int, **details: int) -> dict:
+    """The usage object a gateway sends for a round; the keywords are its prompt token details."""
+    usage: dict = {"prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens}
+    if details:
+        usage["prompt_tokens_details"] = details
+    return usage
+
+
 def a_turn_usage(
     input_tokens: int,
     output_tokens: int,

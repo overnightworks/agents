@@ -9,7 +9,7 @@ re-exported so an app's tools import only this module.
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Final, Self, cast
 
@@ -282,12 +282,19 @@ class ToolOutcome:
 
     ``loads`` names the deferred tools the answer loads. An answer that loads is references
     alone: no text, no error and no image.
+
+    ``ends_turn`` asks the backend to end the turn after this answer's round without a further
+    model request. It takes effect when every call of the round ran, no answer of the round is an
+    error and this answer is the round's last; an error answer never ends a turn. The loads of an
+    answer that ends the turn take no effect, since no later request exists in that turn. The MCP
+    person front ends no turn of its own agent and fails an answer that asks for it.
     """
 
     content: str
     is_error: bool
     image: ToolImage | None = None
     loads: tuple[str, ...] = ()
+    ends_turn: bool = field(default=False, kw_only=True)
 
 
 type HandToolHandler = Callable[[Principal, JsonObject], Awaitable[ToolOutcome]]

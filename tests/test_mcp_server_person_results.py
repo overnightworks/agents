@@ -94,11 +94,18 @@ def test_an_image_result_over_the_event_bound_is_replaced_by_a_fixed_error(
         assert result["content"][0]["text"] == TOOL_RESULT_TOO_LARGE_TEXT
 
 
-@pytest.mark.parametrize("blank", ["", "  \n\t "], ids=["empty", "whitespace only"])
-def test_an_outcome_that_loads_tools_is_a_failed_call_because_the_front_defers_none(
-    person_front: McpPersonFront, person: Person, blank: str
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        ToolOutcome("", is_error=False, loads=("read_note",)),
+        ToolOutcome("a note", is_error=False, ends_turn=True),
+    ],
+    ids=["loads-tools", "ends-the-turn"],
+)
+def test_an_outcome_that_loads_tools_or_ends_the_turn_is_a_failed_call_on_the_front(
+    person_front: McpPersonFront, person: Person, outcome: ToolOutcome
 ) -> None:
-    person.outcome = ToolOutcome(blank, is_error=False, loads=("read_note",))
+    person.outcome = outcome
 
     result = post(person_front, rpc_body("tools/call", call_params("read_note"))).json()["result"]
 

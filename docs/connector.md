@@ -54,7 +54,10 @@ and `ToolResultEvent`s give each served call's id, tool, parsed `input` and answ
 did not run. A round written with re-serialised `arguments`, or without the not-run calls, still
 replays, and the next turn's request differs from the last request of the one before at that round,
 so the provider's cache keeps the prefix only up to it. The prefix is byte for byte only where the
-host writes the `arguments` and the not-run answers as the turn sent them. A tool that a round
+host writes the `arguments` and the not-run answers as the turn sent them. A turn that a tool answer ended
+(see "The tool loop") has no answer message: its last round is its last message, so a host that
+replays turns records no assistant `TurnMessage` for its empty `FinalEvent.text`, which would
+render as `content: ""`, a message some providers refuse. A tool that a round
 loaded stays in `deferred_tools` when the round is replayed. Replayed rounds do not count against
 `max_tool_calls`; only the calls of the turn's own rounds do. `Turn` refuses a call id that appears
 twice across its rounds, and a replayed id that the model reuses ends the round
@@ -125,15 +128,16 @@ a bullet list.
 
 `AssistantTextEvent` is a piece of the assistant's text, yielded as the gateway streams it, before
 its round is judged. Pieces come from every round, including a round that ends in tool calls: its
-pieces come before its `ToolCallEvent`s. `FinalEvent.text` is the last round's judged text only, so
-when tools ran, the turn's pieces joined need not be `FinalEvent.text`; the last round's pieces
-joined are. A turn that ends with `TurnStopped` may have yielded pieces first; nothing withdraws
+pieces come before its `ToolCallEvent`s. `FinalEvent.text` is the judged text after the turn's last
+`ToolResultEvent` only, so when tools ran, the turn's pieces joined need not be `FinalEvent.text`;
+the pieces after the last `ToolResultEvent`, joined, are. A turn that ends with `TurnStopped` may have yielded pieces first; nothing withdraws
 them. An app that shows only judged text reads `FinalEvent`.
 
 `FinalEvent.usage` is a `TurnUsage` (`agents.turn`): its non-negative token counts and
 `requests`, all summed over every round of the turn. `requests` is a required positive count of the
 model requests the turn made: each round counts 1, so a turn with no tool round counts 1 and one
-with two tool rounds counts 3. `input_tokens` is everything the model read, cached tokens included;
+with two tool rounds counts 3, and one whose last tool round a tool answer ended counts one per
+tool round, 1 for one tool round and 2 for two. `input_tokens` is everything the model read, cached tokens included;
 `cached_input_tokens` is the part read from the provider's cache, `cache_write_tokens` the part
 written to it, `output_tokens` what the model wrote. `cache_write_1h_tokens` is the part of the
 writes with the one-hour lifetime (default 0, never above `cache_write_tokens`; a `TurnUsage` built
@@ -253,11 +257,11 @@ A new field of `ToolFacts`, a new `ToolKind` or a new `FillKind` waits for the r
 `HandTool` is a declaration with the async handler `(Principal, JsonObject) -> ToolOutcome` that
 serves it in the app's own process; `ToolOutcome` is `content`, `is_error`, `image`, which is
 `None` unless the tool lets the agent see, and `loads`, the deferred tools the answer loads (none
-by default). An answer that loads is references alone: its `content` is blank and it has no error
+by default) and `ends_turn`, keyword-only and `False` by default. An answer that loads is references alone: its `content` is blank and it has no error
 and no image, and it names each tool once, only tools of the request's `deferred_tools`. The next
 round's `tool` message holds one `tool_reference` part per name, in order, and the host gets the
 names on `ToolResultEvent.loads`. An answer that breaks these rules is a host defect: the call
-ends `failed`, the model reads `Error: The tool failed.` and the turn goes on. The MCP person front answers the same texts, `The tool failed.` and `The tool result was too large to return.` (`agents.turn`), and treats an outcome with `loads` as that failure, since it defers no tool. A `ToolImage` (`agents.turn`, exported by
+ends `failed`, the model reads `Error: The tool failed.` and the turn goes on. The MCP person front answers the same texts, `The tool failed.` and `The tool result was too large to return.` (`agents.turn`), and treats an outcome with `loads` or `ends_turn` as that failure, since it defers no tool and ends no turn of the person's own agent. A `ToolImage` (`agents.turn`, exported by
 `agents.tools`) is one JPEG still picture: its bytes, written as canonical standard base64 in JSON,
 refused when empty or when they do not start with the JPEG start-of-image marker. JPEG is the one
 media type a tool sends, and an outcome without an image is sent as before. The module exports `Principal` and `JsonObject` too, so an app's
@@ -331,7 +335,7 @@ every person's budget, so every caller computes it with
 | The gateway answers | The turn ends |
 | --- | --- |
 | 200, an event stream that ends with `[DONE]` after `finish_reason: stop`, non-empty text of at most `MAX_EVENT_BYTES` | one `AssistantTextEvent` per text piece as it arrives, then `FinalEvent` |
-| 200, an event stream that ends with `[DONE]` after `finish_reason: tool_calls`, whole round | the calls run in order (see below), then the next request |
+| 200, an event stream that ends with `[DONE]` after `finish_reason: tool_calls`, whole round | the calls run in order (see below), then the next request, or the `FinalEvent` when a tool answer ends the turn (see below) |
 | 200 otherwise (a stream that ends or breaks before `[DONE]`, a `[DONE]` with no finish reason, an event that is no JSON object or no chunk, a line that is no UTF-8, empty text, another `finish_reason`, a lone surrogate, a longer reply, a round that is not whole) | `failed: provider_error`, detail `malformed_reply`; pieces already yielded stand |
 | 200, an event stream with an error event (a JSON object with an `error` key), with or without a following `[DONE]` | `failed: provider_unavailable`, detail `gateway_failed`; nothing of the event is kept, its message included |
 | 429 | `refused: busy`; `retry_after_s` from the `Retry-After` seconds, at most `MAX_RETRY_AFTER_S`; an HTTP-date or no header gives none |
@@ -371,6 +375,20 @@ answer is the `tool_reference` parts alone.
 For each call, in order: `ToolCallEvent`; `await handler(principal, arguments)`; `ToolResultEvent`. A call, or the next
 request, that the deadline has already passed when its turn comes is not started:
 `failed: limit_exceeded`.
+
+A tool answer can end the turn after its round, so the host sends no further model request yet
+keeps the turn answered, with the usage of the requests it made. The turn ends so exactly when every
+call of the round ran (one call per reply left none unrun), no answer of the round is an error (a
+returned error, a handler that raised, an unusable outcome or a result over the bound) and the
+round's last answer has `ToolOutcome.ends_turn` true; an earlier answer's flag ends nothing, so a
+handler need not know whether its call is the last. The flag combines with `content` and `image`;
+an error answer never ends the turn, and the `loads` of an answer that ends it take no effect, since
+no later request exists. A flag that is not a bool is a host defect: the call ends `failed`, the
+model reads the failed text and the turn goes on. The turn then ends with one `FinalEvent` straight
+after the round's last `ToolResultEvent`: `text` empty, `files` empty, `rounds` one `RoundUsage` per
+request made and `usage` their sum. The round's text came as `AssistantTextEvent` pieces before
+its calls and belongs to the round. The flag is on no event: a host that needs it knows it from its
+own handlers.
 
 A `ToolOutcome(is_error=True)` goes to the model, which reads it as `Error: ` followed by the
 content, and the turn goes on. A handler

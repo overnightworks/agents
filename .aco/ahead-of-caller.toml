@@ -77,3 +77,18 @@ reason = "PlaceScenarios and InProcessTransport; hopin#1235 runs the suite as it
 path = "src/agents/conformance"
 item = "overnightworks/skat#965"
 reason = "PlaceScenarios and InProcessTransport; skat#965 runs the suite as its must-pass proof and deletes InProcessApp and _Streamed for the transport."
+
+[[code]]
+path = "src/agents/tools.py"
+item = "overnightworks/personas#493"
+reason = "ToolOutcome.ends_turn; personas#493's S3 slice sets it when a table tool's view read says the table no longer waits."
+
+[[code]]
+path = "src/agents/backend/tool_result.py"
+item = "overnightworks/personas#493"
+reason = "ServedCall and the strict reading of ends_turn; reached once personas#493's S3 slice sets the flag."
+
+[[code]]
+path = "src/agents/backend/gateway.py"
+item = "overnightworks/personas#493"
+reason = "The turn's ending after a tool round whose last answer asks for it; reached once personas#493's S3 slice sets the flag."

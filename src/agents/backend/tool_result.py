@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from typing import Final
 
 from logline import StepTimer
+from pydantic import StrictBool, TypeAdapter
 
 from agents.backend import TurnPerson, TurnStopKind, TurnStopped
 from agents.tools import HandToolHandler, JsonObject, ToolOutcome
@@ -27,9 +28,10 @@ from agents.turn import (
 )
 from agents.turn_events import ToolResultEvent
 
-__all__ = ["RequestedCall", "serve"]
+__all__ = ["RequestedCall", "ServedCall", "serve"]
 
 _LOGGER: Final = logging.getLogger(__name__)
+_ENDS_TURN: Final = TypeAdapter(StrictBool)
 
 
 @dataclass(frozen=True)
@@ -40,16 +42,28 @@ class RequestedCall:
     arguments_text: str
 
 
+@dataclass(frozen=True)
+class ServedCall:
+    """A call's result event and whether its answer asks to end the turn after the round.
+
+    A failed call never asks: ``ends_turn`` is true only for a usable answer that asked.
+    """
+
+    result: ToolResultEvent
+    ends_turn: bool = False
+
+
 async def serve(
     handler: HandToolHandler,
     person: TurnPerson,
     call: RequestedCall,
     loadable: frozenset[str],
-) -> ToolResultEvent:
+) -> ServedCall:
     """Run one handler; an outcome that is no valid result event is a host defect like a raise.
 
     ``loadable`` is the request's deferred tools: an outcome that loads another tool, or that
-    loads beside text, an error or an image, is such a defect.
+    loads beside text, an error or an image, is such a defect, as is an ``ends_turn`` that is no
+    bool.
 
     The one raise that is no defect is ``TurnStopped``: the handler ends the turn, so it passes.
     A refusing stop is the call's ``refused`` line, a failing one its ``failed`` line with the
@@ -62,7 +76,7 @@ async def serve(
             step.handled()
             served = await _run(step, handler, person, call, loadable)
     except Exception:  # a handler is the app's code; its failure is a host defect
-        return _failed_event(call, TOOL_FAILED_TEXT)
+        return ServedCall(_failed_event(call, TOOL_FAILED_TEXT))
     if isinstance(served, TurnStopped):
         raise served
     return served
@@ -74,8 +88,8 @@ async def _run(
     person: TurnPerson,
     call: RequestedCall,
     loadable: frozenset[str],
-) -> ToolResultEvent | TurnStopped:
-    """The result, or a stop handed back so the line closes before it is raised."""
+) -> ServedCall | TurnStopped:
+    """The served call, or a stop handed back so the line closes before it is raised."""
     try:
         # the round is recorded from the model's arguments, which a handler cannot change
         outcome = await handler(person.principal, copy.deepcopy(call.arguments))
@@ -90,7 +104,7 @@ async def _run(
 
 def _result_event(
     step: StepTimer, call: RequestedCall, outcome: ToolOutcome, loadable: frozenset[str]
-) -> ToolResultEvent:
+) -> ServedCall:
     event = ToolResultEvent.model_validate(
         {
             "tool_use_id": call.id,
@@ -101,16 +115,17 @@ def _result_event(
         },
         strict=True,
     )
+    ends_turn = _ENDS_TURN.validate_python(outcome.ends_turn, strict=True)
     refuse_undeferred_loads(event.loads, loadable)
     refuse_unrenderable_loads(
         content=event.content, is_error=event.is_error, image=event.image, loads=event.loads
     )
     too_large_text = refuse_oversized_result(step, event.content, event.image)
     if too_large_text is not None:
-        return _failed_event(call, too_large_text)
+        return ServedCall(_failed_event(call, too_large_text))
     if event.is_error:
         step.refuse(ToolRefusal.TOOL_ERROR)
-    return event
+    return ServedCall(event, ends_turn=ends_turn)
 
 
 def _failed_event(call: RequestedCall, text: str) -> ToolResultEvent:
