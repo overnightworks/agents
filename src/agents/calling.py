@@ -43,6 +43,7 @@ from agents.sharing import Admission
 from agents.turn import NonEmptyUnicodeText, StrictModel
 
 __all__ = [
+    "NO_BOOK_ENTRY",
     "AcceptFacts",
     "AcceptRefused",
     "Accepted",
@@ -116,9 +117,9 @@ class EndedCall(StrictModel):
 
 class BookEntry(StrictModel):
     """One agent's row at one place, which the app keys and stores. ``epoch`` is the place's
-    removal epoch for that agent; a missing row counts as epoch 0. ``ended_call`` is the call that
-    last ended without a seat, kept until the app forgets it (``forget_told``) or a new call
-    replaces it; an entry holds an invitation or an ended call, never both."""
+    removal epoch for that agent; a missing row counts as ``NO_BOOK_ENTRY``.
+    ``ended_call`` is the call that last ended without a seat, kept until the app forgets it
+    (``forget_told``) or a new call replaces it; an entry holds an invitation or an ended call, never both."""
 
     epoch: int = Field(ge=0)
     invitation: OpenInvitation | None = None
@@ -129,6 +130,9 @@ class BookEntry(StrictModel):
         if self.invitation is not None and self.ended_call is not None:
             raise ValueError("an entry holds an invitation or an ended call, never both")
         return self
+
+
+NO_BOOK_ENTRY: Final = BookEntry(epoch=0)
 
 
 class OwnerAt(StrEnum):
