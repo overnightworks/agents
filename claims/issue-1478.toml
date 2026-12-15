@@ -1,7 +1,0 @@
-claim_id = "ee53573efa104b7f97d79b4ea328fe0f"
-agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
-role = "builder"
-base = "6ac5a92ab5ea7f49f23d9b6b592fdad03b2152b7"
-branch = "claude/issue-1478-route-failed"
-scope = ["src/agents/mcp_server/route_call.py", "tests/test_mcp_server_route_call.py"]
-opened_commit = "68ac205848e0fdc9618ae4ba527bad32b9a6bf2f"
