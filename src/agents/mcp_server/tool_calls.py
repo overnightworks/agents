@@ -1,7 +1,24 @@
 """Listing and running a person tool: the offer, the guard, the handler and the written result.
 
 Every failure of a call answers one fixed text and never raises into the SDK. A member
-argument's validation error is redacted to its declared paths and error types.
+argument's validation error is redacted to its declared paths and error types. A handler that
+raises, or returns an outcome that cannot be written, answers a failed tool result with one fixed
+text; its ``tool_call.ended`` line names the tool and the exception's class, and nothing of its
+message reaches the wire or the log. An answer that carries the signature of the request's own
+bearer is replaced by an empty 500.
+
+An outcome answers one ``text`` content block with its ``content`` and, with an ``image``, an
+``image`` content block after it, ``mimeType`` ``image/jpeg`` and the image as base64 ``data``; a
+text that is blank beside an image is left out and the ``image`` block answers alone. A result
+whose text's UTF-8 bytes and image's bytes together pass ``MAX_EVENT_BYTES`` answers the one
+``isError`` text block ``the tool result was too large``, as the gateway backend does.
+
+``tools/list`` offers every tool, or with ``offered_tools`` only the tools of the moment, in
+declaration order, because rights are the route's. A ``READ_ONLY`` tool has
+``annotations.readOnlyHint`` true, others none. A tool that declares facts lists them in its
+``_meta`` under ``agents.mcp_wire.TOOL_FACTS_META_KEY``, the library's key prefix
+``io.github.overnightworks.agents/`` followed by ``facts``; a tool without facts has no such key,
+and a client that does not know it ignores it.
 """
 
 from __future__ import annotations

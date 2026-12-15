@@ -367,7 +367,10 @@ def agent_tool(
     """The mark that makes a route a tool: pass it as FastAPI's ``openapi_extra``.
 
     A route becomes a tool only through its own mark; the other decision is
-    ``not_an_agent_tool``. ``facts`` become the tool's facts. The client imports no FastAPI.
+    ``not_an_agent_tool``, and a route holds only one of them, both stored under the one extension
+    key ``x-agent-tool``. ``facts`` become the tool's facts; facts that fail validation against
+    the route's arguments are refused with the other breaches of the profile. The client imports
+    no FastAPI.
     """
     mark: dict[str, object] = {_NAME_KEY: name, _EFFECT_KEY: effect.value}
     if facts is not None:
@@ -379,7 +382,10 @@ def not_an_agent_tool(*, reason: str) -> dict[str, object]:
     """The exclusion of a route, with its reason: pass it as FastAPI's ``openapi_extra``.
 
     An excluded route yields no tool and no mark. The generator reads the same extension key as
-    for ``agent_tool``, so one route cannot hold both decisions, and it validates the reason.
+    for ``agent_tool``, so one route cannot hold both decisions, and it validates the reason. An
+    excluded operation is never judged against the profile: its method, parameters, body,
+    responses and description may be anything, which is how an upload, a stream or a browser-only
+    route is left out.
     """
     return {AGENT_TOOL_EXTENSION: {_EXCLUDED_KEY: reason}}
 

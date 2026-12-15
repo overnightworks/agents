@@ -95,10 +95,12 @@ class RelayedCallRefused(StrictModel):
 class CallMeta(StrictModel):
     """What a runner says of one relayed call, in the call's ``_meta`` under ``CALL_META_KEY``.
 
-    ``told_present`` is who the runner believed was at the place: the app's window shows a
-    party outside it when someone joined since. ``listeners`` are the people the turn's words
-    reached and ``concerned`` every other person the model request that produced the call drew
-    on, both by the stable person ids platform's people erasure names; a keeping call carries
+    ``told_present`` is who the runner believed was at the place, the place's ``present`` at its
+    latest read of the window: the app's window shows a party outside it when someone joined
+    since. A runner fills ``listeners`` and ``concerned`` by their meaning: ``listeners`` are the
+    people the turn's words reached and ``concerned`` every other person the model request that
+    produced the call drew on, both by the stable person ids platform's people erasure names, so
+    an agent working for its owner alone names its owner as listener. A keeping call carries
     both, and an empty set is a set, so only an absent one is missing. The sets are disjoint and
     hold no one twice, and every party and person of the meta names one issuer. The place comes
     from the call's arguments and the origin from the verified caller: the meta names neither.

@@ -4,6 +4,46 @@ The host passes its own ``app.openapi()``, its whole ASGI application and ``mark
 maps an upper-case method and the document's template to the host's mark type. Every operation
 carries a mark or a ``not_an_agent_tool`` exclusion; every breach of the rule or of the supported
 profile is refused at start with one ``RouteProfileError``.
+
+**The rule.** A route becomes a tool only through its own mark; an exclusion yields no tool and no
+mark. ``route_tools`` decides first, over the whole document: when any operation carries neither,
+it raises one ``RouteProfileError`` naming every undecided operation in document order, before a
+tool is built or ``mark_route`` runs. Only then is each operation judged: an exclusion whose
+reason is not a non-blank string, or an extension value that neither function returns, is refused
+naming its operation. An excluded operation still counts as another operation of its method in
+the overlap check. ``mark_route`` runs only on marked operations, and any exception of it but a
+``ValueError`` propagates.
+
+**The profile** of a marked operation. ``GET``, ``POST``, ``PUT``, ``PATCH`` and ``DELETE`` can be
+marked, ``HEAD``, ``OPTIONS`` and ``TRACE`` only excluded; a ``PUT``, ``PATCH`` or ``DELETE``
+marked ``READ_ONLY`` is refused, because RFC 9110 section 9.2.1 does not count them safe and a
+client may run a read-only tool without asking. Parameters are string path parameters and scalar
+query parameters (string, integer, number or boolean, with or without ``enum``, inline or by
+``$ref``, nullable through ``anyOf [x, null]``); the one body is a required ``application/json``
+object whose fields are flattened beside the parameters. ``$ref`` is inlined from ``components``,
+an annotation beside a reference is kept and wins over the component's own, and no ``title`` is
+left in the tool's input schema at any depth. Every success response is JSON, and an error status
+may also declare RFC 9457 problem details (``application/problem+json``), beside or instead of
+JSON; a success without JSON content, such as a ``204``, is refused, so such a route is excluded or
+answers JSON. The tool's description is the operation's ``description`` (the route's docstring)
+and is required. Everything else is refused: a mark that is not the mapping ``agent_tool`` returns,
+header and cookie parameters, a non-JSON or optional body, a recursive schema, a body object
+carrying any keyword flattening would lose, a ``$ref`` beside any keyword that is not an
+annotation, a name shared by two inputs, two marks of one name, an integer path parameter and a
+missing description.
+
+**Overlap.** Two templates of one method overlap when they have the same number of segments and
+every pair of segments at a position could match one string: two literals only when equal, and
+any pair holding a parameter always. A marked template that overlaps any other operation of its
+method is refused whatever the order, whether the other is marked or excluded; a partial segment
+may refuse a pair that never collides, never the reverse. The document shows neither a route
+hidden from it, a ``Mount`` nor a WebSocket route, so none can become a tool or a mark. It strips
+a converter from the template (``/files/{rest:path}`` reads as ``/files/{rest}``), and FastAPI
+folds a second registration of one method and path into one operation, so neither the overlap
+check nor the profile sees a converter, a catch-all or a second registration: the host proves a
+marked route has none. Which route falls into an excluded class (deleting for good, deleting in
+bulk, sharing, publishing, sending out) is judged mark by mark in each host's review, not in
+code.
 """
 
 from collections.abc import Callable, Hashable, Sequence
@@ -78,7 +118,8 @@ def _text(node: JsonValue, where: str) -> str:
 
 @dataclass(frozen=True)
 class RouteTools[Mark: Hashable]:
-    """The tools of the marked routes, and the host's own marks for the same routes."""
+    """The tools of the marked routes, and a ``frozenset`` of what ``mark_route(METHOD, template)``
+    returned for each marked operation, in the host's own mark type."""
 
     tools: tuple[PersonTool, ...]
     marks: frozenset[Mark]
@@ -322,6 +363,9 @@ def route_tools[Mark: Hashable](
     never reaches ``mark_route``, but still counts for the overlap check. ``app`` is the host's
     whole application. A ``ValueError`` from ``mark_route`` becomes a ``RouteProfileError`` with
     the host's error as its cause.
+
+    The host wires in this order: register every route, read ``app.openapi()`` (FastAPI caches
+    it), run ``route_tools``, then build the gate with the marks.
     """
     try:
         components = _components(openapi)

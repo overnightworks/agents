@@ -5,6 +5,27 @@ middleware. The inner scope is built from the outer one by an allowlist and carr
 no ``Origin`` and no outer admission: the host's gate admits the inner request on its own. The one
 thing it carries on is the call the person front checked, which the route reads with
 ``relayed_call(scope)`` and answers its parties through with ``tell_answer_parties(scope, ...)``.
+
+An argument the schema does not name, a path value that is missing, not a string, empty, ``.``,
+``..`` or holding ``/``, and an object or array query value fail the call before any inner
+request. ``path`` is the outer ``root_path`` followed by the template with each value as given,
+and ``raw_path`` has each value percent-encoded as UTF-8; nothing decodes either again. An absent
+or ``null`` query value is omitted, the empty string is sent as ``name=``, a string as itself and
+any other scalar as its JSON text. The inner scope holds only ``type``, ``asgi``, ``http_version``,
+``scheme``, ``server``, ``client`` and ``root_path`` from the outer one and, for a call the guard
+passed with a ``CallMeta``, the key ``relayed_call`` reads, plus the call's own method, path,
+``raw_path``, query and headers: ``Authorization``, ``Host``, every ``X-Forwarded-For`` line,
+``X-Forwarded-Proto`` and the generated ``Content-Length`` (and ``Content-Type: application/json``
+with a body). It carries no cookie, ``Origin``, ``Accept-Encoding`` or ``state``, so a route
+reading lifespan state from ``scope["state"]`` fails visibly. ``receive`` gives the body once, then
+waits until the response is complete and answers ``http.disconnect``.
+
+A 2xx gives the body text, never an image, and a 4xx a failed result with the route's body. A 3xx,
+a 5xx, a body over ``MAX_EVENT_BYTES`` (no byte past it is kept), a body that is not UTF-8 and an
+app that returns before its response is complete give a failed result with one fixed text; only
+the status and the closed ``reason`` are logged (``route_answer.failed``). An exception the app
+raises propagates to the front, which answers its own fixed text and writes the tool call's
+``failed`` line.
 """
 
 import json

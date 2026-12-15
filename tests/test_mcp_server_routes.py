@@ -233,6 +233,7 @@ def rpc(client: TestClient, method: str, params: dict[str, Any] | None = None) -
 def test_a_read_only_mark_is_listed_with_the_read_only_hint_and_a_side_effecting_one_without() -> (
     None
 ):
+    """HOST-6: every operation is decided, and each undecided one is named."""
     app = application(
         Registration("GET", "/notes", list_notes, tool="list_notes"),
         Registration(
@@ -621,6 +622,8 @@ def test_another_exception_from_the_host_mark_function_propagates_unchanged() ->
 def test_an_operation_with_neither_mark_nor_exclusion_is_refused_naming_every_undecided_one() -> (
     None
 ):
+    """HOST-6: every operation is decided, and each undecided one is named."""
+
     app = application(
         Registration("GET", "/notes", nothing, tool="a"),
         Registration("POST", "/first", nothing),

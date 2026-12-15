@@ -638,6 +638,8 @@ def test_a_failing_tool_gets_the_fixed_text_through_the_sdk_client(
 def test_a_request_outside_running_fails_loud(
     person_front: McpPersonFront, entered_before: bool
 ) -> None:
+    """HOST-7: the host enters ``running()``, and a request outside it fails loud."""
+
     async def outside() -> None:
         if entered_before:
             async with person_front.running():
