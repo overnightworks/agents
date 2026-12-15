@@ -155,7 +155,9 @@ class AnswerParties(StrictModel):
     an answer that shows a stored item its narrow and its wide set, for a place's state whom the app
     shows it to and the window's ``present``. ``audience`` lies within ``present``, no party
     appears twice and every party names one issuer. Empty sets are sets: an answer that shows no
-    person tells them, and only an answer without the record is unknown to the runner.
+    person tells them, and only an answer without the record is unknown to the runner. The listener
+    view and the audience of an answer that shows a stored item read the narrow set alone; such an
+    answer's ``present`` is the wide set.
     """
 
     audience: Parties

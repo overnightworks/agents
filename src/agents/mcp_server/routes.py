@@ -40,8 +40,7 @@ may refuse a pair that never collides, never the reverse. The document shows nei
 hidden from it, a ``Mount`` nor a WebSocket route, so none can become a tool or a mark. It strips
 a converter from the template (``/files/{rest:path}`` reads as ``/files/{rest}``), and FastAPI
 folds a second registration of one method and path into one operation, so neither the overlap
-check nor the profile sees a converter, a catch-all or a second registration: the host proves a
-marked route has none. Which route falls into an excluded class (deleting for good, deleting in
+check nor the profile sees a converter, a catch-all or a second registration. Which route falls into an excluded class (deleting for good, deleting in
 bulk, sharing, publishing, sending out) is judged mark by mark in each host's review, not in
 code.
 """
@@ -363,9 +362,6 @@ def route_tools[Mark: Hashable](
     never reaches ``mark_route``, but still counts for the overlap check. ``app`` is the host's
     whole application. A ``ValueError`` from ``mark_route`` becomes a ``RouteProfileError`` with
     the host's error as its cause.
-
-    The host wires in this order: register every route, read ``app.openapi()`` (FastAPI caches
-    it), run ``route_tools``, then build the gate with the marks.
     """
     try:
         components = _components(openapi)

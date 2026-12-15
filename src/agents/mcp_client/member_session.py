@@ -79,7 +79,9 @@ class MemberSession(Protocol):
 
         Iterating yields a wake for each change of a resource or of the app's tools, in the order
         the app sent them, and ends when the app ends the stream. The stream, its acknowledgement
-        and everything the body does share one deadline.
+        and everything the body does share one deadline. Entering raises
+        ``UnusableAnswer(listen_not_honored)`` when the app does not acknowledge the stream with
+        the standing honored.
         """
         ...
 

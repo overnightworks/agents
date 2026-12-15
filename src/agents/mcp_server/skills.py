@@ -13,7 +13,8 @@ learns them from ``skills/list``. ``metadata.tools`` names the tools a skill use
 ``metadata.load: on-request`` marks them as loaded on request (``agents.skills``). With skills and
 no resources port the front lists no resource and answers ``-32602`` for an unknown
 ``resources/read`` uri; with neither it has no handler and answers ``-32601``. A front without
-skills declares no extension and serves neither method.
+skills declares no extension and serves neither method. ``offered_tools`` never filters a skill:
+the front serves the skills whatever the offer.
 """
 
 from __future__ import annotations
