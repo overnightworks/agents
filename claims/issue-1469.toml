@@ -1,0 +1,7 @@
+claim_id = "230eb12d702442fda1a7fa49713fedfd"
+agent = "Claude 64da0cfe-f8f2-4e28-9b87-4a579af94db1"
+role = "builder"
+base = "4ab42a3cba0afa6814861a1635387c4a906fa369"
+branch = "claude/issue-1469-keephost-opener-never-owner"
+scope = ["docs/connector.md", "src/agents/conformance/host.py"]
+opened_commit = "1aa018719b9342fe82f7a427d60adb495b16fbe3"
