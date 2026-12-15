@@ -11,6 +11,7 @@ from __future__ import annotations
 import http.cookiejar
 import re
 import ssl
+from pathlib import Path
 from typing import Final
 
 import httpx2
@@ -29,6 +30,12 @@ def is_bearer_value(secret: str) -> bool:
     only, so no space, control character (newline included) or empty value, which the HTTP library
     would refuse by naming the whole value."""
     return _BEARER_VALUE.fullmatch(secret) is not None
+
+
+def trust_of(ca_file: Path | None) -> ssl.SSLContext | bool:
+    """The verification of an HTTPS peer: the system's trust, or ``ca_file`` alone when one is
+    configured. Raises ``OSError`` (``ssl.SSLError`` included) for an unusable file."""
+    return True if ca_file is None else ssl.create_default_context(cafile=str(ca_file))
 
 
 def policy_client(

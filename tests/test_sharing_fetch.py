@@ -7,8 +7,10 @@ import contextlib
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
+import trustme
 from logline.testing import LogStream
 
 from agents.config import SharingSource
@@ -22,6 +24,7 @@ from agents.sharing import (
 )
 from agents.sharing_fetch import SharingReader, SharingRoundFailure
 from agents.turn import Principal
+from tests.support.gateway_turn_support import authority_file, server_context
 from tests.support.served_sharing_list import (
     ISSUER,
     ServedSharingList,
@@ -62,9 +65,12 @@ class ReaderClock:
 
 @contextlib.asynccontextmanager
 async def reading(
-    served: ServedSharingList, clock: ReaderClock, every: timedelta | None = None
+    served: ServedSharingList,
+    clock: ReaderClock,
+    every: timedelta | None = None,
+    ca_file: Path | None = None,
 ) -> AsyncIterator[SharingReader]:
-    source = SharingSource(url=served.url)
+    source = SharingSource(url=served.url, ca_file=ca_file)
     reader = (
         SharingReader(source, issuer=ISSUER, clock=clock)
         if every is None
@@ -329,6 +335,22 @@ def test_a_failed_first_round_starts_the_block_with_no_list_and_a_later_round_ta
                 return at_the_start, reader.current() is not None
 
     assert in_virtual_time(scenario()) == (True, True)
+
+
+def test_an_https_list_is_trusted_through_the_configured_ca_file_alone(tmp_path: Path) -> None:
+    served_authority, other_authority = trustme.CA(), trustme.CA()
+    served_file = authority_file(served_authority, tmp_path, "served")
+    other_file = authority_file(other_authority, tmp_path, "other")
+
+    async def current_through(ca_file: Path) -> bool:
+        clock = ReaderClock()
+        context = server_context(served_authority)
+        async with serving_sharing_list(clock.valid_for(30), tls=context) as served:
+            async with reading(served, clock, ca_file=ca_file) as reader:
+                return reader.current() is not None
+
+    assert in_virtual_time(current_through(served_file)) is True
+    assert in_virtual_time(current_through(other_file)) is False
 
 
 def test_a_reader_that_never_ran_answers_no_list() -> None:

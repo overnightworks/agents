@@ -8,10 +8,11 @@ with its own ``now``. A host that never enters it reads ``None`` for ever.
 
 ``source`` is the ``SharingSource`` of the host's configuration and ``issuer`` the realm's issuer
 the host verifies tokens against; the reader reads no environment variable and has no default
-address. ``every`` is the pause from the start of one round to the start of the next and defaults
-to ``SHARING_POLL_INTERVAL``, which is also its maximum; a round not finished within ``every`` is
-cut. ``clock`` gives the time of each fetch and of ``current``; a host whose decisions run on its
-own clock passes that one, so the fetch, ``current`` and the decisions read one time.
+address. Its client verifies an ``https`` address against the source's ``ca_file`` alone, as the
+gateway's does. ``every`` is the pause from the start of one round to the start of the next and
+defaults to ``SHARING_POLL_INTERVAL``, which is also its maximum; a round not finished within
+``every`` is cut. ``clock`` gives the time of each fetch and of ``current``; a host whose decisions
+run on its own clock passes that one, so the fetch, ``current`` and the decisions read one time.
 
 Entering ``running()`` runs the first round before the block's body does, so a pod that starts
 while the list is served never answers its first call with no list. An exception outside the
@@ -49,7 +50,7 @@ import httpx2
 
 from agents.background import background_service
 from agents.config import SharingSource
-from agents.http_client import policy_client
+from agents.http_client import policy_client, trust_of
 from agents.sharing import (
     SHARING_POLL_INTERVAL,
     SharingList,
@@ -107,6 +108,7 @@ class SharingReader:
         if not timedelta(0) < every <= SHARING_POLL_INTERVAL:
             raise ValueError(f"every must be above zero and at most {SHARING_POLL_INTERVAL}")
         self._url = source.url
+        self._ca_file = source.ca_file
         self._issuer = issuer
         self._every = every
         self._clock = clock
@@ -135,7 +137,7 @@ class SharingReader:
             raise RuntimeError("the sharing reader is already running")
         self._running = True
         try:
-            async with policy_client(timeout=None) as client:
+            async with policy_client(timeout=None, verify=trust_of(self._ca_file)) as client:
                 loop = asyncio.get_running_loop()
                 first_started = loop.time()
                 await self._round(client)

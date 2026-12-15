@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -106,10 +108,18 @@ def test_an_absolute_http_url_with_a_path_names_the_sharing_source(url):
     assert SharingSource.model_validate({"url": url}).url == url
 
 
+def test_an_https_url_with_a_ca_file_names_the_sharing_source():
+    source = SharingSource.model_validate(
+        {"url": "https://people-sharing.platform.svc:8443/sharing.json", "ca_file": "/ca.pem"}
+    )
+
+    assert source.ca_file == Path("/ca.pem")
+
+
 @pytest.mark.parametrize(
     "url",
     [
-        "https://people-sharing/sharing.json",
+        "ftp://people-sharing/sharing.json",
         "http://people-sharing",
         "http://people-sharing/sharing.json?x=1",
         "http://people-sharing/sharing.json#x",
@@ -127,6 +137,23 @@ def test_an_absolute_http_url_with_a_path_names_the_sharing_source(url):
 def test_a_malformed_sharing_source_fails_loud(url):
     with pytest.raises(ValidationError, match="url"):
         SharingSource.model_validate({"url": url})
+
+
+@pytest.mark.parametrize(
+    "section",
+    [
+        pytest.param({"url": "https://people-sharing/sharing.json"}, id="https-no-ca"),
+        pytest.param(
+            {"url": "http://people-sharing/sharing.json", "ca_file": "/ca.pem"}, id="http-with-ca"
+        ),
+        pytest.param(
+            {"url": "https://people-sharing/sharing.json", "ca_file": "ca.pem"}, id="relative-ca"
+        ),
+    ],
+)
+def test_a_sharing_source_with_the_wrong_trust_fails_loud(section):
+    with pytest.raises(ValidationError, match="ca_file"):
+        SharingSource.model_validate(section)
 
 
 @pytest.mark.parametrize(

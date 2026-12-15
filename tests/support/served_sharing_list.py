@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import ssl
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -42,10 +43,12 @@ class ServedSharingList:
     port: int = 0
     arrivals: list[float] = field(default_factory=list[float])
     server: asyncio.Server | None = None
+    tls: ssl.SSLContext | None = None
 
     @property
     def url(self) -> str:
-        return f"http://127.0.0.1:{self.port}/sharing.json"
+        scheme = "http" if self.tls is None else "https"
+        return f"{scheme}://127.0.0.1:{self.port}/sharing.json"
 
     @property
     def requests(self) -> int:
@@ -79,10 +82,11 @@ class ServedSharingList:
 
 @contextlib.asynccontextmanager
 async def serving_sharing_list(
-    body: bytes = b"", status: int = 200
+    body: bytes = b"", status: int = 200, *, tls: ssl.SSLContext | None = None
 ) -> AsyncIterator[ServedSharingList]:
-    served = ServedSharingList(body=body, status=status)
-    server = await asyncio.start_server(served.serve, "127.0.0.1", 0)
+    """Serves over HTTP, or over HTTPS when ``tls`` is the server's context."""
+    served = ServedSharingList(body=body, status=status, tls=tls)
+    server = await asyncio.start_server(served.serve, "127.0.0.1", 0, ssl=tls)
     served.port = server.sockets[0].getsockname()[1]
     served.server = server
     async with server:
