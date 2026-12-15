@@ -62,14 +62,9 @@ class ReaderClock:
 
 @contextlib.asynccontextmanager
 async def reading(
-    served: ServedSharingList, clock: ReaderClock, **options: object
+    served: ServedSharingList, clock: ReaderClock, every: timedelta = SHARING_POLL_INTERVAL
 ) -> AsyncIterator[SharingReader]:
-    reader = SharingReader(
-        SharingSource(url=served.url),
-        issuer=ISSUER,
-        clock=clock,
-        **options,  # pyright: ignore[reportArgumentType]
-    )
+    reader = SharingReader(SharingSource(url=served.url), issuer=ISSUER, every=every, clock=clock)
     async with reader.running():
         yield reader
 
@@ -316,9 +311,7 @@ def test_a_good_list_replaces_the_held_one_even_when_it_ends_sooner() -> None:
     assert later == first - timedelta(seconds=30)
 
 
-def test_the_first_list_is_held_when_the_block_starts_and_a_failed_first_round_taken_later() -> (
-    None
-):
+def test_a_failed_first_round_starts_the_block_with_no_list_and_a_later_round_takes_it() -> None:
     async def scenario() -> tuple[bool, bool]:
         clock = ReaderClock()
         async with serving_sharing_list(b"", 503) as served:
@@ -356,7 +349,13 @@ def test_an_interval_above_the_formats_or_not_above_zero_is_refused(every: timed
         )
 
 
-@pytest.mark.parametrize("every", [2, 5])
+@pytest.mark.parametrize(
+    "every",
+    [
+        pytest.param(2, id="below the format's interval"),
+        pytest.param(5, id="at the format's interval"),
+    ],
+)
 def test_each_round_starts_no_later_than_every_after_the_previous_one_started(every: int) -> None:
     async def scenario() -> list[float]:
         clock = ReaderClock()
@@ -369,6 +368,22 @@ def test_each_round_starts_no_later_than_every_after_the_previous_one_started(ev
 
     gaps = [later - earlier for earlier, later in zip(arrivals, arrivals[1:], strict=False)]
     assert (len(gaps) >= 20 // every - 1, max(gaps) <= every) == (True, True)
+
+
+def test_the_default_reader_starts_a_round_at_least_every_5_seconds_calling_70() -> None:
+    """CALLING-70: the reader fetches at least every 5 seconds."""
+
+    async def scenario() -> list[float]:
+        clock = ReaderClock()
+        async with serving_sharing_list(clock.valid_for(30)) as served:
+            async with reading(served, clock):
+                await clock.elapse(20)
+            return served.arrivals
+
+    arrivals = in_virtual_time(scenario())
+
+    gaps = [later - earlier for earlier, later in zip(arrivals, arrivals[1:], strict=False)]
+    assert (len(gaps) >= 3, max(gaps) <= 5) == (True, True)
 
 
 def test_a_round_cut_at_every_does_not_delay_the_next_one() -> None:
@@ -405,7 +420,7 @@ def test_the_same_failure_twice_writes_one_line_and_a_recovery_one_received(
     in_virtual_time(scenario())
 
     assert refusals(log_lines) == [("status", "warning")]
-    assert len(log_lines.events("sharing_list.received")) == 2
+    assert [line["level"] for line in log_lines.events("sharing_list.received")] == ["info"] * 2
 
 
 def test_another_reason_than_the_previous_rounds_writes_its_own_line(log_lines: LogStream) -> None:
@@ -482,15 +497,17 @@ def test_leaving_the_block_sends_no_further_request() -> None:
 
 
 def test_leaving_the_block_cancels_the_round_in_flight() -> None:
-    async def scenario() -> int:
+    async def scenario() -> float:
+        loop = asyncio.get_running_loop()
         clock = ReaderClock()
         async with serving_sharing_list(clock.valid_for(30)) as served:
             async with reading(served, clock):
                 served.release = asyncio.Event()
                 await clock.elapse(6)
-            return served.requests
+                before_the_exit = loop.time()
+            return loop.time() - before_the_exit
 
-    assert in_virtual_time(scenario()) >= 2
+    assert in_virtual_time(scenario()) == 0
 
 
 def test_a_second_concurrent_running_is_refused_and_a_later_one_runs() -> None:
