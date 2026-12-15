@@ -23,6 +23,7 @@ from agents.calling import (
     Offer,
     OfferState,
     OwnerAt,
+    calls_again,
     control_outcome,
     control_refusal,
     control_row,
@@ -165,6 +166,27 @@ def test_a_seated_agent_is_not_offered_to_an_absent_viewer_whatever_their_titles
 
 def offer_with(answer: OfferState | InviteRefusal) -> Offer:
     return Offer(answer=answer, ends_at=now() if answer is OfferState.INVITING else None)
+
+
+@pytest.mark.parametrize(
+    ("answer", "again"),
+    [
+        pytest.param(OfferState.AVAILABLE, True, id="an available offer calls again"),
+        pytest.param(InviteRefusal.NOT_EVERYONE_AGREED, True, id="not everyone agreed calls again"),
+        pytest.param(InviteRefusal.NO_SHARING_LIST, True, id="no sharing list calls again"),
+        pytest.param(OfferState.INVITING, False, id="an inviting offer does not"),
+        pytest.param(OfferState.HERE, False, id="a here offer does not"),
+        *[
+            pytest.param(refusal, False, id=f"the refusal {refusal} does not")
+            for refusal in InviteRefusal
+            if refusal not in {InviteRefusal.NOT_EVERYONE_AGREED, InviteRefusal.NO_SHARING_LIST}
+        ],
+    ],
+)
+def test_an_ended_row_calls_again_for_an_available_offer_and_the_admission_refusals_calling_14_55(
+    answer: OfferState | InviteRefusal, again: bool
+) -> None:
+    assert calls_again(offer_with(answer)) is again
 
 
 @pytest.mark.parametrize(
