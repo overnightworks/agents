@@ -12,6 +12,34 @@ single-file skill directory into the ``SkillFile`` the app's front serves.
 
 The Agent Skills name rule is narrowed to ASCII ``a-z`` and ``0-9``, where the specification says
 "unicode lowercase alphanumeric". ``allowed-tools`` is never read: a skill widens no grant.
+
+An app declares its skills with the ``SKILLS_EXTENSION`` in its discover answer. The reader does no
+I/O: with the ``mcp-client`` extra a runner calls ``MemberSession.list_skills(cursor, listed)``,
+one page as a ``SkillListing``, and ``get_skill(uri)``, and writes no ``Request`` subclass of its
+own. Paging is the runner's: it passes ``next_cursor`` back until it is absent, since an entry is
+atomic. A page that breaks a rule is an ``UnusableAnswer`` whose ``entry`` is the index of the
+entry, counting the ``listed`` entries of the pages before. A runner treats an app whose listing
+fails as having no skills until the app fixes it. The implicit skill of an app that declares no
+skills stays the runner's, built from ``read_discovery()`` and ``declared_tools()``; an empty
+listing from an app that does declare the extension is no such proof.
+
+A listing validates with unknown keys ignored at every level (``ttlMs``, ``cacheScope``,
+``_meta``, ``resultType``). An entry that breaks a rule fails the listing whole, and the error's
+location names the entry: the Agent Skills rules for ``name``, ``description`` (1 to 1024),
+``compatibility`` (at most 500) and ``metadata`` (string keys, string values); the final
+``<skill-path>`` segment of the entry's uri equals ``frontmatter.name`` and the uri ends in
+``/SKILL.md`` under any scheme; ``resources`` is an array or ``dynamic``, and the array lists the
+skill file exactly once with a ``sha256:`` digest of 64 lowercase hex characters and a size of zero
+or more. ``frontmatter`` stays as the app sent it, so ``license`` and the rest are kept.
+
+``metadata.tools`` lists the tools a skill uses as tool names separated by single spaces
+(``Skill.tools``, ``()`` when absent); an empty name, a repeat or a gap fails the entry. The runner
+reads them only as a selection, intersected with that app's ``tools/list`` of the moment, so a name
+the app no longer serves loads nothing. ``metadata.load`` takes the one value ``on-request``: the
+skill's tools stay unloaded at the join and the model loads them when the description says so;
+absent, they load at the join (``SkillLoad``). Any other value fails the entry like a malformed
+``metadata.tools``, and an app's ``load_skill`` raises ``SkillFileError`` naming the file and
+``metadata.load``. The runner decides what loading is; the app only marks which skills wait.
 """
 
 from __future__ import annotations
@@ -214,7 +242,14 @@ class SkillIdentity(_Record):
 
 
 class Skill(_Record):
-    """A skill a runner offers its model, verified against its entry."""
+    """A skill a runner offers its model, verified against its entry.
+
+    ``identity`` is the key, never ``name`` alone: skill names are not unique across servers, and
+    the uri alone is no key either. The host's label for the server must identify exactly one
+    server, as the runner's own configuration does. ``body`` is the Markdown after the front
+    matter, trimmed as ``load_agent`` trims a prompt. A runner tags each skill with its origin and
+    offers its text no more weight than the app's tool descriptions.
+    """
 
     identity: SkillIdentity
     name: SkillName
@@ -225,6 +260,11 @@ class Skill(_Record):
 
 
 class SkillRefusal(StrEnum):
+    """Why ``read_skill`` loads nothing of a file: the entry is ``DYNAMIC`` (a host may decline
+    it), the file's length differs from the entry's ``size`` (``SIZE_MISMATCH``), its digest
+    differs (``DIGEST_MISMATCH``), or its front matter is not UTF-8 YAML or differs from the
+    entry's ``frontmatter`` (``FRONTMATTER_MISMATCH``)."""
+
     DYNAMIC = "dynamic"
     SIZE_MISMATCH = "size_mismatch"
     DIGEST_MISMATCH = "digest_mismatch"
@@ -242,9 +282,11 @@ class SkillRefused(Exception):
 def read_skill(server: str, entry: SkillEntry, content: bytes) -> Skill:
     """The skill an entry describes, once ``content`` proves to be its ``SKILL.md``.
 
-    Raises ``SkillRefused`` for a dynamic entry (the SEP lets a host decline it), a length or
-    digest that differs from the entry's row, or front matter that differs from the entry's
-    ``frontmatter`` in value, in JSON type or by a node an alias shares.
+    The runner fetches a skill's ``SKILL.md`` only when it loads the skill, never ahead of need,
+    and encodes a text content as UTF-8 first. Raises ``SkillRefused`` for a dynamic entry (the SEP
+    lets a host decline it), a length or digest that differs from the entry's row, or front matter
+    that differs from the entry's ``frontmatter`` field by field in value, in JSON type (``true``
+    against ``1``, ``1`` against ``1.0``, a date against a string) or by a node an alias shares.
     """
     if isinstance(entry.resources, str):
         raise SkillRefused(SkillRefusal.DYNAMIC)
@@ -317,8 +359,11 @@ def implicit_skill(
     """The one skill of an app that declares no skills extension, named from its URL's host.
 
     The name is the host in lowercase with each run of characters outside ``a-z0-9`` made one
-    hyphen, hyphens stripped at both ends, cut to 64 characters and stripped again; its uri is
-    never read, the app serves no such resource. The body is the app's ``instructions``; the tools
+    hyphen, hyphens stripped at both ends, cut to 64 characters and stripped again
+    (``https://Notes.Example.org:8443/mcp`` gives ``notes-example-org``); two servers on one host
+    that differ only in port or path derive one name, which the SEP allows, and only the label
+    keeps their keys apart. Its uri, ``skill://<name>/SKILL.md``, is a key and is never read, the
+    app serves no such resource. The body is the app's ``instructions``; the tools
     are the app's own, in the order it lists them.
     Raises ``ValueError`` for a URL without a host, a repeated tool, or an empty label or
     description; no message echoes the URL, which may carry userinfo.

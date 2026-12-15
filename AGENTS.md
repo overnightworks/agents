@@ -35,6 +35,6 @@
 - `docs/calling.md`: read when you build or test an app's way to call an agent to a place and send it off.
 - `docs/hearing.md`: read when you build or test an app's way to let an agent hear or see a place.
 - `docs/agent-kinds.md`: read when an app adds an agent surface: helper or persona, and who owns a part.
-- `docs/connector.md`: read when you change what an app sees: what a host does with the turn and the tools, the person front or the log.
+- `docs/connector.md`: read when you change what an app sees: what a host does with the turn, the tools, the person front, the routes or the log.
 - `docs/keeping.md`: read when you change what a relayed call may carry or an app keeps.
 - `docs/releases.md`: read when you change a release page, the vocabulary asset or the wire's growth.

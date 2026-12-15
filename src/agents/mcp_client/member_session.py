@@ -60,7 +60,13 @@ class AppDiscovery:
 
 class MemberSession(Protocol):
     """What a runner reads of an app and asks of it; each call fails with a ``StatusFailure``,
-    ``Unreachable`` or ``UnusableAnswer``, except a transport failure.
+    ``Unreachable`` or ``UnusableAnswer``, except a transport failure. An error answer of a member
+    tool call is a value when it is a refusal of the library's record; ``accept`` and ``decline``
+    answer ``UnrecognisedRefusal`` for text that is none, and the other member calls raise
+    ``UnusableAnswer`` for it, as they do for any answer that is no record of the tool.
+
+    An optional argument the app's tool does not declare is left out of the call and the session
+    tells ``on_argument_left_out`` an ``ArgumentLeftOut``; a required one is never dropped.
 
     A transport failure of a call, such as a request the app leaves unanswered for
     ``stream_seconds``, reaches the call as a bare ``asyncio.CancelledError``; the ``Unreachable``
@@ -73,7 +79,9 @@ class MemberSession(Protocol):
 
         Iterating yields a wake for each change of a resource or of the app's tools, in the order
         the app sent them, and ends when the app ends the stream. The stream, its acknowledgement
-        and everything the body does share one deadline.
+        and everything the body does share one deadline. Entering raises
+        ``UnusableAnswer(listen_not_honored)`` when the app does not acknowledge the stream with
+        the standing honored.
         """
         ...
 
@@ -94,7 +102,12 @@ class MemberSession(Protocol):
         ...
 
     async def declared_tools(self) -> tuple[ToolDeclaration, ...]:
-        """The first page of the app's tools."""
+        """The first page of the app's tools, each with its facts as listed, or ``None`` for a tool
+        that lists none.
+
+        A listing with a declaration that fails validation, facts that fail validation included,
+        or a name given twice is an ``UnusableAnswer(invalid_answer)`` and keeps nothing.
+        """
         ...
 
     def kept_tools(self) -> tuple[ToolDeclaration, ...] | None:

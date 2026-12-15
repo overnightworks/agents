@@ -22,7 +22,8 @@ from agents.turn import JsonObject, Principal
 class Caller:
     """The verified caller and whether it is an agent account of the realm. An app's gate sets
     ``agent_account`` when the verified access token's ``groups`` claim holds the realm's agent
-    group; only an agent account reads the party fields of a record."""
+    group; only an agent account reads the party fields of a record. The host's ``resolve_person``
+    returns a bare ``Principal`` for a caller that is none."""
 
     principal: Principal
     agent_account: bool = False
@@ -31,15 +32,18 @@ class Caller:
 type ResolvePerson = Callable[[Scope], Principal | Caller]
 type OfferedTools = Callable[[Caller], Awaitable[Collection[str]]]
 type AdmittedCall = Callable[[Caller, Scope], Awaitable[None]]
+"""The host's async step before a request is dispatched, called with the resolved ``Caller`` and
+the scope the front was called with; ``McpPersonFront`` says when it runs."""
 
 
 @dataclass(frozen=True)
 class PersonRequest:
     """What a handler knows of its request: the verified ``Caller``, the scope to replay the call
     from and, for a tool the guard concerns, the ``CallMeta`` the call carried once the guard
-    passed it. The scope carries the same meta for
-    a marked route (``relayed_call``). A handler or route tells whom its answer showed with
-    ``tell_answer_parties(request.scope, ...)``."""
+    passed it. The scope holds the bearer, ``Host`` and client address a handler replays, and
+    carries the same meta for a marked route (``relayed_call``). A handler or route tells whom its
+    answer showed with ``tell_answer_parties(request.scope, AnswerParties(audience, present))``
+    (``agents.mcp_server.route_call``)."""
 
     caller: Caller
     scope: Scope
@@ -51,6 +55,10 @@ type PersonToolHandler = Callable[[PersonRequest, JsonObject], Awaitable[ToolOut
 
 @dataclass(frozen=True)
 class PersonTool:
+    """A tool the front serves: its declaration and the handler that answers a call of it.
+
+    Two tools of one name raise ``ValueError`` when the front is built."""
+
     declaration: ToolDeclaration
     handler: PersonToolHandler
 

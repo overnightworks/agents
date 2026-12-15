@@ -2,7 +2,30 @@
 
 The session writes no log line, decides nothing and holds no deployment fact: the URL, the bearer
 and the transport come from the host, and it reports an argument it leaves out through the host's
-callback. Every call that fails raises a ``CallFailure`` of ``agents.member_outcomes``.
+callback. Every call that fails raises a ``CallFailure`` of ``agents.member_outcomes``, which also
+says what else leaves a session.
+
+The HTTP policy is ``agents.http_client``'s. The client keeps no cookie, so an app's member half
+must not rely on the sticky cookie of a router in front of several pods: each request may reach
+another pod. The trace headers of the caller's trace travel with every request.
+
+A call with ``meta=`` is a relayed call and answers as ``agents.mcp_client.results.Relayed``
+says; one without answers as it always did and hands the app's handler no call.
+
+``stream_seconds`` is the read time of one HTTP answer: it bounds idle time, not a whole call, so
+a caller that wants a total bound wraps the call. ``listen`` is the exception, whose
+``stream_seconds`` is a total deadline that cuts a stream even while it wakes. ``stream_timeout``
+makes that deadline: it takes the seconds and returns an async context manager with ``expired()``,
+so a host's fake clock can own it in tests; the socket's read time stays a real-time backstop
+against a silent peer, whatever the host's clock says.
+
+No bearer is in any representation, message or log line of the client. The HTTP library's own
+trace of response headers shows what an app echoes, and an app that echoes the bearer into a 200
+body that is no JSON-RPC finds it in the SDK's ``mcp.client.streamable_http`` ERROR record, which
+quotes a short body whole and cuts a long one in the middle, and in the answer's exception chain,
+in the suppressed ``__context__`` and not in the default traceback. On a 3xx the SDK writes one
+ERROR line, ``Unexpected content type: ``, with no information of the app; the client leaves it,
+since silencing it would change a host's logger levels, which a library never touches.
 """
 
 from __future__ import annotations

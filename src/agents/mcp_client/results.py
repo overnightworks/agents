@@ -173,7 +173,29 @@ def refusal_in[Refused: BaseModel](refused: type[Refused], result: CallToolResul
 class Relayed[Reply]:
     """An answer the app sent to a call that carried a ``CallMeta``, whether the person front
     compared the call's ``told_present`` with the people at its place before the app saw it, and the
-    ``AnswerParties`` the app told of the answer, ``None`` when it told none."""
+    ``AnswerParties`` the app told of the answer, ``None`` when it told none.
+
+    ``answer`` holds only what the app sent: the ``ToolOutcome`` of ``invoke``, the ``SpeakAnswer``
+    or ``SpeakRefusal`` of ``speak``, the ``ContinueSpeakingRefusal`` or ``None`` of
+    ``continue_speaking``. A refusal of the tool itself stays its own inside ``Relayed``. The
+    front's own refusal is a ``RelayedCallRefusal`` outside it, and the app's handler never ran;
+    an app tool's own error text that is exactly such a refusal reads as the front's.
+
+    ``guarded`` is true when the front compared the call's ``told_present`` with the people at its
+    place, and false when it could not: the window states no ``present``, the tool acts at no
+    place, or the front takes no meta for the tool, so the handler is handed no call. A mark that
+    is neither absent nor true is ``UnusableAnswer(invalid_answer)``.
+
+    ``parties`` is read from the result's ``_meta`` under ``ANSWER_PARTIES_META_KEY``: ``None``
+    when the app told none, which a runner reads as unknown, and ``UnusableAnswer(invalid_answer)``
+    when the value breaks the party rules. An app tells its parties on every answer that passed
+    the guard, and tells empty sets when the answer shows no person, because a runner reads their
+    absence as unknown. A call without a meta never reads the key.
+
+    The client sends the meta wherever the runner passes it and checks no capability of the front:
+    a front whose host resolves a bare ``Principal`` refuses ``not_an_agent_account`` every call it
+    guards, and answers a tool it leaves alone as ``Relayed(answer, guarded=False)``.
+    """
 
     answer: Reply
     guarded: bool

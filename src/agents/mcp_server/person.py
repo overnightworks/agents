@@ -127,7 +127,32 @@ def _revision_refusal(requested: str | None, document: JsonValue) -> HttpAnswer 
 
 
 class McpPersonFront:
-    """An ASGI 3 app that serves MCP revision 2026-07-28 to one resolved person per request."""
+    """An ASGI 3 app that serves MCP revision 2026-07-28 to one resolved person per request.
+
+    It serves nothing older: there is no ``initialize`` handshake and no legacy path.
+    ``server/discover``, ``tools/list`` and ``tools/call`` are POST only and answered in
+    ``application/json``. The host registers the front as the exact route ``MCP_ENDPOINT_PATH``
+    (``agents.mcp_wire``), never as a ``Mount``, which redirects ``/mcp`` to ``/mcp/``, and enters
+    ``running()`` once in its own lifespan. The front runs on ``asyncio``: the allowance timer of a
+    listen uses the running loop, which ``anyio`` alone does not offer.
+
+    ``resolve_person`` is the front's one seam to the host's authentication, so the client imports
+    no authentication library, and runs first on every request, before the body is read. A bare
+    ``Principal`` is a caller that is no agent account. A result that is neither a ``Principal``
+    nor a ``Caller``, or a ``Caller`` whose ``agent_account`` is no bool, raises ``TypeError``.
+
+    ``admitted`` is the async step the synchronous resolver cannot take, such as an app renewing
+    the member's lease. The front awaits it once for each request it dispatches, after its own
+    refusals (see ``agents.mcp_server.asgi``) and before anything is dispatched, so it runs for a
+    tool call, a listing, a read and the opening of a listen, and for a request the SDK then
+    refuses. It never runs while the front is dead, when ``resolve_person`` fails or outside
+    ``running()``. A ``PlaceStoreError`` from it answers an empty 503 and dispatches nothing, a
+    listen included; any other exception propagates to the host, as a resolver failure does, and
+    the front writes no line for either.
+
+    Skills, resources and subscriptions are the ``skills``, ``resources`` and ``changes``
+    arguments; ``agents.mcp_server.skills`` describes what a front with skills serves.
+    """
 
     def __init__(
         self,

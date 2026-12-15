@@ -1,15 +1,16 @@
 # Connector reference
 
 For the developer of an app that runs agent turns through `agents`: what the app's host does in
-the turn, the tool contract, the MCP person front, the skills it reads and the voice loop. The
+the turn, the tool contract, the member module, the skills it serves and the voice loop. The
 standard path is that the app serves its member's standing as MCP resources and
 announces a change through the standard's subscriptions; [the standard path](#the-standard-path)
 says what a host wires and what a runner relies on. The
-docstrings of `agent_file`, `tools`, `turn`, `turn_events`, `config`, `http_client`, `backend` (the
-gateway backend included) and `mcp_server` are exact where this file is short; the shape of the
-client is in [ARCHITECTURE.md](ARCHITECTURE.md). What a relayed call may
-keep is [keeping.md](keeping.md); what a release page says and which side takes a release first is
-[releases.md](releases.md); [the log](#the-log) lists the lines a host matches.
+docstrings of `agent_file`, `tools`, `turn`, `turn_events`, `config`, `http_client`, `skills`,
+`member_outcomes`, `backend` (the gateway backend included), `mcp_server` (the person front, the
+tools it serves and the marked route) and `mcp_client` (the member client) are exact where this
+file is short; the shape of the client is in [ARCHITECTURE.md](ARCHITECTURE.md). What a relayed
+call may keep is [keeping.md](keeping.md); what a release page says and which side takes a release
+first is [releases.md](releases.md); [the log](#the-log) lists the lines a host matches.
 
 ## The turn
 
@@ -187,224 +188,6 @@ and its sets are in no log record of the client or the served front, while the l
 and exception texts carry none either. A host's DEBUG logger is its deliberate setting, and the
 library never changes its levels.
 
-## The person front
-
-`agents.mcp_server.person.McpPersonFront(tools, *, resolve_person, admitted=None)` is the MCP endpoint of
-an app for the agent of one signed-in person. It serves MCP revision 2026-07-28 on the official
-SDK and nothing older: there is no `initialize` handshake and no legacy path. `server/discover`,
-`tools/list` and `tools/call` are POST only and answered in `application/json`. It is an ASGI 3 app
-the host registers as the exact route `MCP_ENDPOINT_PATH` (in `agents.mcp_wire`),
-never a `Mount`, which redirects `/mcp` to `/mcp/`, and behind the middleware that admits the
-caller: the host's gate answers every 401 and 403 before routing, so the front answers no challenge.
-The host enters `async with front.running():` once in its own lifespan, the one thing the SDK's
-session manager needs and, with `ResourceChanges`, the place store's subscription; a request
-outside it raises `RuntimeError`. The front runs on `asyncio`:
-the allowance timer of a listen uses the running loop, which `anyio` alone does not offer.
-
-`resolve_person` is a port, `Callable[[Scope], Principal | Caller]`, and the front's one seam to the
-host's authentication: the client imports no authentication library. A `Caller(principal,
-agent_account)` also says whether the verified token is an agent account of the realm; the host's
-gate sets `agent_account` when the token's `groups` claim holds the realm's agent group. Only an
-agent account reads a record's party fields ([the party fields](#the-party-fields)), and a bare
-`Principal` is a caller that is none. The front calls it first on
-every request, before it reads the body. Its failure propagates to the host: no tool runs and the
-front writes no answer, because a front reached without the gate's admission is a host defect. A
-result that is neither a `Principal` nor a `Caller` of one raises `TypeError` the same way, as does
-a `Caller` whose `agent_account` is not a bool.
-
-`admitted` is an optional hook, `AdmittedCall = Callable[[Caller, Scope], Awaitable[None]]`
-(exported by `agents.mcp_server`), for the async step the synchronous `resolve_person` cannot take:
-an app renews the member's lease in it ([the lease](#the-standard-path)). The front awaits it once
-for each request it dispatches, with the resolved `Caller` and the scope the front was called
-with, after its own refusals (an `Origin`, a method but POST, a body past `MAX_EVENT_BYTES`, a
-parse error, a request outside the served revision) and before anything is dispatched, so it runs
-for a tool call, a listing, a read and the opening of a listen, and for a request the SDK then
-refuses. It never runs while the front is dead, when `resolve_person` fails or outside `running()`.
-A `PlaceStoreError` from it answers an empty 503 and dispatches nothing, a listen included; any
-other exception propagates to the host, as a resolver failure does, and the front writes no line
-of its own for either.
-
-A tool is `PersonTool(declaration, handler)`; the handler is
-`PersonToolHandler = Callable[[PersonRequest, JsonObject], Awaitable[ToolOutcome]]`, and
-`PersonRequest(caller, scope, call)` carries the request's `Caller` (its `principal` and
-whether it is an `agent_account`, read as `request.caller`), the request's ASGI scope and, for a
-call the guard passed, its `CallMeta` ([keeping from a relayed call](keeping.md)); the scope holds the bearer, `Host` and client address a handler replays.
-A handler tells whom its answer to such a call showed with `tell_answer_parties(request.scope, AnswerParties(audience, present))`
-([KEEP-18](keeping.md)); `agents.mcp_server.route_call` owns it, with `relayed_call`. A name given twice raises
-`ValueError` at construction. An outcome answers one `text` content
-block with its `content` and, with an `image`, an `image` content block after it, `mimeType`
-`image/jpeg` and the image as base64 `data`; a text that is blank or only whitespace beside an
-image is left out and the `image` block answers alone. A result whose text's UTF-8 bytes and
-image's bytes together pass `MAX_EVENT_BYTES` answers the one `isError` text block `the tool result was too
-large`, as the gateway backend does.
-
-Resources and subscriptions, the standard's way for an agent to learn what changed, are one
-more port and one more object on the front: see [the standard path](#the-standard-path). An app
-serves no place window to a member who holds no seat at the place (an invited member is none),
-because the front reads that absence as `not_held` (KEEP-5).
-
-**Skills.** `McpPersonFront(..., skills=[...])` serves the app's own skills, each a `SkillFile` from
-`load_skill(directory)` (`agents.skills`), so an agent can read the app's rules when it arrives. A
-skill is one directory named for the skill that holds one `SKILL.md`; a second file beside it, a
-name other than the directory's and front matter that is not JSON (a YAML date or alias) are
-refused with a `SkillFileError` naming the file and the field. `metadata.tools` names the tools the
-skill uses, `metadata.load: on-request` marks them as loaded on request (see
-[Reading an app's skills](#reading-an-apps-skills)), and `allowed-tools` is kept in the front matter and ignored.
-The front declares
-`io.modelcontextprotocol/skills` and resources, whether or not it has a resources port, answers
-`skills/list` (every skill, one page, in the order given) and `skills/get` (`-32602` for a uri that
-is no skill's `SKILL.md`), and serves each `SKILL.md` as `text/markdown` on `resources/read`; every
-answer says `ttlMs` 0 and `cacheScope` private. The files are not in `resources/list`: a client
-learns them from `skills/list`. Construction raises `ValueError` for two skills of one name and for
-a skill whose `metadata.tools` names a tool the front does not serve; `offered_tools` never filters
-a skill. A front with skills and no resources port lists no resource and answers `-32602` for an
-unknown `resources/read` uri, where a front with neither skills nor port has no handler and answers
-`-32601`. A front
-without skills declares no extension and serves neither method. The front serves single-file
-skills; a `SKILL.md` over the turn's event bound (`MAX_EVENT_BYTES`) fails at the runner's loader.
-
-A thin ASGI shell stands before the SDK and keeps this order. A request with an `Origin` header is
-403 (its clients are agents, which send none), anything but `POST` is 405 with `Allow: POST`, a
-body over `MAX_EVENT_BYTES` is 413, and a body with a repeated member, `NaN`, `Infinity` or a
-number that overflows is refused before dispatch with the JSON-RPC parse error. Every request that
-is not explicitly revision 2026-07-28, an absent or older `MCP-Protocol-Version` and `initialize`
-included, gets `-32022` naming the served version. `tools/list` offers every
-tool, or with `offered_tools` only the tools of the moment ([the tools of the
-moment](#the-standard-path)), in declaration order, because rights are the route's, each with
-`annotations.readOnlyHint` true for a `READ_ONLY` tool and absent otherwise. A tool that
-declares facts lists them in its `_meta` under `agents.mcp_wire.TOOL_FACTS_META_KEY`, the
-library's own key prefix `io.github.overnightworks.agents/` followed by `facts`; a tool without
-facts has no such key, and a client that does not know it ignores it.
-The SDK answers the rest of the protocol (`Mcp-Method` mismatch `-32020`, missing `_meta` `-32602`,
-unknown method 404).
-
-A handler that raises, or returns an outcome that cannot be written, answers a failed tool
-result with one fixed text; its `tool_call.ended` line names the tool and the exception's class,
-and nothing of its message reaches the wire or the log. An answer
-that carries the signature of the request's own bearer is replaced by an empty 500.
-
-## The member client
-
-`agents.mcp_client` (the `mcp-client` extra) is what a runner sends an app's member endpoint, the
-counterpart of [the person front](#the-person-front). `open_member_session(url, bearer, *,
-on_argument_left_out=None, transport=None, stream_seconds=READ_SECONDS,
-stream_timeout=asyncio.timeout)` opens one SDK session at
-the app's protocol revision and yields a `MemberSession`. A `transport` passed in brings its own
-connection pool, so its keepalive expiry is the caller's to set below the server's idle timeout
-(`KEEPALIVE_EXPIRY_SECONDS` of `agents.http_client`):
-
-- reads: `read_standing`, `read_place`, `read_view` (`None` for a place the app shows the member no
-  more) and `read_discovery` (the app's instructions and whether it declares skills; no request);
-- tools: `declared_tools`, which refuses a listing with a declaration that fails validation or a
-  name given twice as `UnusableAnswer(invalid_answer)` and keeps nothing from it, and returns each
-  tool's facts as listed, or `None` for a tool that lists none (facts that fail validation are such
-  a declaration, so the whole listing fails; see REL-18 in [releases.md](releases.md)), `kept_tools`,
-  `tools_notices` and `invoke(name, arguments, *, meta=None)`, whose
-  `ToolOutcome` holds the one picture an app answers with, its representation free of any byte. A
-  name the app never declared is no outcome: `invoke` raises `StatusFailure` with status 400. A
-  declared tool outside the app's current offer returns an error `ToolOutcome`, so a runner that
-  keeps a tool list handles both;
-- `listen()`, an async context manager whose entry returns once the app acknowledged the stream with
-  `STANDING_URI` honored, else it raises `UnusableAnswer(listen_not_honored)`. It yields
-  `ResourceWake(uri)` and `ToolsWake()` in the order the app sent them. A tools notice moves the
-  list counter, drops the kept list and counts in `tools_notices()`; the stream, its
-  acknowledgement and the body share one deadline;
-- the member tool calls: `accept`, `decline`, `speak`, `continue_speaking`, `stop_speaking` and
-  `set_turn_state`. An error answer is a value: a refusal of the library's record. Only `accept`
-  and `decline` answer `UnrecognisedRefusal` for text that is none (`decline` also answers
-  `Delivery.NOT_SERVED` for an app that lists no tool to decline with, and `continue_speaking` with
-  `finish` for an app whose tool declares no `finish`); the other four raise
-  `UnusableAnswer` for an error answer that is no refusal of the library's record or no JSON, as
-  they do for any answer that is no record of the tool;
-- skills: `list_skills(cursor, listed=0)` and `get_skill(uri)`, over the requests of
-  [Reading an app's skills](#reading-an-apps-skills).
-
-The client writes no log line and decides nothing. An optional argument the app's tool does not
-declare (accept's `figure`, `voices`, `looks`, `looks[].room` and `keep_days`, speak's `style`, `interrupted` and
-`keeps_queue` and `told_changes`, continue_speaking's and stop_speaking's `told_changes`,
-set_turn_state's `thinking`) is left out of the call, and `on_argument_left_out` is
-told once per session of each `ArgumentLeftOut(tool, argument)`; a required argument is never
-dropped. A `speak` with `keeps_queue` and a `continue_speaking` with `finish` list the app's tools
-first when the session has no list: the first leaves `keeps_queue` out of an app whose `speak`
-declares none, so the queue answers `stopped`, and a `keeps_queue` or `told_changes` without
-`interrupted` raises `ValueError` before anything is sent, against every app; a call with only
-`told_changes` lists nothing first; the second sends nothing to an app whose
-`continue_speaking` declares no `finish` and answers `Delivery.NOT_SERVED`.
-
-**A relayed call.** `invoke`, `speak` and `continue_speaking` take `meta=`, a `CallMeta` that the
-client sends in the call's `_meta` under `CALL_META_KEY`; `accept`, `decline`, `stop_speaking`,
-`set_turn_state`, `gesture` and `set_framing` take none. A runner that sends one reads
-[the person front's guard](keeping.md) back as values, never as an exception:
-
-- `Relayed(answer, guarded, parties)` holds only an answer the app sent: the `ToolOutcome` of `invoke`, the
-  `SpeakAnswer` or `SpeakRefusal` of `speak`, the `ContinueSpeakingRefusal` or `None` of
-  `continue_speaking`. A refusal of the tool itself stays its own inside `Relayed`, and
-  `continue_speaking`'s `Delivery.NOT_SERVED`, which sends nothing, stays outside it whatever the
-  meta. `guarded` is true when the front compared the call's `told_present` with the people at its
-  place, and false when it could not (the window states no `present`, the tool acts at no place, or
-  the front takes no meta for the tool, [KEEP-11](keeping.md), and the handler
-  is handed no call). A mark that is neither absent nor true is `UnusableAnswer(invalid_answer)`.
-  `parties` is the `AnswerParties` the app told of its answer, read from the result's `_meta` under
-  `ANSWER_PARTIES_META_KEY`: `None` when the app told none, which a runner reads as unknown, and
-  `UnusableAnswer(invalid_answer)` when the value breaks the party rules. `audience` is whom the
-  app gave the answer to and `present` who was present with them: for an answer that shows a
-  stored item, its narrow and its wide set (the listener view and the audience of an answer that
-  shows the item read the narrow set alone, and that answer's present is the wide set); for a
-  place's state, whom the app shows that state to and the window's `present`. An app tells its
-  parties on every answer that passed the guard and tells empty sets when the answer shows no
-  person, because a runner reads their absence as unknown; `AnswerParties` accepts empty sets. A
-  call without a meta never reads the key.
-- The front's refusal is a `RelayedCallRefusal`: `people_missing`, `audience_changed`, `not_held`,
-  `not_an_agent_account` or `another_issuer`. The app's handler never ran. An app tool's own error
-  text that is exactly such a refusal reads as the front's.
-- Without `meta`, each answers as it always did and the app's handler is handed no call.
-
-A client that relays a call fills both sets by their meaning: `listeners` are the people its output
-reaches and `concerned` every other realm person whose words its request holds, so an agent working
-for its owner alone names its owner as listener. `told_present` is the place's `present` at the
-caller's latest read of its window.
-
-The client sends the meta wherever the runner passes it and checks no capability of the front. A
-front whose host resolves a bare `Principal` refuses `not_an_agent_account` every call it guards,
-so each host resolves a `Caller` before a runner sends it a `CallMeta`; a tool the front leaves
-alone ([KEEP-11](keeping.md)) answers `Relayed(answer, guarded=False)` on such a
-host too.
-
-**What leaves a session.** A `CallFailure` (`StatusFailure`, `Unreachable` or `UnusableAnswer` of
-`agents.member_outcomes`), `asyncio.CancelledError`, a defect, and anyio's late-answer errors
-(`BrokenResourceError`, `ClosedResourceError`) after a cancellation nobody requested. Several
-leaves leave as one `ExceptionGroup`; what the caller's own body raised stays among them as it was,
-its cause kept. A task cancelled while the session discovers, runs a call or closes ends as the
-cancellation. A transport failure of a call, such as a request the app leaves unanswered for
-`stream_seconds`, reaches the call as a bare `CancelledError`; the `Unreachable` is raised when the
-session ends.
-
-**The HTTP policy** is the gateway's (`agents.http_client`): no proxy variable, no redirect, no
-cookie, and the keep-alive expiry of a pooled connection. `bearer` is read once for each call, so a
-renewed token reaches the next call; a bearer that is no header value (empty, holding a space, or
-holding a control character such as a newline) fails the call before its request is sent with a
-`ValueError` that names no bearer. The trace headers of the caller's trace travel with every
-request. An app's member half must not rely on the sticky cookie of a router in front of several
-pods: the client keeps none, so each request may reach another pod.
-
-**Bounds.** `stream_seconds` is the read time of one HTTP answer: it bounds idle time, not a whole
-call, so a caller that wants a total bound wraps the call; `listen` is the exception, whose
-`stream_seconds` is a total deadline that cuts a stream even while it wakes. `stream_timeout`
-makes that deadline: it takes the seconds and returns an async context manager with `expired()`,
-so a host's fake clock can own it in tests; the socket's read time stays a real-time backstop
-against a silent peer, whatever the host's clock says. A request whose
-complete JSON answer names another request ends as `Unreachable`; the SDK would drop that answer and
-leave the request waiting; a stream reconnect inside a call that the app answers with JSON ends the
-call as `Unreachable`. A 200 answer that is no JSON-RPC carries the SDK's local parse codes
-`jsonrpc_-32600` or `jsonrpc_-32700`. On a 3xx the SDK writes one ERROR line, `Unexpected content
-type: `, with no information of the app; the client leaves it, since silencing it would mean
-changing a host's logger levels, which a library never touches. No bearer is in any representation,
-message or log line of the client; the HTTP library's own trace of response headers shows what an
-app echoes, and an app that echoes the bearer into a 200 body that is no JSON-RPC finds it in the
-SDK's `mcp.client.streamable_http` ERROR record, which quotes a short body whole and cuts a long one
-in the middle, and in the answer's exception chain, in the suppressed `__context__` and not in the
-default traceback.
-
 ## The host suite
 
 `agents.conformance` (the `conformance` extra) is the proof an app runs against its own MCP
@@ -490,86 +273,6 @@ proves, from the dry-run counts alone and never from a read of the item:
   erase of the same subject reads zero (KEEP-21, KEEP-26, KEEP-27, KEEP-28).
 
 `KeepScenarios` proves the item itself; what derives from it and the trash are outside it.
-
-## Reading an app's skills
-
-`agents.skills` reads an app's skills as SEP-2640 (the MCP skills extension, Final) defines them,
-so a runner needs no parser of its own. An app declares them with the
-`io.modelcontextprotocol/skills` extension (`SKILLS_EXTENSION`) in its discover answer and serves
-`skills/list` and `skills/get` (`SKILLS_LIST_METHOD`, `SKILLS_GET_METHOD`). The reader does no
-I/O (`load_skill` reads an app's directory, under [the person front](#the-person-front)) and
-holds the params of both requests (`SkillsListParams` with an optional `cursor`,
-`SkillsGetParams` with a `uri`) beside the results. With the `mcp-client` extra the runner calls
-`MemberSession.list_skills(cursor, listed)`, one page as a `SkillListing`, and
-`get_skill(uri)`, the `Skill` whose file proves to be what the entry promised, and writes no
-`Request` subclass of its own ([The member client](#the-member-client)). A page that breaks a rule
-is an `UnusableAnswer` whose `entry` is the index of the entry, counting the `listed` entries of
-the pages before. The implicit skill of an app that declares no skills stays the runner's, built
-from `read_discovery()` and `declared_tools()`. Paging is the runner's: it passes `next_cursor`
-back until it is absent.
-
-**What a listing must hold.** A listing validates with unknown keys ignored at every level
-(`ttlMs`, `cacheScope`, `_meta`, `resultType`), and SEP's own examples pass. `next_cursor` is the
-result's `nextCursor`: a runner passes it back until it is absent, since "an entry is atomic". An
-entry that breaks a rule fails the listing whole, and the error's location names the entry: the Agent Skills
-rules for `name` (1 to 64 characters of `a-z`, `0-9` and single hyphens, none at either end; the
-specification says "unicode lowercase alphanumeric", the module narrows it to ASCII),
-`description` (1 to 1024), `compatibility` (at most 500) and `metadata` (string keys, string
-values); "the final `<skill-path>` segment of the entry's uri MUST equal `frontmatter.name`", and
-the uri ends in `/SKILL.md` under any scheme; `resources` is "an array or `dynamic`", and the array
-lists the skill file exactly once with a digest of `sha256:` and 64 lowercase hex characters and a
-size of zero or more. A runner treats an app whose listing fails as having no skills until the app
-fixes it. `frontmatter` stays as the app sent it, so `license` and the rest are kept.
-`allowed-tools` is read by nothing: "No implicit permission grants".
-
-**What reading one skill proves.** The runner fetches a skill's `SKILL.md` only when it loads the
-skill ("Hosts MUST NOT retrieve a skill's files ahead of need") and encodes a text content as
-UTF-8 before `read_skill(server, entry, content)`. The function returns the `Skill` or raises
-`SkillRefused` with the reason, and nothing of the file is loaded then: a `dynamic` entry
-(`DYNAMIC`; "hosts MAY decline"), a length that differs from the entry's `size`
-(`SIZE_MISMATCH`), a digest that differs (`DIGEST_MISMATCH`), and front matter that is not UTF-8
-YAML or differs from the entry's `frontmatter` "field-by-field" in value, in JSON type (`true`
-against `1`, `1` against `1.0`, a date against a string) or by a node an alias shares
-(`FRONTMATTER_MISMATCH`). The skill's body is the Markdown
-after the front matter, trimmed as `load_agent` trims a prompt.
-
-**Its identity.** A `Skill` is keyed on `identity`, the host's label for the server and the
-entry's uri, never on the name alone: "Hosts MUST NOT assume name uniqueness" and "MUST NOT key
-any of these on the uri alone". The label must identify exactly one server, as the runner's own
-configuration does; the name can repeat across servers.
-
-**Its tools.** `metadata.tools` lists the tools a skill uses as tool names separated by single
-spaces (`Skill.tools`, `()` when absent); an empty name, a repeat or a gap fails the entry. The runner reads them only as a selection, intersected with
-that app's `tools/list` of the moment, so a name the app no longer serves loads nothing.
-
-**When its tools load.** `metadata.load` takes the one value `on-request`: the skill's tools stay
-unloaded at the join and the model loads them when the description says so. Absent, its tools load
-at the join. Any other value fails the entry like a malformed `metadata.tools`, and an app's
-`load_skill` raises `SkillFileError` naming the file and `metadata.load`. The parsed entry, the
-listing's entries and the `Skill` carry it as `SkillLoad` (`AT_JOIN` or `ON_REQUEST`), never the
-string; the runner decides what loading is, the app only marks
-which skills wait.
-
-**The implicit skill.** An app whose discover answer declares no skills extension still has one
-skill, `implicit_skill(server, url, instructions, tools, description)`: the app's instructions as
-its body, its tools in `tools/list` order and the runner's description. An empty listing from an
-app that does declare the extension is no such proof ("Hosts MUST NOT treat an empty or partial
-listing as proof that a server has no skills"). The name derives from the host of the app's MCP
-URL, and `implicit_skill_name(url)` gives it alone, so a runner can write the description from the
-name without building the skill twice and every runner gives an app the same name without a
-mapping: lowercase, each run of
-characters outside `a-z0-9` one hyphen, hyphens stripped at both ends, cut to 64 characters and
-stripped again (`https://Notes.Example.org:8443/mcp` gives `notes-example-org`). The name reaches the model,
-and two servers on one host that differ only in port or path derive one name, which SEP allows;
-only the label keeps their keys apart. The uri, `skill://<name>/SKILL.md`, is a key and is never
-read, since the app serves no such resource. A URL without a host, a host with no a-z0-9
-character raises `ValueError` from `implicit_skill_name`, and no message echoes the URL, which may
-carry userinfo; a repeated tool, an empty
-description or an empty label raises it from `implicit_skill`.
-
-**What the runner does.** It tags each skill with its origin, ignores `allowed-tools`, intersects
-`metadata.tools` as above and offers a skill's text no more weight than the app's tool
-descriptions ([Trust](ARCHITECTURE.md#crosscutting-concepts)).
 
 ## The member module
 
@@ -874,13 +577,14 @@ from the list (CALLING-57).
 
 ## The standard path
 
+Decided by the head.
+
 An agent learns what changes through the standard's resources and subscriptions, never by
 polling a tool: the app serves `member://standing`, one window per place and, beside it, the view
 of a place that has one, and tells the agent when one changed. This section is what a host wires
 and what a runner may rely on.
 
-**The host** passes `resources=` and `changes=` to `McpPersonFront` and enters
-`async with front.running():` in its lifespan (see above). `resources` is one port,
+**The host** passes `resources=` and `changes=` to `McpPersonFront`. `resources` is one port,
 `MemberResources` (from `agents.mcp_server.resources`): `current(caller)` returns
 every URI that caller's principal may read now, and `read(caller, uri)` returns the app's current
 `MemberStanding`, `PlaceWindow` or `PlaceView` for it, or `None` when it is not that principal's. The `Caller`
@@ -891,6 +595,10 @@ change is visible to a read, on the front's event loop or through `anyio.from_th
 call for a principal with no open stream on any pod does nothing. `server/discover` advertises `resources`
 with the port, `resources.subscribe` true with `changes`, and `tools.listChanged` true only with
 `offered_tools`; `resources.listChanged` is always false.
+
+- HOST-7: The host enters `async with front.running():` once in its own lifespan, the one thing
+  the SDK's session manager needs and, with `ResourceChanges`, the place store's subscription; a
+  request outside it fails loud with `RuntimeError`.
 
 **The place store.** `store` is a `PlaceStore` (exported by `agents.mcp_server`) shared by every
 pod of the app; `RedisPlaceStore(redis, *, key_prefix)`, imported from
@@ -1334,95 +1042,27 @@ and a new window's generation end such a hold as any hold, with no `went_on`
 
 ## A marked route as a tool
 
-A host turns the routes of its FastAPI app into person-front tools. `tools.agent_tool(name=…,
-effect=…)` is the mark and `tools.not_an_agent_tool(reason=…)` the exclusion, each passed as a
-route's `openapi_extra` and each stored under the one extension key `x-agent-tool`, so a route
-holds only one. A mark may carry `facts=`, which become its tool's facts; facts that fail
-validation against the route's arguments are refused with the others of the profile. The client imports no FastAPI.
+Decided by the head.
 
-**The rule.** Every operation of the document is decided: marked, or excluded with its reason. A
-route becomes a tool only through its own mark; an exclusion yields no tool and no mark.
-Marks are static: `route_tools` runs once at start, and a host that offers a route's tool only at
-some moments narrows the offer with `offered_tools` ([the tools of the
-moment](#the-standard-path)), never the marks; the route still refuses an act its moment does not
-allow.
-`route_tools` decides first, over the whole document: when any operation carries neither, it
-raises one `RouteProfileError` naming every undecided operation in document order, before a tool
-is built or `mark_route` runs. Only then is each operation judged: an exclusion whose reason is
-not a non-blank string, or an extension value that neither function returns, is refused naming
-its operation. An excluded operation is never judged against the profile below: its method,
-parameters, body, responses and description may be anything, which is how an upload, a stream or
-a browser-only route is left out. It still counts as another operation of its method in the
-overlap check.
-`route_tools(openapi, app, *, mark_route)` of `agents.mcp_server.routes` reads the host's own `app.openapi()` and
-returns `RouteTools(tools, marks)` (also from `agents.mcp_server.routes`, with `RouteProfileError`): the `PersonTool`s, and a `frozenset` of what
-`mark_route(METHOD, template)` returned for each marked operation, in the host's own mark type.
-`mark_route` runs only on marked operations, never on an excluded one; its `ValueError` becomes
-a `RouteProfileError` naming the operation, with the host's error as its cause, and any other
-exception propagates.
+A host turns the routes of its FastAPI app into person-front tools with `tools.agent_tool` and
+`tools.not_an_agent_tool` and `agents.mcp_server.routes.route_tools`; their docstrings, the
+modules `agents.mcp_server.routes` and `agents.mcp_server.route_call` hold the rule, the profile,
+the overlap check and the call. This section holds what the host does with them.
 
-The host wires in this order: register every route, read `app.openapi()` (FastAPI caches it),
-run `route_tools`, then build the gate with the marks.
+The host wires in this order: register every route, read `app.openapi()` (FastAPI caches it), run
+`route_tools`, then build the gate with the marks. The `app` it passes is its whole application,
+the object its server runs, so each call passes every middleware.
 
-**The profile** of a marked operation. `GET`, `POST`, `PUT`, `PATCH` and `DELETE` can be marked,
-`HEAD`, `OPTIONS` and `TRACE` only excluded; a `PUT`, `PATCH` or `DELETE` marked `READ_ONLY` is
-refused, because RFC 9110 §9.2.1 does not count them safe and a client may run a read-only tool
-without asking. Parameters are string path parameters and scalar query parameters (string,
-integer, number or boolean, with or without `enum`, inline or by `$ref`, nullable through `anyOf
-[x, null]`); the one body is a required `application/json` object whose fields are flattened
-beside the parameters; `$ref` is inlined from `components`, and an annotation beside a reference
-is kept and wins over the component's own; no `title` is left in the tool's input schema at any
-depth; every success response is JSON, and an error status may
-also declare RFC 9457 problem details (`application/problem+json`), beside or instead of JSON. A
-success without JSON content, such as a `204`, is refused: such a route is excluded or answers
-JSON. The tool's description is the operation's `description` (the route's docstring) and is
-required. Everything else is refused at start with `RouteProfileError`: a mark on `HEAD`,
-`OPTIONS` or `TRACE`, a mark that is not the mapping `agent_tool` returns, header and cookie
-parameters, a non-JSON or optional body, a success response that is not JSON, an error response
-that is neither JSON nor problem details, a recursive schema, a body object carrying any keyword
-flattening would lose, a `$ref` beside any keyword that is not an annotation, a name shared by two
-inputs, two marks of one name, an integer path parameter and a missing description.
+- HOST-5: Marks are static, read once at start: a host that offers a route's tool only at some
+  moments narrows the offer with `offered_tools` ([the tools of the
+  moment](#the-standard-path)), never the marks.
 
-**Overlap.** Two templates of one method overlap when they have the same number of segments and
-every pair of segments at a position could match one string: two literals only when equal, and
-any pair holding a parameter always. A marked template that overlaps any other operation of its
-method is refused whatever the order, whether the other is marked or excluded; a partial
-segment may refuse a pair that never collides, never the reverse. The document cannot show
-converters, routes hidden from it, a `Mount`, a WebSocket route, a catch-all or a second
-registration of one method and path. A route hidden from the document, a `Mount` or a WebSocket
-route never appears in it, so it can become neither a tool nor a mark. A converter is stripped
-from the template (`/files/{rest:path}` reads as `/files/{rest}`), and FastAPI folds a second
-registration of one method and path into one operation, so the overlap check and the profile
-cannot see either: the host proves that no marked route has a converter, a catch-all or a
-second registration.
-Which route falls into an excluded class (deleting for good, deleting in bulk, sharing,
-publishing, sending out) is judged mark by mark in each host's review, not in code.
+- HOST-6: Every operation of the document is decided, marked or excluded with its reason; one
+  with neither is refused at start, and every such operation is named.
 
-**The call.** Each tool call is one in-process ASGI request into `app`, which must be the host's
-whole application, so the request passes every middleware, whatever the method. An
-argument the schema does not name, a path value that is missing, not a string, empty, `.`, `..`
-or holding `/`, and an object or array query value fail the call before any inner request. `path` is the outer
-`root_path` followed by the template with each value as given, and `raw_path` has each value
-percent-encoded as UTF-8; nothing decodes either again. An absent or `null`
-query value is omitted, the empty string is sent as `name=`, a string as itself and any other
-scalar as its JSON text. The inner scope holds only
-`type`, `asgi`, `http_version`, `scheme`, `server`, `client` and `root_path` from the outer one
-and, for a call the guard passed with a `CallMeta`, the key `relayed_call(scope)` reads ([KEEP-13](keeping.md))
-and in which the route tells its answer's parties with `tell_answer_parties(scope, ...)`
-([KEEP-18](keeping.md)),
-plus the call's own method, path, `raw_path`, query and headers: `Authorization`, `Host`, every
-`X-Forwarded-For` line, `X-Forwarded-Proto`, and the generated `Content-Length` (and
-`Content-Type: application/json` with a body). It carries no cookie, `Origin`,
-`Accept-Encoding` or `state`, so the host's gate admits the inner request on its own, and a
-route reading lifespan state from `scope["state"]` fails visibly. `receive` gives the body once, then
-waits until the response is complete and answers `http.disconnect`.
-
-**Outcomes.** A 2xx gives the body text, never an image, and a 4xx a failed result with the route's body. A 3xx, a
-5xx, a body over `MAX_EVENT_BYTES` (no byte past it is kept), a body that is not UTF-8 and an app
-that returns before its response is complete give a failed result with one fixed text; only the
-status and the closed `reason` are logged (`route_answer.failed`). An exception the app raises
-propagates to the front, which answers its own fixed text and writes the tool call's `failed`
-line.
+The document cannot show a converter, a catch-all or a second registration of one method and path,
+so the overlap check and the profile do not see them: the host proves that no marked route has
+one.
 
 ## The voice loop
 

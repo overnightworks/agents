@@ -1,6 +1,15 @@
 """What the person front's ASGI shell needs: header fields, the bearer reader, request body, the
 replayed body, written answer, the framed error answer with the request id it echoes, the
-withheld answer and the closed label a withheld answer is logged under."""
+withheld answer and the closed label a withheld answer is logged under.
+
+The shell stands before the SDK and refuses in this order. A request with an ``Origin`` header is
+403, because its clients are agents, which send none. Anything but ``POST`` is 405 with
+``Allow: POST``. A body over ``MAX_EVENT_BYTES`` is 413. A body with a repeated member, ``NaN``,
+``Infinity`` or a number that overflows is refused before dispatch with the JSON-RPC parse error.
+Every request that is not explicitly revision 2026-07-28, an absent or older
+``MCP-Protocol-Version`` and ``initialize`` included, gets ``-32022`` naming the served version.
+The SDK answers the rest of the protocol: an ``Mcp-Method`` mismatch ``-32020``, a missing
+``_meta`` ``-32602``, an unknown method 404."""
 
 from __future__ import annotations
 

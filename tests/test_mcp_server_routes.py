@@ -621,6 +621,8 @@ def test_another_exception_from_the_host_mark_function_propagates_unchanged() ->
 def test_an_operation_with_neither_mark_nor_exclusion_is_refused_naming_every_undecided_one() -> (
     None
 ):
+    """HOST-6: every operation is decided, and each undecided one is named."""
+
     app = application(
         Registration("GET", "/notes", nothing, tool="a"),
         Registration("POST", "/first", nothing),

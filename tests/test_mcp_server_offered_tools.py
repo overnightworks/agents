@@ -82,6 +82,8 @@ def names_of(result: dict[str, Any]) -> list[str]:
 def test_tools_list_answers_only_the_offered_tools_in_declaration_order_per_member(
     front: McpPersonFront, alice: Principal, bob: Principal
 ) -> None:
+    """HOST-5: a host narrows the offer with ``offered_tools``, never the marks."""
+
     async def both_at_once() -> list[dict[str, Any]]:
         return await asyncio.gather(listed(front, alice), listed(front, bob))
 

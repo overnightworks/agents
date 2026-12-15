@@ -59,7 +59,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "Who an app's answer to a relayed call shows it to, in the result's ``_meta`` under\n``ANSWER_PARTIES_META_KEY``.\n\n``audience`` is whom the app gave the answer to and ``present`` who was present with them: for\nan answer that shows a stored item its narrow and its wide set, for a place's state whom the app\nshows it to and the window's ``present``. ``audience`` lies within ``present``, no party\nappears twice and every party names one issuer. Empty sets are sets: an answer that shows no\nperson tells them, and only an answer without the record is unknown to the runner.",
+      "description": "Who an app's answer to a relayed call shows it to, in the result's ``_meta`` under\n``ANSWER_PARTIES_META_KEY``.\n\n``audience`` is whom the app gave the answer to and ``present`` who was present with them: for\nan answer that shows a stored item its narrow and its wide set, for a place's state whom the app\nshows it to and the window's ``present``. ``audience`` lies within ``present``, no party\nappears twice and every party names one issuer. Empty sets are sets: an answer that shows no\nperson tells them, and only an answer without the record is unknown to the runner. The listener\nview and the audience of an answer that shows a stored item read the narrow set alone; such an\nanswer's ``present`` is the wide set.",
       "properties": {
         "audience": {
           "$ref": "#/$defs/Parties"
@@ -134,7 +134,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "What a runner says of one relayed call, in the call's ``_meta`` under ``CALL_META_KEY``.\n\n``told_present`` is who the runner believed was at the place: the app's window shows a\nparty outside it when someone joined since. ``listeners`` are the people the turn's words\nreached and ``concerned`` every other person the model request that produced the call drew\non, both by the stable person ids platform's people erasure names; a keeping call carries\nboth, and an empty set is a set, so only an absent one is missing. The sets are disjoint and\nhold no one twice, and every party and person of the meta names one issuer. The place comes\nfrom the call's arguments and the origin from the verified caller: the meta names neither.",
+      "description": "What a runner says of one relayed call, in the call's ``_meta`` under ``CALL_META_KEY``.\n\n``told_present`` is who the runner believed was at the place, the place's ``present`` at its\nlatest read of the window: the app's window shows a party outside it when someone joined\nsince. A runner fills ``listeners`` and ``concerned`` by their meaning: ``listeners`` are the\npeople the turn's words reached and ``concerned`` every other person the model request that\nproduced the call drew on, both by the stable person ids platform's people erasure names, so\nan agent working for its owner alone names its owner as listener. A keeping call carries\nboth, and an empty set is a set, so only an absent one is missing. The sets are disjoint and\nhold no one twice, and every party and person of the meta names one issuer. The place comes\nfrom the call's arguments and the origin from the verified caller: the meta names neither.",
       "properties": {
         "concerned": {
           "anyOf": [

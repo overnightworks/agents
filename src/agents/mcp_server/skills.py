@@ -1,7 +1,20 @@
 """An app's skills on the person front: the listing, one skill's entry and its file's bytes.
 
 The skills are the app's own single-file skills (``agents.skills.load_skill``), identical for every
-member; the front tells a client never to cache what it answers, as it does for resources.
+member; the front tells a client never to cache what it answers, as it does for resources: every
+answer says ``ttlMs`` 0 and ``cacheScope`` private. A ``SKILL.md`` over ``MAX_EVENT_BYTES`` fails
+at the runner's loader.
+
+A front given ``skills`` declares ``io.modelcontextprotocol/skills`` and resources, whether or not
+it has a resources port, answers ``skills/list`` (every skill, one page, in the order given) and
+``skills/get`` (``-32602`` for a uri that is no skill's ``SKILL.md``), and serves each ``SKILL.md``
+as ``text/markdown`` on ``resources/read``. The files are not in ``resources/list``; a client
+learns them from ``skills/list``. ``metadata.tools`` names the tools a skill uses and
+``metadata.load: on-request`` marks them as loaded on request (``agents.skills``). With skills and
+no resources port the front lists no resource and answers ``-32602`` for an unknown
+``resources/read`` uri; with neither it has no handler and answers ``-32601``. A front without
+skills declares no extension and serves neither method. ``offered_tools`` never filters a skill:
+the front serves the skills whatever the offer.
 """
 
 from __future__ import annotations
