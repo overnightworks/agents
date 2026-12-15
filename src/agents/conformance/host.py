@@ -158,7 +158,12 @@ class KeepHost(EndpointHost, Protocol):
 
     @property
     def opener(self) -> Principal:
-        """The person who holds the place ``seated_place`` returns."""
+        """The person who holds the place ``seated_place`` returns.
+
+        The opener is a person whom nothing in the agent's or its owner's activity names, never the
+        agent's owner: the agent's erase ends its owner's admission and stay, and the owner's erase
+        ends the agent's stay, so an owner as opener leaves the scenarios nothing to read.
+        """
         ...
 
     def seated_place(self) -> PlaceRef:
