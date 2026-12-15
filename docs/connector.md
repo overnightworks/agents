@@ -138,9 +138,9 @@ renews the member's lease on each with `await leases.renew(caller.principal, fac
 token states.
 
 - HOST-10: A lease renews in the `admitted` hook, which a request the front refuses or a dead front
-  answers never reaches; it never renews from the synchronous `resolve_person`.
+  answers never reaches.
 
-A runner that calls again within `LEASE_SECONDS` keeps its lease. The lease says nothing about
+The host never renews a lease from the synchronous `resolve_person`. A runner that calls again within `LEASE_SECONDS` keeps its lease. The lease says nothing about
 listening: a call from an agent that listens nowhere renews it too, and the listen is the offer rule
 only. A generation is compared by equality only and is never shown to a person or logged, because
 it is a value that can end the lease. The host enters `leases.running()` once in its lifespan, on
