@@ -140,18 +140,20 @@ async def test_a_listing_whose_facts_name_an_argument_the_schema_lacks_is_an_unu
     assert failure.value.code == INVALID_ANSWER_CODE
 
 
-def a_fact_this_release_does_not_know(name: str) -> dict[str, Any]:
-    facts = SPEAK_FACTS.model_dump(mode="json")
-    if name == "field":
-        return {**facts, "added_later": True}
-    if name == "kind":
-        return {**facts, "kind": "added_later"}
-    return {**facts, "filled": {"added_later": "told_changes"}}
+_KNOWN_FACTS = SPEAK_FACTS.model_dump(mode="json")
 
 
-@pytest.mark.parametrize("unknown", ["field", "kind", "fill kind"])
+@pytest.mark.parametrize(
+    "facts",
+    [
+        {**_KNOWN_FACTS, "added_later": True},
+        {**_KNOWN_FACTS, "kind": "added_later"},
+        {**_KNOWN_FACTS, "filled": {"added_later": "told_changes"}},
+    ],
+    ids=["field", "kind", "fill kind"],
+)
 async def test_a_listing_with_a_fact_this_release_does_not_know_is_an_unusable_answer(
-    gate: ScriptedGate, bearer: SecretStr, unknown: str
+    gate: ScriptedGate, bearer: SecretStr, facts: dict[str, Any]
 ) -> None:
     """REL-18: a field, kind or fill kind the runner does not know refuses the listing."""
 
@@ -160,7 +162,7 @@ async def test_a_listing_with_a_fact_this_release_does_not_know_is_an_unusable_a
             name="peek",
             description="peek",
             input_schema={"type": "object"},
-            _meta={TOOL_FACTS_META_KEY: a_fact_this_release_does_not_know(unknown)},
+            _meta={TOOL_FACTS_META_KEY: facts},
         )
         await reply.result(ListToolsResult(tools=[tool]))
 
