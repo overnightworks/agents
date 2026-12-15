@@ -134,10 +134,10 @@ class TurnRequest(BaseModel):
     deadline around the whole turn. ``max_tool_calls`` is ``None`` exactly when the agent has no
     tools. ``picture_size`` is ``None`` for a text agent; the request refuses a ``model`` that is
     not ``image/…`` with a size, or not ``text/…`` without one, and a picture request that holds
-    other than one user message or any tool. ``one_call_per_reply`` asks a backend to serve one
-    tool call per model reply and answer the rest as not run, which costs one more model round
-    for every further act; without tools it holds nothing, and the request's body is the same
-    with or without it.
+    other than one user message, any tool or a message that ends the cached prefix.
+    ``one_call_per_reply`` asks a backend to serve one tool call per model reply and answer the
+    rest as not run, which costs one more model round for every further act; without tools it
+    holds nothing, and the request's body is the same with or without it.
 
     ``deferred_tools`` names tools of ``tools`` sent without their definition loaded, not every
     tool; an answer loads one by naming it in ``loads``, so every recorded round's ``loads`` names
@@ -199,6 +199,8 @@ class TurnRequest(BaseModel):
             or self.turn.conversation[0].role is not TurnRole.USER
         ):
             raise ValueError("a picture request holds exactly one user message")
+        if self.turn.conversation[0].ends_cached_prefix:
+            raise ValueError("a picture request marks no cached prefix")
         return self
 
 
