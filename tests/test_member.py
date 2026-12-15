@@ -766,7 +766,9 @@ def _public_names_defined_in(module_name: str) -> set[str]:
             ):
                 names.add(name)
             case ast.Assign(targets=targets):
-                names.update(t.id for t in targets if isinstance(t, ast.Name))
+                names.update(
+                    leaf.id for t in targets for leaf in ast.walk(t) if isinstance(leaf, ast.Name)
+                )
             case ast.AnnAssign(target=ast.Name(id=name)):
                 names.add(name)
     return {name for name in names if not name.startswith("_") and name != "__all__"}
