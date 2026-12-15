@@ -511,9 +511,11 @@ def test_a_second_concurrent_running_is_refused_and_a_later_one_runs() -> None:
         async with serving_sharing_list(clock.valid_for(30)) as served:
             async with reading(served, clock) as reader:
                 second_running = reader.running()
+                body_ran = False
                 with pytest.raises(RuntimeError, match="already running"):
                     async with second_running:
-                        pass
+                        body_ran = True
+                assert not body_ran
             async with reader.running():
                 return reader.current() is not None
 
