@@ -362,8 +362,8 @@ class TurnMessage(StrictModel):
 
     ``ends_cached_prefix`` marks the last message of the prefix the caller's later turns send
     byte-identical, so the provider's cache holds the tools, the system prompt and the messages up
-    to it for five minutes. A ``Turn`` marks at most one message, and its text is not blank. A
-    history that ends with a replayed ``ToolRound`` can mark only the message before that round.
+    to it for five minutes. A history that ends with a replayed ``ToolRound`` can mark only the
+    message before that round.
     """
 
     role: Annotated[TurnRole, Field(strict=False)]

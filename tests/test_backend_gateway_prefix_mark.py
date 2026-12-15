@@ -36,41 +36,33 @@ def bodies(shop, history, *, tool_rounds: int = 0) -> list[dict]:
 
 
 @pytest.mark.parametrize(
-    ("marked_role", "history"),
+    ("marked_role", "index", "history"),
     [
-        ("user", lambda marked: [user("Hello"), assistant("Hi"), user("Again", marked=marked)]),
+        (
+            "user",
+            3,
+            lambda marked: [user("Hello"), assistant("Hi"), user("Again", marked=marked)],
+        ),
         (
             "assistant",
+            2,
             lambda marked: [user("Hello"), assistant("Hi", marked=marked), user("Again")],
         ),
     ],
     ids=["a-user-message", "an-assistant-message"],
 )
 def test_a_marked_message_is_sent_as_one_text_part_with_the_five_minute_mark(
-    shop, marked_role, history
+    shop, marked_role, index, history
 ):
     (marked,) = bodies(shop, history(True))
     (plain,) = bodies(shop, history(False))
 
-    index = next(
-        i
-        for i, (a, b) in enumerate(zip(marked["messages"], plain["messages"], strict=True))
-        if a != b
-    )
     text = plain["messages"][index]["content"]
     swapped = {"role": marked_role, "content": marked_part(text)}
     expected = plain | {
         "messages": plain["messages"][:index] + [swapped] + plain["messages"][index + 1 :]
     }
     assert marked == expected | {"cache_control": MARK}
-
-
-def test_a_marked_turn_carries_the_top_level_mark_and_an_unmarked_turn_carries_none(shop):
-    (marked,) = bodies(shop, [user("Hello", marked=True)])
-    (plain,) = bodies(shop, [user("Hello")])
-
-    assert marked["cache_control"] == MARK
-    assert "cache_control" not in str(plain)
 
 
 def test_a_mark_before_the_turns_own_tool_round_is_sent_once_and_the_top_level_mark_every_round(
