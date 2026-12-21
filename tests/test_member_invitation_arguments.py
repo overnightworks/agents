@@ -166,7 +166,6 @@ VIDEO_LOOK_WIRE = {"kind": "video", "name": "studio-1"}
     "fields",
     [
         {},
-        {"figure": FIGURE_WIRE},
         {"voices": ["nova-2.hd_x"]},
         {"voices": ["en_US-example-medium"]},
         {"voices": ["nova", "alloy", "echo"]},
@@ -174,11 +173,9 @@ VIDEO_LOOK_WIRE = {"kind": "video", "name": "studio-1"}
         {"voices": ["Nova", "nova"]},
         {"voices": [f"v{number}" for number in range(8)]},
         {"voices": ["a" * 64]},
-        {"figure": FIGURE_WIRE, "voices": ["nova"]},
     ],
     ids=[
-        "neither",
-        "figure-only",
+        "none",
         "one-voice",
         "voice-with-capitals",
         "voices-in-order",
@@ -186,10 +183,9 @@ VIDEO_LOOK_WIRE = {"kind": "video", "name": "studio-1"}
         "names-differing-in-case-only",
         "eight-voices",
         "voice-of-64-characters",
-        "both",
     ],
 )
-def test_accept_invitation_arguments_take_a_figure_and_voices_in_order_or_neither(
+def test_accept_invitation_arguments_take_voices_in_order_or_none(
     fields: dict[str, Any],
 ) -> None:
     arguments = AcceptInvitationArguments.model_validate_json(json.dumps(ACCEPT_WIRE | fields))
@@ -197,18 +193,7 @@ def test_accept_invitation_arguments_take_a_figure_and_voices_in_order_or_neithe
     dumped = json.loads(arguments.model_dump_json())
     assert dumped.get("voices") == fields.get("voices")
     assert ("voices" in dumped) == ("voices" in fields)
-    assert dumped.get("figure") == fields.get("figure")
-    assert ("figure" in dumped) == ("figure" in fields)
     assert AcceptInvitationArguments.model_validate_json(arguments.model_dump_json()) == arguments
-
-
-def figure_with(**fields: Any) -> dict[str, Any]:
-    return {"figure": FIGURE_WIRE | fields}
-
-
-def clip_with(**fields: Any) -> dict[str, Any]:
-    clips = {gesture.value: CLIP_WIRE | fields for gesture in FigureGesture}
-    return {"figure": FIGURE_WIRE | {"gestures": clips}}
 
 
 def look_with(**fields: Any) -> dict[str, Any]:
@@ -225,8 +210,8 @@ def look_room_with(**fields: Any) -> dict[str, Any]:
 
 
 @pytest.fixture(
-    params=[figure_with, clip_with, look_with, look_clip_with, look_room_with],
-    ids=["figure", "clip", "look", "look-clip", "look-room"],
+    params=[look_with, look_clip_with, look_room_with],
+    ids=["look", "look-clip", "look-room"],
 )
 def ref_with(request: pytest.FixtureRequest) -> Callable[..., dict[str, Any]]:
     return request.param
@@ -375,28 +360,6 @@ def test_a_host_side_voices_type_refuses_what_the_accept_arguments_refuse(
         AcceptInvitationArguments.model_validate_json(wire_text)
 
 
-def test_a_figure_takes_a_clip_for_each_base_gesture_and_reads_them_back() -> None:
-    """CALLING-39."""
-    wire = ACCEPT_WIRE | clip_with()
-
-    arguments = AcceptInvitationArguments.model_validate_json(json.dumps(wire))
-
-    assert arguments.figure is not None
-    assert set(arguments.figure.gestures) == set(FigureGesture)
-    assert json.loads(arguments.model_dump_json()) == wire
-
-
-@pytest.mark.parametrize("gestures", [{}, None], ids=["empty", "absent"])
-def test_a_figure_without_clips_dumps_without_the_key(gestures: dict[str, Any] | None) -> None:
-    figure = FIGURE_WIRE if gestures is None else FIGURE_WIRE | {"gestures": gestures}
-
-    arguments = AcceptInvitationArguments.model_validate_json(
-        json.dumps(ACCEPT_WIRE | {"figure": figure})
-    )
-
-    assert json.loads(arguments.model_dump_json())["figure"] == FIGURE_WIRE
-
-
 @pytest.mark.parametrize(
     "gestures",
     [
@@ -409,10 +372,10 @@ def test_a_figure_without_clips_dumps_without_the_key(gestures: dict[str, Any] |
     ],
     ids=["unknown-gesture", "other-case", "list", "bare-url", "unknown-member", "no-digest"],
 )
-def test_a_figure_refuses_clips_that_name_no_base_gesture_or_are_no_file_reference(
+def test_a_figure_look_refuses_clips_that_name_no_base_gesture_or_are_no_file_reference(
     gestures: object,
 ) -> None:
-    wire_text = json.dumps(ACCEPT_WIRE | {"figure": FIGURE_WIRE | {"gestures": gestures}})
+    wire_text = json.dumps(ACCEPT_WIRE | look_with(gestures=gestures))
 
     with pytest.raises(ValidationError):
         AcceptInvitationArguments.model_validate_json(wire_text)
@@ -426,7 +389,7 @@ def test_a_figure_refuses_clips_that_name_no_base_gesture_or_are_no_file_referen
     ],
     ids=["clips", "room"],
 )
-def test_clips_or_a_room_cannot_be_given_without_a_figure(
+def test_clips_or_a_room_cannot_be_given_without_a_figure_look(
     fields: dict[str, Any], failing_path: tuple[str, ...]
 ) -> None:
     """CALLING-39, CALLING-52."""
@@ -440,14 +403,6 @@ def test_clips_or_a_room_cannot_be_given_without_a_figure(
     ]
 
 
-def test_the_old_figure_carries_no_room() -> None:
-    """CALLING-52."""
-    wire_text = json.dumps(ACCEPT_WIRE | {"figure": FIGURE_WIRE | {"room": ROOM_WIRE}})
-
-    with pytest.raises(ValidationError):
-        AcceptInvitationArguments.model_validate_json(wire_text)
-
-
 @pytest.mark.parametrize(
     "looks",
     [
@@ -456,7 +411,7 @@ def test_the_old_figure_carries_no_room() -> None:
         [VIDEO_LOOK_WIRE, FIGURE_LOOK_WIRE],
         [FIGURE_LOOK_WIRE, VIDEO_LOOK_WIRE | {"name": "a" * 64}],
         [VIDEO_LOOK_WIRE, VIDEO_LOOK_WIRE | {"name": "Studio-1"}, FIGURE_LOOK_WIRE],
-        [FIGURE_LOOK_WIRE | {"gestures": {"wave": CLIP_WIRE}}],
+        look_clip_with()["looks"],
         [FIGURE_LOOK_WIRE | {"room": ROOM_WIRE}],
     ],
     ids=[
@@ -465,14 +420,14 @@ def test_the_old_figure_carries_no_room() -> None:
         "video-before-figure",
         "name-of-64-characters",
         "names-differing-in-case-only",
-        "figure-with-a-clip",
+        "figure-with-a-clip-for-each-base-gesture",
         "figure-with-a-room",
     ],
 )
 def test_accept_invitation_arguments_keep_the_looks_in_order_and_read_them_back(
     looks: list[dict[str, Any]],
 ) -> None:
-    """CALLING-41."""
+    """CALLING-39, CALLING-41."""
     wire = ACCEPT_WIRE | {"looks": looks}
 
     arguments = AcceptInvitationArguments.model_validate_json(json.dumps(wire))
@@ -480,17 +435,12 @@ def test_accept_invitation_arguments_keep_the_looks_in_order_and_read_them_back(
     assert json.loads(arguments.model_dump_json()) == wire
 
 
-def test_an_accept_without_looks_dumps_without_the_key_and_the_figure_stays_beside_them() -> None:
-    without = AcceptInvitationArguments.model_validate_json(json.dumps(ACCEPT_WIRE))
-    both = ACCEPT_WIRE | {"looks": [VIDEO_LOOK_WIRE], "figure": FIGURE_WIRE}
+def test_a_figure_look_with_an_empty_clip_set_dumps_without_the_key() -> None:
+    wire_text = json.dumps(ACCEPT_WIRE | look_with(gestures={}))
 
-    assert "looks" not in json.loads(without.model_dump_json())
-    assert (
-        json.loads(
-            AcceptInvitationArguments.model_validate_json(json.dumps(both)).model_dump_json()
-        )
-        == both
-    )
+    arguments = AcceptInvitationArguments.model_validate_json(wire_text)
+
+    assert json.loads(arguments.model_dump_json()) == ACCEPT_WIRE | {"looks": [FIGURE_LOOK_WIRE]}
 
 
 @pytest.mark.parametrize(

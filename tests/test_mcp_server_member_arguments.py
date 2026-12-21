@@ -39,6 +39,7 @@ pytestmark = pytest.mark.integration
 
 _REFUSED = "the arguments do not fit the tool: "
 _FIGURE = {"url": "https://figure.test/f.vrm", "sha256": "0" * 64}
+_FIGURE_LOOK = {"kind": "figure"} | _FIGURE
 _MEMBER_TOOLS = (
     ACCEPT_INVITATION_TOOL,
     DECLINE_INVITATION_TOOL,
@@ -102,20 +103,18 @@ def test_a_member_tool_call_that_does_not_fit_its_record_is_a_tool_error_and_nev
 @pytest.mark.parametrize(
     ("tool", "arguments"),
     [
-        (ACCEPT_INVITATION_TOOL, accept_wire(voices=["en-a", "de-b"], figure=_FIGURE)),
+        (ACCEPT_INVITATION_TOOL, accept_wire(voices=["en-a", "de-b"])),
         (
             ACCEPT_INVITATION_TOOL,
-            accept_wire(figure=_FIGURE | {"gestures": {"wave": _FIGURE}}),
+            accept_wire(looks=[_FIGURE_LOOK | {"gestures": {"wave": _FIGURE}}]),
         ),
         (
             ACCEPT_INVITATION_TOOL,
-            accept_wire(
-                looks=[{"kind": "video", "name": "studio-1"}, {"kind": "figure"} | _FIGURE]
-            ),
+            accept_wire(looks=[{"kind": "video", "name": "studio-1"}, _FIGURE_LOOK]),
         ),
         (
             ACCEPT_INVITATION_TOOL,
-            accept_wire(looks=[{"kind": "figure"} | _FIGURE | {"room": _FIGURE}]),
+            accept_wire(looks=[_FIGURE_LOOK | {"room": _FIGURE}]),
         ),
         pytest.param(
             ACCEPT_INVITATION_TOOL,
@@ -146,27 +145,29 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
     [
         pytest.param(
             accept_wire(
-                figure=_FIGURE | {"gestures": {"wave": _FIGURE | {"url": "http://a.test"}}}
+                looks=[_FIGURE_LOOK | {"gestures": {"wave": _FIGURE | {"url": "http://a.test"}}}]
             ),
-            "figure.gestures.wave.url (value_error)",
+            "looks.0.[key].gestures.wave.url (value_error)",
             id="a key that is a word of the gesture vocabulary is written out",
         ),
         pytest.param(
-            accept_wire(figure=_FIGURE | {"gestures": {"cartwheel-secret": _FIGURE}}),
-            "figure.gestures.[key] (enum)",
+            accept_wire(looks=[_FIGURE_LOOK | {"gestures": {"cartwheel-secret": _FIGURE}}]),
+            "looks.0.[key].gestures.[key] (enum)",
             id="a key outside the vocabulary is named as a key",
         ),
         pytest.param(
             accept_wire(
-                figure=_FIGURE
-                | {"gestures": {"cartwheel-secret": _FIGURE | {"url": "http://a.test"}}}
+                looks=[
+                    _FIGURE_LOOK
+                    | {"gestures": {"cartwheel-secret": _FIGURE | {"url": "http://a.test"}}}
+                ]
             ),
-            "figure.gestures.[key] (enum), figure.gestures.[key].url (value_error)",
+            "looks.0.[key].gestures.[key] (enum), looks.0.[key].gestures.[key].url (value_error)",
             id="a caller key that is no vocabulary word stays a key under its entry too",
         ),
         pytest.param(
-            accept_wire(figure=_FIGURE | {"gestures": {"url": _FIGURE}}),
-            "figure.gestures.[key] (enum)",
+            accept_wire(looks=[_FIGURE_LOOK | {"gestures": {"url": _FIGURE}}]),
+            "looks.0.[key].gestures.[key] (enum)",
             id="a key spelled like a field of the value model is still named as a key",
         ),
         pytest.param(
@@ -175,14 +176,12 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
             id="a video look named twice is refused",
         ),
         pytest.param(
-            accept_wire(looks=[{"kind": "figure"} | _FIGURE | {"url": "http://a.test"}]),
+            accept_wire(looks=[_FIGURE_LOOK | {"url": "http://a.test"}]),
             "looks.0.[key].url (value_error)",
             id="the kind tag of a failing look is named as a key",
         ),
         pytest.param(
-            accept_wire(
-                looks=[{"kind": "figure"} | _FIGURE | {"room": _FIGURE | {"url": "http://a.test"}}]
-            ),
+            accept_wire(looks=[_FIGURE_LOOK | {"room": _FIGURE | {"url": "http://a.test"}}]),
             "looks.0.[key].room.url (value_error)",
             id="the url of a figure look's room is named under its look",
         ),
@@ -195,6 +194,11 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
             accept_wire(**{"unknown-secret": 1}),
             "[key] (extra_forbidden)",
             id="a field the record does not have is named as a key",
+        ),
+        pytest.param(
+            accept_wire(figure=_FIGURE),
+            "[key] (extra_forbidden)",
+            id="an accept with a figure argument is refused",
         ),
         pytest.param(
             accept_wire(voices=["en-a", "en-a"]),
@@ -214,9 +218,11 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
         pytest.param(
             accept_wire(
                 epoch="bad-value",
-                figure=_FIGURE | {"gestures": {"first-secret": _FIGURE, "second-secret": _FIGURE}},
+                looks=[
+                    _FIGURE_LOOK | {"gestures": {"first-secret": _FIGURE, "second-secret": _FIGURE}}
+                ],
             ),
-            "epoch (int_type), figure.gestures.[key] (enum)",
+            "epoch (int_type), looks.0.[key].gestures.[key] (enum)",
             id="every failing path once, sorted",
         ),
     ],

@@ -102,7 +102,7 @@ class ArgumentLeftOut:
     """An optional argument the app's tool does not declare, which the session left out of a
     call.
 
-    The optional arguments that can be left out are accept's ``figure``, ``voices``, ``looks``,
+    The optional arguments that can be left out are accept's ``voices``, ``looks``,
     ``looks[].room`` and ``keep_days``, speak's ``style``, ``interrupted``, ``keeps_queue`` and
     ``told_changes``, continue_speaking's and stop_speaking's ``told_changes`` and
     set_turn_state's ``thinking``; a required argument is never dropped. The session tells its

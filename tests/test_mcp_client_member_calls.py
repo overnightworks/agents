@@ -7,7 +7,6 @@ test needs the app to misbehave.
 
 from __future__ import annotations
 
-import json
 import secrets
 from http import HTTPStatus
 from typing import Any
@@ -56,7 +55,13 @@ from agents.member_outcomes import (
     jsonrpc_code,
 )
 from agents.tools import ToolOutcome
-from tests.support.member_session_support import GateFront, MemberTools, a_figure, accepting, opened
+from tests.support.member_session_support import (
+    GateFront,
+    MemberTools,
+    a_figure_look,
+    accepting,
+    opened,
+)
 from tests.support.scripted_gate import CALL, LIST_TOOLS, GateReply, ScriptedGate
 
 pytestmark = [
@@ -88,20 +93,6 @@ async def test_an_accept_sends_the_place_invitation_and_epoch_and_a_success_is_n
         arguments_of(call, AcceptInvitationArguments)
         for call in tools.called(ACCEPT_INVITATION_TOOL)
     ] == [accepting(call_place)]
-
-
-async def test_an_accept_sends_the_figure_it_carries_and_without_one_no_figure_key(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
-) -> None:
-    figure = a_figure()
-
-    async with opened(gate, bearer) as session:
-        await session.accept(accepting(call_place, figure=figure))
-        await session.accept(accepting(call_place))
-
-    with_figure, without = tools.called(ACCEPT_INVITATION_TOOL)
-    assert with_figure["figure"] == {"url": figure.url, "sha256": figure.sha256}
-    assert "figure" not in without
 
 
 @pytest.mark.parametrize("refusal", list(AcceptInvitationRefusal))
@@ -195,7 +186,7 @@ async def test_an_accept_on_a_cold_session_fails_with_the_failure_of_the_apps_to
         await reply.error(INTERNAL_ERROR, status=HTTPStatus.OK)
 
     gate.script(LIST_TOOLS, refuses_the_list)
-    invitation = accepting(call_place, figure=a_figure())
+    invitation = accepting(call_place, looks=(a_figure_look(),))
 
     async with opened(gate, bearer) as session:
         with pytest.raises(UnusableAnswer) as failure:
@@ -257,7 +248,7 @@ async def test_an_accept_result_the_sdk_cannot_validate_is_an_unusable_answer(
 
     gate.script(LIST_TOOLS, lists_a_tool_with_an_output_schema)
     gate.script(CALL, lambda reply: reply.raw_result(answer))
-    invitation = accepting(call_place, figure=a_figure())
+    invitation = accepting(call_place, looks=(a_figure_look(),))
 
     async with opened(gate, bearer) as session:
         with pytest.raises(UnusableAnswer) as failure:
@@ -554,7 +545,7 @@ async def test_a_statement_refusal_that_is_none_of_the_records_is_an_unusable_an
 # An optional argument the app's tool does not declare.
 
 THAT_PREDATE_THE_ARGUMENTS = {
-    "undeclared": frozenset({"figure", "voices", "keep_days", "style", "interrupted", "thinking"})
+    "undeclared": frozenset({"voices", "keep_days", "style", "interrupted", "thinking"})
 }
 
 
@@ -564,7 +555,7 @@ async def test_undeclared_optional_arguments_are_left_out_and_each_is_reported_o
 ) -> None:
     """CALLING-69."""
     left_out: list[ArgumentLeftOut] = []
-    accept = accepting(call_place, figure=a_figure(), voices=("amy",), keep_days=14)
+    accept = accepting(call_place, voices=("amy",), keep_days=14)
 
     async with opened(gate, bearer, on_argument_left_out=left_out.append) as session:
         assert await session.accept(accept) is None
@@ -580,7 +571,6 @@ async def test_undeclared_optional_arguments_are_left_out_and_each_is_reported_o
     )
     assert [sorted(call) for call in tools.called(SPEAK_TOOL)] == [["place", "text"]] * 3
     assert left_out == [
-        ArgumentLeftOut(ACCEPT_INVITATION_TOOL, "figure"),
         ArgumentLeftOut(ACCEPT_INVITATION_TOOL, "voices"),
         ArgumentLeftOut(ACCEPT_INVITATION_TOOL, "keep_days"),
         ArgumentLeftOut(SPEAK_TOOL, "style"),
@@ -594,29 +584,21 @@ async def test_optional_arguments_an_app_declares_are_sent_and_reported_as_none(
 ) -> None:
     """CALLING-69."""
     left_out: list[ArgumentLeftOut] = []
-    figure = a_figure()
 
     async with opened(gate, bearer, on_argument_left_out=left_out.append) as session:
-        await session.accept(accepting(call_place, figure=figure, voices=("amy",), keep_days=14))
+        await session.accept(accepting(call_place, voices=("amy",), keep_days=14))
         await session.speak(call_place, "hello", style="calm")
 
     [sent] = tools.called(ACCEPT_INVITATION_TOOL)
     assert sent["voices"] == ["amy"]
     assert sent["keep_days"] == 14
-    assert sent["figure"]["url"] == figure.url
     assert [call.get("style") for call in tools.called(SPEAK_TOOL)] == ["calm"]
     assert left_out == []
 
 
 def a_look_with_a_room() -> tuple[FigureLook, HttpsFileRef]:
     room = HttpsFileRef(url="https://figures.test/figure.room.glb", sha256=secrets.token_hex(32))
-    look = FigureLook(
-        kind="figure",
-        url="https://figures.test/figure.vrm",
-        sha256=secrets.token_hex(32),
-        room=room,
-    )
-    return look, room
+    return a_figure_look(room), room
 
 
 async def test_an_app_that_declares_the_room_of_a_look_gets_the_look_with_it(
@@ -668,17 +650,6 @@ async def test_an_app_without_looks_or_a_look_room_gets_the_accept_without_it_an
             [{"kind": "figure", "url": look.url, "sha256": look.sha256}] if looks_kept else None
         )
     assert left_out == [ArgumentLeftOut(ACCEPT_INVITATION_TOOL, undeclared)]
-
-
-@pytest.mark.parametrize("tools", [{"undeclared": frozenset({"figure"})}], indirect=True)
-async def test_a_required_argument_is_never_left_out_whatever_the_app_declares(
-    gate: ScriptedGate, bearer: SecretStr, tools: MemberTools, call_place: PlaceRef
-) -> None:
-    async with opened(gate, bearer) as session:
-        await session.accept(accepting(call_place, figure=a_figure()))
-
-    [sent] = tools.called(ACCEPT_INVITATION_TOOL)
-    assert {"place", "invitation", "epoch"} <= set(json.loads(json.dumps(sent)))
 
 
 TOLD_CHANGES_CALLS = pytest.mark.parametrize(

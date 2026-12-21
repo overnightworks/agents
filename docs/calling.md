@@ -308,9 +308,7 @@ figure draws behind a figure look in every framing. In `agents`, "room" in a loo
   record checks only that form. The app decides
   which look it can show and shows the first it can, so a look it cannot show (a kind it does not
   draw, a name its video service does not offer, a look that fails to start) is skipped for the next;
-  with none it can show, it shows no look of the accept's and still accepts. The old `figure` of an
-  accept stays beside `looks`: an accept with `figure` and no `looks` has the one figure look, and an
-  accept with both is read by its `looks` alone.
+  with none it can show, it shows no look of the accept's and still accepts.
 
 - CALLING-37: (L+A) An agent makes a gesture with `gesture(place, gesture)` (`agents.member`):
 
@@ -333,13 +331,13 @@ figure draws behind a figure look in every framing. In `agents`, "room" in a loo
   whose shown look plays no mood ignores it and does not refuse the speak. A look of kind figure
   plays moods and a video look does not.
 
-- CALLING-39: (L+A) A figure look, or the old `figure`, may carry `gestures`: for a gesture of figure's
-  base set, the `{url, sha256}` of the persona's own clip, which replaces figure's neutral clip for
-  that gesture on this figure only. A gesture has at most one clip, and clips cannot be sent without
-  a figure. The app treats a clip as it treats the figure: it fetches from sources it allows and
+- CALLING-39: (L+A) A figure look may carry `gestures`: for a gesture of figure's base set, the
+  `{url, sha256}` of the persona's own clip, which replaces figure's neutral clip for that gesture on
+  this figure only. A gesture has at most one clip, and clips cannot be sent without a figure. The
+  app treats a clip as it treats the figure: it fetches from sources it allows and
   serves only bytes whose digest matches.
 
-- CALLING-40: (A) A runner sends `mood`, `looks`, `figure.gestures` or a figure look's `room` only to an
+- CALLING-40: (A) A runner sends `mood`, `looks` or a figure look's `room` only to an
   app that has the `agents` release carrying them, because the records refuse a key they do not know. The order is:
   `agents` releases, the apps pin the release and deploy, then the runner sends.
 
@@ -366,7 +364,7 @@ figure draws behind a figure look in every framing. In `agents`, "room" in a loo
   `Standing` carries none.
 
 - CALLING-52: (L+A) A figure look may carry `room`, the `{url, sha256}` of the agent's own room, which
-  figure draws behind the figure in every framing. The old `figure` and a video look carry none. The
+  figure draws behind the figure in every framing. A video look carries none. The
   app treats the room as it treats the figure: it fetches from sources it allows and serves only
   bytes whose digest matches, and hands them to figure, whose room check judges them before it draws;
   the app may run the same check before it keeps a room. A room that is refused, fails or does not

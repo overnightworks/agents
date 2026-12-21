@@ -336,19 +336,17 @@ class MemberStanding(StrictModel):
 
 class AcceptInvitationArguments(StrictModel):
     """The arguments of ``accept_invitation``: the place and the invitation's id and epoch, and
-    optionally the agent's ``looks``, first choice first, its ``figure`` and its ``voices``, the
-    names of the voices it would speak with, first choice first; an absent one means the app's own
-    default. The app shows the first look it can; ``figure`` is read only while ``looks`` is
-    absent. The app passes the ``voices`` unchanged and in order to its speech service, which
-    picks the voice. ``keep_days`` is how many days the agent's runner keeps what it remembers of
-    its stay, at most the largest keep period an app's store can hold; the
+    optionally the agent's ``looks``, first choice first, and its ``voices``, the names of the
+    voices it would speak with, first choice first; an absent one means the app's own default. The
+    app shows the first look it can. The app passes the ``voices`` unchanged and in order to its
+    speech service, which picks the voice. ``keep_days`` is how many days the agent's runner keeps
+    what it remembers of its stay, at most the largest keep period an app's store can hold; the
     app shows it at the place, and an absent one says the runner names none."""
 
     place: PlaceRef
     invitation: NonEmptyUnicodeText
     epoch: int = Field(ge=0)
     looks: Looks | None = Field(default=None, exclude_if=is_none)
-    figure: FigureRef | None = Field(default=None, exclude_if=is_none)
     voices: Voices | None = Field(default=None, exclude_if=is_none)
     keep_days: int | None = Field(default=None, ge=1, le=LARGEST_KEEP_DAYS, exclude_if=is_none)
 
