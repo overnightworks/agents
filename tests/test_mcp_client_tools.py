@@ -149,13 +149,16 @@ _KNOWN_FACTS = SPEAK_FACTS.model_dump(mode="json")
         {**_KNOWN_FACTS, "added_later": True},
         {**_KNOWN_FACTS, "kind": "added_later"},
         {**_KNOWN_FACTS, "filled": {"added_later": "told_changes"}},
+        {**_KNOWN_FACTS, "keeps": "no"},
+        {**_KNOWN_FACTS, "publishes": 1},
     ],
-    ids=["field", "kind", "fill kind"],
+    ids=["field", "kind", "fill kind", "keeps no boolean", "publishes no boolean"],
 )
-async def test_a_listing_with_a_fact_this_release_does_not_know_is_an_unusable_answer(
+async def test_a_listing_with_a_fact_this_release_cannot_read_is_an_unusable_answer(
     gate: ScriptedGate, bearer: SecretStr, facts: dict[str, Any]
 ) -> None:
-    """REL-18: a field, kind or fill kind the runner does not know refuses the listing."""
+    """REL-18: a field, kind or fill kind the runner does not know refuses the listing, as does
+    a flag that is no boolean."""
 
     async def lists_facts_from_a_newer_release(reply: GateReply) -> None:
         tool = Tool(

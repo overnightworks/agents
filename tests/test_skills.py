@@ -482,7 +482,7 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
 
 
 @pytest.mark.parametrize(
-    ("content", "field"),
+    ("content", "named"),
     [
         pytest.param(b"\xff\xfe", "UTF-8", id="not-utf-8"),
         pytest.param(b"no front matter\n", "front matter", id="no-front-matter"),
@@ -514,17 +514,17 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             skill_markdown(
                 front_matter="name: notes-help\ndescription: d\nbase: &a\n  x: 1\ncopy: *a"
             ),
-            "copy",
+            "copy: holds a YAML alias or a value that is not plain JSON",
             id="yaml-alias",
         ),
         pytest.param(
             skill_markdown(front_matter="name: notes-help\ndescription: d\nx: {a: &a [1], b: *a}"),
-            "x",
+            "x: holds a YAML alias or a value that is not plain JSON",
             id="yaml-alias-inside-one-field",
         ),
         pytest.param(
             skill_markdown(front_matter="name: notes-help\ndescription: d\nx: !!omap [a: 1]"),
-            "x",
+            "x: holds a YAML alias or a value that is not plain JSON",
             id="a-value-that-is-not-plain-json",
         ),
         pytest.param(
@@ -563,7 +563,7 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             skill_markdown(
                 front_matter="name: notes-help\ndescription: d\nlimit: " + "[" * 200 + "]" * 200
             ),
-            "limit",
+            "limit: a JSON value nests deeper than",
             id="nesting-too-deep",
         ),
         pytest.param(
@@ -595,7 +595,7 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
     ],
 )
 def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(
-    tmp_path: Path, content: bytes, field: str
+    tmp_path: Path, content: bytes, named: str
 ) -> None:
     directory = a_skill_directory(tmp_path, content=content)
 
@@ -604,6 +604,8 @@ def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(
 
     message = str(refused.value)
     assert message.startswith("notes-help/SKILL.md: ")
-    assert field in message
+    assert named in message
+    assert "Value error" not in message
+    field = named.split(":")[0]
     assert f"{field}: {field}" not in message
     message.encode("utf-8")
