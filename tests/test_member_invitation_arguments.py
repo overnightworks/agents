@@ -392,7 +392,7 @@ def test_a_figure_look_refuses_clips_that_name_no_base_gesture_or_are_no_file_re
 def test_clips_or_a_room_cannot_be_given_without_a_figure_look(
     fields: dict[str, Any], failing_path: tuple[str, ...]
 ) -> None:
-    """CALLING-39, CALLING-52."""
+    """CALLING-52, CALLING-73, CALLING-78."""
     wire_text = json.dumps(ACCEPT_WIRE | fields)
 
     with pytest.raises(ValidationError) as failed:
