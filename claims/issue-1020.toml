@@ -1,0 +1,8 @@
+claim_id = "7fd4073f21c44e5c8a5a2d418cc1df9d"
+agent = "Claude c2e5c4ff-b1b4-42ee-80bf-92183582668e"
+role = "builder"
+base = "64d40b38885dd2986290a5e39e6472fc9387fb30"
+branch = "claude/issue-1020-x1-the-accept-s-old-figure-field-leaves"
+scope = ["docs/calling.md", "docs/connector.md", "scripts/member-tool-wire.json", "src/agents/mcp_client/arguments.py", "src/agents/member.py", "src/agents/member_outcomes.py", "src/agents/member_presentation.py", "tests"]
+opened_commit = "be17f16affcf234e2e9d1d2be9283691269006f6"
+whole_reason = "One field leaves the accept with its rules, its wire snapshot and its tests."
