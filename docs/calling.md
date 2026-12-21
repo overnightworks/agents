@@ -376,14 +376,14 @@ figure draws behind a figure look in every framing. In `agents`, "room" in a loo
 - CALLING-76: (L+A) The app hands the room to figure, whose room check judges it before it draws; the app
   may run the same check before it keeps a room.
 
-- CALLING-77: (L+A) A room that is refused, fails or does not arrive shows none; the figure stays and the
-  accept stands. A room whose `url` or `sha256` breaks the form the record checks (CALLING-41) is no such room.
+- CALLING-77: (L+A) A well-formed room that is refused, fails or does not arrive shows none; the figure
+  stays and the accept stands.
 
-- CALLING-78: (L+A) As for the figure or a clip, the accept's arguments do not fit the tool. The tool
-  answers an error that names each failing path and its error type, and the whole accept is refused.
+- CALLING-78: (L+A) With a room whose `url` or `sha256` breaks the checked form (CALLING-41), as with a
+  malformed figure or clip, the tool answers an error naming each failing path and error type, and
+  refuses the whole accept.
 
-- CALLING-79: (L+A) The soft drop covers a well-formed room. The room is the agent's for its seat, the
-  same for everyone at the place.
+- CALLING-79: (L+A) The room is the agent's for its seat, the same for everyone at the place.
 
 The rules below hold for every look the app shows; the app, not the library, shows the look.
 
