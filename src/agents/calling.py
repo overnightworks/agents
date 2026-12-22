@@ -192,7 +192,9 @@ class InviteRefusal(StrEnum):
     ``NO_SHARING_LIST``, CALLING-60, CALLING-63), then ``ALREADY_THERE``, ``NOT_LISTENING`` and
     ``INVITED_BY_ANOTHER``. An open invitation by the same inviter is then returned unchanged;
     otherwise ``OWNER_ABSENT``, ``OWNER_AWAY``, ``OWNER_ELSEWHERE`` and ``NO_FREE_SEAT`` follow
-    (CALLING-1 to 6). This module's words only: an app maps them onto its own refusal tokens.
+    (CALLING-1 to 6). ``NOT_A_MEMBER`` says the person is neither the agent's owner nor in that
+    owner's callers group (CALLING-19). This module's words only: an app maps them onto its own
+    refusal tokens.
     """
 
     NOT_PRESENT = "not_present"

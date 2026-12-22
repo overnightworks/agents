@@ -220,15 +220,15 @@ Ruled by the operator.
 - CALLING-17: (L+A) The control shows to a person present who is in any owner's group or holds a
   place's send-away right, and to anyone for whom it lists an agent.
 
-- CALLING-82: (A) When it lists no agent, it shows one sentence that no agent can be reached, and no
-  reason per agent; that holds only when no agent can be reached.
+- CALLING-82: (A) When the control lists no agent, it shows one sentence that no agent can be
+  reached, and no reason per agent; that holds only when no agent can be reached.
 
 - CALLING-83: (L+A) When the place has no free seat (CALLING-32), `agents.calling` sets the
   control's `full`, whether or not an agent is offered, and the control says the place is full
   instead.
 
-- CALLING-84: (A) The app decides whether to show it from the groups its session carries, or from
-  one read of the person's groups when the view is built, and the place's rights.
+- CALLING-84: (A) The app decides whether to show the control from the groups its session carries,
+  or from one read of the person's groups when the view is built, and the place's rights.
 
 - CALLING-85: (L+A) The groups are never read per render; only the act reads them fresh
   (CALLING-21), so a person whom a stale view shows the control is refused at the act as not
@@ -420,8 +420,8 @@ Ruled by the operator.
   owner's account id that the agent's token names. Its members may call and send away that owner's
   agents and no other owner's.
 
-- CALLING-86: (L) The owner may call and send away their own agents without it. Only that exact path
-  counts; neither a subgroup nor the parent grants anything.
+- CALLING-86: (L) The owner may call and send away their own agents without the owner's group. Only
+  the exact path of CALLING-19 counts; neither a subgroup nor the parent grants anything.
 
 - CALLING-87: (L+A) `agents.calling` alone spells the path and decides on the person's groups. No
   app names a group of its own, and no group grants every owner's agent.

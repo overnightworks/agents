@@ -88,7 +88,8 @@ lease](#the-standard-path)), a decline none. An app serves `decline_invitation` 
 that does not serve `set_turn_state` answers an unknown tool. The app's part is in
 [calling.md](calling.md). Who may call an agent and send it away is decided in `agents.calling`
 (CALLING-19): the app hands it the person's account id and realm group paths and the agent's
-`agent_owner`, and names no group of its own.
+`agent_owner`, and names no group of its own; an owner id that holds a `/` raises `ValueError`
+where the right is decided.
 
 An accept's `looks` and `voices` are checked for form only: the `url` of a figure, a clip
 or a room is an `https` address and its `sha256` 64 lowercase hexadecimal characters, as
