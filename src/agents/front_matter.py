@@ -50,6 +50,7 @@ _PLAIN_LIBRARY_ERRORS: Final = (
 
 KEY_NOT_TEXT: Final = "a front matter key must be text"
 _UNREADABLE: Final = "holds a value YAML cannot read"
+_MAX_ECHOED_KEY: Final = 64
 # A merged list and its mappings are written levels that add no depth, while composing recurses on
 # them all the same.
 _MAX_WRITTEN_DEPTH: Final = 2 * MAX_TOOL_INPUT_DEPTH
@@ -244,6 +245,8 @@ def _close(path: list[_Open], anchors: dict[str, _Anchored]) -> None:
 def _in_field(keys: list[tuple[int, str]], index: int, problem: str) -> str | None:
     """``problem`` after the top-level key it lies under, or ``None`` outside every key."""
     field = next((name for start, name in reversed(keys) if start <= index), "")
+    if len(field) > _MAX_ECHOED_KEY:
+        field = f"{field[:_MAX_ECHOED_KEY]}..."
     return printable(f"{field}: {problem}") if field else None
 
 

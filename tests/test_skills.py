@@ -809,6 +809,16 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             'x: holds a YAML alias or a value that is not plain JSON',
             id="a-list-holding-itself",
         ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "x: {'[key]': 2024-01-01}"),
+            'x.dict.[key]',
+            id="a-date-under-a-text-key-named-like-a-location",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "k" * 1000 + ": 2024-13-01"),
+            'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk...: holds a value YAML cannot read',
+            id="a-long-key-is-cut-short",
+        ),
     ],
 )
 def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(

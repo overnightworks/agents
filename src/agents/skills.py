@@ -453,7 +453,8 @@ def _json_of(key: object, value: object) -> JsonValue:
         kind = error.errors(include_input=False, include_url=False)[0]["type"]
         if kind == "recursion_loop":
             message = f"{key}: {_NOT_PLAIN_JSON}"
-        elif error.errors(include_input=False, include_url=False)[0]["loc"][-1:] == ("[key]",):
+        # A JSON value fails as no JSON value, so only a key fails as no string.
+        elif kind == "string_type":
             message = f"{key}: {KEY_NOT_TEXT}"
         else:
             message = first_message(error)
