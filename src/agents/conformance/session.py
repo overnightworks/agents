@@ -66,9 +66,8 @@ async def _opened(
 
 @dataclass(frozen=True)
 class PortalWakes:
-    """The wakes of an open listen: ``next_wake`` awaits one for at most ``within_seconds``, and
-    ``of_window`` and ``of_standing`` await the window's or the standing's within that bound in
-    all."""
+    """The wakes of an open listen: ``of_window`` and ``of_standing`` await the window's or the
+    standing's for at most ``within_seconds`` in all."""
 
     portal: BlockingPortal
     stream: AsyncIterator[MemberWake]
@@ -91,20 +90,6 @@ class PortalWakes:
             raise AssertionError(
                 f"the member's listen was not woken for {what} within {self.within_seconds}s"
             ) from None
-
-    def next_wake(self) -> MemberWake:
-        """The next wake, a tools notice as a ``ToolsWake`` included, so a host filters it or waits
-        for it; fails when none is within the bound."""
-        try:
-            return self.portal.call(self._next_wake)
-        except TimeoutError:
-            raise AssertionError(
-                f"the member's listen was not woken within {self.within_seconds}s"
-            ) from None
-
-    async def _next_wake(self) -> MemberWake:
-        with anyio.fail_after(self.within_seconds):
-            return await anext(self.stream)
 
     async def _resource_wake(self, uri: str) -> None:
         with anyio.fail_after(self.within_seconds):
