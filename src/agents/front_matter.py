@@ -94,16 +94,16 @@ class _UnreadableValue(ConstructorError):
 class _Constructor(SafeConstructor):
     def construct_non_recursive_object(self, node: Node, tag: str | None = None) -> object:
         try:
-            base = cast("_NodeConstructor", super())
+            base = cast(_NodeConstructor, super())
             return base.construct_non_recursive_object(node, tag)
         except _PLAIN_LIBRARY_ERRORS:
-            mark = cast("_ParsedNode", node).start_mark
+            mark = cast(_ParsedNode, node).start_mark
             raise _UnreadableValue(problem_mark=mark) from None
 
 
 def _reader() -> _Reader:
     """A reader for one pass: a failed load leaves its unfinished work in the instance."""
-    reader = cast("_Reader", YAML(typ="safe", pure=True))
+    reader = cast(_Reader, YAML(typ="safe", pure=True))
     reader.Constructor = _Constructor
     return reader
 
@@ -158,7 +158,7 @@ def _keys_of_an_accepted_document(events: Iterable[Event]) -> list[tuple[int, st
     alias, a mapping or list as a key, or one nesting deeper than ``MAX_TOOL_INPUT_DEPTH``."""
     keys: list[tuple[int, str]] = []
     for event, is_key, depth in _nodes(events):
-        node = cast("_ParsedNode", event)
+        node = cast(_ParsedNode, event)
         if is_key and depth == 1:
             name = node.value if isinstance(event, ScalarEvent) else ""
             keys.append((node.start_mark.index, name))
