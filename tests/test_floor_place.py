@@ -257,11 +257,27 @@ def its_voice_fails_with_nothing_waiting() -> Change:
     return speaker, lambda: speaker.render_ended(ticket)
 
 
+def its_stopped_sentence_ends() -> Change:
+    speaker = playing(new_floor())
+    speaker.stop(None, speaker.place)
+    return speaker, speaker.sentence_ended
+
+
+def the_sentence_its_gone_hold_dropped_ends() -> Change:
+    speaker = held(FIRST)
+    assert isinstance(begin_sentence("c", {"a": speaker, "c": new_floor()}), Begun)
+    return speaker, speaker.sentence_ended
+
+
 @pytest.mark.parametrize(
     "arranged",
     [
         pytest.param(its_last_sentence_ends, id="its-last-sentence-ends"),
         pytest.param(its_voice_fails_with_nothing_waiting, id="its-voice-fails-nothing-waiting"),
+        pytest.param(its_stopped_sentence_ends, id="its-stopped-sentence-ends"),
+        pytest.param(
+            the_sentence_its_gone_hold_dropped_ends, id="the-sentence-its-gone-hold-dropped-ends"
+        ),
     ],
 )
 def test_the_place_is_free_in_the_change_that_leaves_its_speaker_silent(

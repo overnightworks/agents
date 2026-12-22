@@ -641,7 +641,7 @@ Ruled by the operator.
 - HEARING-160: (L+A) One agent speaks at a time at a place. The answer that arrives first is spoken;
   the other is never heard, and its agent thinks again once the speaker has finished.
 
-- HEARING-167: (L+A) Where two have started all the same, one goes on and the other ends. Everyone
+- HEARING-180: (L+A) Where two have started all the same, one goes on and the other ends. Everyone
   may still think at any time.
 
 Decided by the head.
@@ -650,13 +650,13 @@ Decided by the head.
   the place is Speaking or Stopping (HEARING-69 to HEARING-71), or is Held and keeps the place
   (HEARING-163).
 
-- HEARING-168: (L+A) Any other `speak` takes the place at once, before its sound is rendered, so the
+- HEARING-181: (L+A) Any other `speak` takes the place at once, before its sound is rendered, so the
   first call the app handles speaks.
 
-- HEARING-169: (L+A) `taken` answers at once, after every refusal the app knows at the call:
+- HEARING-182: (L+A) `taken` answers at once, after every refusal the app knows at the call:
   `not_active`, `too_long`, the refusals of the member's own hold and the app's own limits.
 
-- HEARING-170: (L+A) A refusal only the voice knows (HEARING-23) comes after the take and frees the
+- HEARING-183: (L+A) A refusal only the voice knows (HEARING-23) comes after the take and frees the
   place. No person and no member alone at a place is ever refused `taken`.
 
 - HEARING-163: (L+A) A Held member keeps the place while a person of its hold's talk-over speaks,
@@ -664,8 +664,8 @@ Decided by the head.
   renders.
 
 - HEARING-171: (L+A) Otherwise it gives way: another member's `speak` that takes the place ends the
-  hold in the same change, as the held member's `stop_speaking` without id would (HEARING-133), with
-  no `went_on`.
+  hold as the held member's `stop_speaking` without id would (HEARING-133), with no `went_on`. Until
+  its dropped sentence ended (HEARING-178), even the taker's next `speak` is `taken`.
 
 - HEARING-172: (L+A) A later choice that names the hold is refused `not_interrupted` (HEARING-136).
 
@@ -675,9 +675,9 @@ Decided by the head.
 - HEARING-164: (L+A) The place is free when no member at it is Speaking or Stopping and none is Held
   and keeps it. `agents.floor` reads this from the members' floors; no timer runs.
 
-- HEARING-174: (L+A) It falls free in the change that leaves its speaker Silent: the end of its last
-  sentence, a refusal or failure that leaves nothing to say, a stop, or the member's end, pause or
-  lapsed lease (HEARING-15).
+- HEARING-174: (L+A) It falls free in the change that leaves its speaker Silent: its last sentence
+  ending, a refusal or failure leaving nothing to say, the member's end or lapsed lease
+  (HEARING-15), or a stop's or pause's drop ending (HEARING-178).
 
 - HEARING-175: (L+A) Between two sentences of one answer it is free unless the next one already waits
   or renders; if another member's `speak` comes first, the answer's next `speak` is refused `taken`
@@ -687,11 +687,12 @@ Decided by the head.
   and sends no further sentence that turn wrote. The agent's next turn there comes from the next
   line, usually the speaker's last.
 
-- HEARING-176: (A) A runner whose hold is gone, with no new hold standing, no choice of its own for
-  it that the app took or that is still on its way,
+- HEARING-176: (A) A runner whose hold is gone drops its unsent sentences too, unless HEARING-177
+  keeps them; a new generation of the window is no such end. The runner proves this rule.
 
-- HEARING-177: (A) and no `went_on` naming it or a later hold, drops its unsent sentences too; a new
-  generation of the window is no such end. The runner proves this rule.
+- HEARING-177: (A) A runner keeps its unsent sentences while a new hold stands, while its choice for
+  the gone hold is on its way or the app took it, or when a `went_on` names that hold or a later
+  one.
 
 - HEARING-166: (A) The app awaits nothing between the check of the member's own refusals and the
   take, nor between a render's end and its sentence's entry. It decides over all floors of that place
@@ -842,8 +843,9 @@ Ruled by the operator.
   of a line a passed relayed call produced (HEARING-147) and the answer parties of a relayed call at
   a place (HEARING-149, HEARING-153, HEARING-154).
 
-- HEARING-178: (A) For each `speak` an app also supplies the floors of every member at the place, and
-  it carries out what a hold that gave way drops (HEARING-163).
+- HEARING-178: (A) For each `speak` an app supplies every floor at the place and carries out a
+  given-way hold's drop (HEARING-163). To the place a member stays Speaking until the app reports
+  its dropped sentence, a soundless one too, ended (`sentence_ended`).
 
 ## Owners
 

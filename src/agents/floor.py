@@ -67,7 +67,8 @@ The consumer's order of calls. It enters each sentence once it is rendered (a wr
 sentence enters with ``reply=False`` except the named ``speak``'s, and one that named no hold waits
 even when it ends while a choice waits. A ``speak`` naming the hold ends it with
 ``end_hold(ANSWERED)``, or with ``end_hold(SAID_THEN_CONTINUED)`` when it keeps the queue, then
-``answer_goes_on``, ``enter(..., reply=True)`` and, after the second, ``reply_ended``. A choice
+``answer_goes_on``, ``enter(..., reply=True)`` and, after the second, ``reply_ended`` once that
+reply has played, never while its choice still waits. A choice
 that plays waits in the floor while a person of the talk-over speaks (``choice_waits``); the
 consumer calls ``play_choice()`` in the same synchronous step as the event that made
 ``choice_may_play`` true, carries out its steps and then calls ``answer_goes_on``. It reports
@@ -338,8 +339,9 @@ class Floor[Said]:
         for a named hold, ``NOT_INTERRUPTED`` when it no longer stands. Otherwise the consumer calls
         ``end_hold(ANSWERED)``, or ``end_hold(SAID_THEN_CONTINUED)`` when the sentence keeps the
         queue, and ``answer_goes_on`` when it named one and the choice plays, then ``enter`` with
-        ``reply=True`` and, after the second, ``reply_ended``, or enters nothing. A render that
-        named no hold enters with ``reply=False``, also while a choice waits."""
+        ``reply=True`` and, after the second, ``reply_ended`` once that reply has played, or
+        enters nothing. A render that named no hold enters with ``reply=False``, also while a
+        choice waits."""
         if ticket not in self._tickets:
             return SpeakRefusal.STOPPED
         self._tickets.remove(ticket)
