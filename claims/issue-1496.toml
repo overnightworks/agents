@@ -1,0 +1,8 @@
+claim_id = "2e8f4a703afc4337b8b7e2f74de011a7"
+agent = "Claude c2e5c4ff-b1b4-42ee-80bf-92183582668e"
+role = "builder"
+base = "f9d8a4664070d04701f0d8fac2f9d8ee96c50b84"
+branch = "claude/issue-1496-a-stopping-host-ends-its-open-mcp-listen"
+scope = ["docs/connector.md", "src/agents/mcp_server/listen.py", "tests"]
+opened_commit = "1a5fe9aa750ebf8fd29553e83daeb3a49f5d5b1b"
+whole_reason = "One method, its documented use and its proof."
