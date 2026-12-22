@@ -486,27 +486,16 @@ def _nested(levels: int, inside: str = "") -> str:
             "a0: &a0 {x: 1}\n" + "\n".join(f"a{n}: &a{n} {{<<: *a{n - 1}}}" for n in range(1, 130)),
             id="a-chain-of-flat-merges",
         ),
-    ],
-)
-def test_a_merge_adds_no_level_to_the_depth_of_front_matter(tmp_path: Path, lines: str) -> None:
-    content = skill_markdown(front_matter=f"name: notes-help\ndescription: d\n{lines}")
-
-    loaded = load_skill(a_skill_directory(tmp_path, content=content))
-
-    assert read_skill(SERVER, loaded.entry, loaded.content).name == "notes-help"
-
-
-@pytest.mark.parametrize(
-    "lines",
-    [
-        pytest.param("a: &x [&x k]\nextra: {*x : 1}", id="an-alias-of-it-as-a-key"),
+        pytest.param(
+            "a: &x [&x k]\nextra: {*x : 1}", id="an-alias-of-an-anchor-redefined-inside-as-a-key"
+        ),
         pytest.param(
             "a: &x [&x 1, " + _nested(100) + "]\nb: " + _nested(100, "*x"),
-            id="an-alias-of-it-deep-down",
+            id="an-alias-of-an-anchor-redefined-inside-deep-down",
         ),
     ],
 )
-def test_an_anchor_defined_again_inside_its_collection_names_the_later_node(
+def test_a_merge_or_a_redefined_anchor_makes_front_matter_no_deeper(
     tmp_path: Path, lines: str
 ) -> None:
     content = skill_markdown(front_matter=f"name: notes-help\ndescription: d\n{lines}")
