@@ -584,8 +584,8 @@ class PlaceEntry(StrictModel):
     every party that came after its words began; ``origin`` is the party whose relayed call
     produced the line. An app serves these four only to an agent account, and each is optional:
     ``audience`` errs only narrow, on the app's own positive evidence, and ``present`` never names
-    more parties than that: an app that cannot tell names fewer, or none of ``by``, ``audience``
-    and ``present``."""
+    a party that was not at the place as it entered or that came after its words began: an app
+    that cannot tell names fewer, or none of ``by``, ``audience`` and ``present``."""
 
     seq: int = Field(ge=1)
     kind: NonEmptyUnicodeText

@@ -91,7 +91,7 @@ class Variant(StrEnum):
     ENTRY_WITHOUT_BY = "entry_without_by_hearing_34"
     RELAYED_ENTRY_WITHOUT_ORIGIN = "relayed_entry_without_origin_hearing_147"
     CUT_PARTY_IN_THE_ENTRYS_AUDIENCE = "cut_party_in_the_entrys_audience_hearing_34"
-    CUT_PARTY_LEAVES_PRESENT = "cut_party_leaves_present_hearing_35"
+    CUT_PARTY_LEAVES_PRESENT = "cut_party_leaves_present_hearing_35_156"
     VIEW_DROPS_THE_CUT_SEAT = "view_drops_the_cut_seat_hearing_146"
     ANSWER_TELLS_NO_PARTIES = "answer_tells_no_parties_hearing_149"
     SHOWING_ANSWER_PRESENT_NOT_THE_WINDOWS = "showing_answer_present_not_the_windows_hearing_153"
