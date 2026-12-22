@@ -29,7 +29,6 @@ from tests.support.skill_support import (
     SEP_GET_RESULT,
     SEP_LIST_RESULT,
     SKILL_DESCRIPTION,
-    a_chain_of_back_merges,
     a_skill_directory,
     a_skill_entry,
     skill_markdown,
@@ -158,10 +157,10 @@ def _with_front_matter(lines: str) -> bytes:
         pytest.param(
             *_refused_case(
                 SkillRefusal.FRONTMATTER_MISMATCH,
-                _with_front_matter("a: &shared {k: v}\nb: *shared"),
-                frontmatter={"a": {"k": "v"}, "b": {"k": "v"}},
+                _with_front_matter("a: &shared k\nb: *shared"),
+                frontmatter={"a": "k", "b": "k"},
             ),
-            id="aliased-mapping",
+            id="an-alias",
         ),
         pytest.param(
             *_refused_case(
@@ -178,14 +177,6 @@ def _with_front_matter(lines: str) -> bytes:
                 frontmatter={"x": ["a"]},
             ),
             id="list-length-differs",
-        ),
-        pytest.param(
-            *_refused_case(
-                SkillRefusal.FRONTMATTER_MISMATCH,
-                _with_front_matter("a: &shared [k]\nb: *shared"),
-                frontmatter={"a": ["k"], "b": ["k"]},
-            ),
-            id="aliased-list",
         ),
         pytest.param(
             *_refused_case(SkillRefusal.FRONTMATTER_MISMATCH, b"---\nname: \xff\n---\n"),
@@ -220,12 +211,6 @@ def _with_front_matter(lines: str) -> bytes:
                 _with_front_matter("x: !!omap [{a: 1}, {a: 2}]"),
             ),
             id="an-omap-with-a-key-twice",
-        ),
-        pytest.param(
-            *_refused_case(
-                SkillRefusal.FRONTMATTER_MISMATCH, _with_front_matter(a_chain_of_back_merges(2000))
-            ),
-            id="a-chain-of-merges-past-the-stack",
         ),
     ],
 )
@@ -469,63 +454,6 @@ def test_front_matter_at_the_depth_limit_still_loads(tmp_path: Path) -> None:
     assert read_skill(SERVER, loaded.entry, loaded.content).name == "notes-help"
 
 
-def _nested(levels: int, inside: str = "") -> str:
-    return "[" * levels + inside + "]" * levels
-
-
-@pytest.mark.parametrize(
-    "lines",
-    [
-        pytest.param("<<: {x: " + _nested(127) + "}", id="a-merged-mapping"),
-        pytest.param("<<: [{x: " + _nested(127) + "}]", id="a-merged-list-of-mappings"),
-        pytest.param(
-            "a: &a {x: " + _nested(126) + "}\nb: {<<: [*a], x: 1}", id="a-merged-alias-in-a-list"
-        ),
-        pytest.param("a: &a {<<: *a, x: 1}", id="a-mapping-merging-itself"),
-        pytest.param(
-            "a0: &a0 {x: 1}\n" + "\n".join(f"a{n}: &a{n} {{<<: *a{n - 1}}}" for n in range(1, 130)),
-            id="a-chain-of-flat-merges",
-        ),
-        pytest.param(
-            "a: &x [&x k]\nextra: {*x : 1}", id="an-alias-of-an-anchor-redefined-inside-as-a-key"
-        ),
-        pytest.param(
-            "a: &x [&x 1, " + _nested(100) + "]\nb: " + _nested(100, "*x"),
-            id="an-alias-of-an-anchor-redefined-inside-deep-down",
-        ),
-        pytest.param(
-            "m: " + "{<<: [" * 128 + "{a: 1}" + "]}" * 128,
-            id="merged-lists-written-past-twice-the-depth",
-        ),
-        pytest.param(
-            "m: " + "{<<: " * 255 + "{a: 1}" + "}" * 255,
-            id="merges-written-past-twice-the-depth",
-        ),
-    ],
-)
-def test_front_matter_with_a_merge_or_a_redefined_anchor_loads_and_reads_back(
-    tmp_path: Path, lines: str
-) -> None:
-    content = skill_markdown(front_matter=f"name: notes-help\ndescription: d\n{lines}")
-
-    loaded = load_skill(a_skill_directory(tmp_path, content=content))
-
-    assert read_skill(SERVER, loaded.entry, loaded.content).name == "notes-help"
-
-
-def test_a_merge_that_leaves_no_mapping_or_list_in_two_places_loads_and_reads_back(
-    tmp_path: Path,
-) -> None:
-    content = skill_markdown(
-        front_matter="name: notes-help\ndescription: d\na: &a {k: 1}\nb: {<<: *a}"
-    )
-
-    loaded = load_skill(a_skill_directory(tmp_path, content=content))
-
-    read_skill(SERVER, loaded.entry, loaded.content)
-    assert loaded.entry.frontmatter["b"] == {"k": 1}
-
-
 @pytest.mark.parametrize(
     ("front_matter", "load"),
     [
@@ -606,27 +534,13 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="yaml-date",
         ),
         pytest.param(
-            skill_markdown(
-                front_matter="name: notes-help\ndescription: d\nbase: &a\n  x: 1\ncopy: *a"
-            ),
-            "copy: holds a YAML alias or a value that is not plain JSON",
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nbase: &a 1\ncopy: *a"),
+            "copy: holds a YAML alias",
             id="yaml-alias",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\nx: {a: &a [1], b: *a}"),
-            "x: holds a YAML alias or a value that is not plain JSON",
-            id="yaml-alias-inside-one-field",
-        ),
-        pytest.param(
-            skill_markdown(
-                front_matter="name: notes-help\ndescription: d\na: &a {k: [1]}\nb: {<<: *a}"
-            ),
-            "b: holds a YAML alias or a value that is not plain JSON",
-            id="yaml-merge-sharing-a-list",
-        ),
-        pytest.param(
             skill_markdown(front_matter="name: notes-help\ndescription: d\nx: !!omap [a: 1]"),
-            "x: holds a YAML alias or a value that is not plain JSON",
+            "x: holds a value that is not plain JSON",
             id="a-value-that-is-not-plain-json",
         ),
         pytest.param(
@@ -719,19 +633,6 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="nesting-too-deep-in-a-mapping",
         ),
         pytest.param(
-            skill_markdown(
-                front_matter="name: notes-help\ndescription: d\na: &a "
-                + "[" * 100
-                + "]" * 100
-                + "\nlimit: "
-                + "[" * 100
-                + "*a"
-                + "]" * 100
-            ),
-            "limit: a JSON value nests deeper than",
-            id="nesting-too-deep-through-an-alias",
-        ),
-        pytest.param(
             skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: 2024-13-01"),
             "limit: holds a value YAML cannot read",
             id="impossible-date",
@@ -759,11 +660,6 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="an-escape-past-unicode",
         ),
         pytest.param(
-            skill_markdown(front_matter="*a"),
-            "front matter is not valid YAML at line 1",
-            id="an-alias-as-the-whole-document",
-        ),
-        pytest.param(
             skill_markdown(front_matter="name: notes-help\ndescription: d\nextra: {1: x}"),
             "extra: a front matter key must be text",
             id="nested-key-not-text",
@@ -781,35 +677,9 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="nesting-too-deep-before-the-end-is-read",
         ),
         pytest.param(
-            _with_front_matter("m: " + "{<<: " * 5000 + "{a: 1}" + "}" * 5000),
-            "m: nests or merges too deeply to be read",
-            id="merges-written-past-the-stack",
-        ),
-        pytest.param(
-            _with_front_matter(
-                "a: &a {x: "
-                + "[" * 100
-                + "]" * 100
-                + "}\nlimit: "
-                + "[" * 100
-                + "{<<: *a}"
-                + "]" * 100
-            ),
-            "limit: a JSON value nests deeper than",
-            id="nesting-too-deep-through-a-merge",
-        ),
-        pytest.param(
-            _with_front_matter(
-                "a: &a {<<: [&s [{x: "
-                + "[" * 100
-                + "]" * 100
-                + "}]]}\nlimit: "
-                + "[" * 27
-                + "*s"
-                + "]" * 27
-            ),
-            "limit: a JSON value nests deeper than",
-            id="nesting-too-deep-through-an-alias-of-merge-sources",
+            _with_front_matter("<<: {limit: " + "[" * 127 + "]" * 127 + "}"),
+            "<<: a JSON value nests deeper than",
+            id="a-merge-written-out-counts-as-a-level",
         ),
         pytest.param(
             _with_front_matter("extra: {[[1]]: x}"),
@@ -822,11 +692,6 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="nested-key-a-list-of-mappings",
         ),
         pytest.param(
-            _with_front_matter("a: &a [[1]]\nextra: {? *a : x}"),
-            "extra: a front matter key must be text",
-            id="nested-key-an-alias-of-a-list",
-        ),
-        pytest.param(
             _with_front_matter("? [[1]]\n: x"),
             "a front matter key must be text",
             id="top-key-a-list",
@@ -835,16 +700,6 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             _with_front_matter("extra: !!omap [{a: 1}, {a: 2}]"),
             "front matter holds a value YAML cannot read",
             id="an-omap-with-a-key-twice",
-        ),
-        pytest.param(
-            _with_front_matter(a_chain_of_back_merges(2000)),
-            "front matter nests or merges too deeply to be read",
-            id="a-chain-of-merges-past-the-stack",
-        ),
-        pytest.param(
-            _with_front_matter("x: &a " + "[" * 126 + "*a" + "]" * 126),
-            "x: holds a YAML alias or a value that is not plain JSON",
-            id="a-list-holding-itself",
         ),
         pytest.param(
             _with_front_matter("x: {'[key]': 2024-01-01}"),
@@ -857,11 +712,6 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="a-long-key-is-cut-short",
         ),
         pytest.param(
-            _with_front_matter("k" * 1000 + ": &a [*a]"),
-            "SKILL.md: " + "k" * 64 + "...: holds a YAML alias",
-            id="a-long-key-of-a-value-holding-itself-is-cut-short",
-        ),
-        pytest.param(
             _with_front_matter("? " + "k" * 5000 + "\n: 2024-01-01"),
             "SKILL.md: " + "k" * 64 + "...: input was not a valid JSON value",
             id="a-long-key-of-a-value-that-is-no-json-is-cut-short",
@@ -872,9 +722,9 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="a-long-key-that-is-not-text-is-cut-short",
         ),
         pytest.param(
-            _with_front_matter("k" * 1000 + ": [&a [1], *a]"),
-            "SKILL.md: " + "k" * 64 + "...: holds a YAML alias",
-            id="a-long-key-of-a-value-holding-a-list-twice-is-cut-short",
+            _with_front_matter("k" * 1000 + ": !!omap [a: 1]"),
+            "SKILL.md: " + "k" * 64 + "...: holds a value that is not plain JSON",
+            id="a-long-key-of-a-value-that-is-not-plain-json-is-cut-short",
         ),
     ],
 )

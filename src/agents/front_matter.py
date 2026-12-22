@@ -5,17 +5,17 @@ read as YAML 1.2 by ruamel.yaml, then the body as Markdown. ``split_front_matter
 ``parse_front_matter`` raise ``ValueError`` with a message that does not name the file; the caller
 prefixes it, as it does the message ``first_message`` gives a model's first failing field.
 
-The front matter is input from outside. The parser's events recurse nowhere, while composing,
-constructing and validating recurse once per level, so the depth is bounded on the events.
+The front matter is input from outside. Composing, constructing and validating recurse once per
+level, and an alias lets a short document name a deep or endless value, so both are refused on the
+parser's events, which recurse nowhere.
 """
 
 from __future__ import annotations
 
 import io
 import re
-import sys
 from collections.abc import Iterable, Iterator
-from dataclasses import dataclass
+from itertools import cycle, repeat
 from typing import Final, Protocol, cast
 
 from pydantic import ValidationError
@@ -52,7 +52,7 @@ _PLAIN_LIBRARY_ERRORS: Final = (
 
 KEY_NOT_TEXT: Final = "a front matter key must be text"
 _UNREADABLE: Final = "holds a value YAML cannot read"
-_PAST_THE_STACK: Final = "nests or merges too deeply to be read"
+_ALIAS: Final = "holds a YAML alias"
 _MAX_ECHOED_KEY: Final = 64
 
 
@@ -66,9 +66,7 @@ class _Mark(Protocol):
 class _ParsedNode(Protocol):
     """What a parser event that starts a node holds; ``value`` is a scalar's alone."""
 
-    anchor: str | None
     value: str
-    style: str | None
     start_mark: _Mark
 
 
@@ -112,18 +110,15 @@ def _without_surrounding_blank_lines(lines: list[str]) -> str:
 def parse_front_matter(text: str) -> dict[str, object]:
     """The front matter's YAML as a mapping, as ruamel's safe loader builds it.
 
-    Raises ``ValueError`` for whatever cannot be read, nesting deeper than
+    Raises ``ValueError`` for whatever cannot be read, an alias and nesting deeper than
     ``MAX_TOOL_INPUT_DEPTH`` included; the message names the top-level key where there is one.
     """
-    keys = _keys_of_a_document_within_the_depth(_events(text))
+    keys = _keys_of_an_accepted_document(_events(text))
     try:
         # ruamel leaves ``parse`` and ``load`` untyped, so their types are partly unknown.
         parsed = _reader().load(io.StringIO(text))  # pyright: ignore[reportUnknownMemberType]
     except YAMLError as error:
         raise ValueError(_yaml_problem(error, keys)) from None
-    except RecursionError:
-        # The loader composes, and flattens a chain of merges, by recursion, and gives no position.
-        raise ValueError(f"front matter {_PAST_THE_STACK}") from None
     except _PLAIN_LIBRARY_ERRORS:
         # A mapping or list the loader fills late fails outside the constructor, without a position.
         raise ValueError(f"front matter {_UNREADABLE}") from None
@@ -140,149 +135,40 @@ def _events(text: str) -> Iterator[Event]:
         raise ValueError(_yaml_problem(error, [])) from None
 
 
-@dataclass(frozen=True)
-class _Anchored:
-    """How deep what an anchor names is, standing as a value and as the source of a merge."""
-
-    levels: int = 0
-    merged_levels: int = 0
-    is_collection: bool = False
-
-
-@dataclass
-class _Open:
-    """A mapping or list whose end is not read yet.
-
-    A merged one is the source of a ``<<`` merge, whose pairs become the surrounding mapping's,
-    so it adds no level.
-    """
-
-    anchor: str | None
-    # What stands under the anchor while this is open; a node inside may take the name over.
-    entry: _Anchored
-    is_mapping: bool
-    merged: bool
-    depth: int
-    nodes: int = 0
-    levels_below: int = 0
-    merges_next_value: bool = False
-
-    def hold(self, levels: int) -> None:
-        self.levels_below = max(self.levels_below, levels)
-
-    def next_node_is_key(self) -> bool:
-        return self.is_mapping and self.nodes % 2 == 0
-
-    def next_node_is_merged(self) -> bool:
-        if self.is_mapping:
-            return self.merges_next_value and not self.next_node_is_key()
-        return self.merged
-
-
-def _keys_of_a_document_within_the_depth(events: Iterable[Event]) -> list[tuple[int, str]]:
-    """Each key of the top mapping with the character it starts at, or ``ValueError`` for a
-    document nesting deeper than ``MAX_TOOL_INPUT_DEPTH`` or holding a mapping or list as a key;
-    an alias is as deep as what it names."""
+def _keys_of_an_accepted_document(events: Iterable[Event]) -> list[tuple[int, str]]:
+    """Each key of the top mapping with the character it starts at, or ``ValueError`` for an
+    alias, a mapping or list as a key, or one nesting deeper than ``MAX_TOOL_INPUT_DEPTH``."""
     keys: list[tuple[int, str]] = []
-    path: list[_Open] = []
-    anchors: dict[str, _Anchored] = {}
+    # One entry per open mapping or list, telling whether its next node is a key.
+    open_collections: list[Iterator[bool]] = []
     for event in events:
         if isinstance(event, CollectionEndEvent):
-            _close(path, anchors)
+            open_collections.pop()
         elif isinstance(event, NodeEvent):
-            _enter(event, path, anchors, keys)
+            node = cast("_ParsedNode", event)
+            is_key = bool(open_collections) and next(open_collections[-1])
+            if is_key and len(open_collections) == 1:
+                name = node.value if isinstance(event, ScalarEvent) else ""
+                keys.append((node.start_mark.index, name))
+            problem = _problem_of(event, is_key, len(open_collections))
+            if problem is not None:
+                raise ValueError(_in_field(keys, node.start_mark.index, problem) or problem)
+            if isinstance(event, CollectionStartEvent):
+                is_mapping = isinstance(event, MappingStartEvent)
+                open_collections.append(cycle((True, False)) if is_mapping else repeat(False))
     return keys
 
 
-def _enter(
-    event: NodeEvent,
-    path: list[_Open],
-    anchors: dict[str, _Anchored],
-    keys: list[tuple[int, str]],
-) -> None:
-    """Take up one node: a key where it stands as one, its depth, and what it leaves open."""
-    node = cast("_ParsedNode", event)
-    parent = path[-1] if path else None
-    merged = parent is not None and parent.next_node_is_merged()
-    if parent is not None:
-        if parent.next_node_is_key():
-            _take_key(event, path, anchors, keys)
-        parent.nodes += 1
-    depth = 0 if parent is None else parent.depth
-    opens = isinstance(event, CollectionStartEvent)
-    aliased = _aliased_levels(event, anchors, merged)
-    added = int(not merged) if opens else aliased
-    _refuse_too_deep(node, depth + added, opens, path, keys)
+def _problem_of(event: NodeEvent, is_key: bool, depth: int) -> str | None:
+    """Why a node opened inside ``depth`` mappings and lists is refused, if it is."""
     if isinstance(event, AliasEvent):
-        if parent is not None:
-            parent.hold(aliased)
-        return
-    # Until a collection ends, an alias inside it to its own anchor adds no level.
-    entry = _Anchored(is_collection=opens)
-    if node.anchor is not None:
-        anchors[node.anchor] = entry
-    if opens:
-        is_mapping = isinstance(event, MappingStartEvent)
-        path.append(_Open(node.anchor, entry, is_mapping, merged, depth + added))
-
-
-def _refuse_too_deep(
-    node: _ParsedNode,
-    depth: int,
-    opens: bool,
-    path: list[_Open],
-    keys: list[tuple[int, str]],
-) -> None:
-    """``ValueError`` for a node reaching past the depth, or written past what can be composed."""
-    if depth > MAX_TOOL_INPUT_DEPTH:
-        refusal = _in_field(keys, node.start_mark.index, TOO_DEEP_JSON) or TOO_DEEP_JSON
-        raise ValueError(refusal)
-    # A merged list and its mappings are written levels that add no depth, while composing
-    # recurses at least once on each: none past the recursion limit loads, so none is read.
-    if opens and len(path) == sys.getrecursionlimit():
-        refusal = _in_field(keys, node.start_mark.index, _PAST_THE_STACK)
-        raise ValueError(refusal or f"front matter {_PAST_THE_STACK}")
-
-
-def _aliased_levels(event: NodeEvent, anchors: dict[str, _Anchored], merged: bool) -> int:
-    """How many levels an alias adds where it stands; a node that is no alias adds none."""
-    if not isinstance(event, AliasEvent):
-        return 0
-    named = anchors.get(cast("_ParsedNode", event).anchor or "", _Anchored())
-    return named.merged_levels if merged else named.levels
-
-
-def _take_key(
-    event: NodeEvent,
-    path: list[_Open],
-    anchors: dict[str, _Anchored],
-    keys: list[tuple[int, str]],
-) -> None:
-    """Note a key of the mapping being read: whether it merges, and its name at the top."""
-    node = cast("_ParsedNode", event)
-    at_top = len(path) == 1
+        return _ALIAS
+    if not isinstance(event, CollectionStartEvent):
+        return None
     # A collection cannot be a key of a JSON object, and ruamel fails on some.
-    named = anchors.get(node.anchor or "", _Anchored())
-    aliases_one = isinstance(event, AliasEvent) and named.is_collection
-    if isinstance(event, CollectionStartEvent) or aliases_one:
-        refusal = None if at_top else _in_field(keys, node.start_mark.index, KEY_NOT_TEXT)
-        raise ValueError(refusal or KEY_NOT_TEXT)
-    is_scalar = isinstance(event, ScalarEvent)
-    path[-1].merges_next_value = is_scalar and node.style is None and node.value == "<<"
-    if at_top:
-        keys.append((node.start_mark.index, node.value if is_scalar else ""))
-
-
-def _close(path: list[_Open], anchors: dict[str, _Anchored]) -> None:
-    """Count the collection that just ended into the one around it, and under its anchor."""
-    closed = path.pop()
-    # The mappings of a merged list added nothing to it, so as a value it is one level deeper.
-    levels = closed.levels_below + (2 if closed.merged and not closed.is_mapping else 1)
-    if closed.anchor is not None and anchors[closed.anchor] is closed.entry:
-        merged_levels = levels - (1 if closed.is_mapping else 2)
-        anchors[closed.anchor] = _Anchored(levels, max(merged_levels, 0), is_collection=True)
-    if path:
-        path[-1].hold(closed.levels_below if closed.merged else levels)
+    if is_key:
+        return KEY_NOT_TEXT
+    return TOO_DEEP_JSON if depth == MAX_TOOL_INPUT_DEPTH else None
 
 
 def _in_field(keys: list[tuple[int, str]], index: int, problem: str) -> str | None:

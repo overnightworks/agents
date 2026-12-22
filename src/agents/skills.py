@@ -92,7 +92,6 @@ _MAX_NAME_LENGTH: Final = 64
 _NON_NAME_RUN: Final = re.compile(r"[^a-z0-9]+")
 _TOOL_NAME: Final = re.compile(r"\S+")
 _NO_HOST: Final = "the server URL has no host to name its implicit skill"
-_NOT_PLAIN_JSON: Final = "holds a YAML alias or a value that is not plain JSON"
 _FRONT_MATTER_AS_JSON: Final[TypeAdapter[JsonObject]] = TypeAdapter(JsonObject)
 
 SkillName = Annotated[
@@ -293,9 +292,8 @@ def read_skill(server: str, entry: SkillEntry, content: bytes) -> Skill:
     The runner fetches a skill's ``SKILL.md`` only when it loads the skill, never ahead of need,
     and encodes a text content as UTF-8 first. Raises ``SkillRefused`` for a dynamic entry (the SEP
     lets a host decline it), a length or digest that differs from the entry's row, or front matter
-    that differs from the entry's ``frontmatter`` field by field in value, in JSON type (``true``
-    against ``1``, ``1`` against ``1.0``, a date against a string) or by a mapping or list an alias
-    shares; a ``<<`` merge is accepted unless it leaves one mapping or list in two places.
+    that holds a YAML alias or differs from the entry's ``frontmatter`` field by field in value or
+    in JSON type (``true`` against ``1``, ``1`` against ``1.0``, a date against a string).
     """
     if isinstance(entry.resources, str):
         raise SkillRefused(SkillRefusal.DYNAMIC)
@@ -320,42 +318,29 @@ def _body_of_matching_file(entry: SkillEntry, content: bytes) -> str:
         parsed = parse_front_matter(front_matter)
     except ValueError:
         raise SkillRefused(SkillRefusal.FRONTMATTER_MISMATCH) from None
-    if not _same_json(parsed, entry.frontmatter, set()):
+    if not _same_json(parsed, entry.frontmatter):
         raise SkillRefused(SkillRefusal.FRONTMATTER_MISMATCH)
     return body
 
 
-def _same_json(parsed: object, verbatim: object, containers: set[int]) -> bool:
-    """Whether YAML ``parsed`` is ``verbatim``'s JSON in value and type, sharing no container."""
+def _same_json(parsed: object, verbatim: object) -> bool:
+    """Whether YAML ``parsed`` is ``verbatim``'s JSON in value and type."""
     if type(parsed) is not type(verbatim):
         return False
     if isinstance(parsed, dict):
         mapping = cast("dict[object, object]", parsed)
         expected = cast("dict[object, object]", verbatim)
-        return (
-            _first_visit(mapping, containers)
-            and mapping.keys() == expected.keys()
-            and all(_same_json(value, expected[key], containers) for key, value in mapping.items())
+        return mapping.keys() == expected.keys() and all(
+            _same_json(value, expected[key]) for key, value in mapping.items()
         )
     if isinstance(parsed, list):
         items = cast("list[object]", parsed)
         expected_items = cast("list[object]", verbatim)
-        return (
-            _first_visit(items, containers)
-            and len(items) == len(expected_items)
-            and all(
-                _same_json(item, expected_item, containers)
-                for item, expected_item in zip(items, expected_items, strict=True)
-            )
+        return len(items) == len(expected_items) and all(
+            _same_json(item, expected_item)
+            for item, expected_item in zip(items, expected_items, strict=True)
         )
     return parsed == verbatim
-
-
-def _first_visit(container: object, containers: set[int]) -> bool:
-    if id(container) in containers:
-        return False
-    containers.add(id(container))
-    return True
 
 
 def implicit_skill(
@@ -420,11 +405,9 @@ class SkillFileError(ValueError):
 def load_skill(directory: Traversable) -> SkillFile:
     """The skill in an app's directory, which holds one ``SKILL.md`` named for its skill.
 
-    The front matter must hold the fields of ``SkillFrontmatter`` and nothing YAML 1.2 reads as
-    other than JSON: a date or an alias of a mapping or a list is refused, as ``read_skill``
-    refuses one, while an alias of a scalar reads as the same JSON and is accepted, as is a ``<<``
-    merge unless it leaves one mapping or list in two places. Other keys, ``allowed-tools``
-    included, are kept and ignored.
+    The front matter must hold the fields of ``SkillFrontmatter``, no YAML alias and nothing YAML
+    1.2 reads as other than JSON, a date for one. Other keys, ``allowed-tools`` included, are kept
+    and ignored.
     Raises ``SkillFileError`` naming the file and the field of the first problem.
     """
     label = f"{directory.name}/{SKILL_FILE_NAME}"
@@ -452,10 +435,8 @@ def _json_of(key: object, value: object) -> JsonValue:
     except ValidationError as error:
         # A nested key's failure is located by the library's own path through the value.
         kind = error.errors(include_input=False, include_url=False)[0]["type"]
-        if kind == "recursion_loop":
-            message = f"{key}: {_NOT_PLAIN_JSON}"
         # A JSON value fails as no JSON value, so only a key fails as no string.
-        elif kind == "string_type":
+        if kind == "string_type":
             message = f"{key}: {KEY_NOT_TEXT}"
         else:
             message = first_message(error)
@@ -476,10 +457,9 @@ def _entry_of(directory_name: str, content: bytes) -> SkillEntry:
         skill = SkillFrontmatter.model_validate(frontmatter)
     except ValidationError as error:
         raise ValueError(first_message(error)) from None
-    containers: set[int] = set()
     for key, value in parsed.items():
-        if not _same_json(value, frontmatter[key], containers):
-            raise ValueError(f"{shortened(key)}: {_NOT_PLAIN_JSON}")
+        if not _same_json(value, frontmatter[key]):
+            raise ValueError(f"{shortened(key)}: holds a value that is not plain JSON")
     if skill.name != directory_name:
         raise ValueError(f"name: {skill.name!r} must equal the directory name {directory_name!r}")
     uri = skill_uri(skill.name)

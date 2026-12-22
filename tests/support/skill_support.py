@@ -112,13 +112,6 @@ def skill_markdown(
     return f"---\n{front_matter}\n---\n\n{body}\n".encode()
 
 
-def a_chain_of_back_merges(links: int) -> str:
-    """Front matter whose last merge flattens ``links`` mappings, none of them nested deeper."""
-    lines = ["a0: &a0 {x: 1, b: &b0 {<<: *a0}}"]
-    lines += [f"a{n}: &a{n} {{<<: *b{n - 1}, b: &b{n} {{<<: *a{n}}}}}" for n in range(1, links)]
-    return "\n".join([*lines, f"<<: *b{links - 1}"])
-
-
 def a_skill_entry(
     content: bytes = b"",
     *,

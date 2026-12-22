@@ -12,7 +12,6 @@ from pydantic import ValidationError
 from agents.agent_file import AgentDefinition, AgentFileError, TurnRequest, load_agent
 from agents.tools import ToolDeclaration, ToolEffect
 from agents.turn import Turn, TurnMessage, TurnRole
-from tests.support.skill_support import a_chain_of_back_merges
 
 READ_NOTE = ToolDeclaration(
     name="read_note", description="Read a note", parameters={}, effect=ToolEffect.READ_ONLY
@@ -229,9 +228,9 @@ def test_malformed_front_matter_is_refused(tmp_path: Path, text: str) -> None:
             id="impossible-date",
         ),
         pytest.param(
-            a_chain_of_back_merges(2000),
-            "front matter nests or merges too deeply to be read",
-            id="a-chain-of-merges-past-the-stack",
+            "voice: {windowBytes: &bytes 5}\nextra: *bytes",
+            "extra: holds a YAML alias",
+            id="an-alias",
         ),
         pytest.param(
             "voice: {windowBytes: 5, 1: x}",
@@ -397,7 +396,6 @@ def test_duplicate_key_is_refused_and_named(tmp_path: Path, front_matter: str, k
 @pytest.mark.parametrize(
     ("front_matter", "key"),
     [
-        ("tools: *shared", "front matter"),
         ("description: |\n  two\n  lines", "description"),
         ("description: >\n  folded\n\n  paragraphs", "description"),
         ("tools:\n  nested: value", "tools"),
