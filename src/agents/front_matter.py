@@ -36,8 +36,9 @@ from agents.turn import MAX_TOOL_INPUT_DEPTH, TOO_DEEP_JSON
 _FRONT_MATTER_FENCE: Final = "---"
 _PYDANTIC_VALUE_ERROR_LABEL: Final = "Value error, "
 _DUPLICATE_KEY: Final = re.compile(r'found duplicate key "(.*?)" with value')
-# What ruamel.yaml raises for a scalar it cannot read, besides its own ``YAMLError``: a date that
-# does not exist, ``!!bool maybe``, ``!!int ''``, ``!!omap [1]``, an escape past the last code point.
+# What ruamel.yaml raises for what it cannot read, besides its own ``YAMLError``: a date that does
+# not exist, ``!!bool maybe``, ``!!int ''``, an omap with a key twice, an escape past the last code
+# point.
 _PLAIN_LIBRARY_ERRORS: Final = (
     ArithmeticError,
     AssertionError,
@@ -144,6 +145,7 @@ class _Anchored:
 
     levels: int = 0
     merged_levels: int = 0
+    is_collection: bool = False
 
 
 @dataclass
@@ -176,58 +178,75 @@ class _Open:
 
 def _keys_of_a_document_within_the_depth(events: Iterable[Event]) -> list[tuple[int, str]]:
     """Each key of the top mapping with the character it starts at, or ``ValueError`` for a
-    document nesting deeper than ``MAX_TOOL_INPUT_DEPTH``; an alias is as deep as what it names."""
+    document nesting deeper than ``MAX_TOOL_INPUT_DEPTH`` or holding a mapping or list as a key;
+    an alias is as deep as what it names."""
     keys: list[tuple[int, str]] = []
     path: list[_Open] = []
     anchors: dict[str, _Anchored] = {}
-    collections: set[str] = set()
     for event in events:
         if isinstance(event, CollectionEndEvent):
             _close(path, anchors)
-        if not isinstance(event, NodeEvent):
-            continue
-        node = cast("_ParsedNode", event)
-        parent = path[-1] if path else None
-        merged = parent is not None and parent.next_node_is_merged()
-        opens = isinstance(event, CollectionStartEvent)
-        if parent is not None:
-            if parent.next_node_is_key():
-                # A collection cannot be a key of a JSON object, and ruamel fails on some.
-                if opens or (isinstance(event, AliasEvent) and (node.anchor or "") in collections):
-                    refusal = _in_field(keys, node.start_mark.index, KEY_NOT_TEXT)
-                    if len(path) == 1:
-                        refusal = None
-                    raise ValueError(refusal or KEY_NOT_TEXT)
-                plain = isinstance(event, ScalarEvent) and node.style is None
-                parent.merges_next_value = plain and node.value == "<<"
-                if len(path) == 1:
-                    name = node.value if isinstance(event, ScalarEvent) else ""
-                    keys.append((node.start_mark.index, name))
-            parent.nodes += 1
-        depth = 0 if parent is None else parent.depth
-        aliased = 0
-        if isinstance(event, AliasEvent):
-            named = anchors.get(node.anchor or "", _Anchored())
-            aliased = named.merged_levels if merged else named.levels
-        added = int(not merged) if opens else aliased
-        written_too_deep = opens and len(path) == _MAX_WRITTEN_DEPTH
-        if depth + added > MAX_TOOL_INPUT_DEPTH or written_too_deep:
-            refusal = _in_field(keys, node.start_mark.index, TOO_DEEP_JSON)
-            raise ValueError(refusal or TOO_DEEP_JSON)
-        if opens:
-            # Until it ends, an alias inside it to its own anchor adds no level.
-            if node.anchor is not None:
-                anchors[node.anchor] = _Anchored()
-                collections.add(node.anchor)
-            is_mapping = isinstance(event, MappingStartEvent)
-            path.append(_Open(node.anchor, is_mapping, merged, depth + added))
-        elif isinstance(event, AliasEvent):
-            if parent is not None:
-                parent.hold(aliased)
-        elif node.anchor is not None:
-            anchors[node.anchor] = _Anchored()
-            collections.discard(node.anchor)
+        elif isinstance(event, NodeEvent):
+            _enter(event, path, anchors, keys)
     return keys
+
+
+def _enter(
+    event: NodeEvent,
+    path: list[_Open],
+    anchors: dict[str, _Anchored],
+    keys: list[tuple[int, str]],
+) -> None:
+    """Take up one node: a key where it stands as one, its depth, and what it leaves open."""
+    node = cast("_ParsedNode", event)
+    parent = path[-1] if path else None
+    merged = parent is not None and parent.next_node_is_merged()
+    if parent is not None:
+        if parent.next_node_is_key():
+            _take_key(event, path, anchors, keys)
+        parent.nodes += 1
+    depth = 0 if parent is None else parent.depth
+    named = anchors.get(node.anchor or "", _Anchored())
+    opens = isinstance(event, CollectionStartEvent)
+    aliased = 0
+    if isinstance(event, AliasEvent):
+        aliased = named.merged_levels if merged else named.levels
+    added = int(not merged) if opens else aliased
+    written_too_deep = opens and len(path) == _MAX_WRITTEN_DEPTH
+    if depth + added > MAX_TOOL_INPUT_DEPTH or written_too_deep:
+        refusal = _in_field(keys, node.start_mark.index, TOO_DEEP_JSON)
+        raise ValueError(refusal or TOO_DEEP_JSON)
+    if isinstance(event, AliasEvent):
+        if parent is not None:
+            parent.hold(aliased)
+        return
+    # Until a collection ends, an alias inside it to its own anchor adds no level.
+    if node.anchor is not None:
+        anchors[node.anchor] = _Anchored(is_collection=opens)
+    if opens:
+        is_mapping = isinstance(event, MappingStartEvent)
+        path.append(_Open(node.anchor, is_mapping, merged, depth + added))
+
+
+def _take_key(
+    event: NodeEvent,
+    path: list[_Open],
+    anchors: dict[str, _Anchored],
+    keys: list[tuple[int, str]],
+) -> None:
+    """Note a key of the mapping being read: whether it merges, and its name at the top."""
+    node = cast("_ParsedNode", event)
+    at_top = len(path) == 1
+    # A collection cannot be a key of a JSON object, and ruamel fails on some.
+    named = anchors.get(node.anchor or "", _Anchored())
+    aliases_one = isinstance(event, AliasEvent) and named.is_collection
+    if isinstance(event, CollectionStartEvent) or aliases_one:
+        refusal = None if at_top else _in_field(keys, node.start_mark.index, KEY_NOT_TEXT)
+        raise ValueError(refusal or KEY_NOT_TEXT)
+    is_scalar = isinstance(event, ScalarEvent)
+    path[-1].merges_next_value = is_scalar and node.style is None and node.value == "<<"
+    if at_top:
+        keys.append((node.start_mark.index, node.value if is_scalar else ""))
 
 
 def _close(path: list[_Open], anchors: dict[str, _Anchored]) -> None:
@@ -237,7 +256,7 @@ def _close(path: list[_Open], anchors: dict[str, _Anchored]) -> None:
     levels = closed.levels_below + (2 if closed.merged and not closed.is_mapping else 1)
     if closed.anchor is not None:
         merged_levels = levels - (1 if closed.is_mapping else 2)
-        anchors[closed.anchor] = _Anchored(levels, max(merged_levels, 0))
+        anchors[closed.anchor] = _Anchored(levels, max(merged_levels, 0), is_collection=True)
     if path:
         path[-1].hold(closed.levels_below if closed.merged else levels)
 

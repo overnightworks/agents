@@ -26,10 +26,10 @@ from agents.skills import (
 )
 from agents.turn import JsonObject
 from tests.support.skill_support import (
-    a_chain_of_back_merges,
     SEP_GET_RESULT,
     SEP_LIST_RESULT,
     SKILL_DESCRIPTION,
+    a_chain_of_back_merges,
     a_skill_directory,
     a_skill_entry,
     skill_markdown,
@@ -483,8 +483,7 @@ def _nested(levels: int, inside: str = "") -> str:
         ),
         pytest.param("a: &a {<<: *a, x: 1}", id="a-mapping-merging-itself"),
         pytest.param(
-            "a0: &a0 {x: 1}\n"
-            + "\n".join(f"a{n}: &a{n} {{<<: *a{n - 1}}}" for n in range(1, 130)),
+            "a0: &a0 {x: 1}\n" + "\n".join(f"a{n}: &a{n} {{<<: *a{n - 1}}}" for n in range(1, 130)),
             id="a-chain-of-flat-merges",
         ),
     ],
@@ -755,68 +754,84 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="deeply-nested-key-not-text",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "limit: " + "[" * 200),
-            'limit: a JSON value nests deeper than',
+            _with_front_matter("limit: " + "[" * 200),
+            "limit: a JSON value nests deeper than",
             id="nesting-too-deep-before-the-end-is-read",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "<<: {" * 300 + "x: 1" + "}" * 300),
-            'a JSON value nests deeper than',
+            _with_front_matter("<<: {" * 300 + "x: 1" + "}" * 300),
+            "a JSON value nests deeper than",
             id="merges-written-too-deep",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "a: &a {x: " + "[" * 100 + "]" * 100 + "}\nlimit: " + "[" * 100 + "{<<: *a}" + "]" * 100),
-            'limit: a JSON value nests deeper than',
+            _with_front_matter(
+                "a: &a {x: "
+                + "[" * 100
+                + "]" * 100
+                + "}\nlimit: "
+                + "[" * 100
+                + "{<<: *a}"
+                + "]" * 100
+            ),
+            "limit: a JSON value nests deeper than",
             id="nesting-too-deep-through-a-merge",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "a: &a {<<: [&s [{x: " + "[" * 100 + "]" * 100 + "}]]}\nlimit: " + "[" * 27 + "*s" + "]" * 27),
-            'limit: a JSON value nests deeper than',
+            _with_front_matter(
+                "a: &a {<<: [&s [{x: "
+                + "[" * 100
+                + "]" * 100
+                + "}]]}\nlimit: "
+                + "[" * 27
+                + "*s"
+                + "]" * 27
+            ),
+            "limit: a JSON value nests deeper than",
             id="nesting-too-deep-through-an-alias-of-merge-sources",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "extra: {[[1]]: x}"),
-            'extra: a front matter key must be text',
+            _with_front_matter("extra: {[[1]]: x}"),
+            "extra: a front matter key must be text",
             id="nested-key-a-list-of-lists",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "extra: {[{a: 1}]: x}"),
-            'extra: a front matter key must be text',
+            _with_front_matter("extra: {[{a: 1}]: x}"),
+            "extra: a front matter key must be text",
             id="nested-key-a-list-of-mappings",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "a: &a [[1]]\nextra: {? *a : x}"),
-            'extra: a front matter key must be text',
+            _with_front_matter("a: &a [[1]]\nextra: {? *a : x}"),
+            "extra: a front matter key must be text",
             id="nested-key-an-alias-of-a-list",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "? [[1]]\n: x"),
-            'a front matter key must be text',
+            _with_front_matter("? [[1]]\n: x"),
+            "a front matter key must be text",
             id="top-key-a-list",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "extra: !!omap [{a: 1}, {a: 2}]"),
-            'front matter holds a value YAML cannot read',
+            _with_front_matter("extra: !!omap [{a: 1}, {a: 2}]"),
+            "front matter holds a value YAML cannot read",
             id="an-omap-with-a-key-twice",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + a_chain_of_back_merges(2000)),
-            'front matter holds a value YAML cannot read',
+            _with_front_matter(a_chain_of_back_merges(2000)),
+            "front matter holds a value YAML cannot read",
             id="a-chain-of-merges-past-the-stack",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "x: &a " + "[" * 126 + "*a" + "]" * 126),
-            'x: holds a YAML alias or a value that is not plain JSON',
+            _with_front_matter("x: &a " + "[" * 126 + "*a" + "]" * 126),
+            "x: holds a YAML alias or a value that is not plain JSON",
             id="a-list-holding-itself",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "x: {'[key]': 2024-01-01}"),
-            'x.dict.[key]',
+            _with_front_matter("x: {'[key]': 2024-01-01}"),
+            "x.dict.[key]",
             id="a-date-under-a-text-key-named-like-a-location",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "k" * 1000 + ": 2024-13-01"),
-            'kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk...: holds a value YAML cannot read',
+            _with_front_matter("k" * 1000 + ": 2024-13-01"),
+            "k" * 64 + "...: holds a value YAML cannot read",
             id="a-long-key-is-cut-short",
         ),
     ],
