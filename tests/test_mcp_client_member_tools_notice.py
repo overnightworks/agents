@@ -19,7 +19,7 @@ from tests.support.member_session_support import (
     LIMIT_SECONDS,
     GateFront,
     MemberTools,
-    a_figure,
+    a_figure_look,
     accepting,
     opened,
 )
@@ -43,11 +43,11 @@ pytestmark = [
     ("tools", "tool", "argument", "calls"),
     [
         pytest.param(
-            {"undeclared": frozenset({"figure"})},
+            {"undeclared": frozenset({"looks"})},
             ACCEPT_INVITATION_TOOL,
-            "figure",
-            lambda session, place: session.accept(accepting(place, figure=a_figure())),
-            id="an-accept-with-a-figure",
+            "looks",
+            lambda session, place: session.accept(accepting(place, looks=(a_figure_look(),))),
+            id="an-accept-with-a-look",
         ),
         pytest.param(
             {"undeclared": frozenset({"keeps_queue"})},

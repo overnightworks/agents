@@ -80,7 +80,7 @@ refuses an accept after a removal; an accept needs the member's lease ([the
 lease](#the-standard-path)), a decline none. An app that does not serve `decline_invitation` or
 `set_turn_state` answers an unknown tool. The app's part is in [calling.md](calling.md).
 
-An accept's `looks`, `figure` and `voices` are checked for form only: the `url` of a figure, a clip
+An accept's `looks` and `voices` are checked for form only: the `url` of a figure, a clip
 or a room is an `https` address and its `sha256` 64 lowercase hexadecimal characters, as
 `HttpsFileRef` and `FigureRef` check (CALLING-41).
 
