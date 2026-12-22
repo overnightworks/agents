@@ -16,7 +16,6 @@ import pytest
 from agents.mcp_server.memory_place_store import InMemoryPlaceStore
 from agents.mcp_server.place_store import (
     LeaseRenewal,
-    LeaseRoster,
     LeaseStanding,
     ListeningTurn,
     PlaceSignal,
@@ -344,11 +343,6 @@ def leased(clock: SteppedClock) -> InMemoryPlaceStore:
     return InMemoryPlaceStore(clock=clock)
 
 
-@pytest.fixture
-def driven(clock: SteppedClock) -> DrivenPlaceStore:
-    return DrivenPlaceStore(clock=clock)
-
-
 @pytest.mark.parametrize(
     ("passed", "started"),
     [
@@ -400,73 +394,15 @@ def test_the_facts_of_the_latest_renewal_are_read_and_an_empty_batch_or_a_strang
     assert empty == {}
 
 
-async def _lapse(store: InMemoryPlaceStore, clock: SteppedClock, renewal: LeaseRenewal) -> None:
-    clock.now += LEASE_SECONDS
-
-
-async def _lose(store: InMemoryPlaceStore, clock: SteppedClock, renewal: LeaseRenewal) -> None:
-    store.lose_leases()
-
-
-@pytest.mark.parametrize(
-    "leave",
-    [
-        pytest.param(_lapse, id="its lease lapsed"),
-        pytest.param(_lose, id="the store lost its data"),
-    ],
-)
-def test_a_principal_whose_lease_is_gone_has_no_facts(
-    leased: InMemoryPlaceStore,
-    clock: SteppedClock,
-    leave: Callable[[InMemoryPlaceStore, SteppedClock, LeaseRenewal], Awaitable[None]],
+def test_a_principal_whose_lease_lapsed_has_no_facts(
+    leased: InMemoryPlaceStore, clock: SteppedClock
 ) -> None:
     async def scenario() -> object:
-        renewal = await leased.renew(_ALICE, a_member_facts())
-        await leave(leased, clock, renewal)
+        await leased.renew(_ALICE, a_member_facts())
+        clock.now += LEASE_SECONDS
         return await leased.facts([_ALICE])
 
     assert in_virtual_time(scenario()) == {}
-
-
-def test_an_unsettled_roster_settles_once_a_lease_span_has_passed(
-    driven: DrivenPlaceStore, clock: SteppedClock
-) -> None:
-    async def scenario() -> tuple[LeaseRoster, LeaseRoster]:
-        await driven.renew(_ALICE, a_member_facts())
-        driven.unsettle_roster()
-        unsettled = await driven.live()
-        clock.now += LEASE_SECONDS - 1
-        await driven.renew(_ALICE, a_member_facts())
-        clock.now += 1
-        return unsettled, await driven.live()
-
-    unsettled, settled_again = in_virtual_time(scenario())
-
-    assert unsettled == LeaseRoster(holders=frozenset({_ALICE}), settled=False)
-    assert settled_again == LeaseRoster(holders=frozenset({_ALICE}), settled=True)
-
-
-def test_lost_leases_read_as_the_protocol_says_for_lost_data_and_lapse_to_no_one(
-    driven: DrivenPlaceStore, clock: SteppedClock
-) -> None:
-    async def scenario() -> tuple[LeaseStanding, LeaseRoster, LeaseStanding, list[object]]:
-        async with serving_lapses(driven) as handled:
-            await driven.renew(_ALICE, a_member_facts())
-            driven.lose_leases()
-            clock.now += LEASE_SECONDS - 1
-            await settled()
-            lost = await driven.state(_ALICE)
-            roster = await driven.live()
-            clock.now += 1
-            await settled()
-            return lost, roster, await driven.state(_ALICE), list(handled)
-
-    lost, roster, after, handled = in_virtual_time(scenario())
-
-    assert lost == LeaseStanding(holds=True, generation=None)
-    assert roster == LeaseRoster(holders=frozenset(), settled=False)
-    assert after == LeaseStanding(holds=False, generation=None)
-    assert handled == []
 
 
 def test_a_lapse_is_handed_over_within_a_second_with_no_renewal_and_not_before_the_due_time(

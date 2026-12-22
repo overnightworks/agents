@@ -86,16 +86,14 @@ class InMemoryPlaceStore(AgentPlaceStore):
     It is also the ``LeaseRecord`` of the same app, under the protocol's contract, and keeps no
     timer: a lease expires when ``clock`` reads past its due time, ``clock`` being the running
     loop's time unless given, and ``serve_lapses`` looks for expired leases each second of the
-    loop's time, as ``RedisPlaceStore`` sweeps, so a lapse needs no renewal. ``lose_leases`` drops
-    every lease and its facts without a lapse, after which a principal reads as holding without a
-    generation for one lease span, as after a lost store.
+    loop's time, as ``RedisPlaceStore`` sweeps, so a lapse needs no renewal. It loses no data, so
+    its roster is always settled.
     """
 
     def __init__(self, *, clock: Callable[[], float] = loop_time) -> None:
         self._now = clock
         self._leases: dict[Principal, _Lease] = {}
         self._lapses: list[_Lapse] = []
-        self._settles_at = float("-inf")
         self._lapse_wake = asyncio.Event()
         self._streams: dict[str, _StreamRecord] = {}
         self._followers: list[Follower] = []
@@ -185,12 +183,12 @@ class InMemoryPlaceStore(AgentPlaceStore):
     async def state(self, principal: Principal) -> LeaseStanding:
         held = self._running(principal)
         if held is None:
-            return LeaseStanding(holds=self._unsettled(), generation=None)
+            return LeaseStanding(holds=False, generation=None)
         return LeaseStanding(holds=True, generation=held.generation)
 
     async def live(self) -> LeaseRoster:
         holders = frozenset(p for p in self._leases if self._running(p) is not None)
-        return LeaseRoster(holders=holders, settled=not self._unsettled())
+        return LeaseRoster(holders=holders, settled=True)
 
     async def serve_lapses(self, handle: Callable[[Principal, str], Awaitable[None]]) -> NoReturn:
         while True:
@@ -211,18 +209,9 @@ class InMemoryPlaceStore(AgentPlaceStore):
         with suppress(TimeoutError):
             await asyncio.wait_for(self._lapse_wake.wait(), _LAPSE_RECHECK_EVERY)
 
-    def lose_leases(self) -> None:
-        self._leases.clear()
-        self._lapses.clear()
-        self._unsettle_roster()
-
     def fail_subscriptions(self, failure: Exception) -> None:
         for follower in self._followers:
             follower.inbox.put_nowait(failure)
-
-    def _unsettle_roster(self) -> None:
-        """Makes ``live`` unsettled for one lease span."""
-        self._settles_at = self._now() + LEASE_SECONDS
 
     def _confirm_entered(self, follower: Follower) -> None:
         """Confirms the subscription just entered."""
@@ -235,9 +224,6 @@ class InMemoryPlaceStore(AgentPlaceStore):
     def _running(self, principal: Principal) -> _Lease | None:
         held = self._leases.get(principal)
         return held if held is not None and held.due > self._now() else None
-
-    def _unsettled(self) -> bool:
-        return self._now() < self._settles_at
 
     def _queue_expired(self) -> None:
         expired = [
