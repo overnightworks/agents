@@ -755,6 +755,11 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             "a\\nb: holds a value that is not plain JSON",
             id="a-key-with-a-newline-of-a-value-that-is-not-plain-json-is-escaped",
         ),
+        pytest.param(
+            _with_front_matter('metadata: {"a\\n' + "k" * 1000 + '": 1}'),
+            "SKILL.md: metadata.a\\n" + "k" * 62 + "...: Input should be a valid string",
+            id="a-long-key-with-a-newline-in-the-model-refusal-is-cut-and-escaped",
+        ),
     ],
 )
 def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(
