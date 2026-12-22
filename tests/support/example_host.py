@@ -81,16 +81,17 @@ class Variant(StrEnum):
     JOIN_DOES_NOT_WAKE = "join_does_not_wake_hearing_36"
     LEAVE_DOES_NOT_WAKE = "leave_does_not_wake_hearing_36"
     LEAVE_KEEPS_PRESENT = "leave_keeps_present_hearing_35"
-    EARLIER_ENTRY_LISTS_THE_JOINER = "earlier_entry_lists_the_joiner_hearing_35"
+    EARLIER_ENTRY_LISTS_THE_JOINER = "earlier_entry_lists_the_joiner_hearing_156"
+    LATER_ENTRY_LISTS_THE_LEAVER = "later_entry_lists_the_leaver_hearing_156"
     JOIN_DROPS_THE_MEMBER_FROM_PRESENT = "join_drops_the_member_from_present_hearing_35"
     LEAVE_DROPS_THE_MEMBER_FROM_PRESENT = "leave_drops_the_member_from_present_hearing_35"
     WINDOW_WITHOUT_PRESENT = "window_without_present_hearing_35"
-    ENTRY_WITHOUT_AUDIENCE_AND_PRESENT = "entry_without_audience_and_present_hearing_34_35"
+    ENTRY_WITHOUT_AUDIENCE_AND_PRESENT = "entry_without_audience_and_present_hearing_34_156"
     SECOND_STAY_REPEATS_THE_GENERATION = "second_stay_repeats_the_generation_hearing_37"
     ENTRY_WITHOUT_BY = "entry_without_by_hearing_34"
     RELAYED_ENTRY_WITHOUT_ORIGIN = "relayed_entry_without_origin_hearing_147"
     CUT_PARTY_IN_THE_ENTRYS_AUDIENCE = "cut_party_in_the_entrys_audience_hearing_34"
-    CUT_PARTY_LEAVES_PRESENT = "cut_party_leaves_present_hearing_35"
+    CUT_PARTY_LEAVES_PRESENT = "cut_party_leaves_present_hearing_35_156"
     VIEW_DROPS_THE_CUT_SEAT = "view_drops_the_cut_seat_hearing_146"
     ANSWER_TELLS_NO_PARTIES = "answer_tells_no_parties_hearing_149"
     SHOWING_ANSWER_PRESENT_NOT_THE_WINDOWS = "showing_answer_present_not_the_windows_hearing_153"
@@ -157,6 +158,7 @@ class ExampleHost(ExampleEndpoint):
         self._opener: Party | None = None
         self._seated: list[Party] = []
         self._cut: list[Party] = []
+        self._left: list[Party] = []
         self._own_agent_seated = False
         self._member_present = True
         self._entries: list[PlaceEntry] = []
@@ -215,6 +217,7 @@ class ExampleHost(ExampleEndpoint):
         return joiner
 
     def unseat_person(self, place: PlaceRef, party: Party) -> None:
+        self._left.append(party)
         if Variant.LEAVE_KEEPS_PRESENT not in self._variants:
             self._seated = [seated for seated in self._seated if seated != party]
         if Variant.LEAVE_DROPS_THE_MEMBER_FROM_PRESENT in self._variants:
@@ -391,6 +394,8 @@ class ExampleHost(ExampleEndpoint):
     async def _marked(self, request: PersonRequest, _arguments: JsonObject) -> ToolOutcome:
         parties = self._present()
         stamped = Variant.ENTRY_WITHOUT_AUDIENCE_AND_PRESENT not in self._variants
+        lists_the_left = Variant.LATER_ENTRY_LISTS_THE_LEAVER in self._variants
+        named = (*parties, *self._left) if lists_the_left else parties
         reached = (
             parties
             if Variant.CUT_PARTY_IN_THE_ENTRYS_AUDIENCE in self._variants
@@ -412,7 +417,7 @@ class ExampleHost(ExampleEndpoint):
                 own=True,
                 by=by,
                 audience=reached if stamped else None,
-                present=parties if stamped else None,
+                present=named if stamped else None,
                 origin=origin,
             )
         )

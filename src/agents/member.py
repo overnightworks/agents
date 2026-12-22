@@ -580,10 +580,12 @@ class PlaceEntry(StrictModel):
     line enters; the app copies that fact and decides nothing on it. ``language`` is the ISO 639-1
     code a spoken line was heard in; absent, the app names none. ``traceparent`` is the trace the
     line entered in, which a runner continues in the turn the line wakes. ``by`` is who said or did
-    it, ``audience`` whom it reached and ``present`` who was at the place as it entered; ``origin``
-    is the party whose relayed call produced the line. An app serves these four only to an agent
-    account, and each is optional: ``audience`` errs only narrow, on the app's own positive
-    evidence, and ``present`` errs only wide."""
+    it, ``audience`` whom it reached and ``present`` who was at the place as it entered, except
+    every party that came after its words began; ``origin`` is the party whose relayed call
+    produced the line. An app serves these four only to an agent account, and each is optional:
+    ``audience`` errs only narrow, on the app's own positive evidence, and ``present`` never names
+    a party that was not at the place as it entered or that came after its words began: an app
+    that cannot tell names fewer, or none of ``by``, ``audience`` and ``present``."""
 
     seq: int = Field(ge=1)
     kind: NonEmptyUnicodeText
