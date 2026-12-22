@@ -1,16 +1,17 @@
 """The shared suite a host runs against its own MCP endpoint; it needs the ``conformance`` extra.
 
 A host opts in with one module in its tests, which subclasses the scenarios of the parts it serves
-and supplies a fixture that yields its port, ``place_host`` a ``PlaceHost`` for ``PlaceScenarios``
-and ``keep_host`` a ``KeepHost`` for ``KeepScenarios``::
+and supplies a fixture that yields its port: ``place_host`` a ``PlaceHost`` for ``PlaceScenarios``,
+``keep_host`` a ``KeepHost`` for ``KeepScenarios`` and ``calling_host`` a ``CallingHost`` for
+``CallingScenarios`` and ``TurnStateScenarios``::
 
     from agents.conformance import PlaceScenarios
 
 
     class TestPlaceConformance(PlaceScenarios): ...
 
-A host that implements both ports runs both classes. ``PlaceHost`` and ``KeepHost`` share the
-``EndpointHost`` that reaches the host's endpoint.
+A host that implements several ports runs their classes. ``KeepHost`` and ``CallingHost`` share the
+``EndpointHost`` that reaches the host's endpoint, and ``PlaceHost`` extends ``CallingHost``.
 
 A host's other member tests open the same session with ``open_portal_session`` and need no
 ``PlaceHost``. pytest collects tests only from a host's own test files, so nothing here is loaded
@@ -29,11 +30,16 @@ transport does not name an app that ends before it starts a response. A host pro
 
 import pytest
 
-for module in ("keep", "place", "scenario", "session"):
+for module in ("calling", "keep", "place", "scenario", "session"):
     pytest.register_assert_rewrite(f"{__name__}.{module}")
 
+from agents.conformance.calling import (  # noqa: E402 - rewriting registers first
+    CallingScenarios,
+    TurnStateScenarios,
+)
 from agents.conformance.host import (  # noqa: E402 - rewriting registers first
     AtPlaceCall,
+    CallingHost,
     EndpointHost,
     Erased,
     KeepHost,
@@ -51,6 +57,8 @@ from agents.conformance.transport import InProcessTransport  # noqa: E402 - rewr
 
 __all__ = [
     "AtPlaceCall",
+    "CallingHost",
+    "CallingScenarios",
     "EndpointHost",
     "Erased",
     "InProcessTransport",
@@ -61,5 +69,6 @@ __all__ = [
     "PortalSession",
     "PortalWakes",
     "ToolCall",
+    "TurnStateScenarios",
     "open_portal_session",
 ]
