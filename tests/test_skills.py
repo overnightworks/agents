@@ -454,6 +454,15 @@ def test_front_matter_at_the_depth_limit_still_loads(tmp_path: Path) -> None:
     assert read_skill(SERVER, loaded.entry, loaded.content).name == "notes-help"
 
 
+def test_a_merge_written_out_loads_as_the_keys_it_merges(tmp_path: Path) -> None:
+    content = skill_markdown(front_matter="name: notes-help\ndescription: d\nb: {<<: {k: 1}}")
+
+    loaded = load_skill(a_skill_directory(tmp_path, content=content))
+
+    assert read_skill(SERVER, loaded.entry, loaded.content).name == "notes-help"
+    assert loaded.entry.frontmatter["b"] == {"k": 1}
+
+
 @pytest.mark.parametrize(
     ("front_matter", "load"),
     [
