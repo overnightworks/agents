@@ -214,6 +214,62 @@ def test_malformed_front_matter_is_refused(tmp_path: Path, text: str) -> None:
         load_agent(path, DECLARATIONS)
 
 
+@pytest.mark.parametrize(
+    ("line", "refusal"),
+    [
+        pytest.param(
+            "extra: " + "[" * 500 + "]" * 500,
+            "extra: a JSON value nests deeper than 128 objects and arrays",
+            id="nesting-past-the-stack",
+        ),
+        pytest.param(
+            "extra: 2024-13-01",
+            "extra: holds a value YAML cannot read",
+            id="impossible-date",
+        ),
+        pytest.param(
+            "voice: {windowBytes: &bytes 5}\nextra: *bytes",
+            "extra: holds a YAML alias",
+            id="an-alias",
+        ),
+        pytest.param(
+            "voice: {windowBytes: 5, 1: x}",
+            "voice.1: Keys should be strings",
+            id="nested-key-not-text",
+        ),
+        pytest.param(
+            "voice: {windowBytes: 5, [[1]]: x}",
+            "voice: a front matter key must be text",
+            id="nested-key-a-list-of-lists",
+        ),
+        pytest.param(
+            "extra: !!omap [{a: 1}, {a: 2}]",
+            "front matter holds a value YAML cannot read",
+            id="an-omap-with-a-key-twice",
+        ),
+        pytest.param(
+            "voice: {windowBytes: 5, " + "k" * 1000 + ": 1}",
+            "voice." + "k" * 64 + "...: Extra inputs are not permitted",
+            id="a-long-key-in-the-model-refusal-is-cut-short",
+        ),
+        pytest.param(
+            'voice: {windowBytes: 5, "a\\nb\\e": 1}',
+            "voice.a\\nb\\x1b: Extra inputs are not permitted",
+            id="a-newline-and-an-escape-in-a-key-of-the-model-refusal-are-escaped",
+        ),
+    ],
+)
+def test_front_matter_that_cannot_be_read_is_refused_naming_file_and_field(
+    tmp_path: Path, line: str, refusal: str
+) -> None:
+    path = write(tmp_path, agent_text(extra=line))
+
+    with pytest.raises(AgentFileError) as refused:
+        load_agent(path, DECLARATIONS)
+
+    assert str(refused.value) == f"notes-assistant.md: {refusal}"
+
+
 def test_bytes_that_are_not_utf8_are_refused(tmp_path: Path) -> None:
     path = write(tmp_path, b"---\nname: \xff\xfe\n---\nbody\n")
 
@@ -350,7 +406,6 @@ def test_duplicate_key_is_refused_and_named(tmp_path: Path, front_matter: str, k
 @pytest.mark.parametrize(
     ("front_matter", "key"),
     [
-        ("tools: *shared", "front matter"),
         ("description: |\n  two\n  lines", "description"),
         ("description: >\n  folded\n\n  paragraphs", "description"),
         ("tools:\n  nested: value", "tools"),

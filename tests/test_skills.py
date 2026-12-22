@@ -157,10 +157,10 @@ def _with_front_matter(lines: str) -> bytes:
         pytest.param(
             *_refused_case(
                 SkillRefusal.FRONTMATTER_MISMATCH,
-                _with_front_matter("a: &shared {k: v}\nb: *shared"),
-                frontmatter={"a": {"k": "v"}, "b": {"k": "v"}},
+                _with_front_matter("a: &shared k\nb: *shared"),
+                frontmatter={"a": "k", "b": "k"},
             ),
-            id="aliased-mapping",
+            id="an-alias",
         ),
         pytest.param(
             *_refused_case(
@@ -179,14 +179,6 @@ def _with_front_matter(lines: str) -> bytes:
             id="list-length-differs",
         ),
         pytest.param(
-            *_refused_case(
-                SkillRefusal.FRONTMATTER_MISMATCH,
-                _with_front_matter("a: &shared [k]\nb: *shared"),
-                frontmatter={"a": ["k"], "b": ["k"]},
-            ),
-            id="aliased-list",
-        ),
-        pytest.param(
             *_refused_case(SkillRefusal.FRONTMATTER_MISMATCH, b"---\nname: \xff\n---\n"),
             id="not-utf-8",
         ),
@@ -197,6 +189,28 @@ def _with_front_matter(lines: str) -> bytes:
         pytest.param(
             *_refused_case(SkillRefusal.FRONTMATTER_MISMATCH, _with_front_matter("x: [")),
             id="invalid-yaml",
+        ),
+        pytest.param(
+            *_refused_case(
+                SkillRefusal.FRONTMATTER_MISMATCH,
+                _with_front_matter("x: " + "[" * 500 + "]" * 500),
+            ),
+            id="nesting-past-the-stack",
+        ),
+        pytest.param(
+            *_refused_case(SkillRefusal.FRONTMATTER_MISMATCH, _with_front_matter("x: 2024-13-01")),
+            id="impossible-date",
+        ),
+        pytest.param(
+            *_refused_case(SkillRefusal.FRONTMATTER_MISMATCH, _with_front_matter("x: {[[1]]: y}")),
+            id="nested-key-not-text",
+        ),
+        pytest.param(
+            *_refused_case(
+                SkillRefusal.FRONTMATTER_MISMATCH,
+                _with_front_matter("x: !!omap [{a: 1}, {a: 2}]"),
+            ),
+            id="an-omap-with-a-key-twice",
         ),
     ],
 )
@@ -431,16 +445,21 @@ def test_an_apps_skill_directory_loads_as_the_entry_its_front_lists_and_the_byte
     assert loaded.entry.frontmatter["allowed-tools"] == "Bash"
 
 
-def test_a_merge_that_leaves_no_mapping_or_list_in_two_places_loads_and_reads_back(
-    tmp_path: Path,
-) -> None:
-    content = skill_markdown(
-        front_matter="name: notes-help\ndescription: d\na: &a {k: 1}\nb: {<<: *a}"
-    )
+def test_front_matter_at_the_depth_limit_still_loads(tmp_path: Path) -> None:
+    lines = "limit: " + "[" * 127 + "]" * 127
+    content = skill_markdown(front_matter=f"name: notes-help\ndescription: d\n{lines}")
 
     loaded = load_skill(a_skill_directory(tmp_path, content=content))
 
-    read_skill(SERVER, loaded.entry, loaded.content)
+    assert read_skill(SERVER, loaded.entry, loaded.content).name == "notes-help"
+
+
+def test_a_merge_written_out_loads_as_the_keys_it_merges(tmp_path: Path) -> None:
+    content = skill_markdown(front_matter="name: notes-help\ndescription: d\nb: {<<: {k: 1}}")
+
+    loaded = load_skill(a_skill_directory(tmp_path, content=content))
+
+    assert read_skill(SERVER, loaded.entry, loaded.content).name == "notes-help"
     assert loaded.entry.frontmatter["b"] == {"k": 1}
 
 
@@ -524,27 +543,13 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="yaml-date",
         ),
         pytest.param(
-            skill_markdown(
-                front_matter="name: notes-help\ndescription: d\nbase: &a\n  x: 1\ncopy: *a"
-            ),
-            "copy: holds a YAML alias or a value that is not plain JSON",
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nbase: &a 1\ncopy: *a"),
+            "copy: holds a YAML alias",
             id="yaml-alias",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\nx: {a: &a [1], b: *a}"),
-            "x: holds a YAML alias or a value that is not plain JSON",
-            id="yaml-alias-inside-one-field",
-        ),
-        pytest.param(
-            skill_markdown(
-                front_matter="name: notes-help\ndescription: d\na: &a {k: [1]}\nb: {<<: *a}"
-            ),
-            "b: holds a YAML alias or a value that is not plain JSON",
-            id="yaml-merge-sharing-a-list",
-        ),
-        pytest.param(
             skill_markdown(front_matter="name: notes-help\ndescription: d\nx: !!omap [a: 1]"),
-            "x: holds a YAML alias or a value that is not plain JSON",
+            "x: holds a value that is not plain JSON",
             id="a-value-that-is-not-plain-json",
         ),
         pytest.param(
@@ -612,6 +617,149 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             "metadata.load",
             id="unknown-load",
         ),
+        pytest.param(
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nlimit: " + "[" * 300 + "]" * 300
+            ),
+            "limit: a JSON value nests deeper than",
+            id="nesting-past-the-validator",
+        ),
+        pytest.param(
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nlimit: " + "[" * 500 + "]" * 500
+            ),
+            "limit: a JSON value nests deeper than",
+            id="nesting-past-the-stack",
+        ),
+        pytest.param(
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nlimit: {a: "
+                + "[" * 500
+                + "]" * 500
+                + "}"
+            ),
+            "limit: a JSON value nests deeper than",
+            id="nesting-too-deep-in-a-mapping",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: 2024-13-01"),
+            "limit: holds a value YAML cannot read",
+            id="impossible-date",
+        ),
+        pytest.param(
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nlimit: {a: [!!bool maybe]}"
+            ),
+            "limit: holds a value YAML cannot read",
+            id="a-value-not-of-its-tag",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: !!int ''"),
+            "limit: holds a value YAML cannot read",
+            id="an-empty-integer",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n2024-13-01: x"),
+            "2024-13-01: holds a value YAML cannot read",
+            id="a-key-YAML-cannot-read",
+        ),
+        pytest.param(
+            skill_markdown(front_matter='name: notes-help\ndescription: d\nlimit: "\\U99999999"'),
+            "front matter is not valid YAML",
+            id="an-escape-past-unicode",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nextra: {1: x}"),
+            "extra: a front matter key must be text",
+            id="nested-key-not-text",
+        ),
+        pytest.param(
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nextra: [{a: {null: x}}]"
+            ),
+            "extra: a front matter key must be text",
+            id="deeply-nested-key-not-text",
+        ),
+        pytest.param(
+            _with_front_matter("limit: " + "[" * 200),
+            "limit: a JSON value nests deeper than",
+            id="nesting-too-deep-before-the-end-is-read",
+        ),
+        pytest.param(
+            _with_front_matter("<<: {limit: " + "[" * 127 + "]" * 127 + "}"),
+            "<<: a JSON value nests deeper than",
+            id="a-merge-written-out-counts-as-a-level",
+        ),
+        pytest.param(
+            _with_front_matter("extra: {[[1]]: x}"),
+            "extra: a front matter key must be text",
+            id="nested-key-a-list-of-lists",
+        ),
+        pytest.param(
+            _with_front_matter("extra: {[{a: 1}]: x}"),
+            "extra: a front matter key must be text",
+            id="nested-key-a-list-of-mappings",
+        ),
+        pytest.param(
+            _with_front_matter("? [[1]]\n: x"),
+            "a front matter key must be text",
+            id="top-key-a-list",
+        ),
+        pytest.param(
+            _with_front_matter("extra: !!omap [{a: 1}, {a: 2}]"),
+            "front matter holds a value YAML cannot read",
+            id="an-omap-with-a-key-twice",
+        ),
+        pytest.param(
+            _with_front_matter("x: {'[key]': 2024-01-01}"),
+            "input was not a valid JSON value",
+            id="a-text-key-named-like-a-location-is-not-a-key-failure",
+        ),
+        pytest.param(
+            _with_front_matter("k" * 1000 + ": 2024-13-01"),
+            "k" * 64 + "...: holds a value YAML cannot read",
+            id="a-long-key-is-cut-short",
+        ),
+        pytest.param(
+            _with_front_matter("? " + "k" * 5000 + "\n: 2024-01-01"),
+            "SKILL.md: " + "k" * 64 + "...: input was not a valid JSON value",
+            id="a-long-key-of-a-value-that-is-no-json-is-cut-short",
+        ),
+        pytest.param(
+            _with_front_matter("? " + "1" * 1000 + "\n: x"),
+            "SKILL.md: " + "1" * 64 + "...: a front matter key must be text",
+            id="a-long-key-that-is-not-text-is-cut-short",
+        ),
+        pytest.param(
+            _with_front_matter("k" * 1000 + ": !!omap [a: 1]"),
+            "SKILL.md: " + "k" * 64 + "...: holds a value that is not plain JSON",
+            id="a-long-key-of-a-value-that-is-not-plain-json-is-cut-short",
+        ),
+        pytest.param(
+            _with_front_matter("k" * 1000 + ": 1\n" + "k" * 1000 + ": 2"),
+            "SKILL.md: " + "k" * 64 + "...: appears twice",
+            id="a-long-key-given-twice-is-cut-short",
+        ),
+        pytest.param(
+            _with_front_matter("extra: {a: 2024-01-01}"),
+            "SKILL.md: extra: input was not a valid JSON value",
+            id="a-nested-value-that-is-no-json-is-named-by-its-field",
+        ),
+        pytest.param(
+            _with_front_matter('"a\\nb\\e[2J": 2024-13-01'),
+            "a\\nb\\x1b[2J: holds a value YAML cannot read",
+            id="a-key-with-control-characters-is-escaped",
+        ),
+        pytest.param(
+            _with_front_matter('"a\\nb": !!omap [a: 1]'),
+            "a\\nb: holds a value that is not plain JSON",
+            id="a-key-with-a-newline-of-a-value-that-is-not-plain-json-is-escaped",
+        ),
+        pytest.param(
+            _with_front_matter('metadata: {"a\\n' + "k" * 1000 + '": 1}'),
+            "SKILL.md: metadata.a\\n" + "k" * 62 + "...: Input should be a valid string",
+            id="a-long-key-with-a-newline-in-the-model-refusal-is-cut-and-escaped",
+        ),
     ],
 )
 def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(
@@ -628,4 +776,17 @@ def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(
     assert "Value error" not in message
     field = named.split(":")[0]
     assert f"{field}: {field}" not in message
-    message.encode("utf-8")
+    assert message.isprintable()
+
+
+def test_a_refused_skill_file_leaves_the_next_one_readable(tmp_path: Path) -> None:
+    unreadable = skill_markdown(front_matter="a: [[2024-13-01]]\nb: 2024-13-01")
+    first, second = tmp_path / "first", tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    with pytest.raises(SkillFileError):
+        load_skill(a_skill_directory(first, content=unreadable))
+
+    served = load_skill(a_skill_directory(second, content=skill_markdown()))
+
+    assert served.entry.name == "notes-help"

@@ -47,6 +47,7 @@ bound to 4 times it (``gateway_request.MAX_REQUEST_BYTES``) and one event line o
 times it plus 64 KiB (``streamed_round``)."""
 MAX_RUN_FILES_BYTES: Final = 33_554_432
 MAX_TOOL_INPUT_DEPTH: Final = 128
+TOO_DEEP_JSON: Final = f"a JSON value nests deeper than {MAX_TOOL_INPUT_DEPTH} objects and arrays"
 MAX_AGENT_LENGTH: Final = 64
 MODEL_PART_PATTERN: Final = re.compile(r"[a-z0-9.-]+")
 _AGENT_PATTERN: Final = re.compile(rf"[a-z][a-z0-9-]{{0,{MAX_AGENT_LENGTH - 1}}}")
@@ -134,9 +135,7 @@ def _refuse_non_json_object(value: dict[str, JsonValue]) -> dict[str, JsonValue]
         for child in path[-1]:
             if isinstance(child, dict | list):
                 if len(path) == MAX_TOOL_INPUT_DEPTH:
-                    raise ValueError(
-                        f"a JSON value nests deeper than {MAX_TOOL_INPUT_DEPTH} objects and arrays"
-                    )
+                    raise ValueError(TOO_DEEP_JSON)
                 path.append(_children(child))
                 break
             _refuse_non_json_scalar(child)
