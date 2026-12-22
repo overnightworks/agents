@@ -151,6 +151,29 @@ async def test_a_stream_the_app_completes_ends_the_iteration_and_a_new_one_opens
             pass
 
 
+async def test_a_stream_the_host_ends_its_listens_under_ends_the_iteration(
+    gate_app: MemberApp, gate: ScriptedGate, memory_changes: ResourceChanges, bearer: SecretStr
+) -> None:
+    stands(gate_app)
+
+    async with opened(gate, bearer) as session, session.listen() as wakes:
+        memory_changes.end_listens()
+        async with asyncio.timeout(LIMIT_SECONDS):
+            assert [wake async for wake in wakes] == []
+
+
+async def test_a_listen_at_an_app_that_ended_its_listens_is_not_honored(
+    gate_app: MemberApp, gate: ScriptedGate, memory_changes: ResourceChanges, bearer: SecretStr
+) -> None:
+    stands(gate_app)
+    memory_changes.end_listens()
+
+    with pytest.raises(UnusableAnswer) as failure:
+        await listens(gate, bearer)
+
+    assert failure.value.code == LISTEN_NOT_HONORED_CODE
+
+
 # What the stream yields.
 
 

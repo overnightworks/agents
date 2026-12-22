@@ -167,13 +167,14 @@ class DrivenPlaceStore(InMemoryPlaceStore):
 class PlaceStoreFake(DrivenPlaceStore):
     """A ``DrivenPlaceStore`` that fails the calls a test names.
 
-    ``publish_failure`` makes every publish raise; ``ended_takes`` is the seconds the record's
-    ``ended`` waits before it answers. A ``*_failure`` raises from that call of the record;
-    ``acknowledged_failure`` raises after the acknowledgement committed and published, the way a
-    lost reply does. ``serve_failure`` ends ``serve_stream_lapses`` at its next round with that
-    exception. ``published`` holds the signals published and ``stream_calls`` the calls a
-    stream made to the record. ``signal_tasks`` are the tasks that handle the subscriptions'
-    signals, which tells a host's callable which task called it.
+    ``publish_failure`` makes every publish raise; ``acknowledged_takes`` and ``ended_takes``
+    are the seconds the record's ``acknowledged`` and ``ended`` wait before they answer. A
+    ``*_failure`` raises from that call of the record; ``acknowledged_failure`` raises after the
+    acknowledgement committed and published, the way a lost reply does. ``serve_failure`` ends
+    ``serve_stream_lapses`` at its next round with that exception. ``published`` holds the signals
+    published and ``stream_calls`` the calls a stream made to the record. ``signal_tasks`` are the
+    tasks that handle the subscriptions' signals, which tells a host's callable which task
+    called it.
 
     ``lease_failure`` makes ``renew``, ``state``, ``facts`` and ``live`` raise. ``serve_failures``
     are raised by the next calls of ``serve_lapses``, one each. ``serving`` is true while a call of
@@ -185,6 +186,7 @@ class PlaceStoreFake(DrivenPlaceStore):
         self.publish_failure: Exception | None = None
         self.acknowledged_failure: PlaceStoreError | None = None
         self.ended_failure: PlaceStoreError | None = None
+        self.acknowledged_takes: float = 0
         self.ended_takes: float = 0
         self.serve_failure: Exception | None = None
         self.read_failure: PlaceStoreError | None = None
@@ -229,6 +231,8 @@ class PlaceStoreFake(DrivenPlaceStore):
         self, stream: str, principal: Principal, uris: Collection[str], holds_for: timedelta
     ) -> frozenset[str]:
         self.stream_calls.append("acknowledged")
+        if self.acknowledged_takes:
+            await asyncio.sleep(self.acknowledged_takes)
         turned = await super().acknowledged(stream, principal, uris, holds_for)
         if self.acknowledged_failure is not None:
             raise self.acknowledged_failure

@@ -118,6 +118,11 @@ port gets is always the request's verified one, and no argument names a recipien
   the SDK's session manager needs and, with `ResourceChanges`, the place store's subscription; a
   request outside it fails loud with `RuntimeError`.
 
+A host that stops calls `changes.end_listens()` on the front's event loop when its stop begins, and
+its server refuses new connections right after it, else a member can listen on this pod again at
+once. Every open listen completes as at its time limit, a later one at once, and the front is not
+dead by it; the end of `running()` comes too late for this, after the server's connections closed.
+
 The host awaits `changes.changed(recipient, uri)` only after the change is visible to a read, on
 the front's event loop or through `anyio.from_thread.run`; a call for a principal with no open
 stream on any pod does nothing. A host whose change moves a member's offer awaits
