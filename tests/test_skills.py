@@ -481,6 +481,7 @@ def _nested(levels: int, inside: str = "") -> str:
         pytest.param(
             "a: &a {x: " + _nested(126) + "}\nb: {<<: [*a], x: 1}", id="a-merged-alias-in-a-list"
         ),
+        pytest.param("a: &a {<<: *a, x: 1}", id="a-mapping-merging-itself"),
         pytest.param(
             "a0: &a0 {x: 1}\n"
             + "\n".join(f"a{n}: &a{n} {{<<: *a{n - 1}}}" for n in range(1, 130)),
@@ -802,6 +803,11 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             skill_markdown(front_matter="name: notes-help\ndescription: d\n" + a_chain_of_back_merges(2000)),
             'front matter holds a value YAML cannot read',
             id="a-chain-of-merges-past-the-stack",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "x: &a " + "[" * 126 + "*a" + "]" * 126),
+            'x: holds a YAML alias or a value that is not plain JSON',
+            id="a-list-holding-itself",
         ),
     ],
 )

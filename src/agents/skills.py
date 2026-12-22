@@ -91,6 +91,7 @@ _MAX_NAME_LENGTH: Final = 64
 _NON_NAME_RUN: Final = re.compile(r"[^a-z0-9]+")
 _TOOL_NAME: Final = re.compile(r"\S+")
 _NO_HOST: Final = "the server URL has no host to name its implicit skill"
+_NOT_PLAIN_JSON: Final = "holds a YAML alias or a value that is not plain JSON"
 _FRONT_MATTER_AS_JSON: Final[TypeAdapter[JsonObject]] = TypeAdapter(JsonObject)
 
 SkillName = Annotated[
@@ -449,7 +450,10 @@ def _json_of(key: object, value: object) -> JsonValue:
         return _FRONT_MATTER_AS_JSON.validate_python({key: value})[key]
     except ValidationError as error:
         # A nested key's failure is located by the library's own path through the value.
-        if error.errors(include_input=False, include_url=False)[0]["loc"][-1:] == ("[key]",):
+        kind = error.errors(include_input=False, include_url=False)[0]["type"]
+        if kind == "recursion_loop":
+            message = f"{key}: {_NOT_PLAIN_JSON}"
+        elif error.errors(include_input=False, include_url=False)[0]["loc"][-1:] == ("[key]",):
             message = f"{key}: {KEY_NOT_TEXT}"
         else:
             message = first_message(error)
@@ -473,7 +477,7 @@ def _entry_of(directory_name: str, content: bytes) -> SkillEntry:
     containers: set[int] = set()
     for key, value in parsed.items():
         if not _same_json(value, frontmatter[key], containers):
-            raise ValueError(f"{key}: holds a YAML alias or a value that is not plain JSON")
+            raise ValueError(f"{key}: {_NOT_PLAIN_JSON}")
     if skill.name != directory_name:
         raise ValueError(f"name: {skill.name!r} must equal the directory name {directory_name!r}")
     uri = skill_uri(skill.name)
