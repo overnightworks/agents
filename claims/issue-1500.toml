@@ -1,0 +1,7 @@
+claim_id = "dfae44c8aa3742d588b74f033fe899c1"
+agent = "Claude c2e5c4ff-b1b4-42ee-80bf-92183582668e"
+role = "builder"
+base = "170b4dc1343b7b861537c45f8830b09705857b88"
+branch = "claude/issue-1500-agents-allows-tandem-0-22-in-its-redis-e"
+scope = ["README.md", "pyproject.toml", "uv.lock"]
+opened_commit = "125e6de294f46b61d5df5d351e1d8d2180536004"
