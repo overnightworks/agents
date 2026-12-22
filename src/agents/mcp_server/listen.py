@@ -220,6 +220,7 @@ class ResourceChanges:
         self._listening_resynced = listening_resynced
         self._ending: set[asyncio.Task[None]] = set()
         self._dead = False
+        self._listens_ended = False
         self._confirmed = False
 
     async def changed(self, recipient: Principal, uri: str) -> None:
@@ -346,11 +347,24 @@ class ResourceChanges:
         _LOG.error("place_subscription.failed", extra={"error_type": failure_type(failure)})
         self._turn_dead()
 
-    def _turn_dead(self) -> None:
-        self._dead = True
+    def end_listens(self) -> None:
+        """Completes every open listen of this pod as at ``LISTEN_BOUND_SECONDS``, one not yet
+        acknowledged included, and every listen that arrives later at once, never recorded as
+        listening; the front stays alive and answers every other request. There is no way back.
+
+        A host calls it on the front's event loop when its stop begins, and its server must refuse
+        new connections right after it, else a member can listen here again at once. Each recorded
+        listen's end is recorded as at the time limit, so the member still counts as listening for
+        ``LISTEN_ALLOWANCE_SECONDS``, in which it listens again on another pod.
+        """
+        self._listens_ended = True
         for streams in self._streams.values():
             for stream in streams:
                 stream.end()
+
+    def _turn_dead(self) -> None:
+        self._dead = True
+        self.end_listens()
 
     async def listens_to(self, principal: Principal, uri: str) -> bool:
         """Whether a stream of the principal on any pod honored the URI and has not lapsed.
@@ -376,7 +390,7 @@ class ResourceChanges:
         """One stream for as long as it is open; one that was recorded in the place store is ended
         there when the block ends, cancelled or not."""
         stream = _ListenStream()
-        if self._dead:
+        if self._listens_ended:
             stream.end()
         self._streams.setdefault(recipient, set()).add(stream)
         try:
@@ -541,7 +555,8 @@ async def on_subscriptions_listen(
     *,
     announces_tools: bool,
 ) -> SubscriptionsListenResult | ErrorData:
-    """One stream for the verified principal; it ends at ``LISTEN_BOUND_SECONDS``.
+    """One stream for the verified principal; it ends at ``LISTEN_BOUND_SECONDS``, or earlier when
+    ``changes`` ends the listens, and one ended before its record is never recorded.
 
     ``toolsListChanged`` is honored when asked and ``announces_tools``; no other list-changed
     flag is. A stream that honored a URI is recorded in the place store before its
@@ -559,6 +574,8 @@ async def on_subscriptions_listen(
                 return failure_answer(LISTEN_METHOD, failure)
             honored = _honored(params.notifications.resource_subscriptions or (), readable)
             tools = announces_tools and params.notifications.tools_list_changed is True
+            if open_stream.ended:
+                return stream.completed()
             try:
                 await changes.acknowledged(caller.principal, open_stream, honored, tools=tools)
             except PlaceStoreError as failure:
