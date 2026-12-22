@@ -65,7 +65,35 @@ class EndpointHost(Protocol):
         ...
 
 
-class PlaceHost(EndpointHost, Protocol):
+class CallingHost(EndpointHost, Protocol):
+    """What a host does so that the suite calls its agent to a place and sends it away, as the
+    app's person does.
+
+    The members are synchronous: the suite calls them from the test's thread, while the host's app
+    runs on the loop of ``portal``. The app uses its real person route, with the owner present and
+    an inviter who may call. Each member returns once its change is visible to a read and has been
+    signalled to the member (``ResourceChanges.changed``).
+    """
+
+    def open_place(self) -> PlaceRef:
+        """A person opens a place and is seated there."""
+        ...
+
+    def invite_agent(self, place: PlaceRef) -> None:
+        """The person invites ``agent`` to the place; the suite answers through the member client,
+        as a runner does.
+
+        The suite invites while the member listens. The host waits until its own view of who
+        listens has caught up, returns once the invitation stands and raises when the route refuses.
+        """
+        ...
+
+    def send_agent_away(self, place: PlaceRef) -> None:
+        """The person sends ``agent`` away: its stay at the place ends."""
+        ...
+
+
+class PlaceHost(CallingHost, Protocol):
     """What a host does so that the suite drives its real MCP endpoint through the member client.
 
     The members are synchronous: the suite calls them from the test's thread, while the host's app
@@ -76,25 +104,11 @@ class PlaceHost(EndpointHost, Protocol):
     A scenario seats at most the parties the host's place admits: beside the opener, the agent and
     the parties ``call_at_place`` seats in its preparation, it adds one party of its own through
     ``seat_person``, or through ``seat_own_agent`` the opener's own agent.
+
+    Each invitation after ``send_agent_away`` starts a stay that the host tells apart from the
+    earlier ones (HEARING-37). A host whose test clock is fake moves it, so that two stays never
+    share a window ``generation``.
     """
-
-    def open_place(self) -> PlaceRef:
-        """A person opens a place and is seated there."""
-        ...
-
-    def invite_agent(self, place: PlaceRef) -> None:
-        """The person invites ``agent`` to the place; the suite accepts through the member client,
-        as a runner does.
-
-        Each invitation after ``send_agent_away`` starts a stay that the host tells apart from the
-        earlier ones (HEARING-37). A host whose test clock is fake moves it, so that two stays never
-        share a window ``generation``.
-        """
-        ...
-
-    def send_agent_away(self, place: PlaceRef) -> None:
-        """The person sends ``agent`` away: its stay at the place ends."""
-        ...
 
     def seat_person(self, place: PlaceRef) -> Party:
         """A person joins the place, seated or watching as the host's presence is, and the party

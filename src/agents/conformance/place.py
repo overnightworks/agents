@@ -44,8 +44,8 @@ class PlaceScenarios(Scenarios):
         again."""
         agent = Party(principal=place_host.agent, kind=PartyKind.AGENT)
         place = place_host.open_place()
-        place_host.invite_agent(place)
         with self._session(place_host) as member:
+            _invite(member, place_host, place)
             member.accept(place)
             call = place_host.call_at_place(place)
             written = _entries_written_by(member, place, lambda _read: _call_succeeds(member, call))
@@ -85,7 +85,7 @@ class PlaceScenarios(Scenarios):
         generations: list[str] = []
         with self._session(place_host) as member:
             for _ in range(2):
-                place_host.invite_agent(place)
+                _invite(member, place_host, place)
                 member.accept(place)
                 generations.append(member.window(place).generation)
                 place_host.send_agent_away(place)
@@ -100,8 +100,8 @@ class PlaceScenarios(Scenarios):
         them is left open."""
         agent = Party(principal=place_host.agent, kind=PartyKind.AGENT)
         place = place_host.open_place()
-        place_host.invite_agent(place)
         with self._session(place_host) as member:
+            _invite(member, place_host, place)
             member.accept(place)
             entry = _entry_a_relayed_call_writes(member, place, place_host.call_at_place(place))
             required(entry.by, "the entry the call wrote carries by")
@@ -117,8 +117,8 @@ class PlaceScenarios(Scenarios):
         ``present``, the window's ``present`` keeps it, and so does the view's ``audience`` where
         the place serves a view."""
         place = place_host.open_place()
-        place_host.invite_agent(place)
         with self._session(place_host) as member:
+            _invite(member, place_host, place)
             member.accept(place)
             call = place_host.call_at_place(place)
             cut = place_host.cut_delivery(place)
@@ -156,8 +156,8 @@ class PlaceScenarios(Scenarios):
         any other answer tells empty sets. The mechanism is KEEP-6, KEEP-8 and KEEP-18; this proves
         that the host's join reaches the window its own guard reads."""
         place = place_host.open_place()
-        place_host.invite_agent(place)
         with self._session(place_host) as member:
+            _invite(member, place_host, place)
             member.accept(place)
             call = place_host.call_at_place(place)
             before = member.window(place)
@@ -201,11 +201,11 @@ class PlaceScenarios(Scenarios):
         mechanism is HEARING-152, KEEP-7 and ``without_parties``."""
         place = place_host.open_place()
         own_agent = place_host.seat_own_agent(place)
-        place_host.invite_agent(place)
         with (
             self._session(place_host) as member,
             self._session(place_host, lambda: own_agent) as own,
         ):
+            _invite(member, place_host, place)
             member.accept(place)
             call = place_host.call_at_place(place)
             _entry_a_relayed_call_writes(member, place, call)
@@ -237,8 +237,8 @@ class PlaceScenarios(Scenarios):
         the opener's own agent is seated at the place."""
         place = place_host.open_place()
         place_host.seat_own_agent(place)
-        place_host.invite_agent(place)
         with self._session(place_host) as member:
+            _invite(member, place_host, place)
             member.accept(place)
             entry = _entry_a_relayed_call_writes(member, place, place_host.call_at_place(place))
             required(member.window(place).present, "an agent account reads the window's present")
@@ -247,6 +247,12 @@ class PlaceScenarios(Scenarios):
                 None not in fields,
                 "an agent account reads the entry's by, audience, present and origin",
             )
+
+
+def _invite(member: PortalSession, host: PlaceHost, place: PlaceRef) -> None:
+    """Invites the agent while the member listens, as a real route asks (CALLING-1)."""
+    with member.listening():
+        host.invite_agent(place)
 
 
 def _call_succeeds(member: PortalSession, call: AtPlaceCall) -> None:

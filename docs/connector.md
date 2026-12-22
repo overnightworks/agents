@@ -84,8 +84,9 @@ for each place: its state, `invited`, `active` or `paused`, and exactly when inv
 `Invitation(id, epoch, expires_at)`, where `epoch` is the place's removal epoch. The agent answers
 an invitation with `accept_invitation` or `decline_invitation`, naming its id and epoch, and the app
 refuses an accept after a removal; an accept needs the member's lease ([the
-lease](#the-standard-path)), a decline none. An app that does not serve `decline_invitation` or
-`set_turn_state` answers an unknown tool. The app's part is in [calling.md](calling.md).
+lease](#the-standard-path)), a decline none. An app serves `decline_invitation` (CALLING-30); one
+that does not serve `set_turn_state` answers an unknown tool. The app's part is in
+[calling.md](calling.md).
 
 An accept's `looks` and `voices` are checked for form only: the `url` of a figure, a clip
 or a room is an `https` address and its `sha256` 64 lowercase hexadecimal characters, as
@@ -190,9 +191,9 @@ one.
 
 `agents.conformance` (the `conformance` extra) is the proof an app runs against its own MCP
 endpoint. It drives the endpoint through the member client, in process, as a runner reaches it, and
-cites the rule IDs of [hearing.md](hearing.md) each scenario proves. Nothing loads it by itself:
-pytest collects tests from a host's own files only, so a host opts in with one module and a fixture
-that yields its `PlaceHost`:
+cites the rule IDs of [hearing.md](hearing.md) and [calling.md](calling.md) each scenario proves.
+Nothing loads it by itself: pytest collects tests from a host's own files only, so a host opts in
+with one module and a fixture that yields its port:
 
 ```python
 from agents.conformance import PlaceScenarios
@@ -202,7 +203,36 @@ class TestPlaceConformance(PlaceScenarios): ...
 ```
 
 The `place_host` fixture yields a `PlaceHost`, whose members the host implements as its docstrings
-state; a keeping app's `keep_host` fixture yields a `KeepHost`.
+state; a keeping app's `keep_host` fixture yields a `KeepHost`. `CallingScenarios` and
+`TurnStateScenarios` take a `calling_host` fixture that yields a `CallingHost`: the members that
+reach the endpoint and the three of `PlaceHost` that open a place, invite the agent and send it away
+through the app's real person route. A host invites only an agent that listens, so each scenario, `PlaceScenarios` included,
+listens before it asks for an invitation.
+
+`CallingScenarios` proves the app's half of what `agents.calling` decides:
+
+- that an invitation wakes the member and stands, that an accept with a wrong id is refused
+  `stale_invitation` and changes nothing, that the accept with a video look no service offers makes
+  the place active, and that the used invitation is neither accepted nor declined again
+  (CALLING-6, CALLING-7, CALLING-41). The app's accept tool declares `looks`: the client leaves an
+  undeclared argument out, and the run fails on it;
+- that a decline with a wrong id changes nothing, that the decline wakes the member and leaves the
+  place absent, and that the next invitation has the same epoch and can be accepted (CALLING-30,
+  CALLING-31);
+- that a send-away wakes the member and leaves the place absent, that the next invitation has a
+  higher epoch, and that the accept from before is refused and leaves it standing (CALLING-10,
+  CALLING-12).
+
+`TurnStateScenarios`, apart because an app may serve no `set_turn_state`, proves that a statement is
+refused `not_held` while the agent is only invited and after its send-away, and that `thinking`, a
+stop and none are each taken while it is seated (CALLING-33, CALLING-34, CALLING-48).
+
+The run also expects an accept to wake the member, as [the standard path](#the-standard-path) has it.
+It does not prove the invitation's expiry or the owner's leaving, a wrong epoch, the owner's presence
+or the free seat at an accept, which look the app shows, telling the place's people of a send-away,
+the inviter's row, when a runner states what, that the tool declares `thinking`, a paused seat, or
+keeping and dropping the stated value. Nor does it prove that the app changes the standing before it
+wakes the member: the run reads the standing only after the call that changed it has returned.
 
 `PlaceScenarios` proves:
 
