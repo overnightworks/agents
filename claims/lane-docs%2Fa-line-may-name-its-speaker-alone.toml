@@ -1,0 +1,8 @@
+claim_id = "7603f17bcc8349b2a00412317682068c"
+agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
+role = "builder"
+base = "88155552480444aff782975e4563c4006d9e0e17"
+branch = "docs/a-line-may-name-its-speaker-alone"
+scope = ["docs/hearing.md", "scripts/member-tool-wire.json", "src/agents/member.py", "tests/test_member_party.py"]
+opened_commit = "f3bebb337d2d1ef03a19fc2ab421fad697871362"
+whole_reason = "One rule sentence, the docstring that repeats it, the file generated from it and its case change together."
