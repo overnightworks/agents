@@ -37,9 +37,10 @@ _FRONT_MATTER_FENCE: Final = "---"
 _PYDANTIC_VALUE_ERROR_LABEL: Final = "Value error, "
 _DUPLICATE_KEY: Final = re.compile(r'found duplicate key "(.*?)" with value')
 # What ruamel.yaml raises for a scalar it cannot read, besides its own ``YAMLError``: a date that
-# does not exist, ``!!bool maybe``, ``!!int ''``, an escape past the last code point.
+# does not exist, ``!!bool maybe``, ``!!int ''``, ``!!omap [1]``, an escape past the last code point.
 _PLAIN_LIBRARY_ERRORS: Final = (
     ArithmeticError,
+    AssertionError,
     AttributeError,
     LookupError,
     TypeError,
@@ -47,6 +48,8 @@ _PLAIN_LIBRARY_ERRORS: Final = (
 )
 
 
+KEY_NOT_TEXT: Final = "a front matter key must be text"
+_UNREADABLE: Final = "holds a value YAML cannot read"
 # A merged list and its mappings are written levels that add no depth, while composing recurses on
 # them all the same.
 _MAX_WRITTEN_DEPTH: Final = 2 * MAX_TOOL_INPUT_DEPTH
@@ -117,6 +120,9 @@ def parse_front_matter(text: str) -> dict[str, object]:
         parsed = _reader().load(io.StringIO(text))  # pyright: ignore[reportUnknownMemberType]
     except YAMLError as error:
         raise ValueError(_yaml_problem(error, keys)) from None
+    except _PLAIN_LIBRARY_ERRORS:
+        # A mapping or list the loader fills late fails outside the constructor: no position.
+        raise ValueError(f"front matter {_UNREADABLE}") from None
     if not isinstance(parsed, dict):
         raise ValueError("front matter must be a mapping of keys to values")
     return parsed  # pyright: ignore[reportUnknownVariableType]
@@ -172,6 +178,7 @@ def _keys_of_a_document_within_the_depth(events: Iterable[Event]) -> list[tuple[
     keys: list[tuple[int, str]] = []
     path: list[_Open] = []
     anchors: dict[str, _Anchored] = {}
+    collections: set[str] = set()
     for event in events:
         if isinstance(event, CollectionEndEvent):
             _close(path, anchors)
@@ -180,8 +187,15 @@ def _keys_of_a_document_within_the_depth(events: Iterable[Event]) -> list[tuple[
         node = cast("_ParsedNode", event)
         parent = path[-1] if path else None
         merged = parent is not None and parent.next_node_is_merged()
+        opens = isinstance(event, CollectionStartEvent)
         if parent is not None:
             if parent.next_node_is_key():
+                # A collection cannot be a key of a JSON object, and ruamel fails on some.
+                if opens or (isinstance(event, AliasEvent) and (node.anchor or "") in collections):
+                    refusal = _in_field(keys, node.start_mark.index, KEY_NOT_TEXT)
+                    if len(path) == 1:
+                        refusal = None
+                    raise ValueError(refusal or KEY_NOT_TEXT)
                 plain = isinstance(event, ScalarEvent) and node.style is None
                 parent.merges_next_value = plain and node.value == "<<"
                 if len(path) == 1:
@@ -189,7 +203,6 @@ def _keys_of_a_document_within_the_depth(events: Iterable[Event]) -> list[tuple[
                     keys.append((node.start_mark.index, name))
             parent.nodes += 1
         depth = 0 if parent is None else parent.depth
-        opens = isinstance(event, CollectionStartEvent)
         aliased = 0
         if isinstance(event, AliasEvent):
             named = anchors.get(node.anchor or "", _Anchored())
@@ -203,6 +216,7 @@ def _keys_of_a_document_within_the_depth(events: Iterable[Event]) -> list[tuple[
             # Until it ends, an alias inside it to its own anchor adds no level.
             if node.anchor is not None:
                 anchors[node.anchor] = _Anchored()
+                collections.add(node.anchor)
             is_mapping = isinstance(event, MappingStartEvent)
             path.append(_Open(node.anchor, is_mapping, merged, depth + added))
         elif isinstance(event, AliasEvent):
@@ -210,6 +224,7 @@ def _keys_of_a_document_within_the_depth(events: Iterable[Event]) -> list[tuple[
                 parent.hold(aliased)
         elif node.anchor is not None:
             anchors[node.anchor] = _Anchored()
+            collections.discard(node.anchor)
     return keys
 
 
@@ -243,9 +258,8 @@ def _yaml_problem(error: Exception, keys: list[tuple[int, str]]) -> str:
     mark: _Mark | None = getattr(error, "problem_mark", None)
     where = f" at line {mark.line + 1}" if mark is not None else ""
     if isinstance(error, _UnreadableValue) and mark is not None:
-        unreadable = "holds a value YAML cannot read"
-        refusal = _in_field(keys, mark.index, unreadable)
-        return refusal or f"front matter {unreadable}{where}"
+        refusal = _in_field(keys, mark.index, _UNREADABLE)
+        return refusal or f"front matter {_UNREADABLE}{where}"
     return f"front matter is not valid YAML{where}"
 
 

@@ -67,6 +67,7 @@ from pydantic import (
 )
 
 from agents.front_matter import (
+    KEY_NOT_TEXT,
     first_message,
     parse_front_matter,
     printable,
@@ -91,7 +92,6 @@ _NON_NAME_RUN: Final = re.compile(r"[^a-z0-9]+")
 _TOOL_NAME: Final = re.compile(r"\S+")
 _NO_HOST: Final = "the server URL has no host to name its implicit skill"
 _FRONT_MATTER_AS_JSON: Final[TypeAdapter[JsonObject]] = TypeAdapter(JsonObject)
-_KEY_NOT_TEXT: Final = "a front matter key must be text"
 
 SkillName = Annotated[
     str,
@@ -444,13 +444,13 @@ def load_skill(directory: Traversable) -> SkillFile:
 def _json_of(key: object, value: object) -> JsonValue:
     """One front matter value as JSON, or ``ValueError`` naming its key."""
     if not isinstance(key, str):
-        raise ValueError(f"{key!r}: {_KEY_NOT_TEXT}")
+        raise ValueError(f"{key!r}: {KEY_NOT_TEXT}")
     try:
         return _FRONT_MATTER_AS_JSON.validate_python({key: value})[key]
     except ValidationError as error:
         # A nested key's failure is located by the library's own path through the value.
         if error.errors(include_input=False, include_url=False)[0]["loc"][-1:] == ("[key]",):
-            message = f"{key}: {_KEY_NOT_TEXT}"
+            message = f"{key}: {KEY_NOT_TEXT}"
         else:
             message = first_message(error)
         if not message.startswith((f"{key}: ", f"{key}.")):

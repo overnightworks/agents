@@ -210,8 +210,15 @@ def _with_front_matter(lines: str) -> bytes:
             id="impossible-date",
         ),
         pytest.param(
-            *_refused_case(SkillRefusal.FRONTMATTER_MISMATCH, _with_front_matter("x: {1: y}")),
+            *_refused_case(SkillRefusal.FRONTMATTER_MISMATCH, _with_front_matter("x: {[[1]]: y}")),
             id="nested-key-not-text",
+        ),
+        pytest.param(
+            *_refused_case(
+                SkillRefusal.FRONTMATTER_MISMATCH,
+                _with_front_matter("x: !!omap [{a: 1}, {a: 2}]"),
+            ),
+            id="an-omap-with-a-key-twice",
         ),
     ],
 )
@@ -758,6 +765,31 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "a: &a {<<: [&s [{x: " + "[" * 100 + "]" * 100 + "}]]}\nlimit: " + "[" * 27 + "*s" + "]" * 27),
             'limit: a JSON value nests deeper than',
             id="nesting-too-deep-through-an-alias-of-merge-sources",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "extra: {[[1]]: x}"),
+            'extra: a front matter key must be text',
+            id="nested-key-a-list-of-lists",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "extra: {[{a: 1}]: x}"),
+            'extra: a front matter key must be text',
+            id="nested-key-a-list-of-mappings",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "a: &a [[1]]\nextra: {? *a : x}"),
+            'extra: a front matter key must be text',
+            id="nested-key-an-alias-of-a-list",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "? [[1]]\n: x"),
+            'a front matter key must be text',
+            id="top-key-a-list",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "extra: !!omap [{a: 1}, {a: 2}]"),
+            'front matter holds a value YAML cannot read',
+            id="an-omap-with-a-key-twice",
         ),
     ],
 )
