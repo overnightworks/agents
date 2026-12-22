@@ -231,8 +231,8 @@ def _yaml_problem(error: Exception, keys: list[tuple[int, str]]) -> str:
 def first_message(error: ValidationError, at: str | None = None) -> str:
     """The first failure of a model validation: its field in dots, each part cut when long, or
     ``at`` where given, and what is wrong with it, without the library's own ``Value error``
-    label."""
+    label, made ``printable``."""
     first = error.errors(include_input=False, include_url=False)[0]
     field = ".".join(shortened(str(part)) for part in first["loc"]) if at is None else at
     problem = first["msg"].removeprefix(_PYDANTIC_VALUE_ERROR_LABEL)
-    return f"{field}: {problem}" if field else problem
+    return printable(f"{field}: {problem}" if field else problem)

@@ -252,6 +252,11 @@ def test_malformed_front_matter_is_refused(tmp_path: Path, text: str) -> None:
             "voice." + "k" * 64 + "...: Extra inputs are not permitted",
             id="a-long-key-in-the-model-refusal-is-cut-short",
         ),
+        pytest.param(
+            'voice: {windowBytes: 5, "a\\nb\\e": 1}',
+            "voice.a\\nb\\x1b: Extra inputs are not permitted",
+            id="a-newline-and-an-escape-in-a-key-of-the-model-refusal-are-escaped",
+        ),
     ],
 )
 def test_front_matter_that_cannot_be_read_is_refused_naming_file_and_field(

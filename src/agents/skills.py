@@ -437,10 +437,10 @@ def _json_of(key: object, value: object) -> JsonValue:
         field = shortened(key)
         # A JSON value fails as no JSON value, so only a key fails as no string.
         if error.errors(include_input=False, include_url=False)[0]["type"] == "string_type":
-            message = f"{field}: {KEY_NOT_TEXT}"
+            message = printable(f"{field}: {KEY_NOT_TEXT}")
         else:
             message = first_message(error, field)
-        raise ValueError(printable(message)) from None
+        raise ValueError(message) from None
 
 
 def _entry_of(directory_name: str, content: bytes) -> SkillEntry:
@@ -454,7 +454,7 @@ def _entry_of(directory_name: str, content: bytes) -> SkillEntry:
     try:
         skill = SkillFrontmatter.model_validate(frontmatter)
     except ValidationError as error:
-        raise ValueError(printable(first_message(error))) from None
+        raise ValueError(first_message(error)) from None
     for key, value in parsed.items():
         if not _same_json(value, frontmatter[key]):
             raise ValueError(printable(f"{shortened(key)}: holds a value that is not plain JSON"))
