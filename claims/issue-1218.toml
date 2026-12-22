@@ -1,8 +1,0 @@
-claim_id = "1e91d52e79b54735afa4952fafed11a8"
-agent = "Claude c2e5c4ff-b1b4-42ee-80bf-92183582668e"
-role = "builder"
-base = "64d40b38885dd2986290a5e39e6472fc9387fb30"
-branch = "claude/issue-1218-distributor-follow-ups-from-the-lanes-of"
-scope = ["src/agents/skills.py", "src/agents/turn.py", "tests/test_mcp_client_tools.py", "tests/test_skills.py"]
-opened_commit = "9e388b5d09a340b22e56f07b5fbb038c6a273919"
-whole_reason = "Five small points in one reading of the skills code and its shared JSON check."
