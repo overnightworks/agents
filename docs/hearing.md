@@ -690,8 +690,8 @@ Decided by the head.
   and sends no further sentence that turn wrote. The agent's next turn there comes from the next
   line or from HEARING-188.
 
-- HEARING-176: (A) What waited behind a hold that another member's `speak` ended is dropped at the
-  app's answer: `stopped` for a queued sentence (HEARING-173), `taken` for one sent afterwards
+- HEARING-176: (A) What waited behind a hold another member's `speak` ended drops at the app's
+  answer: `stopped` if queued (HEARING-173), `taken` if sent while that member keeps the place
   (HEARING-162). After either, the runner sends no further sentence that turn wrote.
 
 - HEARING-166: (A) The app awaits nothing between the check of the member's own refusals and the
