@@ -147,12 +147,12 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
             accept_wire(
                 looks=[_FIGURE_LOOK | {"gestures": {"wave": _FIGURE | {"url": "http://a.test"}}}]
             ),
-            "looks.0.[key].gestures.wave.url (value_error)",
+            "looks.0.figure.gestures.wave.url (value_error)",
             id="a key that is a word of the gesture vocabulary is written out",
         ),
         pytest.param(
             accept_wire(looks=[_FIGURE_LOOK | {"gestures": {"cartwheel-secret": _FIGURE}}]),
-            "looks.0.[key].gestures.[key] (enum)",
+            "looks.0.figure.gestures.[key] (enum)",
             id="a key outside the vocabulary is named as a key",
         ),
         pytest.param(
@@ -162,12 +162,12 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
                     | {"gestures": {"cartwheel-secret": _FIGURE | {"url": "http://a.test"}}}
                 ]
             ),
-            "looks.0.[key].gestures.[key] (enum), looks.0.[key].gestures.[key].url (value_error)",
+            "looks.0.figure.gestures.[key] (enum), looks.0.figure.gestures.[key].url (value_error)",
             id="a caller key that is no vocabulary word stays a key under its entry too",
         ),
         pytest.param(
             accept_wire(looks=[_FIGURE_LOOK | {"gestures": {"url": _FIGURE}}]),
-            "looks.0.[key].gestures.[key] (enum)",
+            "looks.0.figure.gestures.[key] (enum)",
             id="a key spelled like a field of the value model is still named as a key",
         ),
         pytest.param(
@@ -177,13 +177,28 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
         ),
         pytest.param(
             accept_wire(looks=[_FIGURE_LOOK | {"url": "http://a.test"}]),
-            "looks.0.[key].url (value_error)",
-            id="the kind tag of a failing look is named as a key",
+            "looks.0.figure.url (value_error)",
+            id="a failing figure look is named by its declared kind",
         ),
         pytest.param(
             accept_wire(looks=[_FIGURE_LOOK | {"room": _FIGURE | {"url": "http://a.test"}}]),
-            "looks.0.[key].room.url (value_error)",
+            "looks.0.figure.room.url (value_error)",
             id="the url of a figure look's room is named under its look",
+        ),
+        pytest.param(
+            accept_wire(looks=[{"kind": "video", "name": "not a name"}]),
+            "looks.0.video.name (string_pattern_mismatch)",
+            id="a failing video look is named by its declared kind",
+        ),
+        pytest.param(
+            accept_wire(looks=[{"kind": "video", "name": "a", "url": "https://a.test"}]),
+            "looks.0.video.[key] (extra_forbidden)",
+            id="a field of the other kind of look is named as a key",
+        ),
+        pytest.param(
+            accept_wire(looks=[_FIGURE_LOOK | {"figure": 1}]),
+            "looks.0.figure.[key] (extra_forbidden)",
+            id="a key spelled like a kind where no union stands is named as a key",
         ),
         pytest.param(
             accept_wire(looks=[{"kind": "hologram-secret"}]),
@@ -222,7 +237,7 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
                     _FIGURE_LOOK | {"gestures": {"first-secret": _FIGURE, "second-secret": _FIGURE}}
                 ],
             ),
-            "epoch (int_type), looks.0.[key].gestures.[key] (enum)",
+            "epoch (int_type), looks.0.figure.gestures.[key] (enum)",
             id="every failing path once, sorted",
         ),
     ],

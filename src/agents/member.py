@@ -480,9 +480,10 @@ def member_arguments[ArgumentsT: StrictModel](
     The person front checks a call of a member tool with it before the handler runs.
     A call that does not fit answers an ``is_error`` result whose text is ``the arguments do not
     fit the tool: `` and each failing path in dots with its pydantic error type in parentheses,
-    once each and sorted. A key that is a word of the vocabulary the record declares, such as a
-    gesture, is written out, any other key ``[key]``, and no input value appears. The tool-call line
-    is ``refused`` with reason ``tool_error``; a tool that is no member tool is not checked here."""
+    once each and sorted. A look is named by its declared ``kind``, and a key that is a word of the
+    vocabulary the record declares, such as a gesture, is written out; any other key is ``[key]``,
+    and no input value appears. The tool-call line is ``refused`` with reason ``tool_error``; a tool
+    that is no member tool is not checked here."""
     return model.model_validate_json(json.dumps(arguments))
 
 
