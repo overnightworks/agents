@@ -164,7 +164,10 @@ async def test_a_listing_with_a_fact_this_release_cannot_read_is_an_unusable_ans
         tool = Tool(
             name="peek",
             description="peek",
-            input_schema={"type": "object"},
+            input_schema={
+                "type": "object",
+                "properties": {"place": {"type": "string"}, "told_changes": {"type": "string"}},
+            },
             _meta={TOOL_FACTS_META_KEY: facts},
         )
         await reply.result(ListToolsResult(tools=[tool]))
