@@ -442,6 +442,7 @@ Ruled by the operator.
     (CALLING-42 to CALLING-47); and
   - when its place lies inside another app's place, the `parent` of its standing (CALLING-27).
 
+The rules CALLING-73 to CALLING-79 on the clips and room of an accept bind the app as well.
 
 
 ## The steps
