@@ -1,0 +1,7 @@
+claim_id = "b61f543a117242d4aca4e781a3cfce20"
+agent = "Claude c2e5c4ff-b1b4-42ee-80bf-92183582668e"
+role = "builder"
+base = "ecb26553745b24418d58586c5e16992233ac9aef"
+branch = "claude/issue-1488-the-app-agent-connector-becomes-a-listed"
+scope = ["docs/connector.md"]
+opened_commit = "d4ab1b9bb2aff23648f9385e5de2583300e01c8f"
