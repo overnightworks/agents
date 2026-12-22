@@ -224,9 +224,9 @@ stop and none are each taken while it is seated (CALLING-33, CALLING-34, CALLING
 
 The run also expects an accept to wake the member, as [the standard path](#the-standard-path) has it.
 It does not prove the invitation's expiry or the owner's leaving, a wrong epoch, the owner's presence
-or the free seat at an accept, telling the place's people of a send-away, the inviter's row, when a
-runner states what, that the tool declares `thinking`, a paused seat, or keeping and dropping the
-stated value.
+or the free seat at an accept, which look the app shows, telling the place's people of a send-away,
+the inviter's row, when a runner states what, that the tool declares `thinking`, a paused seat, or
+keeping and dropping the stated value.
 
 `PlaceScenarios` proves:
 
