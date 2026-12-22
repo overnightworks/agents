@@ -15,6 +15,7 @@ from agents.calling import (
     OpenInvitation,
     OwnerAt,
     SeatedFacts,
+    callers_group,
     invite,
 )
 from agents.member import (
@@ -66,7 +67,7 @@ def call_facts(**changes: object) -> CallFacts:
     fields: dict[str, object] = {
         "inviter": "person-1",
         "inviter_present": True,
-        "inviter_is_member": True,
+        "inviter_groups": frozenset({callers_group("owner-1")}),
         "agent_listens": True,
         "agent_seated": False,
         "owner": "owner-1",
@@ -100,7 +101,7 @@ def decline(invitation: str = "i-1", epoch: int = 3) -> DeclineInvitationArgumen
 def failing_fact(refusal: InviteRefusal) -> dict[str, object]:
     return {
         InviteRefusal.NOT_PRESENT: {"inviter_present": False},
-        InviteRefusal.NOT_A_MEMBER: {"inviter_is_member": False},
+        InviteRefusal.NOT_A_MEMBER: {"inviter_groups": frozenset()},
         InviteRefusal.NOT_EVERYONE_AGREED: {"present_admission": Admission.NOT_KNOWN_YES},
         InviteRefusal.NO_SHARING_LIST: {"present_admission": Admission.NO_LIST},
         InviteRefusal.ALREADY_THERE: {"agent_seated": True},
@@ -132,8 +133,9 @@ def call_with_failing(*refusals: InviteRefusal) -> Invited | InviteRefusal:
 def seated_facts(**changes: object) -> SeatedFacts:
     fields: dict[str, object] = {
         "viewer_present": True,
-        "viewer_is_member": False,
-        "viewer_is_owner": False,
+        "viewer": "person-1",
+        "viewer_groups": frozenset(),
+        "owner": "owner-1",
         "place_right": False,
     }
     return SeatedFacts.model_validate(fields | changes)

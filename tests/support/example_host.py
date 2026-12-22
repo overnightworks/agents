@@ -60,7 +60,7 @@ from agents.member import (
     member_arguments,
 )
 from agents.tools import JsonObject, ToolKind, ToolOutcome
-from tests.support.calling_facts import accept_facts, call_facts
+from tests.support.calling_facts import accept_facts, call_facts, failing_fact
 from tests.support.example_endpoint import ExampleEndpoint
 from tests.support.mcp_server_support import MemberApp, view_uri, window_uri
 from tests.support.member_session_support import MemberTools, a_bearer_let_in
@@ -173,13 +173,10 @@ class ExampleHost(ExampleEndpoint):
 
     def invite_agent(self, place: PlaceRef) -> None:
         listens = self.portal.call(self._changes.listens_to, self.agent, STANDING_URI)
+        rights = failing_fact(InviteRefusal.NOT_A_MEMBER) if self._refuses_calls else {}
         decided = invite(
             self._book,
-            call_facts(
-                agent_listens=listens,
-                agent_seated=self._seat_held,
-                inviter_is_member=not self._refuses_calls,
-            ),
+            call_facts(agent_listens=listens, agent_seated=self._seat_held, **rights),
             invitation_id=secrets.token_hex(8),
             now=datetime.now(UTC),
         )

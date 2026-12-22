@@ -27,9 +27,9 @@ Ruled by the operator.
 - CALLING-2: (L+A) An agent is offered at a place only while its owner is present there by the app's
   rule.
 
-- CALLING-3: (L+A) A person is offered an agent only if they are present at the place and a member of
-  the realm group `/agent-adders`. The list rests on the view's membership (CALLING-17); the call
-  reads it fresh (CALLING-21).
+- CALLING-3: (L+A) A person is offered an agent only if they are present at the place and may call
+  for its owner (CALLING-19). The list rests on the view's groups (CALLING-17), and the call reads
+  them fresh (CALLING-21).
 
 - CALLING-4: (L) An agent is not offered at a place where it is invited or already joined, nor at a
   place that has no room for it.
@@ -170,10 +170,11 @@ The people-sharing list's format is platform's, and its numbers are the format's
 
 Ruled by the operator.
 
-- CALLING-9: (L) A person present at the place may send an agent away that holds it when they are a
-  member of `/agent-adders` (read fresh at the send-away), the agent's owner, or hold a right the
-  place's own rules give. An agent is sent away whether or not its owner is present; the person who
-  sends it away is present at the place, the owner included.
+- CALLING-9: (L) A person present may send away an agent that holds the place when they may call for
+  its owner (CALLING-19, read fresh at the send-away) or hold a right the place's own rules give.
+
+- CALLING-81: (L) An agent is sent away whether or not its owner is present; the person who sends it
+  away is present at the place, the owner included.
 
 - CALLING-10: (L+A) A send-away takes effect at once and at any time, mid-activity included: the app
   takes the place from the agent's standing, raises the place's epoch, signals the standing and
@@ -216,15 +217,22 @@ Ruled by the operator.
 - CALLING-16: (L) An agent is listed as here only for a person who may send it away, by CALLING-9.
   To everyone else it shows only at its seat in the place, with the AI mark.
 
-- CALLING-17: (L+A) The control is shown to a person present at the place who is a member of the group
-  (CALLING-19) or holds a send-away right the place's own rules give (CALLING-9), and to any person
-  for whom it lists an agent. When it lists no agent, it shows one sentence that no agent can be
-  reached, and no reason per agent; that holds only when no agent can be reached. When the place has
-  no free seat (CALLING-32), `agents.calling` sets the control's `full`, whether or not an agent is
-  offered, and the control says the place is full instead. The app decides whether to show it from
-  the groups its session carries, or from one read of the group when the view is built, and the
-  place's rights. The group is never read per render; only the act reads it fresh (CALLING-21),
-  so a person whom a stale view shows the control is refused at the act as not allowed.
+- CALLING-17: (L+A) The control shows to a person present who is in any owner's group or holds a
+  place's send-away right, and to anyone for whom it lists an agent.
+
+- CALLING-82: (A) When the control lists no agent, it shows one sentence that no agent can be
+  reached, and no reason per agent; that holds only when no agent can be reached.
+
+- CALLING-83: (L+A) When the place has no free seat (CALLING-32), `agents.calling` sets the
+  control's `full`, whether or not an agent is offered, and the control says the place is full
+  instead.
+
+- CALLING-84: (A) The app decides whether to show the control from the groups its session carries,
+  or from one read of the person's groups when the view is built, and the place's rights.
+
+- CALLING-85: (L+A) The groups are never read per render; only the act reads them fresh
+  (CALLING-21), so a person whom a stale view shows the control is refused at the act as not
+  allowed.
 
 - CALLING-18: (A) The control stands at the place itself, at the same position whether or not the
   place lies inside another app's page. No app fetches an agent into another app's place.
@@ -404,17 +412,27 @@ The rules below hold for every look the app shows; the app, not the library, sho
 - CALLING-47: (A) The voice is the app's: a look that draws in the browser taps it, and a look that a
   server draws receives it and returns it with the picture.
 
-## The group
+## The groups
 
 Ruled by the operator.
 
-- CALLING-19: (A) One realm group, `/agent-adders`, decides who may call, for every owner's agent,
-  and who may send away besides the agent's owner and a right the place's own rules give
-  (CALLING-9). Each app names it as a constant. Any member of the group may call or send away any
-  owner's agent while it is there.
+- CALLING-19: (L+A) Each owner has one realm group, `/agent-callers/<owner>`, where `<owner>` is the
+  owner's account id that the agent's token names. Its members may call and send away that owner's
+  agents and no other owner's.
 
-- CALLING-20: (A) Before a second person becomes an owner (a member of `/agent-owners`), the split
-  of this group per owner lands. Nothing refuses or warns when a second owner is added.
+- CALLING-86: (L) The owner may call and send away their own agents without the owner's group. Only
+  the exact path of CALLING-19 counts; neither a subgroup nor the parent grants anything.
+
+- CALLING-87: (L+A) `agents.calling` alone spells the path and decides on the person's groups. No
+  app names a group of its own, and no group grants every owner's agent.
+
+- CALLING-88: (A) Only the realm's administrator sets who is in an owner's group, through the
+  platform's commands. An app keeps no list of callers and never writes the realm. A new owner's
+  group starts empty.
+
+- CALLING-20: (A) A second person becomes an agent's owner (its `agent_owner`) only once every
+  covered app decides by CALLING-19 and no realm group grants every owner's agent. Nothing refuses
+  or warns.
 
 - CALLING-21: (A) Group membership is read fresh from the realm for each call and each send-away,
   never for the display (CALLING-17). Fresh means asked of the realm at the act itself, never taken
