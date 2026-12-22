@@ -493,6 +493,14 @@ def _nested(levels: int, inside: str = "") -> str:
             "a: &x [&x 1, " + _nested(100) + "]\nb: " + _nested(100, "*x"),
             id="an-alias-of-an-anchor-redefined-inside-deep-down",
         ),
+        pytest.param(
+            "m: " + "{<<: [" * 128 + "{a: 1}" + "]}" * 128,
+            id="merged-lists-written-past-twice-the-depth",
+        ),
+        pytest.param(
+            "m: " + "{<<: " * 255 + "{a: 1}" + "}" * 255,
+            id="merges-written-past-twice-the-depth",
+        ),
     ],
 )
 def test_front_matter_with_a_merge_or_a_redefined_anchor_loads_and_reads_back(
@@ -773,9 +781,9 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="nesting-too-deep-before-the-end-is-read",
         ),
         pytest.param(
-            _with_front_matter("<<: {" * 300 + "x: 1" + "}" * 300),
-            "a JSON value nests deeper than",
-            id="merges-written-too-deep",
+            _with_front_matter("m: " + "{<<: " * 5000 + "{a: 1}" + "}" * 5000),
+            "m: holds a value YAML cannot read",
+            id="merges-written-past-the-stack",
         ),
         pytest.param(
             _with_front_matter(

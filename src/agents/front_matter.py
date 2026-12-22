@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import io
 import re
+import sys
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Final, Protocol, cast
@@ -52,9 +53,6 @@ _PLAIN_LIBRARY_ERRORS: Final = (
 KEY_NOT_TEXT: Final = "a front matter key must be text"
 _UNREADABLE: Final = "holds a value YAML cannot read"
 _MAX_ECHOED_KEY: Final = 64
-# A merged list and its mappings are written levels that add no depth, while composing recurses on
-# them all the same.
-_MAX_WRITTEN_DEPTH: Final = 2 * MAX_TOOL_INPUT_DEPTH
 
 
 class _Mark(Protocol):
@@ -232,11 +230,15 @@ def _refuse_too_deep(
     path: list[_Open],
     keys: list[tuple[int, str]],
 ) -> None:
-    """``ValueError`` for a node reaching past the depth, counted in levels or in written ones."""
-    written_too_deep = opens and len(path) == _MAX_WRITTEN_DEPTH
-    if depth > MAX_TOOL_INPUT_DEPTH or written_too_deep:
-        refusal = _in_field(keys, node.start_mark.index, TOO_DEEP_JSON)
-        raise ValueError(refusal or TOO_DEEP_JSON)
+    """``ValueError`` for a node reaching past the depth, or written past what can be composed."""
+    if depth > MAX_TOOL_INPUT_DEPTH:
+        refusal = _in_field(keys, node.start_mark.index, TOO_DEEP_JSON) or TOO_DEEP_JSON
+        raise ValueError(refusal)
+    # A merged list and its mappings are written levels that add no depth, while composing
+    # recurses at least once on each: none past the recursion limit loads, so none is read.
+    if opens and len(path) == sys.getrecursionlimit():
+        refusal = _in_field(keys, node.start_mark.index, _UNREADABLE)
+        raise ValueError(refusal or f"front matter {_UNREADABLE}")
 
 
 def _aliased_levels(event: NodeEvent, anchors: dict[str, _Anchored], merged: bool) -> int:
