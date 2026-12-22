@@ -555,18 +555,19 @@ def offer(entry: BookEntry | None, facts: CallFacts | SeatedFacts, *, now: datet
 
 
 def control_view(
-    offers: Iterable[Offer],
+    rows: Iterable[ControlRowState | None],
     *,
     viewer_present: bool,
     viewer_groups: frozenset[str],
     place_right: bool,
     seat_free: bool,
 ) -> ControlView:
-    """What the control shows a person (CALLING-17, CALLING-83): ``shown`` when any offer lists
-    an agent (``control_row`` gives it a row), or the person is present and in any owner's group
-    among ``viewer_groups`` or holds the place's right; ``full`` when the place has no free seat,
-    whether or not an agent is offered."""
-    lists_an_agent = any(control_row(each, None) is not None for each in offers)
+    """What the control shows a person (CALLING-17, CALLING-83): ``rows`` is what ``control_row``
+    gives for each agent's offer and the person's ``told_outcome``, the rows the control draws.
+    ``shown`` when any of them lists an agent, an ended call's row included, or the person is
+    present and in any owner's group among ``viewer_groups`` or holds the place's right; ``full``
+    when the place has no free seat, whether or not an agent is offered."""
+    lists_an_agent = any(row is not None for row in rows)
     shown_with_no_agent = viewer_present and (holds_a_callers_group(viewer_groups) or place_right)
     return ControlView(shown=lists_an_agent or shown_with_no_agent, full=not seat_free)
 

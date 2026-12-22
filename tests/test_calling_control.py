@@ -19,6 +19,7 @@ from agents.calling import (
     ControlOutcome,
     ControlRefusal,
     ControlRowState,
+    ControlView,
     InviteRefusal,
     Offer,
     OfferState,
@@ -247,7 +248,7 @@ def test_the_control_is_shown_to_whom_it_lists_an_agent_or_who_may_call_calling_
     shown: bool,
 ) -> None:
     view = control_view(
-        [offer_with(answer) for answer in answers],
+        [control_row(offer_with(answer), None) for answer in answers],
         viewer_present=present,
         viewer_groups=frozenset(groups),
         place_right=right,
@@ -257,13 +258,42 @@ def test_the_control_is_shown_to_whom_it_lists_an_agent_or_who_may_call_calling_
     assert view.shown is shown
 
 
+@pytest.mark.parametrize(
+    ("owner_at", "seat_free", "outcome"),
+    [
+        (OwnerAt.ELSEWHERE, True, CallOutcome.OWNER_AWAY),
+        (OwnerAt.AWAY, True, CallOutcome.OWNER_AWAY),
+        (OwnerAt.AT_BINDING, False, CallOutcome.BUSY),
+    ],
+    ids=["owner elsewhere", "owner's connection lost", "last seat taken"],
+)
+def test_the_control_shows_an_owner_without_a_group_their_ended_call_calling_14_17_86(
+    owner_at: OwnerAt, seat_free: bool, outcome: CallOutcome
+) -> None:
+    book = entry(ended_call=ended_call(inviter="owner-1", outcome=outcome))
+    facts = call_facts(
+        inviter="owner-1", inviter_groups=frozenset(), owner_at=owner_at, seat_free=seat_free
+    )
+    told = told_outcome(book, "owner-1", now=now(), told_for=timedelta(seconds=30))
+
+    view = control_view(
+        [control_row(offer(book, facts, now=now()), told)],
+        viewer_present=True,
+        viewer_groups=frozenset(),
+        place_right=False,
+        seat_free=seat_free,
+    )
+
+    assert view == ControlView(shown=True, full=not seat_free)
+
+
 @pytest.mark.parametrize("answers", [[], [OfferState.AVAILABLE], [InviteRefusal.NOT_LISTENING]])
 @pytest.mark.parametrize("seat_free", [True, False])
 def test_the_control_is_full_exactly_when_the_place_has_no_free_seat_calling_83(
     answers: list[OfferState | InviteRefusal], seat_free: bool
 ) -> None:
     view = control_view(
-        [offer_with(answer) for answer in answers],
+        [control_row(offer_with(answer), None) for answer in answers],
         viewer_present=True,
         viewer_groups=frozenset(HOLDS_A_GROUP),
         place_right=False,
