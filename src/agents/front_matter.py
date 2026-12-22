@@ -120,8 +120,9 @@ def parse_front_matter(text: str) -> dict[str, object]:
         parsed = _reader().load(io.StringIO(text))  # pyright: ignore[reportUnknownMemberType]
     except YAMLError as error:
         raise ValueError(_yaml_problem(error, keys)) from None
-    except _PLAIN_LIBRARY_ERRORS:
-        # A mapping or list the loader fills late fails outside the constructor: no position.
+    except (*_PLAIN_LIBRARY_ERRORS, RecursionError):
+        # A mapping or list the loader fills late, and a chain of merges it flattens by
+        # recursion, fail outside the constructor, which gives no position.
         raise ValueError(f"front matter {_UNREADABLE}") from None
     if not isinstance(parsed, dict):
         raise ValueError("front matter must be a mapping of keys to values")

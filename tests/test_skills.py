@@ -26,6 +26,7 @@ from agents.skills import (
 )
 from agents.turn import JsonObject
 from tests.support.skill_support import (
+    a_chain_of_back_merges,
     SEP_GET_RESULT,
     SEP_LIST_RESULT,
     SKILL_DESCRIPTION,
@@ -219,6 +220,12 @@ def _with_front_matter(lines: str) -> bytes:
                 _with_front_matter("x: !!omap [{a: 1}, {a: 2}]"),
             ),
             id="an-omap-with-a-key-twice",
+        ),
+        pytest.param(
+            *_refused_case(
+                SkillRefusal.FRONTMATTER_MISMATCH, _with_front_matter(a_chain_of_back_merges(2000))
+            ),
+            id="a-chain-of-merges-past-the-stack",
         ),
     ],
 )
@@ -790,6 +797,11 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "extra: !!omap [{a: 1}, {a: 2}]"),
             'front matter holds a value YAML cannot read',
             id="an-omap-with-a-key-twice",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + a_chain_of_back_merges(2000)),
+            'front matter holds a value YAML cannot read',
+            id="a-chain-of-merges-past-the-stack",
         ),
     ],
 )

@@ -12,6 +12,7 @@ from pydantic import ValidationError
 from agents.agent_file import AgentDefinition, AgentFileError, TurnRequest, load_agent
 from agents.tools import ToolDeclaration, ToolEffect
 from agents.turn import Turn, TurnMessage, TurnRole
+from tests.support.skill_support import a_chain_of_back_merges
 
 READ_NOTE = ToolDeclaration(
     name="read_note", description="Read a note", parameters={}, effect=ToolEffect.READ_ONLY
@@ -226,6 +227,11 @@ def test_malformed_front_matter_is_refused(tmp_path: Path, text: str) -> None:
             "extra: 2024-13-01",
             "extra: holds a value YAML cannot read",
             id="impossible-date",
+        ),
+        pytest.param(
+            a_chain_of_back_merges(2000),
+            "front matter holds a value YAML cannot read",
+            id="a-chain-of-merges-past-the-stack",
         ),
         pytest.param("extra: {1: x}", "extra: Extra inputs are not permitted", id="nested-key"),
         pytest.param("voice: {1: x}", "voice", id="nested-key-in-a-known-field"),
