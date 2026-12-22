@@ -271,6 +271,15 @@ def _key_words(annotation: object) -> frozenset[str] | None:
     )
 
 
+def _declaring_model(
+    candidates: tuple[type[BaseModel], ...], step: str, key_words: frozenset[str] | None
+) -> type[BaseModel] | None:
+    """The model that declares a path step as a field; none where a mapping's key stands."""
+    if key_words is not None:
+        return None
+    return next((held for held in candidates if step in held.model_fields), None)
+
+
 def _declared_path(model: type[BaseModel], location: tuple[int | str, ...]) -> str:
     """A failing field's path in dots. A name that is no declared field, or that follows a mapping
     field, is a caller's key and reads `[key]`, never echoed, unless it is a word of the
@@ -293,11 +302,7 @@ def _declared_path(model: type[BaseModel], location: tuple[int | str, ...]) -> s
             parts.append(step)
             key_words = None
             continue
-        declared = (
-            None
-            if key_words is not None
-            else next((held for held in candidates if step in held.model_fields), None)
-        )
+        declared = _declaring_model(candidates, step, key_words)
         if declared is None:
             key_words = None
             tagged = {}
