@@ -211,10 +211,7 @@ def _enter(
     opens = isinstance(event, CollectionStartEvent)
     aliased = _aliased_levels(event, anchors, merged)
     added = int(not merged) if opens else aliased
-    written_too_deep = opens and len(path) == _MAX_WRITTEN_DEPTH
-    if depth + added > MAX_TOOL_INPUT_DEPTH or written_too_deep:
-        refusal = _in_field(keys, node.start_mark.index, TOO_DEEP_JSON)
-        raise ValueError(refusal or TOO_DEEP_JSON)
+    _refuse_too_deep(node, depth + added, opens, path, keys)
     if isinstance(event, AliasEvent):
         if parent is not None:
             parent.hold(aliased)
@@ -226,6 +223,20 @@ def _enter(
     if opens:
         is_mapping = isinstance(event, MappingStartEvent)
         path.append(_Open(node.anchor, entry, is_mapping, merged, depth + added))
+
+
+def _refuse_too_deep(
+    node: _ParsedNode,
+    depth: int,
+    opens: bool,
+    path: list[_Open],
+    keys: list[tuple[int, str]],
+) -> None:
+    """``ValueError`` for a node reaching past the depth, counted in levels or in written ones."""
+    written_too_deep = opens and len(path) == _MAX_WRITTEN_DEPTH
+    if depth > MAX_TOOL_INPUT_DEPTH or written_too_deep:
+        refusal = _in_field(keys, node.start_mark.index, TOO_DEEP_JSON)
+        raise ValueError(refusal or TOO_DEEP_JSON)
 
 
 def _aliased_levels(event: NodeEvent, anchors: dict[str, _Anchored], merged: bool) -> int:
