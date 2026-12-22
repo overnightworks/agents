@@ -152,10 +152,10 @@ class OwnerAt(StrEnum):
 
 
 class CallFacts(StrictModel):
-    """What an app reads when a person calls an agent: ``inviter_groups`` are the inviter's realm
-    group paths, read fresh at the call, ``owner`` the account id the agent's token names as
-    ``agent_owner``, ``agent_listens`` whether the agent's runner listens
-    for invitations and ``present_admission`` whether everyone present said yes to agents
+    """What an app reads when a person calls an agent: ``inviter`` is that person's account id,
+    ``inviter_groups`` their realm group paths, read fresh at the call, ``owner`` the account id
+    the agent's token names as ``agent_owner``, ``agent_listens`` whether the agent's runner
+    listens for invitations and ``present_admission`` whether everyone present said yes to agents
     (``shares_with_agents``); ``None`` is an app that has not adopted the admission and keeps
     today's decisions. ``present_admission`` is the ``Admission`` (re-exported here) of everyone
     present."""
@@ -263,9 +263,9 @@ class Offer(StrictModel):
 
 
 class SeatedFacts(StrictModel):
-    """What an app reads about a person and an agent that holds a seat: ``viewer_groups`` are the
-    realm group paths the view holds, ``owner`` the agent's owner as ``CallFacts`` has it and
-    ``place_right`` a right the place's own rules give."""
+    """What an app reads about a person and an agent that holds a seat: ``viewer`` is that person's
+    account id, ``viewer_groups`` the realm group paths the view holds, ``owner`` the agent's owner
+    as ``CallFacts`` has it and ``place_right`` a right the place's own rules give."""
 
     viewer_present: bool
     viewer: NonEmptyUnicodeText
@@ -750,8 +750,9 @@ def send_away_allowed(
     place_right: bool,
 ) -> bool:
     """Whether a person may send an agent of ``owner`` away (CALLING-9): present at the place,
-    and either allowed by ``may_call_and_send_away`` on ``sender_groups``, read fresh at the
-    send-away, or holding a right the place's own rules give."""
+    and either allowed by ``may_call_and_send_away`` for their account id ``sender`` and
+    ``sender_groups``, read fresh at the send-away, or holding a right the place's own rules
+    give."""
     return sender_present and (
         may_call_and_send_away(person=sender, groups=sender_groups, owner=owner) or place_right
     )
