@@ -409,7 +409,9 @@ class VoiceState(StrEnum):
 
 class PlaceFloor(StrEnum):
     """Whether another member keeps the place: ``taken`` while one does, which is when a ``speak``
-    of this member is refused ``taken``, else ``free``, so the speaker itself reads ``free``."""
+    of this member is refused ``taken``, else ``free``. After a take that dropped another member's
+    started sentence, the taker reads ``taken`` until the app has reported that sentence
+    ended."""
 
     FREE = "free"
     TAKEN = "taken"
