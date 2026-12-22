@@ -64,10 +64,27 @@ class _Mark(Protocol):
 
 
 class _ParsedNode(Protocol):
-    """What a parser event that starts a node holds; ``value`` is a scalar's alone."""
+    """What a composed node, and a parser event that starts one, holds; ``value`` is text on a
+    scalar's alone."""
 
     value: str
     start_mark: _Mark
+
+
+class _NodeConstructor(Protocol):
+    """The step of ruamel.yaml's constructor, which leaves it untyped, that builds one value."""
+
+    def construct_non_recursive_object(self, node: Node, tag: str | None = None) -> object: ...
+
+
+class _Reader(Protocol):
+    """What this module uses of ruamel.yaml's reader, which leaves it untyped."""
+
+    Constructor: type[SafeConstructor]
+
+    def parse(self, stream: io.StringIO) -> Iterator[Event]: ...
+
+    def load(self, stream: io.StringIO) -> object: ...
 
 
 class _UnreadableValue(ConstructorError):
@@ -77,14 +94,16 @@ class _UnreadableValue(ConstructorError):
 class _Constructor(SafeConstructor):
     def construct_non_recursive_object(self, node: Node, tag: str | None = None) -> object:
         try:
-            return super().construct_non_recursive_object(node, tag)  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+            base = cast("_NodeConstructor", super())
+            return base.construct_non_recursive_object(node, tag)
         except _PLAIN_LIBRARY_ERRORS:
-            raise _UnreadableValue(problem_mark=node.start_mark) from None  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
+            mark = cast("_ParsedNode", node).start_mark
+            raise _UnreadableValue(problem_mark=mark) from None
 
 
-def _reader() -> YAML:
+def _reader() -> _Reader:
     """A reader for one pass: a failed load leaves its unfinished work in the instance."""
-    reader = YAML(typ="safe", pure=True)
+    reader = cast("_Reader", YAML(typ="safe", pure=True))
     reader.Constructor = _Constructor
     return reader
 
@@ -115,8 +134,7 @@ def parse_front_matter(text: str) -> dict[str, object]:
     """
     keys = _keys_of_an_accepted_document(_events(text))
     try:
-        # ruamel leaves ``parse`` and ``load`` untyped, so their types are partly unknown.
-        parsed = _reader().load(io.StringIO(text))  # pyright: ignore[reportUnknownMemberType]
+        parsed = _reader().load(io.StringIO(text))
     except YAMLError as error:
         raise ValueError(_yaml_problem(error, keys)) from None
     except _PLAIN_LIBRARY_ERRORS:
@@ -124,13 +142,13 @@ def parse_front_matter(text: str) -> dict[str, object]:
         raise ValueError(f"front matter {_UNREADABLE}") from None
     if not isinstance(parsed, dict):
         raise ValueError("front matter must be a mapping of keys to values")
-    return parsed  # pyright: ignore[reportUnknownVariableType]
+    return cast("dict[str, object]", parsed)
 
 
 def _events(text: str) -> Iterator[Event]:
     """The parser's events as it reads them, so a refused document is not read to its end."""
     try:
-        yield from _reader().parse(io.StringIO(text))  # pyright: ignore[reportUnknownMemberType]
+        yield from _reader().parse(io.StringIO(text))
     except (YAMLError, *_PLAIN_LIBRARY_ERRORS) as error:
         raise ValueError(_yaml_problem(error, [])) from None
 
