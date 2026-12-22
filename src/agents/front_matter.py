@@ -47,6 +47,11 @@ _PLAIN_LIBRARY_ERRORS: Final = (
 )
 
 
+# A merged list and its mappings are written levels that add no depth, while composing recurses on
+# them all the same.
+_MAX_WRITTEN_DEPTH: Final = 2 * MAX_TOOL_INPUT_DEPTH
+
+
 class _Mark(Protocol):
     """Where ruamel.yaml, which leaves it untyped, says something starts."""
 
@@ -59,6 +64,7 @@ class _ParsedNode(Protocol):
 
     anchor: str | None
     value: str
+    style: str | None
     start_mark: _Mark
 
 
@@ -124,17 +130,40 @@ def _events(text: str) -> Iterator[Event]:
         raise ValueError(_yaml_problem(error, [])) from None
 
 
+@dataclass(frozen=True)
+class _Anchored:
+    """How deep what an anchor names is, standing as a value and as the source of a merge."""
+
+    levels: int = 0
+    merged_levels: int = 0
+
+
 @dataclass
 class _Open:
-    """A mapping or list whose end is not read yet."""
+    """A mapping or list whose end is not read yet.
+
+    A merged one is the source of a ``<<`` merge, whose pairs become the surrounding mapping's,
+    so it adds no level.
+    """
 
     anchor: str | None
     is_mapping: bool
+    merged: bool
+    depth: int
     nodes: int = 0
     levels_below: int = 0
+    merges_next_value: bool = False
 
     def hold(self, levels: int) -> None:
         self.levels_below = max(self.levels_below, levels)
+
+    def next_node_is_key(self) -> bool:
+        return self.is_mapping and self.nodes % 2 == 0
+
+    def next_node_is_merged(self) -> bool:
+        if self.is_mapping:
+            return self.merges_next_value and not self.next_node_is_key()
+        return self.merged
 
 
 def _keys_of_a_document_within_the_depth(events: Iterable[Event]) -> list[tuple[int, str]]:
@@ -142,43 +171,58 @@ def _keys_of_a_document_within_the_depth(events: Iterable[Event]) -> list[tuple[
     document nesting deeper than ``MAX_TOOL_INPUT_DEPTH``; an alias is as deep as what it names."""
     keys: list[tuple[int, str]] = []
     path: list[_Open] = []
-    levels_of_anchor: dict[str, int] = {}
+    anchors: dict[str, _Anchored] = {}
     for event in events:
         if isinstance(event, CollectionEndEvent):
-            closed = path.pop()
-            _complete(closed.anchor, closed.levels_below + 1, path, levels_of_anchor)
+            _close(path, anchors)
         if not isinstance(event, NodeEvent):
             continue
         node = cast("_ParsedNode", event)
-        if len(path) == 1 and path[0].is_mapping:
-            if path[0].nodes % 2 == 0:
-                name = node.value if isinstance(event, ScalarEvent) else ""
-                keys.append((node.start_mark.index, name))
-            path[0].nodes += 1
+        parent = path[-1] if path else None
+        merged = parent is not None and parent.next_node_is_merged()
+        if parent is not None:
+            if parent.next_node_is_key():
+                plain = isinstance(event, ScalarEvent) and node.style is None
+                parent.merges_next_value = plain and node.value == "<<"
+                if len(path) == 1:
+                    name = node.value if isinstance(event, ScalarEvent) else ""
+                    keys.append((node.start_mark.index, name))
+            parent.nodes += 1
+        depth = 0 if parent is None else parent.depth
         opens = isinstance(event, CollectionStartEvent)
-        aliased = levels_of_anchor.get(node.anchor or "", 0) if isinstance(event, AliasEvent) else 0
-        if len(path) + aliased + opens > MAX_TOOL_INPUT_DEPTH:
+        aliased = 0
+        if isinstance(event, AliasEvent):
+            named = anchors.get(node.anchor or "", _Anchored())
+            aliased = named.merged_levels if merged else named.levels
+        added = int(not merged) if opens else aliased
+        written_too_deep = opens and len(path) == _MAX_WRITTEN_DEPTH
+        if depth + added > MAX_TOOL_INPUT_DEPTH or written_too_deep:
             refusal = _in_field(keys, node.start_mark.index, TOO_DEEP_JSON)
             raise ValueError(refusal or TOO_DEEP_JSON)
         if opens:
             # Until it ends, an alias inside it to its own anchor adds no level.
-            levels_of_anchor.pop(node.anchor or "", None)
-            path.append(_Open(node.anchor, isinstance(event, MappingStartEvent)))
+            if node.anchor is not None:
+                anchors[node.anchor] = _Anchored()
+            is_mapping = isinstance(event, MappingStartEvent)
+            path.append(_Open(node.anchor, is_mapping, merged, depth + added))
         elif isinstance(event, AliasEvent):
-            _complete(None, aliased, path, levels_of_anchor)
-        else:
-            _complete(node.anchor, 0, path, levels_of_anchor)
+            if parent is not None:
+                parent.hold(aliased)
+        elif node.anchor is not None:
+            anchors[node.anchor] = _Anchored()
     return keys
 
 
-def _complete(
-    anchor: str | None, levels: int, path: list[_Open], levels_of_anchor: dict[str, int]
-) -> None:
-    """Count one whole node into the collection around it, and under its anchor if it has one."""
-    if anchor is not None:
-        levels_of_anchor[anchor] = levels
+def _close(path: list[_Open], anchors: dict[str, _Anchored]) -> None:
+    """Count the collection that just ended into the one around it, and under its anchor."""
+    closed = path.pop()
+    # The mappings of a merged list added nothing to it, so as a value it is one level deeper.
+    levels = closed.levels_below + (2 if closed.merged and not closed.is_mapping else 1)
+    if closed.anchor is not None:
+        merged_levels = levels - (1 if closed.is_mapping else 2)
+        anchors[closed.anchor] = _Anchored(levels, max(merged_levels, 0))
     if path:
-        path[-1].hold(levels)
+        path[-1].hold(closed.levels_below if closed.merged else levels)
 
 
 def _in_field(keys: list[tuple[int, str]], index: int, problem: str) -> str | None:

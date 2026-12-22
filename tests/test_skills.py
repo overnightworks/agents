@@ -455,6 +455,33 @@ def test_front_matter_at_the_depth_limit_still_loads(tmp_path: Path) -> None:
     assert read_skill(SERVER, loaded.entry, loaded.content).name == "notes-help"
 
 
+def _nested(levels: int, inside: str = "") -> str:
+    return "[" * levels + inside + "]" * levels
+
+
+@pytest.mark.parametrize(
+    "lines",
+    [
+        pytest.param("<<: {x: " + _nested(127) + "}", id="a-merged-mapping"),
+        pytest.param("<<: [{x: " + _nested(127) + "}]", id="a-merged-list-of-mappings"),
+        pytest.param(
+            "a: &a {x: " + _nested(126) + "}\nb: {<<: [*a], x: 1}", id="a-merged-alias-in-a-list"
+        ),
+        pytest.param(
+            "a0: &a0 {x: 1}\n"
+            + "\n".join(f"a{n}: &a{n} {{<<: *a{n - 1}}}" for n in range(1, 130)),
+            id="a-chain-of-flat-merges",
+        ),
+    ],
+)
+def test_a_merge_adds_no_level_to_the_depth_of_front_matter(tmp_path: Path, lines: str) -> None:
+    content = skill_markdown(front_matter=f"name: notes-help\ndescription: d\n{lines}")
+
+    loaded = load_skill(a_skill_directory(tmp_path, content=content))
+
+    assert read_skill(SERVER, loaded.entry, loaded.content).name == "notes-help"
+
+
 def test_a_merge_that_leaves_no_mapping_or_list_in_two_places_loads_and_reads_back(
     tmp_path: Path,
 ) -> None:
@@ -716,6 +743,21 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "limit: " + "[" * 200),
             'limit: a JSON value nests deeper than',
             id="nesting-too-deep-before-the-end-is-read",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "<<: {" * 300 + "x: 1" + "}" * 300),
+            'a JSON value nests deeper than',
+            id="merges-written-too-deep",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "a: &a {x: " + "[" * 100 + "]" * 100 + "}\nlimit: " + "[" * 100 + "{<<: *a}" + "]" * 100),
+            'limit: a JSON value nests deeper than',
+            id="nesting-too-deep-through-a-merge",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "a: &a {<<: [&s [{x: " + "[" * 100 + "]" * 100 + "}]]}\nlimit: " + "[" * 27 + "*s" + "]" * 27),
+            'limit: a JSON value nests deeper than',
+            id="nesting-too-deep-through-an-alias-of-merge-sources",
         ),
     ],
 )
