@@ -1,11 +1,19 @@
 # The host contract
 
-For the developer of an app that runs agent turns through `agents`: what an app's host wires and
+For the developer of an app that runs agent turns or offers MCP tools: what an app's host wires and
 owes, in the rule form where the head may decide it. What the code can state is stated in the
 docstrings of the module that owns it, and the model-facing arguments and results in
 `scripts/member-tool-wire.json`. The shape of the client is in [ARCHITECTURE.md](ARCHITECTURE.md); what a relayed call may keep is
 [keeping.md](keeping.md); what a release page says and which side takes a release first is
 [releases.md](releases.md); [the log](#the-log) lists the lines a host matches.
+
+## Who it covers
+
+Ruled by the operator.
+
+Every app that starts agent turns or offers MCP tools connects its agents as this document says. An
+app that does not yet moves to it with its next change to its agent glue: the code that does the job
+of a file in [the app layout](#the-app-layout), wherever it sits, or its MCP person front.
 
 ## The app layout
 
