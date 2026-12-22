@@ -230,7 +230,7 @@ def test_malformed_front_matter_is_refused(tmp_path: Path, text: str) -> None:
         ),
         pytest.param(
             a_chain_of_back_merges(2000),
-            "front matter holds a value YAML cannot read",
+            "front matter nests or merges too deeply to be read",
             id="a-chain-of-merges-past-the-stack",
         ),
         pytest.param(

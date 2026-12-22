@@ -782,7 +782,7 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
         ),
         pytest.param(
             _with_front_matter("m: " + "{<<: " * 5000 + "{a: 1}" + "}" * 5000),
-            "m: holds a value YAML cannot read",
+            "m: nests or merges too deeply to be read",
             id="merges-written-past-the-stack",
         ),
         pytest.param(
@@ -838,7 +838,7 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
         ),
         pytest.param(
             _with_front_matter(a_chain_of_back_merges(2000)),
-            "front matter holds a value YAML cannot read",
+            "front matter nests or merges too deeply to be read",
             id="a-chain-of-merges-past-the-stack",
         ),
         pytest.param(

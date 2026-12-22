@@ -52,6 +52,7 @@ _PLAIN_LIBRARY_ERRORS: Final = (
 
 KEY_NOT_TEXT: Final = "a front matter key must be text"
 _UNREADABLE: Final = "holds a value YAML cannot read"
+_PAST_THE_STACK: Final = "nests or merges too deeply to be read"
 _MAX_ECHOED_KEY: Final = 64
 
 
@@ -120,9 +121,11 @@ def parse_front_matter(text: str) -> dict[str, object]:
         parsed = _reader().load(io.StringIO(text))  # pyright: ignore[reportUnknownMemberType]
     except YAMLError as error:
         raise ValueError(_yaml_problem(error, keys)) from None
-    except (*_PLAIN_LIBRARY_ERRORS, RecursionError):
-        # A mapping or list the loader fills late, and a chain of merges it flattens by
-        # recursion, fail outside the constructor, which gives no position.
+    except RecursionError:
+        # The loader composes, and flattens a chain of merges, by recursion, and gives no position.
+        raise ValueError(f"front matter {_PAST_THE_STACK}") from None
+    except _PLAIN_LIBRARY_ERRORS:
+        # A mapping or list the loader fills late fails outside the constructor, without a position.
         raise ValueError(f"front matter {_UNREADABLE}") from None
     if not isinstance(parsed, dict):
         raise ValueError("front matter must be a mapping of keys to values")
@@ -237,8 +240,8 @@ def _refuse_too_deep(
     # A merged list and its mappings are written levels that add no depth, while composing
     # recurses at least once on each: none past the recursion limit loads, so none is read.
     if opens and len(path) == sys.getrecursionlimit():
-        refusal = _in_field(keys, node.start_mark.index, _UNREADABLE)
-        raise ValueError(refusal or f"front matter {_UNREADABLE}")
+        refusal = _in_field(keys, node.start_mark.index, _PAST_THE_STACK)
+        raise ValueError(refusal or f"front matter {_PAST_THE_STACK}")
 
 
 def _aliased_levels(event: NodeEvent, anchors: dict[str, _Anchored], merged: bool) -> int:
