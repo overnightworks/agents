@@ -454,9 +454,7 @@ def _entry_of(directory_name: str, content: bytes) -> SkillEntry:
     try:
         skill = SkillFrontmatter.model_validate(frontmatter)
     except ValidationError as error:
-        path = error.errors(include_input=False, include_url=False)[0]["loc"]
-        field = ".".join(shortened(str(part)) for part in path)
-        raise ValueError(printable(first_message(error, field))) from None
+        raise ValueError(printable(first_message(error))) from None
     for key, value in parsed.items():
         if not _same_json(value, frontmatter[key]):
             raise ValueError(printable(f"{shortened(key)}: holds a value that is not plain JSON"))

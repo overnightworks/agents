@@ -247,6 +247,11 @@ def test_malformed_front_matter_is_refused(tmp_path: Path, text: str) -> None:
             "front matter holds a value YAML cannot read",
             id="an-omap-with-a-key-twice",
         ),
+        pytest.param(
+            "voice: {windowBytes: 5, " + "k" * 1000 + ": 1}",
+            "voice." + "k" * 64 + "...: Extra inputs are not permitted",
+            id="a-long-key-in-the-model-refusal-is-cut-short",
+        ),
     ],
 )
 def test_front_matter_that_cannot_be_read_is_refused_naming_file_and_field(
