@@ -3,5 +3,6 @@ agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
 role = "builder"
 base = "05305d3655ce782d546b8d6ee635f346b03912e8"
 branch = "fix/hearing-held-rest"
-scope = ["docs/hearing.md", "scripts/member-tool-wire.json", "src/agents/member_speaking.py"]
+scope = ["docs/hearing.md", "scripts/member-tool-wire.json", "src/agents/member_speaking.py", "tests/test_floor_place.py"]
 opened_commit = "20c77b018e698e686d8f4f1374a3d575540c6cd7"
+whole_reason = "The rule sentences, the docstring that repeats one and the test that shows it are one correction."
