@@ -293,6 +293,7 @@ def test_accept_invitation_arguments_refuse_a_url_that_is_not_a_plain_https_addr
 def test_accept_invitation_arguments_refuse_a_digest_that_is_not_64_lowercase_hex(
     digest: str, ref_with: Callable[..., dict[str, Any]]
 ) -> None:
+    """CALLING-78."""
     wire_text = json.dumps(ACCEPT_WIRE | ref_with(sha256=digest))
 
     with pytest.raises(ValidationError):
