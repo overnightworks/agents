@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from enum import StrEnum
 from typing import Any
 
 import pytest
@@ -18,6 +19,7 @@ from agents.member import (
     HoldPlace,
     HoldPoint,
     Interrupted,
+    PlaceFloor,
     PlaceRef,
     PlaceWindow,
     SpeakAnswer,
@@ -638,25 +640,35 @@ def test_a_speak_answer_that_is_both_or_neither_is_refused(wire: dict[str, Any])
         adapter.validate_json(text)
 
 
-@pytest.mark.parametrize("state", [VoiceState.AVAILABLE, VoiceState.UNAVAILABLE])
-def test_a_window_reads_its_voice_state_as_sent(state: VoiceState) -> None:
-    window = window_from(talked_window_wire(voice_state=state.value))
+@pytest.mark.parametrize(
+    ("field", "state"),
+    [
+        pytest.param("voice_state", VoiceState.AVAILABLE, id="voice-available"),
+        pytest.param("voice_state", VoiceState.UNAVAILABLE, id="voice-unavailable"),
+        pytest.param("place_floor", PlaceFloor.FREE, id="place-free"),
+        pytest.param("place_floor", PlaceFloor.TAKEN, id="place-taken"),
+    ],
+)
+def test_a_window_reads_its_stated_state_as_sent(field: str, state: StrEnum) -> None:
+    window = window_from(talked_window_wire(**{field: state.value}))
 
-    assert window.voice_state is state
-    assert json.loads(window.model_dump_json())["voice_state"] == state.value
+    assert getattr(window, field) is state
+    assert json.loads(window.model_dump_json())[field] == state.value
     assert PlaceWindow.model_validate_json(window.model_dump_json()) == window
 
 
-def test_a_window_without_a_voice_state_dumps_without_the_key() -> None:
+@pytest.mark.parametrize("field", ["voice_state", "place_floor"])
+def test_a_window_that_states_no_state_dumps_without_the_key(field: str) -> None:
     window = PlaceWindow(generation="g", starts_at=1, entries=())
 
-    assert window.voice_state is None
-    assert "voice_state" not in json.loads(window.model_dump_json())
+    assert getattr(window, field) is None
+    assert field not in json.loads(window.model_dump_json())
 
 
+@pytest.mark.parametrize("field", ["voice_state", "place_floor"])
 @pytest.mark.parametrize("state", ["down", True, ""], ids=["unknown-word", "bool", "empty"])
-def test_a_window_with_a_malformed_voice_state_is_refused(state: object) -> None:
-    wire = talked_window_wire(voice_state=state)
+def test_a_window_with_a_malformed_state_is_refused(field: str, state: object) -> None:
+    wire = talked_window_wire(**{field: state})
 
     with pytest.raises(ValidationError):
         window_from(wire)

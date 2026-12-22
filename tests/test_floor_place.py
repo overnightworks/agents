@@ -1,14 +1,16 @@
 """One rule over the floors of a place: a `speak` is refused `taken` while another member keeps the
-place, and a held member that does not keep it gives way to the one that speaks. Every case brings
+place, and a held member that does not keep it gives way to the one that speaks. A member's window
+states `place_floor` `taken` while another member keeps the place, else `free`. Every case brings
 its floors into their states through `agents.floor`'s public methods."""
 
 from collections.abc import Callable
 
 import pytest
 
-from agents.floor import Begun, Drop, Floor, HoldEnding, Wait, begin_sentence
+from agents.floor import Begun, Drop, Floor, HoldEnding, Wait, begin_sentence, place_floor
 from agents.member_speaking import (
     ContinueSpeakingRefusal,
+    PlaceFloor,
     SpeakRefusal,
     StopSpeakingRefusal,
     hold_place,
@@ -102,6 +104,29 @@ GIVING_WAY = [
 ]
 
 
+@pytest.mark.parametrize(
+    ("state", "stated"),
+    [
+        pytest.param(new_floor, PlaceFloor.FREE, id="silent"),
+        *(pytest.param(case.values[0], PlaceFloor.TAKEN, id=case.id) for case in KEEPING),
+        *(pytest.param(case.values[0], PlaceFloor.FREE, id=case.id) for case in GIVING_WAY),
+    ],
+)
+def test_the_place_is_stated_taken_to_others_only_while_a_member_keeps_it_and_free_to_that_member(
+    state: Callable[[], Floor[str]], stated: PlaceFloor
+) -> None:
+    member = state()
+    floors = {"a": member}
+    before = record(member)
+
+    assert place_floor("b", floors) is stated
+    assert place_floor("b", floors | {"b": new_floor()}) is stated
+    assert place_floor("a", floors) is PlaceFloor.FREE
+    assert place_floor("a", floors | {"b": new_floor()}) is PlaceFloor.FREE
+
+    assert record(member) == before
+
+
 def record(member: Floor[str]) -> tuple[object, ...]:
     return (
         member.playing,
@@ -145,6 +170,11 @@ def test_a_refused_speak_leaves_a_hold_that_would_give_way() -> None:
     assert begin_sentence("b", floors) is SpeakRefusal.TAKEN
 
     assert record(floors["a"]) == before
+    assert [place_floor(member, floors) for member in floors] == [
+        PlaceFloor.TAKEN,
+        PlaceFloor.TAKEN,
+        PlaceFloor.FREE,
+    ]
 
 
 def test_of_two_speaks_the_one_the_app_handles_first_takes_the_place() -> None:
@@ -286,9 +316,11 @@ def test_the_place_is_free_in_the_change_that_leaves_its_speaker_silent(
     speaker, change = arranged()
     floors = {"a": speaker, "b": new_floor()}
     assert begin_sentence("b", floors) is SpeakRefusal.TAKEN
+    assert place_floor("b", floors) is PlaceFloor.TAKEN
 
     change()
 
+    assert place_floor("b", floors) is PlaceFloor.FREE
     assert taken_by("b", floors).dropped == {}
 
 
@@ -302,6 +334,7 @@ def test_a_stop_an_end_or_a_pause_of_the_member_frees_the_place(
     leaving.stop(None, leaving.place)
     leaving.sentence_ended()
 
+    assert place_floor("b", floors) is PlaceFloor.FREE
     assert taken_by("b", floors).dropped == {}
 
 
@@ -331,6 +364,7 @@ def test_a_sentence_that_took_the_place_and_came_to_nothing_frees_it_and_revives
 
     comes_to_nothing(floors["b"], begun)
 
+    assert place_floor("a", floors) is PlaceFloor.FREE
     assert (floors["a"].holding, floors["a"].waiting) == (False, ())
     assert taken_by("a", floors).dropped == {}
 
@@ -358,6 +392,7 @@ def test_the_place_stays_taken_between_two_sentences_while_the_next_one_is_on_it
 
     floors["a"].sentence_ended()
 
+    assert place_floor("b", floors) is PlaceFloor.TAKEN
     assert begin_sentence("b", floors) is SpeakRefusal.TAKEN
 
 
@@ -365,6 +400,7 @@ def test_another_member_may_take_the_place_between_two_sentences_of_an_answer() 
     floors = {"a": playing(new_floor()), "b": new_floor()}
     floors["a"].sentence_ended()
 
+    assert place_floor("b", floors) is PlaceFloor.FREE
     begun = taken_by("b", floors)
 
     assert begin_sentence("a", floors) is SpeakRefusal.TAKEN

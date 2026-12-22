@@ -768,6 +768,15 @@
           "title": "PlaceEntry",
           "type": "object"
         },
+        "PlaceFloor": {
+          "description": "Whether another member keeps the place: ``taken`` while one does, which is when a ``speak``\nof this member is refused ``taken``, else ``free``, so the speaker itself reads ``free``.",
+          "enum": [
+            "free",
+            "taken"
+          ],
+          "title": "PlaceFloor",
+          "type": "string"
+        },
         "Principal": {
           "additionalProperties": false,
           "description": "The verified caller exactly as the app bound it: no bound, no normalization.",
@@ -847,7 +856,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "The lines of one place from ``starts_at`` on, in ascending ``seq``; ``seq`` may skip.\n\n``generation`` names the run of ``seq`` numbers the window belongs to, and every stay of the\nmember at the place starts a new window ``generation`` that never repeats across the member's\nstays there, so a random token or a durable count, never a count kept in memory. A stay runs\nfrom the member's seating at the place, by an accept or by a tool that enters a place, until\nit leaves or is sent away; a reconnect is no new stay. Inside a stay the ``generation`` may\nstill change where it does today, at a new run of ``seq``. An empty window is\nvalid, and its ``starts_at`` is the ``seq`` the next line will get. ``talked_over`` is set\nonly while people talk over the member; a person's partial and finished line are never both\nin one read. ``interrupted`` is set exactly while the member is held, and leaves in the same\nchange that ends the hold; a new ``generation`` carries none. ``went_on`` names the latest hold\nof this ``generation`` that ended by itself; it arises in the change that ends that hold and\nstays until a later one replaces it. ``voice_state`` states a failure of the member's voice at\nthe place, for that member there; absent, the app states nothing. ``present`` is whom the\nmember's next output at the place reaches, the member included; it errs only wide, and an app\nserves it only to an agent account.",
+      "description": "The lines of one place from ``starts_at`` on, in ascending ``seq``; ``seq`` may skip.\n\n``generation`` names the run of ``seq`` numbers the window belongs to, and every stay of the\nmember at the place starts a new window ``generation`` that never repeats across the member's\nstays there, so a random token or a durable count, never a count kept in memory. A stay runs\nfrom the member's seating at the place, by an accept or by a tool that enters a place, until\nit leaves or is sent away; a reconnect is no new stay. Inside a stay the ``generation`` may\nstill change where it does today, at a new run of ``seq``. An empty window is\nvalid, and its ``starts_at`` is the ``seq`` the next line will get. ``talked_over`` is set\nonly while people talk over the member; a person's partial and finished line are never both\nin one read. ``interrupted`` is set exactly while the member is held, and leaves in the same\nchange that ends the hold; a new ``generation`` carries none. ``went_on`` names the latest hold\nof this ``generation`` that ended by itself; it arises in the change that ends that hold and\nstays until a later one replaces it. ``voice_state`` states a failure of the member's voice at\nthe place, for that member there; absent, the app states nothing. ``place_floor`` states\nwhether another member keeps the place as the window is read; absent, the app states nothing.\n``present`` is whom the member's next output at the place reaches, the member included; it\nerrs only wide, and an app serves it only to an agent account.",
       "properties": {
         "entries": {
           "items": {
@@ -865,6 +874,17 @@
           "anyOf": [
             {
               "$ref": "#/$defs/Interrupted"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "place_floor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PlaceFloor"
             },
             {
               "type": "null"

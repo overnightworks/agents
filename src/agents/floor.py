@@ -41,8 +41,9 @@ sentence of it plays, waits or renders or it is Stopping, and while Held only as
 the talk-over speaks, the hold is wordless, a choice waits or a sentence renders; otherwise a held
 member gives way. An app's member wire begins the render of each ``speak`` with ``begin_sentence``,
 over the floors of every member at the place: it refuses ``TAKEN`` while another member keeps the
-place, and else ends each hold that gives way, as that member's stop would. A member whose floor it
-is not given keeps nothing. The voice loop takes no place: its open answer alone keeps none.
+place, and else ends each hold that gives way, as that member's stop would. ``place_floor`` makes
+that decision over the same floors, also for the value a member's window states. A member whose
+floor is not given keeps nothing. The voice loop takes no place: its open answer alone keeps none.
 
 The span is the time during which a person's voice can talk over the member. It opens when a render
 begins while none is open, or with the loop's answer, and is judged closed at an utterance's begin,
@@ -71,9 +72,10 @@ even when it ends while a choice waits. A ``speak`` naming the hold ends it with
 reply has ended, never while its choice still waits. A choice
 that plays waits in the floor while a person of the talk-over speaks (``choice_waits``); the
 consumer calls ``play_choice()`` in the same synchronous step as the event that made
-``choice_may_play`` true, carries out its steps and then calls ``answer_goes_on``. It reports
-``voice_went_on(key)`` for a person already speaking at a waiting choice whose voice lasts the
-bound after it; a fresh speaker's first ``hear_partial`` comes before any ``voice_went_on`` of
+``choice_may_play`` true, carries out its steps and then calls ``answer_goes_on``, in that same
+step and awaiting nothing between, because until then the place is free to another member. It
+reports ``voice_went_on(key)`` for a person already speaking at a waiting choice whose voice lasts
+the bound after it; a fresh speaker's first ``hear_partial`` comes before any ``voice_went_on`` of
 theirs and voids the choice. A finished line says whether it ends the person's utterance
 (``hear_finished(..., ends_utterance=...)``): a line of an earlier utterance while a later one of
 the person stands passes false, counts its words and leaves the later one in the talk-over; a
@@ -95,6 +97,7 @@ from agents.member_speaking import (
     ContinueSpeakingRefusal,
     HoldPlace,
     PartialSpeech,
+    PlaceFloor,
     SpeakRefusal,
     StopSpeakingRefusal,
     hold_place,
@@ -117,6 +120,7 @@ __all__ = [
     "begin_sentence",
     "cut_line",
     "leaves_the_turn",
+    "place_floor",
     "replies",
 ]
 
@@ -572,7 +576,8 @@ class Floor[Said]:
 
     def play_choice(self) -> tuple[HoldStep[Said], ...]:
         """The steps of the waiting choice, once ``choice_may_play``; the consumer carries them out
-        and then calls ``answer_goes_on``."""
+        and then calls ``answer_goes_on`` in the same synchronous step, awaiting nothing between:
+        until then the place is free to another member."""
         if self._choice is None or self._talk.talk_over_speaks:
             raise ValueError("no waiting choice may play")
         return self._ending(self._choice.choice)
@@ -726,6 +731,16 @@ class Floor[Said]:
         return self.wordless and self.nobody_speaks
 
 
+def place_floor[Member: Hashable, Said](
+    member: Member, floors: Mapping[Member, Floor[Said]]
+) -> PlaceFloor:
+    """``TAKEN`` while another member's floor keeps the place whose ``floors`` these are, else
+    ``FREE``; ``member`` needs no floor of its own among them."""
+    if any(floor.keeps_the_place for other, floor in floors.items() if other != member):
+        return PlaceFloor.TAKEN
+    return PlaceFloor.FREE
+
+
 def begin_sentence[Member: Hashable, Said](
     member: Member, floors: Mapping[Member, Floor[Said]]
 ) -> Begun[Member, Said] | Literal[SpeakRefusal.TAKEN]:
@@ -735,11 +750,12 @@ def begin_sentence[Member: Hashable, Said](
     floor. It decides over these floors only, so the consumer gives all of the place's and awaits
     nothing between the check of the member's own refusals and this call."""
     own = floors[member]
-    others = {other: floor for other, floor in floors.items() if other != member}
-    if any(floor.keeps_the_place for floor in others.values()):
+    if place_floor(member, floors) is PlaceFloor.TAKEN:
         return SpeakRefusal.TAKEN
     dropped: dict[Member, Drop[Said]] = {}
-    for other, floor in others.items():
+    for other, floor in floors.items():
+        if other == member:
+            continue
         stopped = floor.stop(None, floor.place)
         if isinstance(stopped, Drop):
             dropped[other] = stopped
