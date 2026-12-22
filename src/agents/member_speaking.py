@@ -7,8 +7,8 @@ people talk over the member (``TalkedOver``), when the member is held by it (``I
 and whether the member's voice at the place has failed (``VoiceState``); a hold says where it
 stopped the member in a ``HoldPlace``, and a hold the app ended by itself is a ``WentOn``.
 ``speak`` also refuses ``not_active`` when the member left, was removed or is paused, which a
-queued ``speak`` that an end or a pause drops answers too, and ``too_long`` when the sentence is
-longer than the app speaks at once.
+queued ``speak`` that an end or a pause drops answers too, ``too_long`` when the sentence is
+longer than the app speaks at once, and ``taken`` while another member keeps the place.
 ``words_of`` is the one notion of a word, and ``has_words`` its test. ``agents.member`` re-exports
 the records. This module is base, so a runner parses all of it without the ``mcp-server`` extra.
 """
@@ -163,14 +163,17 @@ class SpeakRefusal(StrEnum):
     """Why the app does not speak a sentence: ``language_unavailable`` when the app's voice does
     not speak the language the sentence names, ``style_unavailable`` for every refusal of the
     ``style`` by the voice (it takes none, it is too long or it is not supported), ``stopped``
-    for a queued sentence that a ``stop_speaking`` or a ``speak`` naming the hold dropped,
+    for a queued sentence that a ``stop_speaking``, a ``speak`` naming the hold or another member's
+    ``speak`` that ended the hold dropped,
     ``held`` when the member is held and the sentence names no hold, ``not_interrupted`` when the
     sentence names a hold that does not stand or its waiting choice was voided or replaced,
     ``stale`` when the sentence's ``told_changes`` is below the ``worded_changes`` the app
-    counted, and ``unavailable`` when the app neither voices nor writes the sentence now: a
-    social reason, a limit of its own or a failed voice at a place without a chat. ``held`` and
-    ``stale`` change nothing and answer at once, as does ``not_interrupted`` for a hold that does
-    not stand; a named sentence can also be refused ``stale`` or ``not_interrupted`` when it plays.
+    counted, ``taken`` while another member at the place speaks, is stopping or is held and keeps
+    the place, and ``unavailable`` when the app neither voices nor writes the sentence now: a
+    social reason, a limit of its own or a failed voice at a place without a chat. ``held``,
+    ``stale`` and ``taken`` change nothing and answer at once, as does ``not_interrupted`` for a
+    hold that does not stand; a named sentence can also be refused ``stale`` or
+    ``not_interrupted`` when it plays.
     No refusal is ever turned into a written line."""
 
     NOT_ACTIVE = "not_active"
@@ -182,6 +185,7 @@ class SpeakRefusal(StrEnum):
     NOT_INTERRUPTED = "not_interrupted"
     STALE = "stale"
     UNAVAILABLE = "unavailable"
+    TAKEN = "taken"
 
 
 class SpeakRefused(StrictModel):
@@ -366,7 +370,8 @@ class Interrupted(StrictModel):
     """The member is held: a person talked over it, and nothing of the member plays until its
     decision. ``id`` is the app's, never repeats within the window's ``generation`` and stays
     fixed while the hold stands; ``continue_speaking``, ``stop_speaking`` and ``speak`` name it.
-    The hold ends at one of them, or at the member's or the place's end. ``place`` says where
+    The hold ends at one of them, at the member's or the place's end, or, when the member gives way,
+    at another member's ``speak`` that takes the place. ``place`` says where
     the hold stopped the member and stays as it was while the hold stands; every hold states it,
     and an app that cannot tell how far its sentence played states that (``hold_place``).
     ``wordless`` is true from the change that adds the hold while no word (``has_words``) of its

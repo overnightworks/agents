@@ -17,6 +17,8 @@ from tests.support.floor_support import (
     FIRST,
     HOLD,
     SECOND,
+    a_sentence_renders,
+    a_sentence_waits,
     held,
     held_at_once,
     held_while_rendering,
@@ -28,18 +30,6 @@ from tests.support.floor_support import (
     rendered,
     stopping,
 )
-
-
-def rendering() -> Floor[str]:
-    member = new_floor()
-    member.render_begins()
-    return member
-
-
-def waiting() -> Floor[str]:
-    member = new_floor()
-    rendered(member, FIRST)
-    return member
 
 
 def held_with_a_waiting_choice() -> Floor[str]:
@@ -77,8 +67,8 @@ def held_while_only_a_bystander_speaks() -> Floor[str]:
 
 
 KEEPING = [
-    pytest.param(rendering, id="a-sentence-renders"),
-    pytest.param(waiting, id="a-sentence-waits"),
+    pytest.param(a_sentence_renders, id="a-sentence-renders"),
+    pytest.param(a_sentence_waits, id="a-sentence-waits"),
     pytest.param(lambda: playing(new_floor()), id="a-sentence-plays"),
     pytest.param(stopping, id="stopping"),
     pytest.param(held_while_speaking, id="held-while-a-person-of-the-talk-over-speaks"),
