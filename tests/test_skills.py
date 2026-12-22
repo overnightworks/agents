@@ -198,6 +198,23 @@ def _with_front_matter(lines: str) -> bytes:
             *_refused_case(SkillRefusal.FRONTMATTER_MISMATCH, _with_front_matter("x: [")),
             id="invalid-yaml",
         ),
+        pytest.param(
+            *_refused_case(
+                SkillRefusal.FRONTMATTER_MISMATCH,
+                _with_front_matter("x: " + "[" * 500 + "]" * 500),
+            ),
+            id="nesting-past-the-stack",
+        ),
+        pytest.param(
+            *_refused_case(
+                SkillRefusal.FRONTMATTER_MISMATCH, _with_front_matter("x: 2024-13-01")
+            ),
+            id="impossible-date",
+        ),
+        pytest.param(
+            *_refused_case(SkillRefusal.FRONTMATTER_MISMATCH, _with_front_matter("x: {1: y}")),
+            id="nested-key-not-text",
+        ),
     ],
 )
 def test_a_file_that_is_not_what_its_entry_promised_is_refused(
@@ -612,6 +629,61 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             "metadata.load",
             id="unknown-load",
         ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: " + "[" * 300 + "]" * 300),
+            "limit: a JSON value nests deeper than",
+            id="nesting-past-the-validator",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: " + "[" * 500 + "]" * 500),
+            "limit: a JSON value nests deeper than",
+            id="nesting-past-the-stack",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: {a: " + "[" * 500 + "]" * 500 + "}"),
+            "limit: a JSON value nests deeper than",
+            id="nesting-too-deep-in-a-mapping",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\na: &a " + "[" * 100 + "]" * 100 + "\nlimit: " + "[" * 100 + "*a" + "]" * 100),
+            "limit: a JSON value nests deeper than",
+            id="nesting-too-deep-through-an-alias",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: 2024-13-01"),
+            "limit: holds a value YAML cannot read",
+            id="impossible-date",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: {a: [!!bool maybe]}"),
+            "limit: holds a value YAML cannot read",
+            id="a-value-not-of-its-tag",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: !!int ''"),
+            "limit: holds a value YAML cannot read",
+            id="an-empty-integer",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n2024-13-01: x"),
+            "front matter holds a value YAML cannot read at line 3",
+            id="a-key-YAML-cannot-read",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: \"\\U99999999\""),
+            "front matter is not valid YAML",
+            id="an-escape-past-unicode",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nextra: {1: x}"),
+            "extra: a front matter key must be text",
+            id="nested-key-not-text",
+        ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\nextra: [{a: {null: x}}]"),
+            "extra: a front matter key must be text",
+            id="deeply-nested-key-not-text",
+        ),
     ],
 )
 def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(
@@ -629,3 +701,16 @@ def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(
     field = named.split(":")[0]
     assert f"{field}: {field}" not in message
     message.encode("utf-8")
+
+
+def test_a_refused_skill_file_leaves_the_next_one_readable(tmp_path: Path) -> None:
+    unreadable = skill_markdown(front_matter="a: [[2024-13-01]]\nb: 2024-13-01")
+    first, second = tmp_path / "first", tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    with pytest.raises(SkillFileError):
+        load_skill(a_skill_directory(first, content=unreadable))
+
+    served = load_skill(a_skill_directory(second, content=skill_markdown()))
+
+    assert served.entry.name == "notes-help"

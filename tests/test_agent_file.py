@@ -214,6 +214,34 @@ def test_malformed_front_matter_is_refused(tmp_path: Path, text: str) -> None:
         load_agent(path, DECLARATIONS)
 
 
+@pytest.mark.parametrize(
+    ("line", "refusal"),
+    [
+        pytest.param(
+            "extra: " + "[" * 500 + "]" * 500,
+            "extra: a JSON value nests deeper than 128 objects and arrays",
+            id="nesting-past-the-stack",
+        ),
+        pytest.param(
+            "extra: 2024-13-01",
+            "extra: holds a value YAML cannot read",
+            id="impossible-date",
+        ),
+        pytest.param("extra: {1: x}", "extra: Extra inputs are not permitted", id="nested-key"),
+        pytest.param("voice: {1: x}", "voice", id="nested-key-in-a-known-field"),
+    ],
+)
+def test_front_matter_that_cannot_be_read_is_refused_naming_file_and_field(
+    tmp_path: Path, line: str, refusal: str
+) -> None:
+    path = write(tmp_path, agent_text(extra=line))
+
+    with pytest.raises(AgentFileError) as refused:
+        load_agent(path, DECLARATIONS)
+
+    assert str(refused.value).startswith(f"notes-assistant.md: {refusal}")
+
+
 def test_bytes_that_are_not_utf8_are_refused(tmp_path: Path) -> None:
     path = write(tmp_path, b"---\nname: \xff\xfe\n---\nbody\n")
 
