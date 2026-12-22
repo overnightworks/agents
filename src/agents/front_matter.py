@@ -206,11 +206,8 @@ def _enter(
             _take_key(event, path, anchors, keys)
         parent.nodes += 1
     depth = 0 if parent is None else parent.depth
-    named = anchors.get(node.anchor or "", _Anchored())
     opens = isinstance(event, CollectionStartEvent)
-    aliased = 0
-    if isinstance(event, AliasEvent):
-        aliased = named.merged_levels if merged else named.levels
+    aliased = _aliased_levels(event, anchors, merged)
     added = int(not merged) if opens else aliased
     written_too_deep = opens and len(path) == _MAX_WRITTEN_DEPTH
     if depth + added > MAX_TOOL_INPUT_DEPTH or written_too_deep:
@@ -226,6 +223,14 @@ def _enter(
     if opens:
         is_mapping = isinstance(event, MappingStartEvent)
         path.append(_Open(node.anchor, is_mapping, merged, depth + added))
+
+
+def _aliased_levels(event: NodeEvent, anchors: dict[str, _Anchored], merged: bool) -> int:
+    """How many levels an alias adds where it stands; a node that is no alias adds none."""
+    if not isinstance(event, AliasEvent):
+        return 0
+    named = anchors.get(cast("_ParsedNode", event).anchor or "", _Anchored())
+    return named.merged_levels if merged else named.levels
 
 
 def _take_key(
