@@ -671,10 +671,23 @@ section's rules by running `agents.conformance`'s `PlaceScenarios`
   does, all three or none, and the app reads the `audience` of a sentence from the seats that
   heard it (HEARING-16).
 
-- HEARING-35: (A) `present` lists the parties the member's next output at the place reaches, the
-  member included: the window's `present` is read now and a line's `present` is read as the line
-  enters. It errs only wide: a seat that lost its connection and waits to resume stays present, and
-  a party leaves it only when the app knows nobody of that party can hear or see the place.
+- HEARING-35: (A) The window's `present` lists whom the member's next output reaches, the member
+  included: a seat that waits to resume stays, and a party leaves only when the app knows nobody of
+  it can hear or see the place.
+
+- HEARING-156: (A) A line's `present` lists the parties at the place as the line enters, as
+  HEARING-35 counts them, except every party that came after its words began, even the member. Its
+  speaker is always in it.
+
+- HEARING-157: (A) The words begin at the utterance's `began_at` (HEARING-5), at the start of the
+  playing that yields a sentence's line, or when a written line is sent; an earlier moment may stand
+  in, never a later one.
+
+- HEARING-158: (A) A line the app cannot stamp so carries none of `by`, `audience` and `present`, or
+  a `present` that names fewer parties, never one that names more.
+
+- HEARING-159: (A) A person's partial carries the `present` its line would carry if it entered now: a
+  party that comes while the turn stands is never added.
 
 - HEARING-36: (A) A join changes the window: when a person or an agent is seated at the place, the
   app adds the party to the window's `present` in the same change that seats it and signals it per
@@ -743,7 +756,7 @@ Ruled by the operator.
   - for the voice loop, the partial at a lasting voice, and the stop and resume of its sound with where
     it stopped (HEARING-32);
   - the party fields of its lines, partials, window and view, and the window's `generation` of each
-    stay (HEARING-34 to HEARING-37);
+    stay (HEARING-34 to HEARING-37 and HEARING-156 to HEARING-159);
   - what seeing needs of it (HEARING-19); and
   - its privacy text, which states what is heard and seen and its legal basis.
 

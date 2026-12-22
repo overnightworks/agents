@@ -35,13 +35,13 @@ class PlaceScenarios(Scenarios):
     with the people in it as the call's ``listeners`` and no one ``concerned``.
     """
 
-    def test_a_join_and_a_leave_wake_the_member_and_move_present_hearing_34_35_36(
+    def test_a_join_and_a_leave_wake_the_member_and_move_present_hearing_34_35_36_156(
         self, place_host: PlaceHost
     ) -> None:
-        """HEARING-34, HEARING-35, HEARING-36: a person's seating changes the window's ``present``
-        and wakes the member, an entry written before it lists the person in neither ``audience``
-        nor ``present``, and the person's leave takes them out of ``present`` and wakes the member
-        again."""
+        """HEARING-34, HEARING-35, HEARING-36, HEARING-156: a person's seating changes the window's
+        ``present`` and wakes the member, an entry written before it lists the person in neither
+        ``audience`` nor ``present``, and the person's leave takes them out of ``present`` and wakes
+        the member again."""
         agent = Party(principal=place_host.agent, kind=PartyKind.AGENT)
         place = place_host.open_place()
         with self._session(place_host) as member:
@@ -91,10 +91,10 @@ class PlaceScenarios(Scenarios):
                 place_host.send_agent_away(place)
         expect(len(set(generations)) == 2, "two stays have two window generations")
 
-    def test_a_relayed_entry_carries_by_audience_present_and_origin_hearing_34_35_147_155(
+    def test_a_relayed_entry_carries_by_audience_present_and_origin_hearing_34_147_155_156(
         self, place_host: PlaceHost
     ) -> None:
-        """HEARING-34, HEARING-35, HEARING-147, HEARING-155: the entry that a relayed call of the
+        """HEARING-34, HEARING-147, HEARING-155, HEARING-156: the entry that a relayed call of the
         member wrote carries ``by``, ``audience`` and ``present`` and names the member as its
         ``origin``. No other entry is judged: whether a line the app writes without a doer carries
         them is left open."""
@@ -109,13 +109,13 @@ class PlaceScenarios(Scenarios):
             required(entry.present, "the entry the call wrote carries its present")
             expect(entry.origin == agent, "the entry the call wrote names the member as its origin")
 
-    def test_a_cut_seat_stays_present_and_in_the_view_not_in_a_line_hearing_34_35_146_150(
+    def test_a_cut_seat_stays_present_and_in_the_view_not_in_a_line_hearing_34_35_146_150_156(
         self, place_host: PlaceHost
     ) -> None:
-        """HEARING-34, HEARING-35, HEARING-146, HEARING-150: while a party's delivery is cut, the
-        entry a relayed call writes leaves it out of its ``audience`` and keeps it in its
-        ``present``, the window's ``present`` keeps it, and so does the view's ``audience`` where
-        the place serves a view."""
+        """HEARING-34, HEARING-35, HEARING-146, HEARING-150, HEARING-156: while a party's delivery
+        is cut, the entry a relayed call writes leaves it out of its ``audience`` and keeps it in
+        its ``present``, the window's ``present`` keeps it, and so does the view's ``audience``
+        where the place serves a view."""
         place = place_host.open_place()
         with self._session(place_host) as member:
             _invite(member, place_host, place)

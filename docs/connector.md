@@ -238,17 +238,21 @@ wakes the member: the run reads the standing only after the call that changed it
 
 - that a join and a leave move the window's `present` and wake the member, and that an entry
   written before a join lists the joiner in neither `audience` nor `present` (HEARING-34 to
-  HEARING-36);
+  HEARING-36, HEARING-156);
 - that two stays have two window `generation`s (HEARING-37);
 - that the entry a relayed call wrote carries `by`, `audience`, `present` and its `origin`
-  (HEARING-34, HEARING-35, HEARING-147, HEARING-155);
-- that a seat whose delivery is cut stays in the window's `present` and the view's `audience` and
-  is left out of a line's `audience` (HEARING-34, HEARING-35, HEARING-146, HEARING-150);
+  (HEARING-34, HEARING-147, HEARING-155, HEARING-156);
+- that a seat whose delivery is cut stays in the window's `present`, a line's `present` and the
+  view's `audience` and is left out of a line's `audience` (HEARING-34, HEARING-35, HEARING-146,
+  HEARING-150, HEARING-156);
 - that a call told before a join is refused `audience_changed`, and that the answer to the call told
   after it tells the parties its call declares (HEARING-36, HEARING-149, HEARING-153,
   HEARING-154);
 - that only the realm's agent accounts read the party fields and relay a call (HEARING-148,
   HEARING-151).
+
+It does not prove a join while a line's words run, so the app's own tests prove HEARING-157 to
+HEARING-159 and what HEARING-156 says of such a joiner.
 
 `KeepHost` is what a keeping app supplies: the opener of a place the agent is seated at
 (`seated_place`), a `bystander()` of the agent's issuer who sits at no place, a `keep_call` of the
