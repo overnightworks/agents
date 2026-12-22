@@ -1,0 +1,8 @@
+claim_id = "4df61e287f724a14849e02af9eae38e2"
+agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
+role = "builder"
+base = "8d688b19177f89ce0cdf29c01dda2360a1fcf6aa"
+branch = "claude/issue-1514-one-agent-has-the-floor"
+scope = [".aco/ahead-of-caller.toml", "docs/ARCHITECTURE.md", "docs/hearing.md", "scripts/member-tool-wire.json", "src/agents/floor.py", "src/agents/member_speaking.py", "tests/support/floor_support.py", "tests/test_floor_place.py", "tests/test_member.py"]
+opened_commit = "791fafd06a490963d1e764e740b25759c3670344"
+whole_reason = "The refusal, the function that gives it, its rules and its cases are one contract."
