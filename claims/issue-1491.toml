@@ -1,5 +1,5 @@
 claim_id = "9d64324eca124070a8304795928937d2"
-agent = "Claude c2e5c4ff-b1b4-42ee-80bf-92183582668e"
+agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
 role = "builder"
 base = "1105393b73662f53d203c7b97de0e7790c1994fe"
 branch = "claude/issue-1491-front-matter-that-cannot-be-read-is-refu"
