@@ -262,9 +262,9 @@ class RenderTicket:
 class Begun[Member, Said]:
     """A ``speak`` took the place: the ``ticket`` of its render on its own floor, and what each hold
     that gave way ``dropped``, empty when none did. The consumer carries out each drop as after that
-    member's own stop, ``sentence_ended`` of a dropped sentence included, until which that floor
-    keeps the place. The hold's id is gone from its floor after the call, so a consumer that needs
-    it reads it before."""
+    member's own stop, ``sentence_ended`` of a dropped started sentence (``Drop.sentence``)
+    included, until which that floor keeps the place. The hold's id is gone from its floor after the
+    call, so a consumer that needs it reads it before."""
 
     ticket: RenderTicket
     dropped: Mapping[Member, Drop[Said]]

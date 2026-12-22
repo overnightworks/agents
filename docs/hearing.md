@@ -675,9 +675,12 @@ Decided by the head.
 - HEARING-164: (L+A) The place is free when no member at it is Speaking or Stopping and none is Held
   and keeps it. `agents.floor` reads this from the members' floors; no timer runs.
 
-- HEARING-174: (L+A) It falls free in the change that leaves its speaker Silent: its last sentence
-  ending, a refusal or failure leaving nothing to say, the member's end or lapsed lease
-  (HEARING-15), or a stop's or pause's drop ending (HEARING-178).
+- HEARING-174: (L+A) It falls free in the change that leaves its speaker Silent: the end of its last
+  sentence, a refusal or failure that leaves nothing to say, or the member's end or lapsed lease
+  (HEARING-15).
+
+- HEARING-184: (L+A) A stop or pause frees the place at once, or, where it drops a started sentence,
+  once that sentence has ended (HEARING-178).
 
 - HEARING-175: (L+A) Between two sentences of one answer it is free unless the next one already waits
   or renders; if another member's `speak` comes first, the answer's next `speak` is refused `taken`
@@ -845,7 +848,7 @@ Ruled by the operator.
 
 - HEARING-178: (A) For each `speak` an app supplies every floor at the place and carries out a
   given-way hold's drop (HEARING-163). To the place a member stays Speaking until the app reports
-  its dropped sentence, a soundless one too, ended (`sentence_ended`).
+  its dropped started sentence, soundless too, ended (`sentence_ended`).
 
 ## Owners
 
