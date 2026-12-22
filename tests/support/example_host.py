@@ -127,6 +127,7 @@ class Variant(StrEnum):
     SEND_AWAY_KEEPS_THE_EPOCH = "send_away_keeps_the_epoch_calling_10"
     CALL_AFTER_SEND_AWAY_REFUSED = "call_after_send_away_is_refused_calling_12"
     ACCEPT_TAKES_ANY_INVITATION = "old_accept_is_taken_calling_10"
+    SERVES_NO_TURN_STATE = "serves_no_turn_state_tool_calling_34"
     TURN_STATE_TAKEN_WHILE_INVITED = "turn_state_taken_while_invited_calling_34"
     TURN_STATE_REFUSED_WHILE_SEATED = "turn_state_refused_while_seated_calling_33"
     TURN_STATE_TAKEN_AFTER_SEND_AWAY = "turn_state_taken_after_send_away_calling_34"
@@ -261,6 +262,8 @@ class ExampleHost(ExampleEndpoint):
                 offered.add(AT_PLACE_TOOL)
             if Variant.SERVES_NO_DECLINE in self._variants:
                 offered.remove(DECLINE_INVITATION_TOOL)
+            if Variant.SERVES_NO_TURN_STATE in self._variants:
+                offered.remove(SET_TURN_STATE_TOOL)
             return frozenset(offered)
         if self._own_agent_seated and self._opener and principal == self._opener.principal:
             return frozenset({AT_PLACE_TOOL})
@@ -282,6 +285,8 @@ class ExampleHost(ExampleEndpoint):
         }
         if Variant.SERVES_NO_DECLINE in self._variants:
             del handlers[DECLINE_INVITATION_TOOL]
+        if Variant.SERVES_NO_TURN_STATE in self._variants:
+            del handlers[SET_TURN_STATE_TOOL]
         return [
             PersonTool(tool.declaration, handlers[tool.declaration.name])
             for tool in declared

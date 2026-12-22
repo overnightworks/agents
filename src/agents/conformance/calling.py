@@ -23,7 +23,7 @@ from agents.member import (
     StandingState,
     VideoLook,
 )
-from agents.member_outcomes import ArgumentLeftOut, Delivery
+from agents.member_outcomes import ArgumentLeftOut, CallFailure, Delivery
 from agents.turn import StopOutcome
 
 _UNOFFERED_LOOK = VideoLook(kind="video", name="conformance-look-no-service-offers")
@@ -45,7 +45,9 @@ class CallingScenarios(Scenarios):
     A scenario awaits the standing's wake of every change it makes, the invitation, the accept, the
     decline and the send-away, each on a listen opened before that change, and opens a fresh listen
     before the next one. No scenario waits for quiet, so a second signal of the same change, or one
-    the scenario did not cause, can still hide a missing wake; it never fails a correct app.
+    the scenario did not cause, can still hide a missing wake; it never fails a correct app. The
+    standing is read after the app's route has returned, so that the app changes it before it wakes
+    the member is not proven.
     """
 
     def test_an_accept_seats_the_agent_once_calling_6_7_41(self, calling_host: CallingHost) -> None:
@@ -163,7 +165,7 @@ class TurnStateScenarios(Scenarios):
         answers = SetTurnStateArguments(place=place)
         with self._session(calling_host) as member:
             invitation = _invited(member, calling_host, place)
-            invited = member.set_turn_state(answers)
+            invited = _unseated_turn_state(member, answers)
             expect(
                 invited is SetTurnStateRefusal.NOT_HELD,
                 f"a turn state while only invited is refused not_held: {invited}",
@@ -179,7 +181,7 @@ class TurnStateScenarios(Scenarios):
                 expect(refusal is None, f"the turn state {stated} is taken at a seat: {refusal}")
 
             _send_away(member, calling_host, place)
-            gone = member.set_turn_state(answers)
+            gone = _unseated_turn_state(member, answers)
             expect(
                 gone is SetTurnStateRefusal.NOT_HELD,
                 f"a turn state after the send-away is refused not_held: {gone}",
@@ -222,6 +224,19 @@ def _accept_seats(
         _state(member, place) is StandingState.ACTIVE,
         "an accepted invitation makes the place active",
     )
+
+
+def _unseated_turn_state(
+    member: PortalSession, statement: SetTurnStateArguments
+) -> SetTurnStateRefusal | None:
+    """The answer to a statement without a seat, which an app that serves no ``set_turn_state``, or
+    offers it only at a seat, fails to give."""
+    try:
+        return member.set_turn_state(statement)
+    except CallFailure as failure:
+        raise AssertionError(
+            f"the app serves set_turn_state and answers not_held without a seat: {failure}"
+        ) from failure
 
 
 def _held(member: PortalSession, place: PlaceRef) -> tuple[StandingState, Invitation | None] | None:

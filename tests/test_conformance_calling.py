@@ -97,6 +97,7 @@ def broken(scenario: Scenario, variant: Variant, failure: str, case: str | None 
             "old accept leaves the new invitation standing",
             "old_accept_ends_the_new_invitation_calling_10",
         ),
+        broken(turn_state, Variant.SERVES_NO_TURN_STATE, "answers not_held without a seat"),
         broken(turn_state, Variant.TURN_STATE_TAKEN_WHILE_INVITED, "while only invited"),
         broken(turn_state, Variant.TURN_STATE_REFUSED_WHILE_SEATED, "is taken at a seat"),
         broken(turn_state, Variant.TURN_STATE_TAKEN_AFTER_SEND_AWAY, "after the send-away is"),
