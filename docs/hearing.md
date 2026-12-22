@@ -674,8 +674,8 @@ section's rules by running `agents.conformance`'s `PlaceScenarios`
 - HEARING-168: (A) A person's partial in `talked_over` carries `by`, `audience` and `present` as a
   line does, all three or none.
 
-- HEARING-169: (A) The app reads the `audience` of a sentence's line from the seats that heard the
-  sentence (HEARING-16).
+- HEARING-169: (A) The app reads the `audience` of a sentence, and so of its line, from the seats
+  that heard the sentence (HEARING-16).
 
 - HEARING-35: (A) The window's `present` lists whom the member's next output reaches, the member
   included: a seat that waits to resume stays, and a party leaves only when the app knows nobody of
