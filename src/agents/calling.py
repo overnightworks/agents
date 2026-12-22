@@ -435,10 +435,10 @@ def callers_group(owner: str) -> str:
 
 
 def may_call_and_send_away(*, person: str, groups: frozenset[str], owner: str) -> bool:
-    """Whether ``person`` may call and send away ``owner``'s agents (CALLING-19): the owner, or a
-    holder of exactly ``callers_group(owner)`` among their ``groups``, the full group paths the
-    realm names them in. Neither a subgroup, the parent nor another owner's group counts. An
-    ``owner`` that ``callers_group`` refuses raises, for the owner too."""
+    """Whether ``person`` may call and send away ``owner``'s agents (CALLING-19, CALLING-86): the
+    owner, or a holder of exactly ``callers_group(owner)`` among their ``groups``, the full group
+    paths the realm names them in. Neither a subgroup, the parent nor another owner's group counts.
+    An ``owner`` that ``callers_group`` refuses raises, for the owner too."""
     group = callers_group(owner)
     return person == owner or group in groups
 
@@ -560,9 +560,9 @@ def control_view(
     place_right: bool,
     seat_free: bool,
 ) -> ControlView:
-    """What the control shows a person (CALLING-17): ``shown`` when any offer lists an agent
-    (``control_row`` gives it a row), or the person is present and in any owner's group among
-    ``viewer_groups`` or holds the place's right; ``full`` when the place has no free seat,
+    """What the control shows a person (CALLING-17, CALLING-83): ``shown`` when any offer lists
+    an agent (``control_row`` gives it a row), or the person is present and in any owner's group
+    among ``viewer_groups`` or holds the place's right; ``full`` when the place has no free seat,
     whether or not an agent is offered."""
     lists_an_agent = any(control_row(each, None) is not None for each in offers)
     shown_with_no_agent = viewer_present and (holds_a_callers_group(viewer_groups) or place_right)

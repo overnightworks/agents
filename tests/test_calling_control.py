@@ -259,7 +259,7 @@ def test_the_control_is_shown_to_whom_it_lists_an_agent_or_who_may_call_calling_
 
 @pytest.mark.parametrize("answers", [[], [OfferState.AVAILABLE], [InviteRefusal.NOT_LISTENING]])
 @pytest.mark.parametrize("seat_free", [True, False])
-def test_the_control_is_full_exactly_when_the_place_has_no_free_seat_calling_17(
+def test_the_control_is_full_exactly_when_the_place_has_no_free_seat_calling_83(
     answers: list[OfferState | InviteRefusal], seat_free: bool
 ) -> None:
     view = control_view(

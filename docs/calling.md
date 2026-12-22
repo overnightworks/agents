@@ -172,8 +172,9 @@ Ruled by the operator.
 
 - CALLING-9: (L) A person present may send away an agent that holds the place when they may call for
   its owner (CALLING-19, read fresh at the send-away) or hold a right the place's own rules give.
-  An agent is sent away whether or not its owner is present; the person who sends it away is present
-  at the place, the owner included.
+
+- CALLING-81: (L) An agent is sent away whether or not its owner is present; the person who sends it
+  away is present at the place, the owner included.
 
 - CALLING-10: (L+A) A send-away takes effect at once and at any time, mid-activity included: the app
   takes the place from the agent's standing, raises the place's epoch, signals the standing and
@@ -217,14 +218,21 @@ Ruled by the operator.
   To everyone else it shows only at its seat in the place, with the AI mark.
 
 - CALLING-17: (L+A) The control shows to a person present who is in any owner's group or holds a
-  place's send-away right, and to anyone for whom it lists an agent. When it lists no agent, it
-  shows one sentence that no agent can be reached, and no reason per agent; that holds only when no
-  agent can be reached. When the place has no free seat (CALLING-32), `agents.calling` sets the
+  place's send-away right, and to anyone for whom it lists an agent.
+
+- CALLING-82: (A) When it lists no agent, it shows one sentence that no agent can be reached, and no
+  reason per agent; that holds only when no agent can be reached.
+
+- CALLING-83: (L+A) When the place has no free seat (CALLING-32), `agents.calling` sets the
   control's `full`, whether or not an agent is offered, and the control says the place is full
-  instead. The app decides whether to show it from the groups its session carries, or from one read
-  of the person's groups when the view is built, and the place's rights. The groups are never read
-  per render; only the act reads them fresh (CALLING-21), so a person whom a stale view shows the
-  control is refused at the act as not allowed.
+  instead.
+
+- CALLING-84: (A) The app decides whether to show it from the groups its session carries, or from
+  one read of the person's groups when the view is built, and the place's rights.
+
+- CALLING-85: (L+A) The groups are never read per render; only the act reads them fresh
+  (CALLING-21), so a person whom a stale view shows the control is refused at the act as not
+  allowed.
 
 - CALLING-18: (A) The control stands at the place itself, at the same position whether or not the
   place lies inside another app's page. No app fetches an agent into another app's place.
@@ -410,14 +418,19 @@ Ruled by the operator.
 
 - CALLING-19: (L+A) Each owner has one realm group, `/agent-callers/<owner>`, where `<owner>` is the
   owner's account id that the agent's token names. Its members may call and send away that owner's
-  agents and no other owner's. The owner may call and send away their own agents without it. Only
-  that exact path counts; neither a subgroup nor the parent grants anything. `agents.calling` alone
-  spells the path and decides on the person's groups. No app names a group of its own, and no group
-  grants every owner's agent.
+  agents and no other owner's.
 
-- CALLING-20: (A) Only the realm's administrator sets who is in an owner's group, through the
+- CALLING-86: (L) The owner may call and send away their own agents without it. Only that exact path
+  counts; neither a subgroup nor the parent grants anything.
+
+- CALLING-87: (L+A) `agents.calling` alone spells the path and decides on the person's groups. No
+  app names a group of its own, and no group grants every owner's agent.
+
+- CALLING-88: (A) Only the realm's administrator sets who is in an owner's group, through the
   platform's commands. An app keeps no list of callers and never writes the realm. A new owner's
-  group starts empty. A second person becomes an agent's owner (its `agent_owner`) only once every
+  group starts empty.
+
+- CALLING-20: (A) A second person becomes an agent's owner (its `agent_owner`) only once every
   covered app decides by CALLING-19 and no realm group grants every owner's agent. Nothing refuses
   or warns.
 

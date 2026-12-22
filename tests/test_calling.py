@@ -532,7 +532,7 @@ each_decision = pytest.mark.parametrize(
     ],
 )
 @each_decision
-def test_only_the_owner_or_a_holder_of_exactly_that_owners_group_may_calling_9_19(
+def test_only_the_owner_or_a_holder_of_exactly_that_owners_group_may_calling_9_19_86(
     may: Callable[[str, frozenset[str], str], bool],
     person: str,
     groups: list[str],
@@ -583,7 +583,7 @@ def test_a_present_sender_with_no_title_may_not_send_away_calling_9() -> None:
 
 
 @pytest.mark.parametrize(("member", "owner", "right"), list(product([False, True], repeat=3)))
-def test_an_absent_sender_may_not_send_away_whatever_their_titles_calling_9(
+def test_an_absent_sender_may_not_send_away_whatever_their_titles_calling_9_81(
     member: bool, owner: bool, right: bool
 ) -> None:
     assert not send_away_with(present=False, member=member, owner=owner, right=right)
