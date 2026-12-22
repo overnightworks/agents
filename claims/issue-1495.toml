@@ -1,5 +1,5 @@
 claim_id = "180c9efdc60448379f09f924021f76b3"
-agent = "Claude c2e5c4ff-b1b4-42ee-80bf-92183582668e"
+agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
 role = "builder"
 base = "f5afcf7756eeccacad1bca552b0f2b43b0ab77a3"
 branch = "claude/issue-1495-a-line-s-present-names-who-was-there-fro"
