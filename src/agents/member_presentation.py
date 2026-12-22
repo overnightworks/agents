@@ -1,5 +1,5 @@
-"""How an agent presents itself in an accept: the file reference of its 3D figure and its looks,
-and the names of the voices it would speak with.
+"""How an agent presents itself in an accept: its looks, among them the file reference of its 3D
+figure, and the names of the voices it would speak with.
 
 A host types its own look or voice list with ``Looks`` and ``Voices`` to refuse a malformed one
 before an accept, by the same rules ``AcceptInvitationArguments`` applies. Everything here is
@@ -121,8 +121,7 @@ class FigureLook(FigureRef):
     """A look of the agent that is its 3D figure: the figure's ``url`` and ``sha256`` (and its
     ``gestures``) and ``kind``, the ``figure`` tag that tells the look from a video look, and,
     optionally, ``room``, the agent's own room, which an app hands to figure to draw behind the
-    figure; left out of the JSON when unset. The ``figure`` argument carries no room. A figure
-    look plays gestures."""
+    figure; left out of the JSON when unset. A figure look plays gestures."""
 
     kind: Literal["figure"]
     room: HttpsFileRef | None = Field(default=None, exclude_if=is_none)

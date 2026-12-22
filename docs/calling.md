@@ -308,9 +308,7 @@ figure draws behind a figure look in every framing. In `agents`, "room" in a loo
   record checks only that form. The app decides
   which look it can show and shows the first it can, so a look it cannot show (a kind it does not
   draw, a name its video service does not offer, a look that fails to start) is skipped for the next;
-  with none it can show, it shows no look of the accept's and still accepts. The old `figure` of an
-  accept stays beside `looks`: an accept with `figure` and no `looks` has the one figure look, and an
-  accept with both is read by its `looks` alone.
+  with none it can show, it shows no look of the accept's and still accepts.
 
 - CALLING-37: (L+A) An agent makes a gesture with `gesture(place, gesture)` (`agents.member`):
 
@@ -333,15 +331,19 @@ figure draws behind a figure look in every framing. In `agents`, "room" in a loo
   whose shown look plays no mood ignores it and does not refuse the speak. A look of kind figure
   plays moods and a video look does not.
 
-- CALLING-39: (L+A) A figure look, or the old `figure`, may carry `gestures`: for a gesture of figure's
-  base set, the `{url, sha256}` of the persona's own clip, which replaces figure's neutral clip for
-  that gesture on this figure only. A gesture has at most one clip, and clips cannot be sent without
-  a figure. The app treats a clip as it treats the figure: it fetches from sources it allows and
+- CALLING-39: (L+A) A figure look may carry `gestures`: for a gesture of figure's base set, the
+  `{url, sha256}` of the persona's own clip, which replaces figure's neutral clip for that gesture on
+  this figure only.
+
+- CALLING-73: (L+A) A gesture has at most one clip, and clips cannot be sent without a figure.
+
+- CALLING-74: (L+A) The app treats a clip as it treats the figure: it fetches from sources it allows and
   serves only bytes whose digest matches.
 
-- CALLING-40: (A) A runner sends `mood`, `looks`, `figure.gestures` or a figure look's `room` only to an
-  app that has the `agents` release carrying them, because the records refuse a key they do not know. The order is:
-  `agents` releases, the apps pin the release and deploy, then the runner sends.
+- CALLING-40: (A) A runner sends `mood`, `looks` or a figure look's `room` only to an
+  app that has the `agents` release carrying them, because the records refuse a key they do not know.
+
+- CALLING-80: (A) The order is: `agents` releases, the apps pin the release and deploy, then the runner sends.
 
 - CALLING-50: (L+A) An agent sets how much of its figure shows with `set_framing(place, framing)`
   (`agents.member`):
@@ -366,15 +368,22 @@ figure draws behind a figure look in every framing. In `agents`, "room" in a loo
   `Standing` carries none.
 
 - CALLING-52: (L+A) A figure look may carry `room`, the `{url, sha256}` of the agent's own room, which
-  figure draws behind the figure in every framing. The old `figure` and a video look carry none. The
-  app treats the room as it treats the figure: it fetches from sources it allows and serves only
-  bytes whose digest matches, and hands them to figure, whose room check judges them before it draws;
-  the app may run the same check before it keeps a room. A room that is refused, fails or does not
-  arrive shows none; the figure stays and the accept stands. A room whose `url` or `sha256` breaks the
-  form the record checks (CALLING-41) is no such room. As for the figure or a clip, the accept's
-  arguments do not fit the tool. The tool answers an error that names each failing path and its error
-  type, and the whole accept is refused. The soft drop covers a well-formed room. The room is the
-  agent's for its seat, the same for everyone at the place.
+  figure draws behind the figure in every framing. A video look carries none.
+
+- CALLING-75: (L+A) The app treats the room as it treats the figure: it fetches from sources it allows and
+  serves only bytes whose digest matches.
+
+- CALLING-76: (L+A) The app hands the room to figure, whose room check judges it before it draws; the app
+  may run the same check before it keeps a room.
+
+- CALLING-77: (L+A) A well-formed room that is refused, fails or does not arrive shows none; the figure
+  stays and the accept stands.
+
+- CALLING-78: (L+A) With a room whose `url` or `sha256` breaks the checked form (CALLING-41), as with a
+  malformed figure or clip, the tool answers an error naming each failing path and error type, and
+  refuses the whole accept.
+
+- CALLING-79: (L+A) The room is the agent's for its seat, the same for everyone at the place.
 
 The rules below hold for every look the app shows; the app, not the library, shows the look.
 
@@ -433,6 +442,7 @@ Ruled by the operator.
     (CALLING-42 to CALLING-47); and
   - when its place lies inside another app's place, the `parent` of its standing (CALLING-27).
 
+The rules CALLING-73 to CALLING-79 on the clips and room of an accept bind the app as well.
 
 
 ## The steps

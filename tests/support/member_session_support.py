@@ -27,7 +27,8 @@ from agents.member import (
     AcceptInvitationArguments,
     AnswerParties,
     CallMeta,
-    FigureRef,
+    FigureLook,
+    HttpsFileRef,
     MemberStanding,
     PlaceEntry,
     PlaceRef,
@@ -53,8 +54,13 @@ LIMIT_SECONDS = 10
 ROOM = "room-7"
 
 
-def a_figure() -> FigureRef:
-    return FigureRef(url="https://figures.test/figure.glb", sha256=secrets.token_hex(32))
+def a_figure_look(room: HttpsFileRef | None = None) -> FigureLook:
+    return FigureLook(
+        kind="figure",
+        url="https://figures.test/figure.vrm",
+        sha256=secrets.token_hex(32),
+        room=room,
+    )
 
 
 def accepting(place: PlaceRef, **fields: Any) -> AcceptInvitationArguments:
