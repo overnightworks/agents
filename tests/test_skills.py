@@ -495,7 +495,7 @@ def _nested(levels: int, inside: str = "") -> str:
         ),
     ],
 )
-def test_a_merge_or_a_redefined_anchor_makes_front_matter_no_deeper(
+def test_front_matter_with_a_merge_or_a_redefined_anchor_loads_and_reads_back(
     tmp_path: Path, lines: str
 ) -> None:
     content = skill_markdown(front_matter=f"name: notes-help\ndescription: d\n{lines}")
