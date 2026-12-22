@@ -496,6 +496,26 @@ def test_a_merge_adds_no_level_to_the_depth_of_front_matter(tmp_path: Path, line
     assert read_skill(SERVER, loaded.entry, loaded.content).name == "notes-help"
 
 
+@pytest.mark.parametrize(
+    "lines",
+    [
+        pytest.param("a: &x [&x k]\nextra: {*x : 1}", id="an-alias-of-it-as-a-key"),
+        pytest.param(
+            "a: &x [&x 1, " + _nested(100) + "]\nb: " + _nested(100, "*x"),
+            id="an-alias-of-it-deep-down",
+        ),
+    ],
+)
+def test_an_anchor_defined_again_inside_its_collection_names_the_later_node(
+    tmp_path: Path, lines: str
+) -> None:
+    content = skill_markdown(front_matter=f"name: notes-help\ndescription: d\n{lines}")
+
+    loaded = load_skill(a_skill_directory(tmp_path, content=content))
+
+    assert read_skill(SERVER, loaded.entry, loaded.content).name == "notes-help"
+
+
 def test_a_merge_that_leaves_no_mapping_or_list_in_two_places_loads_and_reads_back(
     tmp_path: Path,
 ) -> None:

@@ -157,6 +157,8 @@ class _Open:
     """
 
     anchor: str | None
+    # What stands under the anchor while this is open; a node inside may take the name over.
+    entry: _Anchored
     is_mapping: bool
     merged: bool
     depth: int
@@ -218,11 +220,12 @@ def _enter(
             parent.hold(aliased)
         return
     # Until a collection ends, an alias inside it to its own anchor adds no level.
+    entry = _Anchored(is_collection=opens)
     if node.anchor is not None:
-        anchors[node.anchor] = _Anchored(is_collection=opens)
+        anchors[node.anchor] = entry
     if opens:
         is_mapping = isinstance(event, MappingStartEvent)
-        path.append(_Open(node.anchor, is_mapping, merged, depth + added))
+        path.append(_Open(node.anchor, entry, is_mapping, merged, depth + added))
 
 
 def _aliased_levels(event: NodeEvent, anchors: dict[str, _Anchored], merged: bool) -> int:
@@ -259,7 +262,7 @@ def _close(path: list[_Open], anchors: dict[str, _Anchored]) -> None:
     closed = path.pop()
     # The mappings of a merged list added nothing to it, so as a value it is one level deeper.
     levels = closed.levels_below + (2 if closed.merged and not closed.is_mapping else 1)
-    if closed.anchor is not None:
+    if closed.anchor is not None and anchors[closed.anchor] is closed.entry:
         merged_levels = levels - (1 if closed.is_mapping else 2)
         anchors[closed.anchor] = _Anchored(levels, max(merged_levels, 0), is_collection=True)
     if path:
