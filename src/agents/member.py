@@ -7,7 +7,8 @@ stopping and continuing in a place and of setting the framing, what accepting, d
 setting the framing answer when they refuse, what speaking and stopping answer (a sentence voiced,
 or written as a line when the voice failed), and what the window says when people talk over the
 member (``TalkedOver``), when the member is held by it (``Interrupted``), when it went on by itself
-(``WentOn``) and whether the member's voice at the place has failed (``VoiceState``).
+(``WentOn``), whether the member's voice at the place has failed (``VoiceState``) and whether
+another member keeps the place (``PlaceFloor``).
 ``MemberFacts`` states who a member is, owner and name, as a lease keeps them. A runner reads a
 standing, window or view with ``member_resource_from_json``, which ignores a key its release does
 not know. The URIs name the resources that serve them; a URI is no credential, so a guessed one
@@ -83,6 +84,7 @@ from agents.member_speaking import (
     HoldPoint,
     Interrupted,
     PartialSpeech,
+    PlaceFloor,
     SpeakAnswer,
     SpeakArguments,
     SpeakRefusal,
@@ -172,6 +174,7 @@ __all__ = [
     "Party",
     "PartyKind",
     "PlaceEntry",
+    "PlaceFloor",
     "PlaceRef",
     "PlaceView",
     "PlaceWindow",
@@ -662,9 +665,10 @@ class PlaceWindow(StrictModel):
     change that ends the hold; a new ``generation`` carries none. ``went_on`` names the latest hold
     of this ``generation`` that ended by itself; it arises in the change that ends that hold and
     stays until a later one replaces it. ``voice_state`` states a failure of the member's voice at
-    the place, for that member there; absent, the app states nothing. ``present`` is whom the
-    member's next output at the place reaches, the member included; it errs only wide, and an app
-    serves it only to an agent account.
+    the place, for that member there; absent, the app states nothing. ``place_floor`` states
+    whether another member keeps the place as the window is read; absent, the app states nothing.
+    ``present`` is whom the member's next output at the place reaches, the member included; it
+    errs only wide, and an app serves it only to an agent account.
     """
 
     generation: NonEmptyUnicodeText
@@ -674,6 +678,9 @@ class PlaceWindow(StrictModel):
     interrupted: Interrupted | None = Field(default=None, exclude_if=is_none)
     went_on: WentOn | None = Field(default=None, exclude_if=is_none)
     voice_state: Annotated[VoiceState, Field(strict=False)] | None = Field(
+        default=None, exclude_if=is_none
+    )
+    place_floor: Annotated[PlaceFloor, Field(strict=False)] | None = Field(
         default=None, exclude_if=is_none
     )
     present: Parties | None = Field(default=None, exclude_if=is_none)

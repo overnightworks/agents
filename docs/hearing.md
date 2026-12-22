@@ -641,7 +641,7 @@ Ruled by the operator.
 - HEARING-160: (L+A) One agent speaks at a time at a place. The answer that arrives first is spoken;
   the other is never heard, and its agent thinks again once the speaker has finished.
 
-- HEARING-180: (L+A) Where two have started all the same, one goes on and the other ends. Everyone
+- HEARING-180: (A) Where two have started all the same, one goes on and the other ends. Everyone
   may still think at any time.
 
 Decided by the head.
@@ -688,7 +688,7 @@ Decided by the head.
 
 - HEARING-165: (A) A runner whose `speak` is refused `taken` drops its unsent sentences for the place
   and sends no further sentence that turn wrote. The agent's next turn there comes from the next
-  line, usually the speaker's last.
+  line or from HEARING-188.
 
 - HEARING-176: (A) A runner whose hold is gone drops its unsent sentences too, unless HEARING-177
   keeps them; a new generation of the window is no such end. The runner proves this rule.
@@ -700,6 +700,25 @@ Decided by the head.
 - HEARING-166: (A) The app awaits nothing between the check of the member's own refusals and the
   take, nor between a render's end and its sentence's entry. It decides over all floors of that place
   and no others, in one process (HEARING-12).
+
+- HEARING-185: (L+A) An app that answers `taken` states `place_floor` in each member's window:
+  `taken` while another member there keeps the place (HEARING-162), else `free`, so the speaker
+  itself reads `free`. `agents.floor` decides both from the same floors.
+
+- HEARING-186: (A) A read states the value the place's floors give as the window is read. Absent,
+  the app states nothing and HEARING-188 never applies.
+
+- HEARING-187: (A) The app signals the window of each member whose `place_floor` turns `free`
+  (HEARING-11, HEARING-164). A line the freeing change yields is readable no later than `free`. The
+  turn to `taken` needs no signal.
+
+- HEARING-188: (A) An agent whose turn answered a line and was refused `taken` gets one more turn
+  once a window read begun after the refusal states `free`, unless a line gave it a turn since that
+  refused turn began.
+
+- HEARING-189: (A) Such a turn earns no further one when it is refused `taken` too, and its claim
+  ends with the member's stay or pause, so no two agents wake each other without a line. The runner
+  proves both rules.
 
 ## When the voice fails
 
@@ -845,6 +864,9 @@ Ruled by the operator.
 - HEARING-155: (A) An app also supplies a view's `audience` (HEARING-146, HEARING-150), the `origin`
   of a line a passed relayed call produced (HEARING-147) and the answer parties of a relayed call at
   a place (HEARING-149, HEARING-153, HEARING-154).
+
+- HEARING-190: (A) Of who was there, an app also supplies what HEARING-156 to HEARING-159 and
+  HEARING-167 to HEARING-170 ask of it.
 
 - HEARING-178: (A) For each `speak` an app supplies every floor at the place and carries out a
   given-way hold's drop (HEARING-163). To the place a member stays Speaking until the app reports

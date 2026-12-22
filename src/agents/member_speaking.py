@@ -3,9 +3,10 @@
 An app and an agent's runner say these to each other about a member: the arguments of speaking,
 stopping and continuing in a place, what speaking and stopping answer (a sentence voiced, or
 written as a line when the voice failed) and what each refuses, and what the window says when
-people talk over the member (``TalkedOver``), when the member is held by it (``Interrupted``)
-and whether the member's voice at the place has failed (``VoiceState``); a hold says where it
-stopped the member in a ``HoldPlace``, and a hold the app ended by itself is a ``WentOn``.
+people talk over the member (``TalkedOver``), when the member is held by it (``Interrupted``),
+whether the member's voice at the place has failed (``VoiceState``) and whether another member
+keeps the place (``PlaceFloor``); a hold says where it stopped the member in a ``HoldPlace``, and a
+hold the app ended by itself is a ``WentOn``.
 ``speak`` also refuses ``not_active`` when the member left, was removed or is paused, which a
 queued ``speak`` that an end or a pause drops answers too, ``too_long`` when the sentence is
 longer than the app speaks at once, and ``taken`` while another member keeps the place.
@@ -37,6 +38,7 @@ __all__ = [
     "HoldPoint",
     "Interrupted",
     "PartialSpeech",
+    "PlaceFloor",
     "SpeakAnswer",
     "SpeakArguments",
     "SpeakRefusal",
@@ -403,3 +405,11 @@ class VoiceState(StrEnum):
 
     AVAILABLE = "available"
     UNAVAILABLE = "unavailable"
+
+
+class PlaceFloor(StrEnum):
+    """Whether another member keeps the place: ``taken`` while one does, which is when a ``speak``
+    of this member is refused ``taken``, else ``free``, so the speaker itself reads ``free``."""
+
+    FREE = "free"
+    TAKEN = "taken"
