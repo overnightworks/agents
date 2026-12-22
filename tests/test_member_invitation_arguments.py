@@ -369,12 +369,22 @@ def test_a_host_side_voices_type_refuses_what_the_accept_arguments_refuse(
         {"wave": "https://figures.example/wave.vrma"},
         {"wave": CLIP_WIRE | {"extra": 1}},
         {"wave": {"url": CLIP_WIRE["url"]}},
+        {"wave": [CLIP_WIRE, CLIP_WIRE]},
     ],
-    ids=["unknown-gesture", "other-case", "list", "bare-url", "unknown-member", "no-digest"],
+    ids=[
+        "unknown-gesture",
+        "other-case",
+        "list",
+        "bare-url",
+        "unknown-member",
+        "no-digest",
+        "two-clips-for-one-gesture",
+    ],
 )
 def test_a_figure_look_refuses_clips_that_name_no_base_gesture_or_are_no_file_reference(
     gestures: object,
 ) -> None:
+    """CALLING-73."""
     wire_text = json.dumps(ACCEPT_WIRE | look_with(gestures=gestures))
 
     with pytest.raises(ValidationError):
