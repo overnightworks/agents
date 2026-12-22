@@ -65,6 +65,7 @@ __all__ = [
     "OwnerAt",
     "SeatedFacts",
     "after_send_away",
+    "callers_group",
     "calls_again",
     "check_accept",
     "check_decline",
@@ -74,7 +75,9 @@ __all__ = [
     "control_view",
     "expired",
     "forget_told",
+    "holds_a_callers_group",
     "invite",
+    "may_call_and_send_away",
     "offer",
     "owner_left",
     "row_key",
@@ -149,8 +152,9 @@ class OwnerAt(StrEnum):
 
 
 class CallFacts(StrictModel):
-    """What an app reads when a person calls an agent: ``inviter_is_member`` is the fresh read of
-    the agent-adders group at the call, ``agent_listens`` whether the agent's runner listens
+    """What an app reads when a person calls an agent: ``inviter_groups`` are the inviter's realm
+    group paths, read fresh at the call, ``owner`` the account id the agent's token names as
+    ``agent_owner``, ``agent_listens`` whether the agent's runner listens
     for invitations and ``present_admission`` whether everyone present said yes to agents
     (``shares_with_agents``); ``None`` is an app that has not adopted the admission and keeps
     today's decisions. ``present_admission`` is the ``Admission`` (re-exported here) of everyone
@@ -158,7 +162,7 @@ class CallFacts(StrictModel):
 
     inviter: NonEmptyUnicodeText
     inviter_present: bool
-    inviter_is_member: bool
+    inviter_groups: frozenset[str]
     agent_listens: bool
     agent_seated: bool
     owner: NonEmptyUnicodeText
@@ -259,12 +263,14 @@ class Offer(StrictModel):
 
 
 class SeatedFacts(StrictModel):
-    """What an app reads about a person and an agent that holds a seat: ``viewer_is_owner`` is that
-    the person is the agent's owner, ``place_right`` a right the place's own rules give."""
+    """What an app reads about a person and an agent that holds a seat: ``viewer_groups`` are the
+    realm group paths the view holds, ``owner`` the agent's owner as ``CallFacts`` has it and
+    ``place_right`` a right the place's own rules give."""
 
     viewer_present: bool
-    viewer_is_member: bool
-    viewer_is_owner: bool
+    viewer: NonEmptyUnicodeText
+    viewer_groups: frozenset[str]
+    owner: NonEmptyUnicodeText
     place_right: bool
 
 
@@ -386,6 +392,8 @@ _ANSWERS_THAT_SHOW_AN_ENDED_CALL: Final = frozenset(
     }
 )
 
+_CALLERS_PARENT: Final = "/agent-callers"
+
 _ROW_KEY_LABEL: Final = b"agents-agent-row-key\x00"
 _ROW_KEY_BYTES: Final = 16
 
@@ -417,12 +425,41 @@ def _for_admission[Refusal](
     return None if admission is None else refusals.get(admission)
 
 
+def callers_group(owner: str) -> str:
+    """The realm group whose members may call and send away ``owner``'s agents (CALLING-19);
+    ``owner`` is the account id the agent's token names as ``agent_owner``. An id that is empty
+    or holds a ``/`` names no single group and raises ``ValueError``."""
+    if not owner or "/" in owner:
+        raise ValueError("an owner id is non-empty and holds no '/'")
+    return f"{_CALLERS_PARENT}/{owner}"
+
+
+def may_call_and_send_away(*, person: str, groups: frozenset[str], owner: str) -> bool:
+    """Whether ``person`` may call and send away ``owner``'s agents (CALLING-19): the owner, or a
+    holder of exactly ``callers_group(owner)`` among their ``groups``, the full group paths the
+    realm names them in. Neither a subgroup, the parent nor another owner's group counts. An
+    ``owner`` that ``callers_group`` refuses raises, for the owner too."""
+    group = callers_group(owner)
+    return person == owner or group in groups
+
+
+def holds_a_callers_group(groups: frozenset[str]) -> bool:
+    """Whether ``groups`` hold the group of any owner, for the display alone (CALLING-17): it
+    grants no right over an agent."""
+    return any(
+        parent == _CALLERS_PARENT and owner != ""
+        for parent, _, owner in (group.rpartition("/") for group in groups)
+    )
+
+
 def _call_refusal(
     facts: CallFacts, standing_invitation: OpenInvitation | None
 ) -> InviteRefusal | None:
     if not facts.inviter_present:
         return InviteRefusal.NOT_PRESENT
-    if not facts.inviter_is_member:
+    if not may_call_and_send_away(
+        person=facts.inviter, groups=facts.inviter_groups, owner=facts.owner
+    ):
         return InviteRefusal.NOT_A_MEMBER
     admission_refusal = _for_admission(_ADMISSION_REFUSALS, facts.present_admission)
     if admission_refusal is not None:
@@ -496,8 +533,9 @@ def offer(entry: BookEntry | None, facts: CallFacts | SeatedFacts, *, now: datet
     if isinstance(facts, SeatedFacts):
         may_send_away = send_away_allowed(
             sender_present=facts.viewer_present,
-            sender_is_member=facts.viewer_is_member,
-            sender_is_owner=facts.viewer_is_owner,
+            sender=facts.viewer,
+            sender_groups=facts.viewer_groups,
+            owner=facts.owner,
             place_right=facts.place_right,
         )
         if may_send_away:
@@ -518,16 +556,17 @@ def control_view(
     offers: Iterable[Offer],
     *,
     viewer_present: bool,
-    viewer_is_member: bool,
+    viewer_groups: frozenset[str],
     place_right: bool,
     seat_free: bool,
 ) -> ControlView:
     """What the control shows a person (CALLING-17): ``shown`` when any offer lists an agent
-    (``control_row`` gives it a row), or the person is present and a member or holds the place's
-    right; ``full`` when the place has no free seat, whether or not an agent is offered."""
+    (``control_row`` gives it a row), or the person is present and in any owner's group among
+    ``viewer_groups`` or holds the place's right; ``full`` when the place has no free seat,
+    whether or not an agent is offered."""
     lists_an_agent = any(control_row(each, None) is not None for each in offers)
-    may_call = viewer_present and (viewer_is_member or place_right)
-    return ControlView(shown=lists_an_agent or may_call, full=not seat_free)
+    shown_with_no_agent = viewer_present and (holds_a_callers_group(viewer_groups) or place_right)
+    return ControlView(shown=lists_an_agent or shown_with_no_agent, full=not seat_free)
 
 
 def control_row(offer: Offer, told: ControlOutcome | None) -> ControlRowState | None:
@@ -705,14 +744,17 @@ def forget_told(entry: BookEntry, *, now: datetime, told_for: timedelta) -> Book
 def send_away_allowed(
     *,
     sender_present: bool,
-    sender_is_member: bool,
-    sender_is_owner: bool,
+    sender: str,
+    sender_groups: frozenset[str],
+    owner: str,
     place_right: bool,
 ) -> bool:
-    """Whether a person may send an agent away (CALLING-9): present at the place, and a fresh
-    member of the agent-adders group, the agent's owner or holding a right the place's own rules
-    give."""
-    return sender_present and (sender_is_member or sender_is_owner or place_right)
+    """Whether a person may send an agent of ``owner`` away (CALLING-9): present at the place,
+    and either allowed by ``may_call_and_send_away`` on ``sender_groups``, read fresh at the
+    send-away, or holding a right the place's own rules give."""
+    return sender_present and (
+        may_call_and_send_away(person=sender, groups=sender_groups, owner=owner) or place_right
+    )
 
 
 def after_send_away(entry: BookEntry | None) -> BookEntry:

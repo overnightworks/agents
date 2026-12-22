@@ -23,6 +23,7 @@ from agents.calling import (
     Offer,
     OfferState,
     OwnerAt,
+    callers_group,
     calls_again,
     control_outcome,
     control_refusal,
@@ -140,7 +141,11 @@ def test_an_invitation_that_is_no_longer_open_leaves_the_agent_available_calling
 
 @pytest.mark.parametrize(
     "title",
-    [{"viewer_is_member": True}, {"viewer_is_owner": True}, {"place_right": True}],
+    [
+        {"viewer_groups": frozenset({callers_group("owner-1")})},
+        {"viewer": "owner-1"},
+        {"place_right": True},
+    ],
     ids=["member", "owner", "place right"],
 )
 def test_a_seated_agent_is_here_for_a_present_viewer_who_may_send_it_away_calling_16(
@@ -158,7 +163,10 @@ def test_a_seated_agent_is_not_offered_to_an_absent_viewer_whatever_their_titles
     member: bool, owner: bool, right: bool
 ) -> None:
     facts = seated_facts(
-        viewer_present=False, viewer_is_member=member, viewer_is_owner=owner, place_right=right
+        viewer_present=False,
+        viewer="owner-1" if owner else "person-1",
+        viewer_groups=frozenset({callers_group("owner-1")}) if member else frozenset(),
+        place_right=right,
     )
 
     assert offer(None, facts, now=now()) == Offer(answer=InviteRefusal.NOT_PRESENT)
@@ -189,46 +197,59 @@ def test_an_ended_row_calls_again_for_an_available_offer_and_the_admission_refus
     assert calls_again(offer_with(answer)) is again
 
 
+HOLDS_A_GROUP = ["/agent-callers/owner-2"]
+
+
 @pytest.mark.parametrize(
-    ("answers", "present", "member", "right", "shown"),
+    ("answers", "present", "groups", "right", "shown"),
     [
-        ([OfferState.AVAILABLE], False, False, False, True),
-        ([OfferState.INVITING], True, False, False, True),
-        ([OfferState.HERE], False, False, False, True),
-        ([], True, True, False, True),
-        ([], True, False, True, True),
-        ([InviteRefusal.NOT_LISTENING], True, True, False, True),
-        ([InviteRefusal.NOT_EVERYONE_AGREED], True, True, False, True),
-        ([InviteRefusal.NO_SHARING_LIST], True, True, False, True),
-        ([], False, True, True, False),
-        ([], True, False, False, False),
-        ([InviteRefusal.NOT_A_MEMBER, InviteRefusal.OWNER_ABSENT], False, False, False, False),
+        ([OfferState.AVAILABLE], False, [], False, True),
+        ([OfferState.INVITING], True, [], False, True),
+        ([OfferState.HERE], False, [], False, True),
+        ([], True, HOLDS_A_GROUP, False, True),
+        ([], True, ["/members", "/agent-callers/owner-2"], False, True),
+        ([], True, [], True, True),
+        ([InviteRefusal.NOT_LISTENING], True, HOLDS_A_GROUP, False, True),
+        ([InviteRefusal.NOT_EVERYONE_AGREED], True, HOLDS_A_GROUP, False, True),
+        ([InviteRefusal.NO_SHARING_LIST], True, HOLDS_A_GROUP, False, True),
+        ([], False, HOLDS_A_GROUP, True, False),
+        ([], True, [], False, False),
+        ([], True, ["/agent-callers"], False, False),
+        ([], True, ["/agent-callers/"], False, False),
+        ([], True, ["/agent-callers/owner-2/sub"], False, False),
+        ([], True, ["/team/agent-callers/owner-2", "/members"], False, False),
+        ([InviteRefusal.NOT_A_MEMBER, InviteRefusal.OWNER_ABSENT], False, [], False, False),
     ],
     ids=[
-        "an available agent shows it to an absent non-member",
-        "an inviting agent shows it to a non-member",
+        "an available agent shows it to an absent person with no group",
+        "an inviting agent shows it to a person with no group",
         "a here agent shows it to an absent person",
-        "a present member sees it with no agent",
+        "a present holder of an owner's group sees it with no agent",
+        "a present holder of an owner's group among others sees it with no agent",
         "the place's right sees it with no agent",
-        "a present member sees it when every agent is refused",
-        "a present member still sees the agent whose place is not known yes",
-        "a present member still sees the agent under no sharing list",
-        "an absent member with no agent does not",
-        "a present non-member with no agent does not",
-        "refused agents show it to nobody who is absent and no member",
+        "a present holder sees it when every agent is refused",
+        "a present holder still sees the agent whose place is not known yes",
+        "a present holder still sees the agent under no sharing list",
+        "an absent holder with no agent does not",
+        "a present person with no group and no agent does not",
+        "the parent group alone shows it to nobody",
+        "a group with no owner id shows it to nobody",
+        "a subgroup alone shows it to nobody",
+        "groups outside the callers parent show it to nobody",
+        "refused agents show it to nobody who is absent and holds no group",
     ],
 )
 def test_the_control_is_shown_to_whom_it_lists_an_agent_or_who_may_call_calling_17(
     answers: list[OfferState | InviteRefusal],
     present: bool,
-    member: bool,
+    groups: list[str],
     right: bool,
     shown: bool,
 ) -> None:
     view = control_view(
         [offer_with(answer) for answer in answers],
         viewer_present=present,
-        viewer_is_member=member,
+        viewer_groups=frozenset(groups),
         place_right=right,
         seat_free=True,
     )
@@ -244,7 +265,7 @@ def test_the_control_is_full_exactly_when_the_place_has_no_free_seat_calling_17(
     view = control_view(
         [offer_with(answer) for answer in answers],
         viewer_present=True,
-        viewer_is_member=True,
+        viewer_groups=frozenset(HOLDS_A_GROUP),
         place_right=False,
         seat_free=seat_free,
     )

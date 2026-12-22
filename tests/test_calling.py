@@ -21,13 +21,17 @@ from agents.calling import (
     Ended,
     Invited,
     InviteRefusal,
+    Offer,
+    OfferState,
     OpenInvitation,
     OwnerAt,
     after_send_away,
+    callers_group,
     check_accept,
     check_decline,
     expired,
     invite,
+    offer,
     owner_left,
     send_away_allowed,
     standing,
@@ -56,6 +60,7 @@ from tests.support.calling_facts import (
     now,
     open_invitation,
     place,
+    seated_facts,
 )
 
 
@@ -462,30 +467,126 @@ def test_an_owner_leaving_ends_no_invitation_that_is_not_open_calling_6(
     assert owner_left(book, now=now()) is None
 
 
+def may_call(person: str, groups: frozenset[str], owner: str) -> bool:
+    facts = call_facts(inviter=person, inviter_groups=groups, owner=owner)
+    return isinstance(invite(None, facts, invitation_id="i-new", now=now()), Invited)
+
+
+def may_send_away(person: str, groups: frozenset[str], owner: str) -> bool:
+    return send_away_allowed(
+        sender_present=True,
+        sender=person,
+        sender_groups=groups,
+        owner=owner,
+        place_right=False,
+    )
+
+
+def sees_here(person: str, groups: frozenset[str], owner: str) -> bool:
+    facts = seated_facts(viewer=person, viewer_groups=groups, owner=owner)
+    return offer(None, facts, now=now()) == Offer(answer=OfferState.HERE)
+
+
+each_decision = pytest.mark.parametrize(
+    "may", [may_call, may_send_away, sees_here], ids=["call", "send-away", "seated offer"]
+)
+
+
+@pytest.mark.parametrize(
+    ("person", "groups", "owner", "allowed"),
+    [
+        pytest.param("owner-1", [], "owner-1", True, id="the owner with no group"),
+        pytest.param(
+            "person-1", ["/agent-callers/owner-1"], "owner-1", True, id="the owner's group"
+        ),
+        pytest.param(
+            "person-1",
+            ["/agent-callers/owner-2", "/agent-callers/owner-1"],
+            "owner-1",
+            True,
+            id="the owner's group among others",
+        ),
+        pytest.param("person-1", [], "owner-1", False, id="no group"),
+        pytest.param(
+            "owner-2", ["/agent-callers/owner-2"], "owner-1", False, id="another owner's group"
+        ),
+        pytest.param("person-1", ["/agent-callers/owner-1/sub"], "owner-1", False, id="a subgroup"),
+        pytest.param("person-1", ["/agent-callers"], "owner-1", False, id="the parent group"),
+        pytest.param(
+            "person-1",
+            ["/agent-callers/owner-10"],
+            "owner-1",
+            False,
+            id="a group that only starts the same",
+        ),
+        pytest.param("person-1", ["/members"], "owner-1", False, id="a group of no owner"),
+        pytest.param("owner-1", [], "owner-2", False, id="the former owner of a re-owned agent"),
+        pytest.param(
+            "person-1",
+            ["/agent-callers/owner-1"],
+            "owner-2",
+            False,
+            id="the former owner's group after re-owning",
+        ),
+        pytest.param("owner-2", [], "owner-2", True, id="the new owner of a re-owned agent"),
+    ],
+)
+@each_decision
+def test_only_the_owner_or_a_holder_of_exactly_that_owners_group_may_calling_9_19(
+    may: Callable[[str, frozenset[str], str], bool],
+    person: str,
+    groups: list[str],
+    owner: str,
+    allowed: bool,
+) -> None:
+    assert may(person, frozenset(groups), owner) is allowed
+
+
+@pytest.mark.parametrize("owner", ["owner-1/sub", "/owner-1"], ids=["inner slash", "lead slash"])
+@each_decision
+def test_an_owner_id_with_a_slash_is_refused_loudly_even_for_that_owner_calling_19(
+    may: Callable[[str, frozenset[str], str], bool], owner: str
+) -> None:
+    with pytest.raises(ValueError, match="owner id"):
+        may(owner, frozenset(), owner)
+
+
+@pytest.mark.parametrize("owner", ["owner-1/sub", "/owner-1", ""], ids=["inner", "lead", "empty"])
+def test_no_group_path_is_spelled_for_an_owner_id_that_names_no_single_group_calling_19(
+    owner: str,
+) -> None:
+    with pytest.raises(ValueError, match="owner id"):
+        callers_group(owner)
+
+
+def send_away_with(*, present: bool, member: bool, owner: bool, right: bool) -> bool:
+    return send_away_allowed(
+        sender_present=present,
+        sender="owner-1" if owner else "person-1",
+        sender_groups=frozenset({callers_group("owner-1")}) if member else frozenset(),
+        owner="owner-1",
+        place_right=right,
+    )
+
+
 @pytest.mark.parametrize(
     ("member", "owner", "right"), [c for c in product([False, True], repeat=3) if any(c)]
 )
 def test_a_present_sender_with_any_one_title_may_send_away_calling_9(
     member: bool, owner: bool, right: bool
 ) -> None:
-    assert send_away_allowed(
-        sender_present=True, sender_is_member=member, sender_is_owner=owner, place_right=right
-    )
+    assert send_away_with(present=True, member=member, owner=owner, right=right)
 
 
 def test_a_present_sender_with_no_title_may_not_send_away_calling_9() -> None:
-    assert not send_away_allowed(
-        sender_present=True, sender_is_member=False, sender_is_owner=False, place_right=False
-    )
+    assert not send_away_with(present=True, member=False, owner=False, right=False)
 
 
 @pytest.mark.parametrize(("member", "owner", "right"), list(product([False, True], repeat=3)))
 def test_an_absent_sender_may_not_send_away_whatever_their_titles_calling_9(
     member: bool, owner: bool, right: bool
 ) -> None:
-    assert not send_away_allowed(
-        sender_present=False, sender_is_member=member, sender_is_owner=owner, place_right=right
-    )
+    assert not send_away_with(present=False, member=member, owner=owner, right=right)
 
 
 @pytest.mark.parametrize(
