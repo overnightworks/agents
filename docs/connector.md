@@ -253,7 +253,7 @@ wakes the member: the run reads the standing only after the call that changed it
   HEARING-151).
 
 It does not prove a join or a leave while a line's words run, so the app's own tests prove
-HEARING-157 to HEARING-159 and what HEARING-156 says of such a joiner or leaver.
+HEARING-157 to HEARING-159, HEARING-170 and what HEARING-156 says of such a joiner or leaver.
 
 `KeepHost` is what a keeping app supplies: the opener of a place the agent is seated at
 (`seated_place`), a `bystander()` of the agent's issuer who sits at no place, a `keep_call` of the
