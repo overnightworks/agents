@@ -1,7 +1,0 @@
-claim_id = "029b8227ee9b4a0dbf89ed7b07cd151d"
-agent = "Claude c2e5c4ff-b1b4-42ee-80bf-92183582668e"
-role = "builder"
-base = "ecb26553745b24418d58586c5e16992233ac9aef"
-branch = "claude/issue-1492-a-refused-look-names-its-kind"
-scope = ["src/agents/mcp_server/tool_calls.py", "tests/test_mcp_server_member_arguments.py"]
-opened_commit = "c981f1ea4309a0772f5528247f83f47a27a496c7"
