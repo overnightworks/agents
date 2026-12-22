@@ -23,28 +23,29 @@ class TestExampleHost(PlaceScenarios):
 def test_the_scenarios_pass_on_a_host_that_signals_other_resources_first() -> None:
     scenarios = PlaceScenarios()
     with ExampleHost(Variant.SIGNALS_THE_STANDING_FIRST).serving() as host:
-        scenarios.test_a_join_and_a_leave_wake_the_member_and_move_present_hearing_34_35_36(host)
+        scenarios.test_a_join_and_a_leave_wake_the_member_and_move_present_hearing_34_35_36_156(
+            host
+        )
 
 
 type Scenario = Callable[[PlaceScenarios, PlaceHost], None]
-JOIN: Scenario = (
-    PlaceScenarios.test_a_join_and_a_leave_wake_the_member_and_move_present_hearing_34_35_36
-)
+SUITE = PlaceScenarios
+JOIN: Scenario = SUITE.test_a_join_and_a_leave_wake_the_member_and_move_present_hearing_34_35_36_156
 NOT_WOKEN = "was not woken for the window"
-STAYS: Scenario = PlaceScenarios.test_two_stays_have_two_generations_hearing_37
+STAYS: Scenario = SUITE.test_two_stays_have_two_generations_hearing_37
 RECORD: Scenario = (
-    PlaceScenarios.test_a_relayed_entry_carries_by_audience_present_and_origin_hearing_34_35_147_155
+    SUITE.test_a_relayed_entry_carries_by_audience_present_and_origin_hearing_34_147_155_156
 )
 CUT: Scenario = (
-    PlaceScenarios.test_a_cut_seat_stays_present_and_in_the_view_not_in_a_line_hearing_34_35_146_150
+    SUITE.test_a_cut_seat_stays_present_and_in_the_view_not_in_a_line_hearing_34_35_146_150_156
 )
 GUARD: Scenario = (
-    PlaceScenarios.test_a_join_refuses_a_stale_call_then_names_its_parties_hearing_36_149_153_154
+    SUITE.test_a_join_refuses_a_stale_call_then_names_its_parties_hearing_36_149_153_154
 )
 NO_ACCOUNT: Scenario = (
-    PlaceScenarios.test_a_caller_that_is_no_agent_account_reads_no_party_field_hearing_148_151
+    SUITE.test_a_caller_that_is_no_agent_account_reads_no_party_field_hearing_148_151
 )
-ACCOUNT: Scenario = PlaceScenarios.test_an_agent_account_reads_every_party_field_hearing_148_151
+ACCOUNT: Scenario = SUITE.test_an_agent_account_reads_every_party_field_hearing_148_151
 CUT_PARTY = "the party whose delivery is cut"
 
 
@@ -112,6 +113,12 @@ CUT_PARTY = "the party whose delivery is cut"
             Variant.RELAYED_ENTRY_WITHOUT_ORIGIN,
             "names the member as its origin",
             id=Variant.RELAYED_ENTRY_WITHOUT_ORIGIN,
+        ),
+        pytest.param(
+            RECORD,
+            Variant.LATER_ENTRY_LISTS_THE_LEAVER,
+            "an entry written after a leave leaves the leaver out",
+            id=Variant.LATER_ENTRY_LISTS_THE_LEAVER,
         ),
         pytest.param(
             CUT,

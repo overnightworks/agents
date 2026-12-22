@@ -113,7 +113,8 @@ class PlaceHost(CallingHost, Protocol):
     def seat_person(self, place: PlaceRef) -> Party:
         """A person joins the place, seated or watching as the host's presence is, and the party
         is returned. A watcher who sees the place is a seat: a party in ``present`` and ``audience``
-        of what the app writes from then on."""
+        of what the app writes from then on, except a line whose words began before the party came
+        (HEARING-156)."""
         ...
 
     def unseat_person(self, place: PlaceRef, party: Party) -> None:
@@ -125,10 +126,10 @@ class PlaceHost(CallingHost, Protocol):
         connection is gone, without a leave, and returns that party.
 
         The host picks the party: on some hosts only a seated party keeps its place when its
-        connection drops. The party's seat waits to resume, so it stays in the window's ``present``
-        and in the view's ``audience``, and what the app writes while the connection is gone
-        leaves it out of the line's ``audience`` (HEARING-34, HEARING-35, HEARING-146,
-        HEARING-150).
+        connection drops. The party's seat waits to resume, so it stays in the window's ``present``,
+        in a line's ``present`` and in the view's ``audience``, and what the app writes while the
+        connection is gone leaves it out of the line's ``audience`` (HEARING-34, HEARING-35,
+        HEARING-146, HEARING-150, HEARING-156).
         """
         ...
 

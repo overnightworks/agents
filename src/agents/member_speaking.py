@@ -276,7 +276,9 @@ class ContinueSpeakingRefused(StrictModel):
 class PartialSpeech(StrictModel):
     """What one person has said so far in an utterance that is not finished; provisional, never a
     line. ``text`` is empty while the person has started and said no words yet. ``by``, ``audience``
-    and ``present`` are the party fields of a line, given all three or none."""
+    and ``present`` are the party fields of a line, given all three or none; ``present`` is the
+    one its line would carry if it entered now, so a party that comes while the turn stands is
+    never added."""
 
     name: NonEmptyUnicodeText
     text: UnicodeText
