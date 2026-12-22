@@ -1,0 +1,8 @@
+claim_id = "1610967823ca442c974ee20adca24f3e"
+agent = "Claude c2e5c4ff-b1b4-42ee-80bf-92183582668e"
+role = "builder"
+base = "ecb26553745b24418d58586c5e16992233ac9aef"
+branch = "claude/issue-1014-an-app-proves-with-one-shipped-run-that"
+scope = [".aco/ahead-of-caller.toml", "docs/calling.md", "docs/connector.md", "src/agents/conformance", "tests"]
+opened_commit = "7a7dfb21f5a18ca1a80ed772c2a6964168556325"
+whole_reason = "The run, the port it shares with the place run, and the documents that state it are one contract."
