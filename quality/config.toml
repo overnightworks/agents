@@ -22,3 +22,9 @@ path = "docs/hearing.md"
 item = "overnightworks/agents#1142"
 date = 2026-11-23
 reason = "the rules of this contract are implemented by the apps, which cite them in their tests, so no test of this repository does"
+
+[[dead.library]]
+module = "agents"
+item = "overnightworks/quality#1264"
+date = 2026-12-07
+reason = "board, hopin, personas, presentator, skat and songmaker import its public names"
