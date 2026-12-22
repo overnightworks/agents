@@ -712,6 +712,11 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             "extra: a front matter key must be text",
             id="deeply-nested-key-not-text",
         ),
+        pytest.param(
+            skill_markdown(front_matter="name: notes-help\ndescription: d\n" + "limit: " + "[" * 200),
+            'limit: a JSON value nests deeper than',
+            id="nesting-too-deep-before-the-end-is-read",
+        ),
     ],
 )
 def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(

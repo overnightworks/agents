@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import io
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from typing import Final, Protocol, cast
 
@@ -105,19 +105,23 @@ def parse_front_matter(text: str) -> dict[str, object]:
     Raises ``ValueError`` for whatever cannot be read, nesting deeper than
     ``MAX_TOOL_INPUT_DEPTH`` included; the message names the top-level key where there is one.
     """
+    keys = _keys_of_a_document_within_the_depth(_events(text))
     try:
         # ruamel leaves ``parse`` and ``load`` untyped, so their types are partly unknown.
-        events = list(_reader().parse(io.StringIO(text)))  # pyright: ignore[reportUnknownMemberType]
-    except (YAMLError, *_PLAIN_LIBRARY_ERRORS) as error:
-        raise ValueError(_yaml_problem(error, [])) from None
-    keys = _keys_of_a_document_within_the_depth(events)
-    try:
         parsed = _reader().load(io.StringIO(text))  # pyright: ignore[reportUnknownMemberType]
     except YAMLError as error:
         raise ValueError(_yaml_problem(error, keys)) from None
     if not isinstance(parsed, dict):
         raise ValueError("front matter must be a mapping of keys to values")
     return parsed  # pyright: ignore[reportUnknownVariableType]
+
+
+def _events(text: str) -> Iterator[Event]:
+    """The parser's events as it reads them, so a refused document is not read to its end."""
+    try:
+        yield from _reader().parse(io.StringIO(text))  # pyright: ignore[reportUnknownMemberType]
+    except (YAMLError, *_PLAIN_LIBRARY_ERRORS) as error:
+        raise ValueError(_yaml_problem(error, [])) from None
 
 
 @dataclass
