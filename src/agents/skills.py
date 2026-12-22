@@ -287,7 +287,7 @@ def read_skill(server: str, entry: SkillEntry, content: bytes) -> Skill:
     lets a host decline it), a length or digest that differs from the entry's row, or front matter
     that differs from the entry's ``frontmatter`` field by field in value, in JSON type (``true``
     against ``1``, ``1`` against ``1.0``, a date against a string) or by a mapping or list an alias
-    shares.
+    shares; a ``<<`` merge copies its entries and is accepted.
     """
     if isinstance(entry.resources, str):
         raise SkillRefused(SkillRefusal.DYNAMIC)
@@ -414,9 +414,9 @@ def load_skill(directory: Traversable) -> SkillFile:
 
     The front matter must hold the fields of ``SkillFrontmatter`` and nothing YAML 1.2 reads as
     other than JSON: a date or an alias of a mapping or a list is refused, as ``read_skill``
-    refuses one, while an alias of a scalar reads as the same JSON and is accepted. Other keys,
-    ``allowed-tools`` included, are kept and ignored. Raises ``SkillFileError`` naming the file
-    and the field of the first problem.
+    refuses one, while an alias of a scalar reads as the same JSON and is accepted, as is a ``<<``
+    merge, which copies its entries. Other keys, ``allowed-tools`` included, are kept and ignored.
+    Raises ``SkillFileError`` naming the file and the field of the first problem.
     """
     label = f"{directory.name}/{SKILL_FILE_NAME}"
     skill_file = directory.joinpath(SKILL_FILE_NAME)
