@@ -392,7 +392,7 @@ def test_a_figure_look_refuses_clips_that_name_no_base_gesture_or_are_no_file_re
 def test_clips_or_a_room_cannot_be_given_without_a_figure_look(
     fields: dict[str, Any], failing_path: tuple[str, ...]
 ) -> None:
-    """CALLING-52, CALLING-73, CALLING-78."""
+    """CALLING-73."""
     wire_text = json.dumps(ACCEPT_WIRE | fields)
 
     with pytest.raises(ValidationError) as failed:
@@ -427,7 +427,7 @@ def test_clips_or_a_room_cannot_be_given_without_a_figure_look(
 def test_accept_invitation_arguments_keep_the_looks_in_order_and_read_them_back(
     looks: list[dict[str, Any]],
 ) -> None:
-    """CALLING-39, CALLING-41."""
+    """CALLING-39, CALLING-41, CALLING-52."""
     wire = ACCEPT_WIRE | {"looks": looks}
 
     arguments = AcceptInvitationArguments.model_validate_json(json.dumps(wire))
@@ -497,7 +497,7 @@ def test_a_figure_look_with_an_empty_clip_set_dumps_without_the_key() -> None:
     ],
 )
 def test_accept_invitation_arguments_refuse_looks_outside_the_form(looks: Any) -> None:
-    """CALLING-41."""
+    """CALLING-41, CALLING-52."""
     wire_text = json.dumps(ACCEPT_WIRE | {"looks": looks})
 
     with pytest.raises(ValidationError):
