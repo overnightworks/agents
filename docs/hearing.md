@@ -664,8 +664,8 @@ Decided by the head.
   renders.
 
 - HEARING-171: (L+A) Otherwise it gives way: another member's `speak` that takes the place ends the
-  hold as the held member's `stop_speaking` without id would (HEARING-133), with no `went_on`. Until
-  its dropped sentence ended (HEARING-178), even the taker's next `speak` is `taken`.
+  hold in the same change, as the held member's `stop_speaking` without id would (HEARING-133), with
+  no `went_on`.
 
 - HEARING-172: (L+A) A later choice that names the hold is refused `not_interrupted` (HEARING-136).
 
