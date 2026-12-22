@@ -9,9 +9,10 @@ docstrings of the module that owns it, and the model-facing arguments and result
 
 ## Who it covers
 
-Every app that starts agent turns or offers MCP tools connects its agents as this document says. An
-app that does not do so yet moves to it with its next change to its agent glue: the code that does
-the job of a file in [the app layout](#the-app-layout), wherever it sits, or its MCP person front.
+Every fleet app that starts agent turns or offers MCP tools connects its agents as this document
+says. An app that does not do so yet moves to it with its next change to its agent glue: the code
+that does the job of a file in [the app layout](#the-app-layout), wherever it sits, or its MCP person
+front.
 
 ## The app layout
 
