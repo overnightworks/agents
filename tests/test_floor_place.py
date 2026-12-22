@@ -335,6 +335,14 @@ def test_the_taker_reads_taken_until_the_dropped_sentence_of_the_hold_it_ended_h
     assert place_floor("b", floors) is PlaceFloor.FREE
 
 
+def test_the_taker_reads_free_at_once_after_ending_a_hold_between_sentences() -> None:
+    floors = {"a": held_at_once(FIRST, SECOND), "b": new_floor()}
+
+    assert isinstance(begin_sentence("b", floors), Begun)
+
+    assert place_floor("b", floors) is PlaceFloor.FREE
+
+
 @pytest.mark.parametrize("keeping", KEEPING)
 def test_a_stop_an_end_or_a_pause_of_the_member_frees_the_place(
     keeping: Callable[[], Floor[str]],

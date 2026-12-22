@@ -549,7 +549,7 @@ Ruled by the operator.
     earlier choice of its own played, so it decides nothing;
   - HEARING-179: (A) no hold means the hold ended (a stop, another member's `speak` or a new
     window's generation), so there is nothing to decide; HEARING-165 and HEARING-176 say what the
-    runner drops.
+    app's answers drop.
 
   After `stale` it decides the same `id` again, told what was said since.
 
@@ -694,6 +694,9 @@ Decided by the head.
   answer: `stopped` if queued (HEARING-173), `taken` if sent while that member keeps the place
   (HEARING-162). After either, the runner sends no further sentence that turn wrote.
 
+- HEARING-192: (A) A sentence sent only after that member has finished is spoken like any other
+  (HEARING-175).
+
 - HEARING-166: (A) The app awaits nothing between the check of the member's own refusals and the
   take, nor between a render's end and its sentence's entry. It decides over all floors of that place
   and no others, in one process (HEARING-12).
@@ -702,8 +705,8 @@ Decided by the head.
   `taken` while another member there keeps the place (HEARING-162), else `free`. `agents.floor`
   decides both from the same floors.
 
-- HEARING-191: (L+A) The speaker itself reads `free`, except after a take that ended another
-  member's hold: it reads `taken` until the app has reported that member's dropped sentence ended
+- HEARING-191: (L+A) The speaker itself reads `free`, except after a take that dropped another
+  member's started sentence: it reads `taken` until the app has reported that sentence ended
   (HEARING-178).
 
 - HEARING-186: (A) A read states the value the place's floors give as the window is read. Absent,
