@@ -92,3 +92,8 @@ reason = "ServedCall and the strict reading of ends_turn; reached once personas#
 path = "src/agents/backend/gateway.py"
 item = "overnightworks/personas#493"
 reason = "The turn's ending after a tool round whose last answer asks for it; reached once personas#493's S3 slice sets the flag."
+
+[[code]]
+path = "src/agents/conformance"
+item = "overnightworks/hopin#1600"
+reason = "CallingScenarios and TurnStateScenarios; hopin#1600 runs both as its proof of calling and sending away an agent."

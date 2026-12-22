@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Generator
 from contextlib import asynccontextmanager, contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import anyio
 from anyio.from_thread import BlockingPortal
@@ -18,28 +18,42 @@ from agents.conformance.transport import InProcessTransport
 from agents.mcp_client import MemberSession, MemberWake, Relayed, ResourceWake, open_member_session
 from agents.mcp_wire import AsgiApp
 from agents.member import (
+    STANDING_URI,
     AcceptInvitationArguments,
+    AcceptInvitationRefusal,
     CallMeta,
+    DeclineInvitationArguments,
+    DeclineInvitationRefusal,
     PlaceRef,
     PlaceView,
     PlaceWindow,
     RelayedCallRefusal,
+    SetTurnStateArguments,
+    SetTurnStateRefusal,
+    Standing,
     place_window_uri,
 )
+from agents.member_outcomes import ArgumentLeftOut, Delivery, UnrecognisedRefusal
 from agents.skills import Skill, SkillListing
 from agents.tools import JsonObject, ToolOutcome
 
 
 @asynccontextmanager
 async def _opened(
-    app: AsgiApp, url: str, bearer: Callable[[], SecretStr]
+    app: AsgiApp,
+    url: str,
+    bearer: Callable[[], SecretStr],
+    on_argument_left_out: Callable[[ArgumentLeftOut], None],
 ) -> AsyncGenerator[MemberSession]:
     """The member session, whose failure the body raises leaves as itself: the task group would
     wrap it in an ``ExceptionGroup``, so it is raised once the group has ended."""
     failure: Exception | None = None
     async with anyio.create_task_group() as tasks:
         async with open_member_session(
-            url, bearer, transport=InProcessTransport(app, tasks)
+            url,
+            bearer,
+            transport=InProcessTransport(app, tasks),
+            on_argument_left_out=on_argument_left_out,
         ) as session:
             try:
                 yield session
@@ -53,7 +67,8 @@ async def _opened(
 @dataclass(frozen=True)
 class PortalWakes:
     """The wakes of an open listen: ``next_wake`` awaits one for at most ``within_seconds``, and
-    ``of_window`` awaits the window's within that bound in all."""
+    ``of_window`` and ``of_standing`` await the window's or the standing's within that bound in
+    all."""
 
     portal: BlockingPortal
     stream: AsyncIterator[MemberWake]
@@ -62,11 +77,19 @@ class PortalWakes:
     def of_window(self, place: PlaceRef) -> None:
         """Returns once the window of the place was signalled; fails when none is within the
         bound."""
+        self._of_resource(place_window_uri(place), "the window")
+
+    def of_standing(self, change: str) -> None:
+        """Returns once the standing was signalled for the change; fails when none is within the
+        bound."""
+        self._of_resource(STANDING_URI, f"the standing after {change}")
+
+    def _of_resource(self, uri: str, what: str) -> None:
         try:
-            self.portal.call(self._window_wake, place_window_uri(place))
+            self.portal.call(self._resource_wake, uri)
         except TimeoutError:
             raise AssertionError(
-                f"the member's listen was not woken for the window within {self.within_seconds}s"
+                f"the member's listen was not woken for {what} within {self.within_seconds}s"
             ) from None
 
     def next_wake(self) -> MemberWake:
@@ -83,7 +106,7 @@ class PortalWakes:
         with anyio.fail_after(self.within_seconds):
             return await anext(self.stream)
 
-    async def _window_wake(self, uri: str) -> None:
+    async def _resource_wake(self, uri: str) -> None:
         with anyio.fail_after(self.within_seconds):
             wake = await anext(self.stream)
             while wake != ResourceWake(uri):
@@ -94,15 +117,43 @@ class PortalWakes:
 class PortalSession:
     """A member session whose every call returns to the test's thread. It asserts that the
     standing holds one invitation to accept, that a place it reads is shown and that a view the
-    standing lists is readable; every other outcome is the scenario's to assert."""
+    standing lists is readable; every other outcome is the scenario's to assert.
+
+    ``left_out`` is each optional argument the session left out of a call because the app's tool
+    does not declare it.
+    """
 
     portal: BlockingPortal
     session: MemberSession
     wake_within_seconds: float
+    left_out: list[ArgumentLeftOut] = field(default_factory=list[ArgumentLeftOut])
+
+    def standing(self, place: PlaceRef) -> Standing | None:
+        """The member's standing at the place, or none when the standing lists no such place."""
+        return self.portal.call(self._standing, place)
 
     def accept(self, place: PlaceRef) -> None:
         """Accepts the invitation the standing holds for the place, as a runner does."""
-        self.portal.call(self._accept, place)
+        standing = self.standing(place)
+        invitation = None if standing is None else standing.invitation
+        assert invitation is not None, "the standing holds one invitation to the place"  # noqa: S101 - pytest reports it
+        refusal = self.accept_invitation(
+            AcceptInvitationArguments(place=place, invitation=invitation.id, epoch=invitation.epoch)
+        )
+        assert refusal is None, f"the app accepts the invitation: {refusal}"  # noqa: S101 - pytest reports it
+
+    def accept_invitation(
+        self, arguments: AcceptInvitationArguments
+    ) -> AcceptInvitationRefusal | UnrecognisedRefusal | None:
+        return self.portal.call(self.session.accept, arguments)
+
+    def decline_invitation(
+        self, arguments: DeclineInvitationArguments
+    ) -> Delivery | DeclineInvitationRefusal | UnrecognisedRefusal:
+        return self.portal.call(self.session.decline, arguments)
+
+    def set_turn_state(self, statement: SetTurnStateArguments) -> SetTurnStateRefusal | None:
+        return self.portal.call(self.session.set_turn_state, statement)
 
     def window(self, place: PlaceRef) -> PlaceWindow:
         return self.portal.call(self._window, place)
@@ -132,20 +183,9 @@ class PortalSession:
         with self.portal.wrap_async_context_manager(self.session.listen()) as wakes:
             yield PortalWakes(self.portal, wakes, self.wake_within_seconds)
 
-    async def _accept(self, place: PlaceRef) -> None:
+    async def _standing(self, place: PlaceRef) -> Standing | None:
         standing = await self.session.read_standing()
-        invitations = [
-            held.invitation
-            for held in standing.standings
-            if held.place == place and held.invitation is not None
-        ]
-        assert len(invitations) == 1, "the standing holds one invitation to the place"  # noqa: S101 - pytest reports it
-        refusal = await self.session.accept(
-            AcceptInvitationArguments(
-                place=place, invitation=invitations[0].id, epoch=invitations[0].epoch
-            )
-        )
-        assert refusal is None, f"the app accepts the invitation: {refusal}"  # noqa: S101 - pytest reports it
+        return next((held for held in standing.standings if held.place == place), None)
 
     async def _window(self, place: PlaceRef) -> PlaceWindow:
         window = await self.session.read_place(place)
@@ -153,8 +193,8 @@ class PortalSession:
         return window
 
     async def _view(self, place: PlaceRef) -> PlaceView | None:
-        standing = await self.session.read_standing()
-        if not any(held.place == place and held.serves_view for held in standing.standings):
+        held = await self._standing(place)
+        if held is None or not held.serves_view:
             return None
         view = await self.session.read_view(place)
         assert view is not None, "the app shows the member the view its standing lists"  # noqa: S101 - pytest reports it
@@ -185,5 +225,6 @@ def open_portal_session(
 
     ``wake_within_seconds`` bounds each wait of its listen.
     """
-    with portal.wrap_async_context_manager(_opened(app, url, bearer)) as session:
-        yield PortalSession(portal, session, wake_within_seconds)
+    left_out: list[ArgumentLeftOut] = []
+    with portal.wrap_async_context_manager(_opened(app, url, bearer, left_out.append)) as session:
+        yield PortalSession(portal, session, wake_within_seconds, left_out)

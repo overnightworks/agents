@@ -3,7 +3,7 @@ the rule each one proves."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 
 import pytest
 
@@ -14,12 +14,6 @@ pytestmark = pytest.mark.integration
 
 # A host that wakes does so at once; only a host that never wakes uses up the whole bound.
 WAKE_BOUND_SECONDS = 3
-
-
-@pytest.fixture
-def place_host() -> Iterator[ExampleHost]:
-    with ExampleHost().serving() as host:
-        yield host
 
 
 class TestExampleHost(PlaceScenarios):

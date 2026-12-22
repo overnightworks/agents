@@ -15,6 +15,7 @@ from logline.testing import LogStream, captured
 pytest.register_assert_rewrite("tests.support")
 
 pytest_plugins = [
+    "tests.support.example_host",
     "tests.support.gateway_turn_support",
     "tests.support.listen_support",
     "tests.support.mcp_person_support",

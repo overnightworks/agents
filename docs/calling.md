@@ -6,7 +6,9 @@ cites a rule by its ID, such as `CALLING-9`. The mechanism the rules ride on (th
 invitation, the lease, `accept_invitation`) is in [connector.md](connector.md#the-member-module).
 
 Each rule is marked **L** when this library's tests prove it, **A** when each app
-proves it, and **L+A** when both do.
+proves it, and **L+A** when both do. `agents.conformance`'s `CallingScenarios` and
+`TurnStateScenarios` are a shared part of an app's proof, not all of it
+([connector.md](connector.md#the-host-suite) says what they prove and leave out).
 
 A **place** is where an app seats an agent as a member; a **person** acts through the app's page;
 the **owner** is the person an agent works for; the **inviter** is the person who called it.
