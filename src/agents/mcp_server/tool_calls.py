@@ -44,6 +44,7 @@ from mcp_types import (
     ToolAnnotations,
 )
 from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic.fields import FieldInfo
 
 from agents.mcp_server.call_guard import (
     Guarded,
@@ -237,6 +238,25 @@ def _models_in(annotation: object) -> tuple[type[BaseModel], ...]:
     return tuple(model for part in get_args(annotation) for model in _models_in(part))
 
 
+def _tagged_models(annotation: object) -> dict[str, type[BaseModel]]:
+    """The variants of the discriminated union a field's annotation holds at any depth, by the tag
+    each declares: pydantic puts that tag into the location of a failure inside the variant."""
+    if get_origin(annotation) is Annotated:
+        union, *metadata = get_args(annotation)
+        for held in metadata:
+            if isinstance(held, FieldInfo) and isinstance(held.discriminator, str):
+                return {
+                    tag: variant
+                    for variant in _models_in(union)
+                    for tag in get_args(variant.model_fields[held.discriminator].annotation)
+                }
+    return {
+        tag: variant
+        for part in get_args(annotation)
+        for tag, variant in _tagged_models(part).items()
+    }
+
+
 def _key_words(annotation: object) -> frozenset[str] | None:
     """The words of the enum a field's mapping annotation keys by, at any depth; none when the
     annotation holds no mapping."""
@@ -251,28 +271,41 @@ def _key_words(annotation: object) -> frozenset[str] | None:
     )
 
 
+def _declaring_model(
+    candidates: tuple[type[BaseModel], ...], step: str, key_words: frozenset[str] | None
+) -> type[BaseModel] | None:
+    """The model that declares a path step as a field; none where a mapping's key stands."""
+    if key_words is not None:
+        return None
+    return next((held for held in candidates if step in held.model_fields), None)
+
+
 def _declared_path(model: type[BaseModel], location: tuple[int | str, ...]) -> str:
     """A failing field's path in dots. A name that is no declared field, or that follows a mapping
     field, is a caller's key and reads `[key]`, never echoed, unless it is a word of the
-    mapping's enum keys: a protocol word the model needs to tell which entry failed."""
+    mapping's enum keys or a tag of the union standing there: a protocol word the model needs to
+    tell which entry failed."""
     candidates = (model,)
     key_words: frozenset[str] | None = None
+    tagged: dict[str, type[BaseModel]] = {}
     parts: list[str] = []
     for step in location:
         if isinstance(step, int):
             parts.append(str(step))
             continue
+        if step in tagged:
+            parts.append(step)
+            candidates = (tagged[step],)
+            tagged = {}
+            continue
         if key_words is not None and step in key_words:
             parts.append(step)
             key_words = None
             continue
-        declared = (
-            None
-            if key_words is not None
-            else next((held for held in candidates if step in held.model_fields), None)
-        )
+        declared = _declaring_model(candidates, step, key_words)
         if declared is None:
             key_words = None
+            tagged = {}
             if not parts or parts[-1] != _KEY_PLACEHOLDER:
                 parts.append(_KEY_PLACEHOLDER)
             continue
@@ -280,6 +313,7 @@ def _declared_path(model: type[BaseModel], location: tuple[int | str, ...]) -> s
         annotation = declared.model_fields[step].annotation
         key_words = _key_words(annotation)
         candidates = _models_in(annotation)
+        tagged = _tagged_models(annotation)
     return ".".join(parts)
 
 
