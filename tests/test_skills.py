@@ -206,9 +206,7 @@ def _with_front_matter(lines: str) -> bytes:
             id="nesting-past-the-stack",
         ),
         pytest.param(
-            *_refused_case(
-                SkillRefusal.FRONTMATTER_MISMATCH, _with_front_matter("x: 2024-13-01")
-            ),
+            *_refused_case(SkillRefusal.FRONTMATTER_MISMATCH, _with_front_matter("x: 2024-13-01")),
             id="impossible-date",
         ),
         pytest.param(
@@ -448,6 +446,15 @@ def test_an_apps_skill_directory_loads_as_the_entry_its_front_lists_and_the_byte
     assert loaded.entry.frontmatter["allowed-tools"] == "Bash"
 
 
+def test_front_matter_at_the_depth_limit_still_loads(tmp_path: Path) -> None:
+    lines = "limit: " + "[" * 127 + "]" * 127
+    content = skill_markdown(front_matter=f"name: notes-help\ndescription: d\n{lines}")
+
+    loaded = load_skill(a_skill_directory(tmp_path, content=content))
+
+    assert read_skill(SERVER, loaded.entry, loaded.content).name == "notes-help"
+
+
 def test_a_merge_that_leaves_no_mapping_or_list_in_two_places_loads_and_reads_back(
     tmp_path: Path,
 ) -> None:
@@ -630,22 +637,39 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="unknown-load",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: " + "[" * 300 + "]" * 300),
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nlimit: " + "[" * 300 + "]" * 300
+            ),
             "limit: a JSON value nests deeper than",
             id="nesting-past-the-validator",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: " + "[" * 500 + "]" * 500),
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nlimit: " + "[" * 500 + "]" * 500
+            ),
             "limit: a JSON value nests deeper than",
             id="nesting-past-the-stack",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: {a: " + "[" * 500 + "]" * 500 + "}"),
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nlimit: {a: "
+                + "[" * 500
+                + "]" * 500
+                + "}"
+            ),
             "limit: a JSON value nests deeper than",
             id="nesting-too-deep-in-a-mapping",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\na: &a " + "[" * 100 + "]" * 100 + "\nlimit: " + "[" * 100 + "*a" + "]" * 100),
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\na: &a "
+                + "[" * 100
+                + "]" * 100
+                + "\nlimit: "
+                + "[" * 100
+                + "*a"
+                + "]" * 100
+            ),
             "limit: a JSON value nests deeper than",
             id="nesting-too-deep-through-an-alias",
         ),
@@ -655,7 +679,9 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="impossible-date",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: {a: [!!bool maybe]}"),
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nlimit: {a: [!!bool maybe]}"
+            ),
             "limit: holds a value YAML cannot read",
             id="a-value-not-of-its-tag",
         ),
@@ -666,11 +692,11 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
         ),
         pytest.param(
             skill_markdown(front_matter="name: notes-help\ndescription: d\n2024-13-01: x"),
-            "front matter holds a value YAML cannot read at line 3",
+            "2024-13-01: holds a value YAML cannot read",
             id="a-key-YAML-cannot-read",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\nlimit: \"\\U99999999\""),
+            skill_markdown(front_matter='name: notes-help\ndescription: d\nlimit: "\\U99999999"'),
             "front matter is not valid YAML",
             id="an-escape-past-unicode",
         ),
@@ -680,7 +706,9 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="nested-key-not-text",
         ),
         pytest.param(
-            skill_markdown(front_matter="name: notes-help\ndescription: d\nextra: [{a: {null: x}}]"),
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\nextra: [{a: {null: x}}]"
+            ),
             "extra: a front matter key must be text",
             id="deeply-nested-key-not-text",
         ),
