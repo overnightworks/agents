@@ -377,7 +377,7 @@ Ruled by the operator.
   after the sentence started, or its playback refused (autoplay) or failed before it started.
 
 - HEARING-144: (A) When no seat played any of the sentence, `heard_to` is 0, word marks or not:
-  nobody heard a word and its audience is empty (HEARING-34). A seat that played and did not report
+  nobody heard a word and its audience is empty (HEARING-169). A seat that played and did not report
   keeps it absent (HEARING-141).
 
 - HEARING-145: (A) A seat that played part of the sentence, a mute partway included, counts toward
@@ -666,10 +666,16 @@ section's rules by running `agents.conformance`'s `PlaceScenarios`
 
 - HEARING-34: (A) A line's `audience` lists the parties the app has positive evidence reached, as
   the sound or the text arrived at their seat; it is never filled from who was merely at the place,
-  so it errs only narrow. A line's `by` is its speaker or doer and is within its `audience`. A
-  sentence and a person's partial in `talked_over` carry `by`, `audience` and `present` as a line
-  does, all three or none, and the app reads the `audience` of a sentence from the seats that
-  heard it (HEARING-16).
+  so it errs only narrow.
+
+- HEARING-167: (A) A line's `by` is its speaker or doer and is within the line's `audience`
+  wherever the line carries one.
+
+- HEARING-168: (A) A person's partial in `talked_over` carries `by`, `audience` and `present` as a
+  line does, all three or none.
+
+- HEARING-169: (A) The app reads the `audience` of a sentence, and so of its line, from the seats
+  that heard the sentence (HEARING-16).
 
 - HEARING-35: (A) The window's `present` lists whom the member's next output reaches, the member
   included: a seat that waits to resume stays, and a party leaves only when the app knows nobody of
@@ -683,8 +689,11 @@ section's rules by running `agents.conformance`'s `PlaceScenarios`
   playing that yields a sentence's line, or when a written line is sent; an earlier moment may stand
   in, never a later one.
 
-- HEARING-158: (A) A line the app cannot stamp so carries none of `by`, `audience` and `present`, or
-  a `present` that names fewer parties, never one that names more.
+- HEARING-158: (A) A line whose `audience` and `present` the app does not stamp carries `by` alone,
+  leaving both unknown to the reader, or none of `by`, `audience` and `present`.
+
+- HEARING-170: (A) A `present` the app cannot stamp as HEARING-156 and HEARING-157 say names fewer
+  parties, never more.
 
 - HEARING-159: (A) A person's partial carries the `present` its line would carry if it entered now: a
   party that comes while the turn stands is never added.

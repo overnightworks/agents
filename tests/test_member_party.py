@@ -100,6 +100,7 @@ SOUND = [
     pytest.param(PlaceEntry, entry(1), id="a line without a party"),
     pytest.param(PlaceEntry, stamped_entry(), id="a stamped line"),
     pytest.param(PlaceEntry, entry(1, present=[ADA]), id="a line with present alone"),
+    pytest.param(PlaceEntry, entry(1, by=ADA), id="a line with by alone"),
     pytest.param(PlaceEntry, entry(1, origin=THE_MEMBER), id="a line with an origin alone"),
     pytest.param(
         PlaceEntry,

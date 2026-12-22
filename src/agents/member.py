@@ -585,7 +585,8 @@ class PlaceEntry(StrictModel):
     produced the line. An app serves these four only to an agent account, and each is optional:
     ``audience`` errs only narrow, on the app's own positive evidence, and ``present`` never names
     a party that was not at the place as it entered or that came after its words began: an app
-    that cannot tell names fewer, or none of ``by``, ``audience`` and ``present``."""
+    that cannot tell who was there names fewer. A line whose ``audience`` and ``present`` the app
+    does not stamp carries ``by`` alone, or none of ``by``, ``audience`` and ``present``."""
 
     seq: int = Field(ge=1)
     kind: NonEmptyUnicodeText
