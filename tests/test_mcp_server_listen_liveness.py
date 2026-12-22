@@ -7,9 +7,11 @@ import asyncio
 import json
 from contextlib import suppress
 from http import HTTPStatus
+from typing import Any
 
 import pytest
 from logline.testing import LogStream
+from mcp.shared.subscriptions import SUBSCRIPTION_ID_META_KEY
 
 from agents.mcp_server.listen import LAPSE_POLL_SECONDS, ResourceChanges
 from agents.mcp_server.person import McpPersonFront
@@ -608,6 +610,95 @@ def test_a_listen_cancelled_as_the_front_stops_has_its_end_recorded_before_runni
         return place_store.stream_calls
 
     assert served(scenario()) == ["acknowledged", "ended"]
+
+
+def test_ending_the_listens_completes_an_open_one_and_leaves_the_front_alive(
+    front: McpPersonFront,
+    changes: ResourceChanges,
+    place_store: PlaceStoreFake,
+    alice: Principal,
+) -> None:
+    connection = listen_connection(front, alice, [STANDING_URI], request_id="a-stream-id")
+
+    async def scenario() -> tuple[bool, bool, list[dict[str, Any]]]:
+        async with front.running(), open_stream(connection):
+            changes.end_listens()
+            await settled()
+            within_the_allowance = await changes.listens_to(alice, STANDING_URI)
+            await asyncio.sleep(_PAST_THE_ALLOWANCE)
+            after_it = await changes.listens_to(alice, STANDING_URI)
+            answered = await post(front, alice, rpc_body("tools/list"))
+        return within_the_allowance, after_it, answered
+
+    within_the_allowance, after_it, answered = served(scenario())
+
+    assert connection.frames[-1]["result"]["_meta"][SUBSCRIPTION_ID_META_KEY] == "a-stream-id"
+    assert connection.returned_after == 1
+    assert place_store.stream_calls == ["acknowledged", "ended"]
+    assert (within_the_allowance, after_it) == (True, False)
+    assert not changes.dead
+    assert answered[0]["status"] == HTTPStatus.OK
+
+
+def test_a_listen_after_the_listens_were_ended_is_completed_at_once_and_never_recorded(
+    front: McpPersonFront,
+    changes: ResourceChanges,
+    place_store: PlaceStoreFake,
+    alice: Principal,
+) -> None:
+    connection = listen_connection(front, alice, [STANDING_URI])
+
+    async def scenario() -> bool:
+        async with front.running():
+            changes.end_listens()
+            changes.end_listens()
+            await connection.run()
+            return await changes.listens_to(alice, STANDING_URI)
+
+    listens = served(scenario())
+
+    assert "result" in json.loads(connection.body_bytes)
+    assert connection.returned_after == 0
+    assert place_store.stream_calls == []
+    assert not listens
+
+
+@pytest.mark.parametrize(
+    ("acknowledged_takes", "recorded"),
+    [
+        pytest.param(0, [], id="while the port answers"),
+        pytest.param(5, ["acknowledged", "ended"], id="while the store records it"),
+    ],
+)
+def test_a_listen_not_yet_acknowledged_ends_when_the_listens_are_ended(
+    front: McpPersonFront,
+    app: MemberApp,
+    changes: ResourceChanges,
+    place_store: PlaceStoreFake,
+    alice: Principal,
+    acknowledged_takes: float,
+    recorded: list[str],
+) -> None:
+    place_store.acknowledged_takes = acknowledged_takes
+
+    async def ends_them() -> None:
+        changes.end_listens()
+
+    if not acknowledged_takes:
+        app.before_current = ends_them
+    connection = listen_connection(front, alice, [STANDING_URI])
+
+    async def scenario() -> None:
+        async with front.running(), open_stream(connection):
+            changes.end_listens()
+            await asyncio.sleep(acknowledged_takes)
+
+    served(scenario())
+
+    assert b'"result"' in connection.body_bytes
+    assert connection.returned_after is not None
+    assert connection.returned_after < LISTEN_BOUND_SECONDS
+    assert place_store.stream_calls == recorded
 
 
 @pytest.mark.parametrize(
