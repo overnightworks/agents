@@ -1,8 +1,0 @@
-claim_id = "ecbeb0edf2e846ef9a6141a4ed93350d"
-agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
-role = "builder"
-base = "1626d5d6b06070432db77418f3aa6a1b3aaf43d9"
-branch = "claude/issue-1520-place-floor"
-scope = [".aco/ahead-of-caller.toml", "docs/hearing.md", "scripts/member-tool-wire.json", "src/agents/floor.py", "src/agents/member.py", "src/agents/member_speaking.py", "tests/test_floor_place.py", "tests/test_member_speaking.py"]
-opened_commit = "0877afcb105b158c03293fd7d0abbac50d0554e8"
-whole_reason = "The fact, the function that gives it, its rules and its cases are one contract."
