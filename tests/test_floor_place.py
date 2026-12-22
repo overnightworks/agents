@@ -251,16 +251,6 @@ def its_last_sentence_ends() -> Change:
     return speaker, speaker.sentence_ended
 
 
-def it_stops() -> Change:
-    speaker = playing(new_floor(), FIRST, SECOND)
-
-    def stops() -> None:
-        speaker.stop(None, place_in())
-        speaker.sentence_ended()
-
-    return speaker, stops
-
-
 def its_voice_fails_with_nothing_waiting() -> Change:
     speaker = new_floor()
     ticket = speaker.render_begins()
@@ -271,7 +261,6 @@ def its_voice_fails_with_nothing_waiting() -> Change:
     "arranged",
     [
         pytest.param(its_last_sentence_ends, id="its-last-sentence-ends"),
-        pytest.param(it_stops, id="it-stops"),
         pytest.param(its_voice_fails_with_nothing_waiting, id="its-voice-fails-nothing-waiting"),
     ],
 )
@@ -288,7 +277,7 @@ def test_the_place_is_free_in_the_change_that_leaves_its_speaker_silent(
 
 
 @pytest.mark.parametrize("keeping", KEEPING)
-def test_the_drop_at_a_members_end_or_pause_frees_the_place(
+def test_a_stop_an_end_or_a_pause_of_the_member_frees_the_place(
     keeping: Callable[[], Floor[str]],
 ) -> None:
     floors = {"a": keeping(), "b": new_floor()}
