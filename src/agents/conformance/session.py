@@ -116,8 +116,8 @@ class PortalWakes:
 @dataclass(frozen=True)
 class PortalSession:
     """A member session whose every call returns to the test's thread. It asserts that the
-    standing holds one invitation to accept, that a place it reads is shown and that a view the
-    standing lists is readable; every other outcome is the scenario's to assert.
+    standing lists a place once and holds an invitation to accept, that a place it reads is shown
+    and that a view the standing lists is readable; every other outcome is the scenario's to assert.
 
     ``left_out`` is each optional argument the session left out of a call because the app's tool
     does not declare it.
@@ -185,7 +185,9 @@ class PortalSession:
 
     async def _standing(self, place: PlaceRef) -> Standing | None:
         standing = await self.session.read_standing()
-        return next((held for held in standing.standings if held.place == place), None)
+        listed = [held for held in standing.standings if held.place == place]
+        assert len(listed) <= 1, "the standing lists the place once"  # noqa: S101 - pytest reports it
+        return listed[0] if listed else None
 
     async def _window(self, place: PlaceRef) -> PlaceWindow:
         window = await self.session.read_place(place)

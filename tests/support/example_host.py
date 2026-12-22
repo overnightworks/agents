@@ -102,6 +102,7 @@ class Variant(StrEnum):
     ANSWER_SHOWS_NOBODY = "answer_shows_nobody"
     SERVES_NO_VIEW = "serves_no_view"
     VIEW_LISTED_BUT_NOT_SERVED = "view_listed_but_not_served"
+    STANDING_LISTS_THE_PLACE_TWICE = "standing_lists_the_place_twice_calling_6"
     INVITATION_DOES_NOT_WAKE = "invitation_does_not_wake_calling_6"
     INVITATION_WAKES_BUT_DOES_NOT_STAND = "invitation_wakes_but_does_not_stand_calling_6"
     ACCEPT_TAKES_A_WRONG_ID = "accept_takes_a_wrong_id_calling_7"
@@ -429,6 +430,8 @@ class ExampleHost(ExampleEndpoint):
             now=datetime.now(UTC),
         )
         standings = () if stands is None else (stands,)
+        if Variant.STANDING_LISTS_THE_PLACE_TWICE in self._variants:
+            standings += standings
         shown: dict[str, MemberStanding | PlaceWindow | PlaceView] = {
             STANDING_URI: MemberStanding(standings=standings)
         }

@@ -58,6 +58,7 @@ def broken(scenario: Scenario, variant: Variant, failure: str, case: str | None 
 @pytest.mark.parametrize(
     ("scenario", "variant", "failure"),
     [
+        broken(accept, Variant.STANDING_LISTS_THE_PLACE_TWICE, "lists the place once"),
         broken(accept, Variant.INVITATION_DOES_NOT_WAKE, "standing after the invitation"),
         broken(accept, Variant.INVITATION_WAKES_BUT_DOES_NOT_STAND, "the invitation stands"),
         broken(accept, Variant.ACCEPT_TAKES_A_WRONG_ID, "accept with a wrong id is refused"),
