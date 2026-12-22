@@ -751,6 +751,11 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             id="an-escape-past-unicode",
         ),
         pytest.param(
+            skill_markdown(front_matter="*a"),
+            "front matter is not valid YAML at line 1",
+            id="an-alias-as-the-whole-document",
+        ),
+        pytest.param(
             skill_markdown(front_matter="name: notes-help\ndescription: d\nextra: {1: x}"),
             "extra: a front matter key must be text",
             id="nested-key-not-text",
