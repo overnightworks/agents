@@ -1,8 +1,0 @@
-claim_id = "9eec806ac0bd4d5dbec0242e004acf45"
-agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
-role = "builder"
-base = "d5af5acc24660ff0fcbb63492e563f5346037ee2"
-branch = "claude/issue-1502-agents-pins-quality-v0-37-0-and-declares"
-scope = [".github/workflows/ci.yml", ".github/workflows/code-scanning.yml", ".github/workflows/release.yml", "docs", "quality/config.toml", "src/agents", "tests"]
-opened_commit = "09e78ecf27a7fb39bf46576c04cdb586e78f31d3"
-whole_reason = "One pin move: the release's new rows and the pin that brings them move together."
