@@ -106,9 +106,7 @@ class DrivenPlaceStore(InMemoryPlaceStore):
     ``confirms_subscription`` false confirms no subscription on entry, and ``resubscribe`` confirms
     every subscription, as after a reconnect. ``hold_signals`` keeps every subscription from
     handling signals, turns, reconfirmations and failures until ``release_signals``, which replays
-    them in the order they came, as a slow network does. ``unsettle_roster`` makes ``live``
-    unsettled, and ``state`` answer ``holds=True`` with no generation for a principal without a
-    lease, for one lease span.
+    them in the order they came, as a slow network does.
     """
 
     def __init__(
@@ -129,9 +127,6 @@ class DrivenPlaceStore(InMemoryPlaceStore):
         held, self._held = self._held or [], None
         for step in held:
             step()
-
-    def unsettle_roster(self) -> None:
-        self._unsettle_roster()
 
     def _confirm_entered(self, follower: Follower) -> None:
         if self._confirms_subscription:
