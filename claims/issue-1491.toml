@@ -1,0 +1,8 @@
+claim_id = "9d64324eca124070a8304795928937d2"
+agent = "Claude c2e5c4ff-b1b4-42ee-80bf-92183582668e"
+role = "builder"
+base = "1105393b73662f53d203c7b97de0e7790c1994fe"
+branch = "claude/issue-1491-front-matter-that-cannot-be-read-is-refu"
+scope = ["src/agents/front_matter.py", "src/agents/skills.py", "tests/test_agent_file.py", "tests/test_mcp_client_skills.py", "tests/test_skills.py"]
+opened_commit = "d34b0774408a1e1c37b491cafd10ee9fb7b554a8"
+whole_reason = "One reader of front matter and the tests of its three entry points."
