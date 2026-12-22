@@ -547,7 +547,9 @@ Ruled by the operator.
   - a hold with a new `id` is decided as the first;
   - the same `id` still standing means a later choice of its own for that hold waits or plays, or an
     earlier choice of its own played, so it decides nothing;
-  - no hold means there is nothing to decide.
+  - HEARING-179: (A) no hold means the hold ended (a stop, another member's `speak` or a new
+    window's generation), so there is nothing to decide; HEARING-165, HEARING-176 and HEARING-177
+    say what the runner drops.
 
   After `stale` it decides the same `id` again, told what was said since.
 
