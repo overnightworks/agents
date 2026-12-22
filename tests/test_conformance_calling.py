@@ -81,6 +81,7 @@ def broken(scenario: Scenario, variant: Variant, failure: str, case: str | None 
             Variant.REFUSED_DECLINE_ENDS_THE_INVITATION,
             "a refused decline leaves the standing",
         ),
+        broken(decline, Variant.TRUE_DECLINE_REFUSED, "the app takes the decline"),
         broken(decline, Variant.DECLINE_LEAVES_THE_INVITATION, "leaves the place absent"),
         broken(decline, Variant.DECLINE_DOES_NOT_WAKE, "standing after the decline"),
         broken(decline, Variant.DECLINE_RAISES_THE_EPOCH, "a decline keeps the epoch"),

@@ -192,9 +192,9 @@ class TestPlaceConformance(PlaceScenarios): ...
 
 The `place_host` fixture yields a `PlaceHost`, whose members the host implements as its docstrings
 state; a keeping app's `keep_host` fixture yields a `KeepHost`. `CallingScenarios` and
-`TurnStateScenarios` take a `calling_host` fixture that yields a `CallingHost`, the three members of
-`PlaceHost` that open a place, invite the agent and send it away through the app's real person
-route. A host invites only an agent that listens, so each scenario, `PlaceScenarios` included,
+`TurnStateScenarios` take a `calling_host` fixture that yields a `CallingHost`: the members that
+reach the endpoint and the three of `PlaceHost` that open a place, invite the agent and send it away
+through the app's real person route. A host invites only an agent that listens, so each scenario, `PlaceScenarios` included,
 listens before it asks for an invitation.
 
 `CallingScenarios` proves the app's half of what `agents.calling` decides:

@@ -117,6 +117,7 @@ class Variant(StrEnum):
     SERVES_NO_DECLINE = "serves_no_decline_tool_calling_30"
     DECLINE_TAKES_A_WRONG_ID = "decline_takes_a_wrong_id_calling_30"
     REFUSED_DECLINE_ENDS_THE_INVITATION = "stale_decline_ends_the_invitation_calling_30"
+    TRUE_DECLINE_REFUSED = "true_decline_is_refused_calling_30"
     DECLINE_LEAVES_THE_INVITATION = "decline_leaves_the_invitation_calling_30"
     DECLINE_DOES_NOT_WAKE = "decline_does_not_wake_calling_30"
     DECLINE_RAISES_THE_EPOCH = "decline_raises_the_epoch_calling_30"
@@ -340,6 +341,8 @@ class ExampleHost(ExampleEndpoint):
         if Variant.USED_INVITATION_DECLINED in self._variants and self._seat_held:
             return ToolOutcome("{}", is_error=False)
         decided = check_decline(self._book, decline, now=datetime.now(UTC))
+        if Variant.TRUE_DECLINE_REFUSED in self._variants:
+            decided = DeclineInvitationRefusal.STALE_INVITATION
         if isinstance(decided, DeclineInvitationRefusal):
             if Variant.REFUSED_DECLINE_ENDS_THE_INVITATION in self._variants:
                 self._drop_the_invitation()
