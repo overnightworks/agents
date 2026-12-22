@@ -853,6 +853,16 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             "SKILL.md: " + "k" * 64 + "...: input was not a valid JSON value",
             id="a-long-key-of-a-value-that-is-no-json-is-cut-short",
         ),
+        pytest.param(
+            _with_front_matter("? " + "1" * 1000 + "\n: x"),
+            "SKILL.md: " + "1" * 64 + "...: a front matter key must be text",
+            id="a-long-key-that-is-not-text-is-cut-short",
+        ),
+        pytest.param(
+            _with_front_matter("k" * 1000 + ": [&a [1], *a]"),
+            "SKILL.md: " + "k" * 64 + "...: holds a YAML alias",
+            id="a-long-key-of-a-value-holding-a-list-twice-is-cut-short",
+        ),
     ],
 )
 def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(
