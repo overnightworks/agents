@@ -3,6 +3,6 @@ agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
 role = "builder"
 base = "4741f7d708eb4bed5c8ee021a3c1c3bb0f7e1f7a"
 branch = "claude/issue-1512-who-may-call-is-decided-per-owner"
-scope = ["docs/calling.md", "docs/connector.md", "src/agents/calling.py", "tests/support/calling_facts.py", "tests/support/example_host.py", "tests/test_calling.py"]
+scope = ["docs/calling.md", "docs/connector.md", "src/agents/calling.py", "tests/support/calling_facts.py", "tests/support/example_host.py", "tests/test_calling.py", "tests/test_calling_control.py"]
 opened_commit = "2ef404589567e5ceed54f1d8c4f9483971c09447"
 whole_reason = "One decision, its inputs, its rules and its cases change together."
