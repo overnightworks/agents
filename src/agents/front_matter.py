@@ -139,24 +139,31 @@ def _keys_of_an_accepted_document(events: Iterable[Event]) -> list[tuple[int, st
     """Each key of the top mapping with the character it starts at, or ``ValueError`` for an
     alias, a mapping or list as a key, or one nesting deeper than ``MAX_TOOL_INPUT_DEPTH``."""
     keys: list[tuple[int, str]] = []
+    for event, is_key, depth in _nodes(events):
+        node = cast("_ParsedNode", event)
+        if is_key and depth == 1:
+            name = node.value if isinstance(event, ScalarEvent) else ""
+            keys.append((node.start_mark.index, name))
+        problem = _problem_of(event, is_key, depth)
+        if problem is not None:
+            raise ValueError(_in_field(keys, node.start_mark.index, problem) or problem)
+    return keys
+
+
+def _nodes(events: Iterable[Event]) -> Iterator[tuple[NodeEvent, bool, int]]:
+    """Each event that starts a node, with whether it is a key and how many mappings and lists
+    are open around it."""
     # One entry per open mapping or list, telling whether its next node is a key.
     open_collections: list[Iterator[bool]] = []
     for event in events:
         if isinstance(event, CollectionEndEvent):
             open_collections.pop()
         elif isinstance(event, NodeEvent):
-            node = cast("_ParsedNode", event)
             is_key = bool(open_collections) and next(open_collections[-1])
-            if is_key and len(open_collections) == 1:
-                name = node.value if isinstance(event, ScalarEvent) else ""
-                keys.append((node.start_mark.index, name))
-            problem = _problem_of(event, is_key, len(open_collections))
-            if problem is not None:
-                raise ValueError(_in_field(keys, node.start_mark.index, problem) or problem)
+            yield event, is_key, len(open_collections)
             if isinstance(event, CollectionStartEvent):
                 is_mapping = isinstance(event, MappingStartEvent)
                 open_collections.append(cycle((True, False)) if is_mapping else repeat(False))
-    return keys
 
 
 def _problem_of(event: NodeEvent, is_key: bool, depth: int) -> str | None:
