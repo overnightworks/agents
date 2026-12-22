@@ -756,7 +756,7 @@ Ruled by the operator.
   - for the voice loop, the partial at a lasting voice, and the stop and resume of its sound with where
     it stopped (HEARING-32);
   - the party fields of its lines, partials, window and view, and the window's `generation` of each
-    stay (HEARING-34 to HEARING-37 and HEARING-156 to HEARING-159);
+    stay (HEARING-34 to HEARING-37);
   - what seeing needs of it (HEARING-19); and
   - its privacy text, which states what is heard and seen and its legal basis.
 
