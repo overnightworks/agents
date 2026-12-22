@@ -135,7 +135,7 @@ def _refuse_non_json_object(value: dict[str, JsonValue]) -> dict[str, JsonValue]
             if isinstance(child, dict | list):
                 if len(path) == MAX_TOOL_INPUT_DEPTH:
                     raise ValueError(
-                        f"tool input nests deeper than {MAX_TOOL_INPUT_DEPTH} objects and arrays"
+                        f"a JSON value nests deeper than {MAX_TOOL_INPUT_DEPTH} objects and arrays"
                     )
                 path.append(_children(child))
                 break

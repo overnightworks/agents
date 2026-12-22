@@ -16,6 +16,7 @@ from pydantic import ValidationError
 from ruamel.yaml import YAML, YAMLError
 
 _FRONT_MATTER_FENCE: Final = "---"
+_PYDANTIC_VALUE_ERROR_LABEL: Final = "Value error, "
 _YAML: Final = YAML(typ="safe", pure=True)
 _DUPLICATE_KEY: Final = re.compile(r'found duplicate key "(.*?)" with value')
 
@@ -60,7 +61,9 @@ def _yaml_problem(error: YAMLError) -> str:
 
 
 def first_message(error: ValidationError) -> str:
-    """The first failure of a model validation: its field in dots, and what is wrong with it."""
+    """The first failure of a model validation: its field in dots, and what is wrong with it,
+    without the library's own ``Value error`` label."""
     first = error.errors(include_input=False, include_url=False)[0]
     field = ".".join(str(part) for part in first["loc"])
-    return f"{field}: {first['msg']}" if field else first["msg"]
+    problem = first["msg"].removeprefix(_PYDANTIC_VALUE_ERROR_LABEL)
+    return f"{field}: {problem}" if field else problem
