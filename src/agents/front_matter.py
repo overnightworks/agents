@@ -190,14 +190,18 @@ def shortened(key: str) -> str:
 
 
 def printable(message: str) -> str:
-    """``message`` with any lone surrogate escaped, which a UTF-8 stream cannot print."""
-    return message.encode("utf-8", "backslashreplace").decode("utf-8")
+    """``message`` with each character that is not printable escaped: a newline or a terminal
+    escape, and a lone surrogate, which a UTF-8 stream cannot print."""
+    return "".join(
+        char if char.isprintable() else char.encode("unicode_escape").decode("ascii")
+        for char in message
+    )
 
 
 def _yaml_problem(error: Exception, keys: list[tuple[int, str]]) -> str:
     duplicate = _DUPLICATE_KEY.search(str(getattr(error, "problem", None)))
     if duplicate is not None:
-        return printable(f"{duplicate[1]}: appears twice")
+        return printable(f"{shortened(duplicate[1])}: appears twice")
     mark: _Mark | None = getattr(error, "problem_mark", None)
     where = f" at line {mark.line + 1}" if mark is not None else ""
     if isinstance(error, _UnreadableValue) and mark is not None:
@@ -206,10 +210,10 @@ def _yaml_problem(error: Exception, keys: list[tuple[int, str]]) -> str:
     return f"front matter is not valid YAML{where}"
 
 
-def first_message(error: ValidationError) -> str:
-    """The first failure of a model validation: its field in dots, and what is wrong with it,
-    without the library's own ``Value error`` label."""
+def first_message(error: ValidationError, at: str | None = None) -> str:
+    """The first failure of a model validation: its field in dots, or ``at`` where given, and what
+    is wrong with it, without the library's own ``Value error`` label."""
     first = error.errors(include_input=False, include_url=False)[0]
-    field = ".".join(str(part) for part in first["loc"])
+    field = ".".join(str(part) for part in first["loc"]) if at is None else at
     problem = first["msg"].removeprefix(_PYDANTIC_VALUE_ERROR_LABEL)
     return f"{field}: {problem}" if field else problem

@@ -433,16 +433,14 @@ def _json_of(key: object, value: object) -> JsonValue:
     try:
         return _FRONT_MATTER_AS_JSON.validate_python({key: value})[key]
     except ValidationError as error:
-        # A nested key's failure is located by the library's own path through the value.
-        kind = error.errors(include_input=False, include_url=False)[0]["type"]
+        # The library locates a nested failure by its own path through the value, which is no field.
+        field = shortened(key)
         # A JSON value fails as no JSON value, so only a key fails as no string.
-        if kind == "string_type":
-            message = f"{key}: {KEY_NOT_TEXT}"
+        if error.errors(include_input=False, include_url=False)[0]["type"] == "string_type":
+            message = f"{field}: {KEY_NOT_TEXT}"
         else:
-            message = first_message(error)
-        named = message.startswith((f"{key}: ", f"{key}."))
-        rest = message.removeprefix(key) if named else f": {message}"
-        raise ValueError(printable(f"{shortened(key)}{rest}")) from None
+            message = first_message(error, field)
+        raise ValueError(printable(message)) from None
 
 
 def _entry_of(directory_name: str, content: bytes) -> SkillEntry:
@@ -459,7 +457,7 @@ def _entry_of(directory_name: str, content: bytes) -> SkillEntry:
         raise ValueError(first_message(error)) from None
     for key, value in parsed.items():
         if not _same_json(value, frontmatter[key]):
-            raise ValueError(f"{shortened(key)}: holds a value that is not plain JSON")
+            raise ValueError(printable(f"{shortened(key)}: holds a value that is not plain JSON"))
     if skill.name != directory_name:
         raise ValueError(f"name: {skill.name!r} must equal the directory name {directory_name!r}")
     uri = skill_uri(skill.name)

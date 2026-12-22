@@ -735,6 +735,26 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             "SKILL.md: " + "k" * 64 + "...: holds a value that is not plain JSON",
             id="a-long-key-of-a-value-that-is-not-plain-json-is-cut-short",
         ),
+        pytest.param(
+            _with_front_matter("k" * 1000 + ": 1\n" + "k" * 1000 + ": 2"),
+            "SKILL.md: " + "k" * 64 + "...: appears twice",
+            id="a-long-key-given-twice-is-cut-short",
+        ),
+        pytest.param(
+            _with_front_matter("extra: {a: 2024-01-01}"),
+            "SKILL.md: extra: input was not a valid JSON value",
+            id="a-nested-value-that-is-no-json-is-named-by-its-field",
+        ),
+        pytest.param(
+            _with_front_matter('"a\\nb\\e[2J": 2024-13-01'),
+            "a\\nb\\x1b[2J: holds a value YAML cannot read",
+            id="a-key-with-control-characters-is-escaped",
+        ),
+        pytest.param(
+            _with_front_matter('"a\\nb": !!omap [a: 1]'),
+            "a\\nb: holds a value that is not plain JSON",
+            id="a-key-with-a-newline-of-a-value-that-is-not-plain-json-is-escaped",
+        ),
     ],
 )
 def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(
@@ -751,7 +771,7 @@ def test_a_skill_file_breaking_a_rule_is_refused_naming_the_file_and_the_field(
     assert "Value error" not in message
     field = named.split(":")[0]
     assert f"{field}: {field}" not in message
-    message.encode("utf-8")
+    assert message.isprintable()
 
 
 def test_a_refused_skill_file_leaves_the_next_one_readable(tmp_path: Path) -> None:
