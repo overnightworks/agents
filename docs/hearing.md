@@ -394,23 +394,27 @@ Ruled by the operator.
 - HEARING-99: (L+A) It leaves the window in the same change that ends the hold: a
   `continue_speaking` or a `speak` with the hold's id once it plays (HEARING-31),
 
-- HEARING-100: (L+A) a `stop_speaking`, the member's or the place's end, the member's pause
-  (HEARING-9), or the hold's going on by itself (below).
+- HEARING-100: (L+A) a `stop_speaking`, another member's `speak` that takes the place from a member
+  that gives way (HEARING-163), the member's or the place's end, the member's pause (HEARING-9), or
+  the hold's going on by itself (below).
 
 - HEARING-101: (L+A) A new window's generation carries none.
 
 - HEARING-102: (L+A) Nothing leaves Held by itself but a hold through whose talk-over no word was
-  heard (below), and no timer runs.
+  heard (below), and no timer runs; another member's `speak` ends a hold that gives way and drops
+  its rest (HEARING-163).
 
 - HEARING-103: (L+A) Without the agent's decision, nothing it held or sends is said, but the held
   rest and the queue of a hold that goes on by itself (below): a `speak` without the id is refused
   `held` at once.
 
-- HEARING-104: (L+A) A `speak` refused for any reason (its own arguments, `not_active`) leaves the
-  hold and its rest as they were.
+- HEARING-104: (L+A) A `speak` of the held member refused for any reason (its own arguments,
+  `not_active`) leaves the hold and its rest as they were; another member's, refused after its take,
+  has already ended the hold.
 
-- HEARING-105: (L+A) The held rest is dropped for good only at a stop, at a `speak` with the id, at
-  the member's pause (HEARING-9), or at the member's, the place's or the window's generation's end.
+- HEARING-105: (L+A) The held rest is dropped for good only at a stop, at a `speak` with the id or
+  one that takes the place (HEARING-163), at the member's pause (HEARING-9), or at the member's,
+  place's or generation's end.
 
 - HEARING-106: (L+A) A held sentence with `heard_to` above 0 enters with `cut` and
   `sentence[:heard_to]`, or whole when the place states no `heard_to`.
@@ -543,7 +547,9 @@ Ruled by the operator.
   - a hold with a new `id` is decided as the first;
   - the same `id` still standing means a later choice of its own for that hold waits or plays, or an
     earlier choice of its own played, so it decides nothing;
-  - no hold means the hold ended (a stop or a new window's generation), so there is nothing to decide.
+  - HEARING-179: (A) no hold means the hold ended (a stop, another member's `speak` or a new
+    window's generation), so there is nothing to decide; HEARING-165, HEARING-176 and HEARING-177
+    say what the runner drops.
 
   After `stale` it decides the same `id` again, told what was said since.
 
@@ -627,6 +633,73 @@ Ruled by the operator.
   first; the queue then answers `stopped`. It leaves `told_changes` out of a call to an app whose
   tool declares none, once the tools were listed, and does not list them for it. an app
   proves that it serves `finish` and `keeps_queue` where it declares them.
+
+## One agent at a time
+
+Ruled by the operator.
+
+- HEARING-160: (L+A) One agent speaks at a time at a place. The answer that arrives first is spoken;
+  the other is never heard, and its agent thinks again once the speaker has finished.
+
+- HEARING-180: (L+A) Where two have started all the same, one goes on and the other ends. Everyone
+  may still think at any time.
+
+Decided by the head.
+
+- HEARING-162: (L+A) A `speak` is refused `taken`, and nothing of it sounds, while another member at
+  the place is Speaking or Stopping (HEARING-69 to HEARING-71), or is Held and keeps the place
+  (HEARING-163).
+
+- HEARING-181: (L+A) Any other `speak` takes the place at once, before its sound is rendered, so the
+  first call the app handles speaks.
+
+- HEARING-182: (L+A) `taken` answers at once, after every refusal the app knows at the call:
+  `not_active`, `too_long`, the refusals of the member's own hold and the app's own limits.
+
+- HEARING-183: (L+A) A refusal only the voice knows (HEARING-23) comes after the take and frees the
+  place. No person and no member alone at a place is ever refused `taken`.
+
+- HEARING-163: (L+A) A Held member keeps the place while a person of its hold's talk-over speaks,
+  while the hold is wordless, while a choice of it waits (HEARING-31) and while a sentence of it
+  renders.
+
+- HEARING-171: (L+A) Otherwise it gives way: another member's `speak` that takes the place ends the
+  hold in the same change, as the held member's `stop_speaking` without id would (HEARING-133), with
+  no `went_on`.
+
+- HEARING-172: (L+A) A later choice that names the hold is refused `not_interrupted` (HEARING-136).
+
+- HEARING-173: (L+A) `stopped` also answers when another member's `speak` ends the hold (HEARING-15,
+  HEARING-16), and `taken` is never written as a line (HEARING-25).
+
+- HEARING-164: (L+A) The place is free when no member at it is Speaking or Stopping and none is Held
+  and keeps it. `agents.floor` reads this from the members' floors; no timer runs.
+
+- HEARING-174: (L+A) It falls free in the change that leaves its speaker Silent: the end of its last
+  sentence, a refusal or failure that leaves nothing to say, or the member's end or lapsed lease
+  (HEARING-15).
+
+- HEARING-184: (L+A) A stop or pause frees the place at once, or, where it drops a started sentence,
+  once that sentence has ended (HEARING-178).
+
+- HEARING-175: (L+A) Between two sentences of one answer it is free unless the next one already waits
+  or renders; if another member's `speak` comes first, the answer's next `speak` is refused `taken`
+  while that member keeps the place.
+
+- HEARING-165: (A) A runner whose `speak` is refused `taken` drops its unsent sentences for the place
+  and sends no further sentence that turn wrote. The agent's next turn there comes from the next
+  line, usually the speaker's last.
+
+- HEARING-176: (A) A runner whose hold is gone drops its unsent sentences too, unless HEARING-177
+  keeps them; a new generation of the window is no such end. The runner proves this rule.
+
+- HEARING-177: (A) A runner keeps its unsent sentences while a new hold stands, while its choice for
+  the gone hold is on its way or the app took it, or when a `went_on` names that hold or a later
+  one.
+
+- HEARING-166: (A) The app awaits nothing between the check of the member's own refusals and the
+  take, nor between a render's end and its sentence's entry. It decides over all floors of that place
+  and no others, in one process (HEARING-12).
 
 ## When the voice fails
 
@@ -772,6 +845,10 @@ Ruled by the operator.
 - HEARING-155: (A) An app also supplies a view's `audience` (HEARING-146, HEARING-150), the `origin`
   of a line a passed relayed call produced (HEARING-147) and the answer parties of a relayed call at
   a place (HEARING-149, HEARING-153, HEARING-154).
+
+- HEARING-178: (A) For each `speak` an app supplies every floor at the place and carries out a
+  given-way hold's drop (HEARING-163). To the place a member stays Speaking until the app reports
+  its dropped started sentence, soundless too, ended (`sentence_ended`).
 
 ## Owners
 

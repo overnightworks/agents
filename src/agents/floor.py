@@ -36,6 +36,14 @@ A floor is in one of four phases:
 - Held: the place is known; with the app's id once the consumer gave it. The hold is wordless
   until a word of its talk-over is heard.
 
+One member speaks at a time at a place. A member keeps the place (``keeps_the_place``) while a
+sentence of it plays, waits or renders or it is Stopping, and while Held only as long as a person of
+the talk-over speaks, the hold is wordless, a choice waits or a sentence renders; otherwise a held
+member gives way. An app's member wire begins the render of each ``speak`` with ``begin_sentence``,
+over the floors of every member at the place: it refuses ``TAKEN`` while another member keeps the
+place, and else ends each hold that gives way, as that member's stop would. A member whose floor it
+is not given keeps nothing. The voice loop takes no place: its open answer alone keeps none.
+
 The span is the time during which a person's voice can talk over the member. It opens when a render
 begins while none is open, or with the loop's answer, and is judged closed at an utterance's begin,
 a lasting voice, a stop or a render's begin once nothing plays, waits or renders and no hold stands;
@@ -59,7 +67,8 @@ The consumer's order of calls. It enters each sentence once it is rendered (a wr
 sentence enters with ``reply=False`` except the named ``speak``'s, and one that named no hold waits
 even when it ends while a choice waits. A ``speak`` naming the hold ends it with
 ``end_hold(ANSWERED)``, or with ``end_hold(SAID_THEN_CONTINUED)`` when it keeps the queue, then
-``answer_goes_on``, ``enter(..., reply=True)`` and, after the second, ``reply_ended``. A choice
+``answer_goes_on``, ``enter(..., reply=True)`` and, after the second, ``reply_ended`` once that
+reply has ended, never while its choice still waits. A choice
 that plays waits in the floor while a person of the talk-over speaks (``choice_waits``); the
 consumer calls ``play_choice()`` in the same synchronous step as the event that made
 ``choice_may_play`` true, carries out its steps and then calls ``answer_goes_on``. It reports
@@ -77,7 +86,7 @@ the sound stopped with the hold's id (``sound_stopped_at``).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Final, Literal
@@ -93,6 +102,7 @@ from agents.member_speaking import (
 from agents.talk_over import TalkOver, ToldTalkOver
 
 __all__ = [
+    "Begun",
     "Drop",
     "Floor",
     "HoldChoice",
@@ -104,6 +114,7 @@ __all__ = [
     "Start",
     "ToldTalkOver",
     "Wait",
+    "begin_sentence",
     "cut_line",
     "leaves_the_turn",
     "replies",
@@ -247,6 +258,18 @@ class RenderTicket:
     """A sentence's render in flight, which counts as waiting until the consumer ends it."""
 
 
+@dataclass(frozen=True)
+class Begun[Member, Said]:
+    """A ``speak`` took the place: the ``ticket`` of its render on its own floor, and what each hold
+    that gave way ``dropped``, empty when none did. The consumer carries out each drop as after that
+    member's own stop, ``sentence_ended`` of a dropped started sentence (``Drop.sentence``)
+    included, until which that floor keeps the place. The hold's id is gone from its floor after the
+    call, so a consumer that needs it reads it before."""
+
+    ticket: RenderTicket
+    dropped: Mapping[Member, Drop[Said]]
+
+
 @dataclass
 class _Hold:
     """A hold: ``placed`` once the sound has stopped, then ``id`` when the app gave one."""
@@ -316,8 +339,9 @@ class Floor[Said]:
         for a named hold, ``NOT_INTERRUPTED`` when it no longer stands. Otherwise the consumer calls
         ``end_hold(ANSWERED)``, or ``end_hold(SAID_THEN_CONTINUED)`` when the sentence keeps the
         queue, and ``answer_goes_on`` when it named one and the choice plays, then ``enter`` with
-        ``reply=True`` and, after the second, ``reply_ended``, or enters nothing. A render that
-        named no hold enters with ``reply=False``, also while a choice waits."""
+        ``reply=True`` and, after the second, ``reply_ended`` once that reply has ended, or
+        enters nothing. A render that named no hold enters with ``reply=False``, also while a
+        choice waits."""
         if ticket not in self._tickets:
             return SpeakRefusal.STOPPED
         self._tickets.remove(ticket)
@@ -628,6 +652,15 @@ class Floor[Said]:
         )
 
     @property
+    def keeps_the_place(self) -> bool:
+        """Whether no other member at the place may begin a sentence: a sentence of this one plays,
+        waits or renders or it is Stopping, or it is Held while a person of the talk-over speaks,
+        while the hold is wordless, while a choice waits or while a sentence renders."""
+        if not self._held:
+            return not self._silent
+        return self._talk.talk_over_speaks or self.wordless or self.choice_waits or self.renders > 0
+
+    @property
     def playing(self) -> Said | None:
         """The sentence that started and has not ended: the held one while a hold stands."""
         return self._playing
@@ -691,3 +724,23 @@ class Floor[Said]:
     def may_go_on(self) -> bool:
         """The hold is wordless and nobody speaks: it may go on by itself."""
         return self.wordless and self.nobody_speaks
+
+
+def begin_sentence[Member: Hashable, Said](
+    member: Member, floors: Mapping[Member, Floor[Said]]
+) -> Begun[Member, Said] | Literal[SpeakRefusal.TAKEN]:
+    """``member`` begins a sentence at the place whose ``floors`` these are, every member's there,
+    its own included: ``TAKEN``, with nothing changed, while another one keeps the place. Else each
+    other hold ends as its member's stop without id would, and the render begins on ``member``'s
+    floor. It decides over these floors only, so the consumer gives all of the place's and awaits
+    nothing between the check of the member's own refusals and this call."""
+    own = floors[member]
+    others = {other: floor for other, floor in floors.items() if other != member}
+    if any(floor.keeps_the_place for floor in others.values()):
+        return SpeakRefusal.TAKEN
+    dropped: dict[Member, Drop[Said]] = {}
+    for other, floor in others.items():
+        stopped = floor.stop(None, floor.place)
+        if isinstance(stopped, Drop):
+            dropped[other] = stopped
+    return Begun(own.render_begins(), dropped)

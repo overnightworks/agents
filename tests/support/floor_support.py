@@ -39,6 +39,18 @@ def playing(wire: Floor[str], sentence: str = FIRST, *waiting: str) -> Floor[str
     return wire
 
 
+def a_sentence_waits() -> Floor[str]:
+    member = new_floor()
+    rendered(member, FIRST)
+    return member
+
+
+def a_sentence_renders() -> Floor[str]:
+    member = new_floor()
+    member.render_begins()
+    return member
+
+
 def lasts(member: Floor[str], key: str, text: str = "") -> bool:
     """A person's turn begins and their voice lasts the bound; whether a hold arises."""
     member.utterance_began(key)

@@ -97,3 +97,8 @@ reason = "The turn's ending after a tool round whose last answer asks for it; re
 path = "src/agents/conformance"
 item = "overnightworks/hopin#1600"
 reason = "CallingScenarios and TurnStateScenarios; hopin#1600 runs both as its proof of calling and sending away an agent."
+
+[[code]]
+path = "src/agents/floor.py"
+item = "overnightworks/hopin#1614"
+reason = "begin_sentence, Begun and Floor.keeps_the_place; hopin#1614 begins each speak's render with them."

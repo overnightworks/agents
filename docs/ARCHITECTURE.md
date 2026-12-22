@@ -216,6 +216,8 @@ module outside a kit imports it. A module joins the list only by a pull request 
 - The voice loop reading the member wire's hold (HEARING-30, 31): the loop holds its own answer
   from partial speech, and both share `floor`. Reopens if a member-wire runner moves into the loop
   or the loop drives a member over the wire.
+- The voice loop taking a place (HEARING-162): no app seats a second agent beside a loop, so
+  nothing would be refused. Reopens when an app does.
 - A stated version of the member wire: a second version axis beside MCP's, with a down-converter
   per version. Reopens if a removal or a new variant must reach a reader that cannot move first.
 - A one-call record of a tool round, or a host assembling rounds from events: not-run answers

@@ -341,6 +341,7 @@ REFUSALS = [
             "held",
             "not_interrupted",
             "stale",
+            "taken",
         ),
         id="speak",
     ),

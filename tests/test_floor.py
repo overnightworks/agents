@@ -29,6 +29,8 @@ from tests.support.floor_support import (
     HOLD,
     SECOND,
     THIRD,
+    a_sentence_renders,
+    a_sentence_waits,
     held,
     held_at_once,
     lasts,
@@ -204,24 +206,12 @@ def test_a_held_sentence_yields_nothing_until_it_plays_on_and_ends() -> None:
     assert member.next_start() == Start(SECOND)
 
 
-def _a_sentence_waits() -> Floor[str]:
-    member = new_floor()
-    rendered(member, FIRST)
-    return member
-
-
-def _a_sentence_renders() -> Floor[str]:
-    member = new_floor()
-    member.render_begins()
-    return member
-
-
 @pytest.mark.parametrize(
     ("scene", "holds"),
     [
         pytest.param(lambda: playing(new_floor()), True, id="a sentence plays"),
-        pytest.param(_a_sentence_waits, True, id="a sentence waits"),
-        pytest.param(_a_sentence_renders, True, id="a sentence renders"),
+        pytest.param(a_sentence_waits, True, id="a sentence waits"),
+        pytest.param(a_sentence_renders, True, id="a sentence renders"),
         pytest.param(new_floor, False, id="the member is silent"),
     ],
 )
