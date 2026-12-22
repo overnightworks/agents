@@ -769,7 +769,7 @@
           "type": "object"
         },
         "PlaceFloor": {
-          "description": "Whether another member keeps the place: ``taken`` while one does, which is when a ``speak``\nof this member is refused ``taken``, else ``free``, so the speaker itself reads ``free``.",
+          "description": "Whether another member keeps the place: ``taken`` while one does, which is when a ``speak``\nof this member is refused ``taken``, else ``free``. After a take that ended another member's\nhold, the taker reads ``taken`` until the app has reported that member's dropped sentence\nended.",
           "enum": [
             "free",
             "taken"

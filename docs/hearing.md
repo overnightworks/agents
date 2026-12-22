@@ -548,8 +548,8 @@ Ruled by the operator.
   - the same `id` still standing means a later choice of its own for that hold waits or plays, or an
     earlier choice of its own played, so it decides nothing;
   - HEARING-179: (A) no hold means the hold ended (a stop, another member's `speak` or a new
-    window's generation), so there is nothing to decide; HEARING-165, HEARING-176 and HEARING-177
-    say what the runner drops.
+    window's generation), so there is nothing to decide; HEARING-165 and HEARING-176 say what the
+    runner drops.
 
   After `stale` it decides the same `id` again, told what was said since.
 
@@ -690,20 +690,21 @@ Decided by the head.
   and sends no further sentence that turn wrote. The agent's next turn there comes from the next
   line or from HEARING-188.
 
-- HEARING-176: (A) A runner whose hold is gone drops its unsent sentences too, unless HEARING-177
-  keeps them; a new generation of the window is no such end. The runner proves this rule.
-
-- HEARING-177: (A) A runner keeps its unsent sentences while a new hold stands, while its choice for
-  the gone hold is on its way or the app took it, or when a `went_on` names that hold or a later
-  one.
+- HEARING-176: (A) What waited behind a hold that another member's `speak` ended is dropped at the
+  app's answer: `stopped` for a queued sentence (HEARING-173), `taken` for one sent afterwards
+  (HEARING-162). After either, the runner sends no further sentence that turn wrote.
 
 - HEARING-166: (A) The app awaits nothing between the check of the member's own refusals and the
   take, nor between a render's end and its sentence's entry. It decides over all floors of that place
   and no others, in one process (HEARING-12).
 
 - HEARING-185: (L+A) An app that answers `taken` states `place_floor` in each member's window:
-  `taken` while another member there keeps the place (HEARING-162), else `free`, so the speaker
-  itself reads `free`. `agents.floor` decides both from the same floors.
+  `taken` while another member there keeps the place (HEARING-162), else `free`. `agents.floor`
+  decides both from the same floors.
+
+- HEARING-191: (L+A) The speaker itself reads `free`, except after a take that ended another
+  member's hold: it reads `taken` until the app has reported that member's dropped sentence ended
+  (HEARING-178).
 
 - HEARING-186: (A) A read states the value the place's floors give as the window is read. Absent,
   the app states nothing and HEARING-188 never applies.
