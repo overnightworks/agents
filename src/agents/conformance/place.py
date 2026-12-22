@@ -96,17 +96,25 @@ class PlaceScenarios(Scenarios):
     ) -> None:
         """HEARING-34, HEARING-147, HEARING-155, HEARING-156: the entry that a relayed call of the
         member wrote carries ``by``, ``audience`` and ``present`` and names the member as its
-        ``origin``. No other entry is judged: whether a line the app writes without a doer carries
+        ``origin``, and it lists a person who joined and left before it in neither ``audience`` nor
+        ``present``. No other entry is judged: whether a line the app writes without a doer carries
         them is left open."""
         agent = Party(principal=place_host.agent, kind=PartyKind.AGENT)
         place = place_host.open_place()
         with self._session(place_host) as member:
             _invite(member, place_host, place)
             member.accept(place)
-            entry = _entry_a_relayed_call_writes(member, place, place_host.call_at_place(place))
+            call = place_host.call_at_place(place)
+            leaver = place_host.seat_person(place)
+            place_host.unseat_person(place, leaver)
+            entry = _entry_a_relayed_call_writes(member, place, call)
             required(entry.by, "the entry the call wrote carries by")
-            required(entry.audience, "the entry the call wrote carries its audience")
-            required(entry.present, "the entry the call wrote carries its present")
+            audience = required(entry.audience, "the entry the call wrote carries its audience")
+            present = required(entry.present, "the entry the call wrote carries its present")
+            expect(
+                leaver not in (*audience, *present),
+                "an entry written after a leave leaves the leaver out",
+            )
             expect(entry.origin == agent, "the entry the call wrote names the member as its origin")
 
     def test_a_cut_seat_stays_present_and_in_the_view_not_in_a_line_hearing_34_35_146_150_156(

@@ -240,8 +240,9 @@ wakes the member: the run reads the standing only after the call that changed it
   written before a join lists the joiner in neither `audience` nor `present` (HEARING-34 to
   HEARING-36, HEARING-156);
 - that two stays have two window `generation`s (HEARING-37);
-- that the entry a relayed call wrote carries `by`, `audience`, `present` and its `origin`
-  (HEARING-34, HEARING-147, HEARING-155, HEARING-156);
+- that the entry a relayed call wrote carries `by`, `audience`, `present` and its `origin`, and
+  lists a person who joined and left before it in neither `audience` nor `present` (HEARING-34,
+  HEARING-147, HEARING-155, HEARING-156);
 - that a seat whose delivery is cut stays in the window's `present`, a line's `present` and the
   view's `audience` and is left out of a line's `audience` (HEARING-34, HEARING-35, HEARING-146,
   HEARING-150, HEARING-156);

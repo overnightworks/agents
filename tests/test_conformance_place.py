@@ -115,6 +115,12 @@ CUT_PARTY = "the party whose delivery is cut"
             id=Variant.RELAYED_ENTRY_WITHOUT_ORIGIN,
         ),
         pytest.param(
+            RECORD,
+            Variant.LATER_ENTRY_LISTS_THE_LEAVER,
+            "an entry written after a leave leaves the leaver out",
+            id=Variant.LATER_ENTRY_LISTS_THE_LEAVER,
+        ),
+        pytest.param(
             CUT,
             Variant.CUT_PARTY_IN_THE_ENTRYS_AUDIENCE,
             f"audience leaves out {CUT_PARTY}",
