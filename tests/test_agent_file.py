@@ -233,8 +233,21 @@ def test_malformed_front_matter_is_refused(tmp_path: Path, text: str) -> None:
             "front matter holds a value YAML cannot read",
             id="a-chain-of-merges-past-the-stack",
         ),
-        pytest.param("extra: {1: x}", "extra: Extra inputs are not permitted", id="nested-key"),
-        pytest.param("voice: {1: x}", "voice", id="nested-key-in-a-known-field"),
+        pytest.param(
+            "voice: {windowBytes: 5, 1: x}",
+            "voice.1: Keys should be strings",
+            id="nested-key-not-text",
+        ),
+        pytest.param(
+            "voice: {windowBytes: 5, [[1]]: x}",
+            "voice: a front matter key must be text",
+            id="nested-key-a-list-of-lists",
+        ),
+        pytest.param(
+            "extra: !!omap [{a: 1}, {a: 2}]",
+            "front matter holds a value YAML cannot read",
+            id="an-omap-with-a-key-twice",
+        ),
     ],
 )
 def test_front_matter_that_cannot_be_read_is_refused_naming_file_and_field(
@@ -245,7 +258,7 @@ def test_front_matter_that_cannot_be_read_is_refused_naming_file_and_field(
     with pytest.raises(AgentFileError) as refused:
         load_agent(path, DECLARATIONS)
 
-    assert str(refused.value).startswith(f"notes-assistant.md: {refusal}")
+    assert str(refused.value) == f"notes-assistant.md: {refusal}"
 
 
 def test_bytes_that_are_not_utf8_are_refused(tmp_path: Path) -> None:
