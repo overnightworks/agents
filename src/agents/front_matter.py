@@ -272,9 +272,12 @@ def _close(path: list[_Open], anchors: dict[str, _Anchored]) -> None:
 def _in_field(keys: list[tuple[int, str]], index: int, problem: str) -> str | None:
     """``problem`` after the top-level key it lies under, or ``None`` outside every key."""
     field = next((name for start, name in reversed(keys) if start <= index), "")
-    if len(field) > _MAX_ECHOED_KEY:
-        field = f"{field[:_MAX_ECHOED_KEY]}..."
-    return printable(f"{field}: {problem}") if field else None
+    return printable(f"{shortened(field)}: {problem}") if field else None
+
+
+def shortened(key: str) -> str:
+    """``key`` as a refusal echoes it, cut when long."""
+    return f"{key[:_MAX_ECHOED_KEY]}..." if len(key) > _MAX_ECHOED_KEY else key
 
 
 def printable(message: str) -> str:

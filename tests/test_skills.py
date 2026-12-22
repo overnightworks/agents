@@ -846,13 +846,23 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
         ),
         pytest.param(
             _with_front_matter("x: {'[key]': 2024-01-01}"),
-            "x.dict.[key]",
-            id="a-date-under-a-text-key-named-like-a-location",
+            "input was not a valid JSON value",
+            id="a-text-key-named-like-a-location-is-not-a-key-failure",
         ),
         pytest.param(
             _with_front_matter("k" * 1000 + ": 2024-13-01"),
             "k" * 64 + "...: holds a value YAML cannot read",
             id="a-long-key-is-cut-short",
+        ),
+        pytest.param(
+            _with_front_matter("k" * 1000 + ": &a [*a]"),
+            "SKILL.md: " + "k" * 64 + "...: holds a YAML alias",
+            id="a-long-key-of-a-value-holding-itself-is-cut-short",
+        ),
+        pytest.param(
+            _with_front_matter("? " + "k" * 5000 + "\n: 2024-01-01"),
+            "SKILL.md: " + "k" * 64 + "...: input was not a valid JSON value",
+            id="a-long-key-of-a-value-that-is-no-json-is-cut-short",
         ),
     ],
 )

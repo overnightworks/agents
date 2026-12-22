@@ -71,6 +71,7 @@ from agents.front_matter import (
     first_message,
     parse_front_matter,
     printable,
+    shortened,
     split_front_matter,
 )
 from agents.turn import JsonObject
@@ -445,7 +446,7 @@ def load_skill(directory: Traversable) -> SkillFile:
 def _json_of(key: object, value: object) -> JsonValue:
     """One front matter value as JSON, or ``ValueError`` naming its key."""
     if not isinstance(key, str):
-        raise ValueError(f"{key!r}: {KEY_NOT_TEXT}")
+        raise ValueError(f"{shortened(repr(key))}: {KEY_NOT_TEXT}")
     try:
         return _FRONT_MATTER_AS_JSON.validate_python({key: value})[key]
     except ValidationError as error:
@@ -458,9 +459,9 @@ def _json_of(key: object, value: object) -> JsonValue:
             message = f"{key}: {KEY_NOT_TEXT}"
         else:
             message = first_message(error)
-        if not message.startswith((f"{key}: ", f"{key}.")):
-            message = f"{key}: {message}"
-        raise ValueError(printable(message)) from None
+        named = message.startswith((f"{key}: ", f"{key}."))
+        rest = message.removeprefix(key) if named else f": {message}"
+        raise ValueError(printable(f"{shortened(key)}{rest}")) from None
 
 
 def _entry_of(directory_name: str, content: bytes) -> SkillEntry:
@@ -478,7 +479,7 @@ def _entry_of(directory_name: str, content: bytes) -> SkillEntry:
     containers: set[int] = set()
     for key, value in parsed.items():
         if not _same_json(value, frontmatter[key], containers):
-            raise ValueError(f"{key}: {_NOT_PLAIN_JSON}")
+            raise ValueError(f"{shortened(key)}: {_NOT_PLAIN_JSON}")
     if skill.name != directory_name:
         raise ValueError(f"name: {skill.name!r} must equal the directory name {directory_name!r}")
     uri = skill_uri(skill.name)
