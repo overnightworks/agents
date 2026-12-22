@@ -683,8 +683,9 @@ section's rules by running `agents.conformance`'s `PlaceScenarios`
   playing that yields a sentence's line, or when a written line is sent; an earlier moment may stand
   in, never a later one.
 
-- HEARING-158: (A) A line the app cannot stamp so carries none of `by`, `audience` and `present`, or
-  a `present` that names fewer parties, never one that names more.
+- HEARING-158: (A) A line the app cannot stamp so carries `by` alone, leaving its `audience` and
+  `present` unknown, or none of `by`, `audience` and `present`, or a `present` that names fewer
+  parties, never more.
 
 - HEARING-159: (A) A person's partial carries the `present` its line would carry if it entered now: a
   party that comes while the turn stands is never added.
