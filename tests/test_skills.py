@@ -431,6 +431,19 @@ def test_an_apps_skill_directory_loads_as_the_entry_its_front_lists_and_the_byte
     assert loaded.entry.frontmatter["allowed-tools"] == "Bash"
 
 
+def test_a_merge_that_leaves_no_mapping_or_list_in_two_places_loads_and_reads_back(
+    tmp_path: Path,
+) -> None:
+    content = skill_markdown(
+        front_matter="name: notes-help\ndescription: d\na: &a {k: 1}\nb: {<<: *a}"
+    )
+
+    loaded = load_skill(a_skill_directory(tmp_path, content=content))
+
+    read_skill(SERVER, loaded.entry, loaded.content)
+    assert loaded.entry.frontmatter["b"] == {"k": 1}
+
+
 @pytest.mark.parametrize(
     ("front_matter", "load"),
     [
@@ -521,6 +534,13 @@ def test_a_file_beside_the_skill_file_is_refused_naming_it(tmp_path: Path) -> No
             skill_markdown(front_matter="name: notes-help\ndescription: d\nx: {a: &a [1], b: *a}"),
             "x: holds a YAML alias or a value that is not plain JSON",
             id="yaml-alias-inside-one-field",
+        ),
+        pytest.param(
+            skill_markdown(
+                front_matter="name: notes-help\ndescription: d\na: &a {k: [1]}\nb: {<<: *a}"
+            ),
+            "b: holds a YAML alias or a value that is not plain JSON",
+            id="yaml-merge-sharing-a-list",
         ),
         pytest.param(
             skill_markdown(front_matter="name: notes-help\ndescription: d\nx: !!omap [a: 1]"),
