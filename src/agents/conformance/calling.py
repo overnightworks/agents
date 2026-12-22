@@ -46,8 +46,8 @@ class CallingScenarios(Scenarios):
     decline and the send-away, each on a listen opened before that change, and opens a fresh listen
     before the next one. No scenario waits for quiet, so a second signal of the same change, or one
     the scenario did not cause, can still hide a missing wake; it never fails a correct app. The
-    standing is read after the app's route has returned, so that the app changes it before it wakes
-    the member is not proven.
+    standing is read after the call that changed it has returned, so the run does not prove that the
+    app changes it before it wakes the member.
     """
 
     def test_an_accept_seats_the_agent_once_calling_6_7_41(self, calling_host: CallingHost) -> None:

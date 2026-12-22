@@ -227,7 +227,7 @@ It does not prove the invitation's expiry or the owner's leaving, a wrong epoch,
 or the free seat at an accept, which look the app shows, telling the place's people of a send-away,
 the inviter's row, when a runner states what, that the tool declares `thinking`, a paused seat, or
 keeping and dropping the stated value. Nor does it prove that the app changes the standing before it
-wakes the member: the run reads the standing only after the route has returned.
+wakes the member: the run reads the standing only after the call that changed it has returned.
 
 `PlaceScenarios` proves:
 
