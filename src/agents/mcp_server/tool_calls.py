@@ -355,7 +355,10 @@ def _declared_path(model: type[BaseModel], location: tuple[int | str, ...]) -> s
         word = next((word for word, _ in entered if word != _KEY_PLACEHOLDER), _KEY_PLACEHOLDER)
         # an undeclared step, such as the name pydantic gives a union's member, stays in place
         if entered:
-            standing = tuple(held for _, below in entered for held in below)
+            reached = [held for _, below in entered for held in below]
+            # each annotation once, or a recursive record at least doubles them at every step;
+            # by equality, because a _TaggedUnion does not hash
+            standing = tuple(held for at, held in enumerate(reached) if held not in reached[:at])
         if word != _KEY_PLACEHOLDER or parts[-1:] != [_KEY_PLACEHOLDER]:
             parts.append(word)
     return ".".join(parts)

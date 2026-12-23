@@ -299,6 +299,7 @@ class _Count(StrictModel):
 
 type _Entry = Annotated[_Note | _Count, Field(discriminator="kind")]
 type _Scores = dict[str, int]
+type _Tree = int | list[_Tree] | dict[str, _Tree]
 
 
 class _Report(StrictModel):
@@ -321,6 +322,7 @@ class _Report(StrictModel):
     either: _Line | _Note | None = None
     pair: tuple[int, _Line] | None = None
     span: tuple[int, int] | tuple[int, int, int] | None = None
+    tree: _Tree | None = None
     wire_name: str = Field("", alias="wireName")
 
 
@@ -452,6 +454,22 @@ def test_an_app_tool_refuses_arguments_that_do_not_fit_its_record_without_echoin
     assert person.calls == []
     (ended,) = log_lines.events("tool_call.ended")
     assert (ended["outcome"], ended["reason"]) == ("refused", "tool_error")
+
+
+def test_an_app_tool_refuses_arguments_deep_inside_a_recursive_record(
+    app_front: McpPersonFront, person: Person
+) -> None:
+    # deep enough that a walk which doubles per level never ends
+    tree: object = "x"
+    for _ in range(40):
+        tree = [tree]
+
+    result = asyncio.run(call_tool(app_front, _APP_TOOL, {"title": "t", "tree": tree}))
+
+    (block,) = result.content
+    assert result.is_error
+    assert block.text.startswith(_REFUSED)
+    assert person.calls == []
 
 
 @pytest.mark.parametrize(
