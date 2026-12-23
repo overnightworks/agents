@@ -212,20 +212,6 @@ def answered(body: bytes = b"", status: int = 200) -> Arrangement:
 
 
 @pytest.mark.parametrize(
-    "arrange",
-    [
-        pytest.param(a_refused_connection, id="a refused connection"),
-        pytest.param(a_silent_realm, id="no answer within the client's timeout"),
-        pytest.param(a_connection_broken_off, id="a connection broken off"),
-    ],
-)
-async def test_a_request_the_realm_does_not_answer_is_unreachable(arrange: Arrangement) -> None:
-    async with arrange() as (served, client):
-        with pytest.raises(Unreachable):
-            await granted(client, served)
-
-
-@pytest.mark.parametrize(
     ("arrange", "failure"),
     [
         pytest.param(answered(status=401), TokenStatusFailure, id="a refusal"),

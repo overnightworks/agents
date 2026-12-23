@@ -169,11 +169,11 @@ async def test_a_waiter_asks_for_itself_when_the_asker_is_cancelled() -> None:
     assert (read(kept), grant.asked) == ("own", 2)
 
 
-async def leaves_by_a_cancellation(waiter: asyncio.Task[None], deadline: asyncio.Timeout) -> None:
+def leaves_by_a_cancellation(waiter: asyncio.Task[None], deadline: asyncio.Timeout) -> None:
     waiter.cancel()
 
 
-async def leaves_by_its_deadline(waiter: asyncio.Task[None], deadline: asyncio.Timeout) -> None:
+def leaves_by_its_deadline(waiter: asyncio.Task[None], deadline: asyncio.Timeout) -> None:
     deadline.reschedule(asyncio.get_running_loop().time())
 
 
@@ -185,7 +185,7 @@ async def leaves_by_its_deadline(waiter: asyncio.Task[None], deadline: asyncio.T
     ],
 )
 async def test_a_waiter_that_leaves_disturbs_neither_the_asker_nor_a_later_caller(
-    leave: Callable[[asyncio.Task[None], asyncio.Timeout], object],
+    leave: Callable[[asyncio.Task[None], asyncio.Timeout], None],
     ends_as: type[BaseException],
 ) -> None:
     grant = ScriptedGrant()
@@ -201,7 +201,7 @@ async def test_a_waiter_that_leaves_disturbs_neither_the_asker_nor_a_later_calle
     waiter = asyncio.create_task(wait())
     await asyncio.sleep(0)
 
-    await leave(waiter, deadline)
+    leave(waiter, deadline)
     with pytest.raises(ends_as):
         await waiter
     answer.set_result(a_token("asked"))
