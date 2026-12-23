@@ -4,7 +4,8 @@
 middleware. The inner scope is built from the outer one by an allowlist and carries no cookie,
 no ``Origin`` and no outer admission: the host's gate admits the inner request on its own. The one
 thing it carries on is the call the person front checked, which the route reads with
-``relayed_call(scope)`` and answers its parties through with ``tell_answer_parties(scope, ...)``.
+``relayed_call(scope)`` with its origin in ``relayed_origin(scope)``, and answers its parties
+through with ``tell_answer_parties(scope, ...)``.
 
 An argument the schema does not name, a path value that is missing, not a string, empty, ``.``,
 ``..`` or holding ``/``, and an object or array query value fail the call before any inner
@@ -13,7 +14,8 @@ and ``raw_path`` has each value percent-encoded as UTF-8; nothing decodes either
 or ``null`` query value is omitted, the empty string is sent as ``name=``, a string as itself and
 any other scalar as its JSON text. The inner scope holds only ``type``, ``asgi``, ``http_version``,
 ``scheme``, ``server``, ``client`` and ``root_path`` from the outer one and, for a call the guard
-passed with a ``CallMeta``, the key ``relayed_call`` reads, plus the call's own method, path,
+passed with a ``CallMeta``, the key ``relayed_call`` and ``relayed_origin`` read, plus the call's
+own method, path,
 ``raw_path``, query and headers: ``Authorization``, ``Host``, every ``X-Forwarded-For`` line,
 ``X-Forwarded-Proto`` and the generated ``Content-Length`` (and ``Content-Type: application/json``
 with a body). It carries no cookie, ``Origin``, ``Accept-Encoding`` or ``state``, so a route
@@ -43,6 +45,7 @@ from logline import outgoing_headers
 
 from agents.mcp_server.asgi import field_values
 from agents.mcp_server.logger_name import LOGGER_NAME
+from agents.mcp_server.person_request import RelayedOrigin
 from agents.mcp_wire import AsgiApp, Message, Scope
 from agents.member import AnswerParties, CallMeta
 from agents.tools import JsonObject, ToolOutcome
@@ -69,15 +72,17 @@ _PLACEHOLDER: Final = re.compile(r"\{([^{}]+)\}")
 
 @dataclass
 class _RelayedCall:
-    """One relayed call in its scope: the meta the front checked and the parties the app told."""
+    """One relayed call in its scope: the meta the front checked, its origin and the parties the
+    app told."""
 
     meta: CallMeta
+    origin: RelayedOrigin
     told: AnswerParties | None = None
 
 
-def with_relayed_call(scope: Scope, call: CallMeta) -> Scope:
+def with_relayed_call(scope: Scope, call: CallMeta, origin: RelayedOrigin) -> Scope:
     """The scope with the relayed call, set only by the person front after its checks."""
-    return {**scope, _RELAYED_CALL_SCOPE_KEY: _RelayedCall(call)}
+    return {**scope, _RELAYED_CALL_SCOPE_KEY: _RelayedCall(call, origin)}
 
 
 def _relayed(scope: Scope) -> _RelayedCall | None:
@@ -91,6 +96,12 @@ def relayed_call(scope: Scope) -> CallMeta | None:
     """The relayed call's meta the person front checked, or ``None``."""
     call = _relayed(scope)
     return None if call is None else call.meta
+
+
+def relayed_origin(scope: Scope) -> RelayedOrigin | None:
+    """The relayed call's origin, or ``None`` where ``relayed_call`` is."""
+    call = _relayed(scope)
+    return None if call is None else call.origin
 
 
 def tell_answer_parties(scope: Scope, parties: AnswerParties) -> None:

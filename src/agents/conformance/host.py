@@ -148,7 +148,9 @@ class PlaceHost(CallingHost, Protocol):
 
         What the preparation needs (a dealt table, a turn) is the host's to arrange. The parties it
         seats count as parties at the place; a scenario's own joiner comes through ``seat_person``
-        after this call.
+        after this call. A scenario may ask again at the same place after it relayed the call
+        before; each call it returns writes one entry of its own, the window still holds the entry
+        of the call before, and a later preparation seats no further party.
         """
         ...
 

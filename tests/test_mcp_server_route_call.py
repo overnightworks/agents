@@ -11,10 +11,12 @@ from logline.testing import LogStream
 from pydantic import BaseModel
 from starlette.testclient import TestClient
 
+from agents.mcp_server import Caller, RelayedOrigin
 from agents.mcp_server.route_call import (
     RouteTarget,
     call_route,
     relayed_call,
+    relayed_origin,
     route_failed,
     tell_answer_parties,
     told_answer_parties,
@@ -25,6 +27,7 @@ from agents.member import CallMeta
 from agents.tools import ToolOutcome
 from agents.turn import MAX_EVENT_BYTES
 from tests.support.member_wire import answer_parties, call_meta_wire
+from tests.support.place_store_support import a_member
 
 pytestmark = pytest.mark.integration
 
@@ -111,7 +114,11 @@ def echo_app() -> FastAPI:
     @app.get("/listeners")
     async def listeners(request: Request) -> dict[str, Any]:
         call = relayed_call(request.scope)
-        return {"told": None if call is None else [p.principal.sub for p in call.told_present]}
+        origin = relayed_origin(request.scope)
+        return {
+            "told": None if call is None else [p.principal.sub for p in call.told_present],
+            "origin": None if origin is None else [origin.party.principal.sub, origin.reference],
+        }
 
     return app
 
@@ -417,18 +424,22 @@ def test_receive_gives_the_body_once_then_blocks_until_the_response_is_complete(
 
 
 LISTENERS_TARGET = RouteTarget("GET", "/listeners", path=frozenset(), query=(), body=None)
-A_CALL = CallMeta.model_validate_json(json.dumps(call_meta_wire()))
+A_CALL = CallMeta.model_validate_json(json.dumps(call_meta_wire(reference="built-1")))
+AN_ORIGIN = RelayedOrigin.of(Caller(a_member("member-1"), agent_account=True), A_CALL)
 
 
-def test_a_marked_route_reads_the_calls_meta_from_the_scope_it_is_called_with_keep_13(
+def test_a_marked_route_reads_the_call_and_origin_of_the_scope_it_is_called_with_keep_13_32(
     echo_app: FastAPI,
 ) -> None:
-    """KEEP-13: the call the front carried in the scope reaches the host's own route."""
-    outer = with_relayed_call(outer_scope(), A_CALL)
+    """KEEP-13, KEEP-32: what the front carried in the scope reaches the host's own route."""
+    outer = with_relayed_call(outer_scope(), A_CALL, AN_ORIGIN)
 
     outcome = asyncio.run(call_route(echo_app, outer, LISTENERS_TARGET, {}))
 
-    assert json.loads(outcome.content) == {"told": ["ada", "member-1"]}
+    assert json.loads(outcome.content) == {
+        "told": ["ada", "member-1"],
+        "origin": ["member-1", "built-1"],
+    }
 
 
 def test_a_marked_route_reads_none_from_the_scope_of_a_call_without_a_meta_keep_13(
@@ -437,7 +448,7 @@ def test_a_marked_route_reads_none_from_the_scope_of_a_call_without_a_meta_keep_
     """KEEP-13: a call without a meta is no relayed call."""
     outcome = run(echo_app, LISTENERS_TARGET, {})
 
-    assert json.loads(outcome.content) == {"told": None}
+    assert json.loads(outcome.content) == {"told": None, "origin": None}
 
 
 def test_an_outside_request_can_set_no_relayed_call_keep_13(echo_app: FastAPI) -> None:
@@ -447,7 +458,7 @@ def test_an_outside_request_can_set_no_relayed_call_keep_13(echo_app: FastAPI) -
 
     reached = TestClient(echo_app).get("/listeners", headers=forged, params=forged)
 
-    assert reached.json() == {"told": None}
+    assert reached.json() == {"told": None, "origin": None}
 
 
 TELLS_TARGET = RouteTarget("GET", "/tells", path=frozenset(), query=(), body=None)
@@ -474,7 +485,7 @@ def test_a_marked_route_tells_its_answers_parties_through_the_relayed_call_keep_
     telling_app: FastAPI,
 ) -> None:
     """KEEP-18: the sets a route tells reach the front that carried the call."""
-    outer = with_relayed_call(outer_scope(), A_CALL)
+    outer = with_relayed_call(outer_scope(), A_CALL, AN_ORIGIN)
 
     outcome = asyncio.run(call_route(telling_app, outer, TELLS_TARGET, {}))
 

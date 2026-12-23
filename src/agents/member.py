@@ -46,6 +46,7 @@ from agents.member_party import (
     PARTY_FIELDS,
     AnswerParties,
     CallMeta,
+    CallReference,
     Parties,
     Party,
     PartyKind,
@@ -141,6 +142,7 @@ __all__ = [
     "AcceptInvitationRefused",
     "AnswerParties",
     "CallMeta",
+    "CallReference",
     "ChangeCount",
     "ContinueSpeakingArguments",
     "ContinueSpeakingRefusal",
@@ -585,7 +587,10 @@ class PlaceEntry(StrictModel):
     line entered in, which a runner continues in the turn the line wakes. ``by`` is who said or did
     it, ``audience`` whom it reached and ``present`` who was at the place as it entered, except
     every party that came after its words began; ``origin`` is the party whose relayed call
-    produced the line. An app serves these four only to an agent account, and each is optional:
+    produced the line, and ``origin_reference`` the reference that one call carried, its runner's
+    own name for what the call's words were built from, no person, place or text. A reader resolves
+    it only under the line's ``origin``, and a line without ``origin`` has none. An app serves these
+    five only to an agent account, and each is optional:
     ``audience`` errs only narrow, on the app's own positive evidence, and ``present`` never names
     a party that was not at the place as it entered or that came after its words began: an app
     that cannot tell who was there names fewer. A line whose ``audience`` and ``present`` the app
@@ -606,6 +611,7 @@ class PlaceEntry(StrictModel):
     audience: Parties | None = Field(default=None, exclude_if=is_none)
     present: Parties | None = Field(default=None, exclude_if=is_none)
     origin: Party | None = Field(default=None, exclude_if=is_none)
+    origin_reference: CallReference | None = Field(default=None, exclude_if=is_none)
 
     @property
     def said_by_a_person(self) -> bool:
@@ -617,6 +623,12 @@ class PlaceEntry(StrictModel):
         refuse_unsound_parties(
             by=self.by, audience=self.audience, present=self.present, origin=self.origin
         )
+        return self
+
+    @model_validator(mode="after")
+    def _only_a_line_with_an_origin_has_its_reference(self) -> Self:
+        if self.origin_reference is not None and self.origin is None:
+            raise ValueError("only a line with an origin has its reference")
         return self
 
     @model_validator(mode="after")

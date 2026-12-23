@@ -56,6 +56,7 @@ from agents.mcp_server.logger_name import LOGGER_NAME
 from agents.mcp_server.person_request import (
     OfferedTools,
     PersonTool,
+    RelayedOrigin,
     current_caller,
     current_request,
 )
@@ -186,7 +187,8 @@ class ServedTools:
                     step.refuse(ToolRefusal.TOOL_ERROR)
                     return verdict if isinstance(verdict, ErrorData) else written(verdict)
                 if verdict.call is not None:
-                    scope = with_relayed_call(request.scope, verdict.call)
+                    origin = RelayedOrigin.of(request.caller, verdict.call)
+                    scope = with_relayed_call(request.scope, verdict.call, origin)
                     request = replace(request, scope=scope, call=verdict.call)
                 outcome = await tool.handler(request, arguments)
                 too_large_text = refuse_oversized_result(step, outcome.content, outcome.image)

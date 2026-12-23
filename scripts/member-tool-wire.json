@@ -77,6 +77,12 @@
     },
     "CallMeta": {
       "$defs": {
+        "CallReference": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "type": "string"
+        },
         "Parties": {
           "items": {
             "$ref": "#/$defs/Party"
@@ -134,7 +140,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "What a runner says of one relayed call, in the call's ``_meta`` under ``CALL_META_KEY``.\n\n``told_present`` is who the runner believed was at the place, the place's ``present`` at its\nlatest read of the window: the app's window shows a party outside it when someone joined\nsince. A runner fills ``listeners`` and ``concerned`` by their meaning: ``listeners`` are the\npeople the turn's words reached and ``concerned`` every other person the model request that\nproduced the call drew on, both by the stable person ids platform's people erasure names, so\nan agent working for its owner alone names its owner as listener. A keeping call carries\nboth, and an empty set is a set, so only an absent one is missing. The sets are disjoint and\nhold no one twice, and every party and person of the meta names one issuer. The place comes\nfrom the call's arguments and the origin from the verified caller: the meta names neither.",
+      "description": "What a runner says of one relayed call, in the call's ``_meta`` under ``CALL_META_KEY``.\n\n``told_present`` is who the runner believed was at the place, the place's ``present`` at its\nlatest read of the window: the app's window shows a party outside it when someone joined\nsince. A runner fills ``listeners`` and ``concerned`` by their meaning: ``listeners`` are the\npeople the turn's words reached and ``concerned`` every other person the model request that\nproduced the call drew on, both by the stable person ids platform's people erasure names, so\nan agent working for its owner alone names its owner as listener. A keeping call carries\nboth, and an empty set is a set, so only an absent one is missing. The sets are disjoint and\nhold no one twice, and every party and person of the meta names one issuer. The place comes\nfrom the call's arguments and the origin from the verified caller: the meta names neither.\n\n``reference`` is the runner's own name for what the call's words were built from, no person,\nplace or text; a reader resolves it only under the ``origin`` of the line that carries it. A\nrunner gives two calls one reference only when both were built from the same people, and never\ngives a reference a second meaning under one account, in any store that speaks as it, while a\nline may still carry it. Neither the front nor an app checks this; a runner that cannot keep it\nsends none.",
       "properties": {
         "concerned": {
           "anyOf": [
@@ -165,6 +171,17 @@
           ],
           "default": null,
           "title": "Listeners"
+        },
+        "reference": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CallReference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
         },
         "told_present": {
           "$ref": "#/$defs/Parties"
@@ -465,6 +482,12 @@
     },
     "PlaceWindow": {
       "$defs": {
+        "CallReference": {
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "type": "string"
+        },
         "HoldPlace": {
           "additionalProperties": false,
           "description": "Where a hold stopped the member.\n\n``in_sentence`` requires the ``sentence`` the hold stopped before its end, and says with\n``heard_to`` how far every seat heard it: ``0 <= heard_to < len(sentence)`` in code points,\nwhere 0 means not every seat heard a word; absent, the app cannot tell. ``between_sentences``\ncarries neither field. That ``heard_to`` falls on a word's end is the app's duty.",
@@ -641,7 +664,7 @@
         },
         "PlaceEntry": {
           "additionalProperties": false,
-          "description": "One line of a place; ``kind`` is the app's own text, ``own`` marks the member's line and\n``spoken`` a line said aloud and heard, one finished utterance, rather than written. A line\nenters once its sentence has ended and is never changed; ``cut`` marks a spoken sentence cut\nbefore its end, whose ``text`` is the part heard up to the cut, or the whole sentence when the\napp cannot tell how far it played. ``act`` marks a written line that says what someone did\nrather than what someone said: it is told and never calls the member to act. ``continues``\nmarks a spoken line whose speaker's next sentence at the place already waits to play as the\nline enters; the app copies that fact and decides nothing on it. ``language`` is the ISO 639-1\ncode a spoken line was heard in; absent, the app names none. ``traceparent`` is the trace the\nline entered in, which a runner continues in the turn the line wakes. ``by`` is who said or did\nit, ``audience`` whom it reached and ``present`` who was at the place as it entered, except\nevery party that came after its words began; ``origin`` is the party whose relayed call\nproduced the line. An app serves these four only to an agent account, and each is optional:\n``audience`` errs only narrow, on the app's own positive evidence, and ``present`` never names\na party that was not at the place as it entered or that came after its words began: an app\nthat cannot tell who was there names fewer. A line whose ``audience`` and ``present`` the app\ndoes not stamp carries ``by`` alone, or none of ``by``, ``audience`` and ``present``.",
+          "description": "One line of a place; ``kind`` is the app's own text, ``own`` marks the member's line and\n``spoken`` a line said aloud and heard, one finished utterance, rather than written. A line\nenters once its sentence has ended and is never changed; ``cut`` marks a spoken sentence cut\nbefore its end, whose ``text`` is the part heard up to the cut, or the whole sentence when the\napp cannot tell how far it played. ``act`` marks a written line that says what someone did\nrather than what someone said: it is told and never calls the member to act. ``continues``\nmarks a spoken line whose speaker's next sentence at the place already waits to play as the\nline enters; the app copies that fact and decides nothing on it. ``language`` is the ISO 639-1\ncode a spoken line was heard in; absent, the app names none. ``traceparent`` is the trace the\nline entered in, which a runner continues in the turn the line wakes. ``by`` is who said or did\nit, ``audience`` whom it reached and ``present`` who was at the place as it entered, except\nevery party that came after its words began; ``origin`` is the party whose relayed call\nproduced the line, and ``origin_reference`` the reference that one call carried, its runner's\nown name for what the call's words were built from, no person, place or text. A reader resolves\nit only under the line's ``origin``, and a line without ``origin`` has none. An app serves these\nfive only to an agent account, and each is optional:\n``audience`` errs only narrow, on the app's own positive evidence, and ``present`` never names\na party that was not at the place as it entered or that came after its words began: an app\nthat cannot tell who was there names fewer. A line whose ``audience`` and ``present`` the app\ndoes not stamp carries ``by`` alone, or none of ``by``, ``audience`` and ``present``.",
           "properties": {
             "act": {
               "default": false,
@@ -707,6 +730,17 @@
               "anyOf": [
                 {
                   "$ref": "#/$defs/Party"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null
+            },
+            "origin_reference": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/CallReference"
                 },
                 {
                   "type": "null"

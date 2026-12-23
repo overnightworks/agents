@@ -41,7 +41,7 @@ reason = "is_public; songmaker#3563's public view asks it over an item's wide se
 [[code]]
 path = "src/agents/member_party.py"
 item = "overnightworks/personas#487"
-reason = "RelayedCallRefusal and RelayedCallRefused; personas#487's runner reads the refusals."
+reason = "RelayedCallRefusal and RelayedCallRefused; personas#487's runner reads the refusals. CallMeta.reference and CallReference; rows 14 and 17 send one and resolve the one a line carries."
 
 [[code]]
 path = "src/agents/mcp_server/call_guard.py"
@@ -152,3 +152,17 @@ reason = "TokenStatusFailure; personas#752's decisions read it from here once it
 path = "src/agents/member_outcomes.py"
 item = "overnightworks/board#274"
 reason = "CallFailure.code and NETWORK_CODE; board#274's messenger logs each failure of its member session under it."
+[[code]]
+path = "src/agents/member.py"
+item = "overnightworks/personas#487"
+reason = "PlaceEntry.origin_reference; personas#487 row 17 reads it beside origin."
+
+[[code]]
+path = "src/agents/mcp_server/person_request.py"
+item = "overnightworks/hopin#1235"
+reason = "RelayedOrigin and PersonRequest.origin; hopin#1235 part 2c stamps a sentence's line from it."
+
+[[code]]
+path = "src/agents/mcp_server/route_call.py"
+item = "overnightworks/skat#965"
+reason = "relayed_origin; skat#965 stamps a hand step's act from it."
