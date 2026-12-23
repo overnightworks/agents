@@ -9,9 +9,8 @@ of the connection becomes its failure and a defect stays a defect.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Iterator
 from http import HTTPStatus
-from typing import Final, NoReturn, cast
+from typing import Final, NoReturn
 
 import anyio
 import httpx2
@@ -28,6 +27,7 @@ from agents.member_outcomes import (
     Unreachable,
     UnusableAnswer,
     jsonrpc_code,
+    leaves_of,
     status_code,
 )
 
@@ -103,15 +103,6 @@ def _settled(
     if beside_no_echo and isinstance(leaf, LATE_ANSWER_ERRORS):
         return Unreachable("an answer landed after the session closed")
     return leaf
-
-
-def leaves_of(error: Exception) -> Iterator[Exception]:
-    """The errors an exception group holds, however deep; any other error is its own leaf."""
-    if isinstance(error, ExceptionGroup):
-        for inner in cast("ExceptionGroup[Exception]", error).exceptions:
-            yield from leaves_of(inner)
-    else:
-        yield error
 
 
 def task_is_being_cancelled() -> bool:
