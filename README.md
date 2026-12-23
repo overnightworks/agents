@@ -22,7 +22,7 @@ The base depends on `pydantic` and `ruamel.yaml` only. Seven extras are optional
 |---|---|---|
 | `backend` | `httpx2`, `overnightworks-logline` | `GatewayBackend`, the one backend, and `FakeGateway`, its scripted transport for tests |
 | `mcp-server` | `anyio`, the official MCP SDK (`mcp`), `overnightworks-logline` | `agents.mcp_server`, an app's MCP endpoint on revision 2026-07-28 |
-| `mcp-client` | `anyio`, `httpx2`, the official MCP SDK (`mcp`), `overnightworks-logline` | `agents.mcp_client`, what a runner sends an app's MCP endpoint, a member session that reads, tools, wakes, member tool calls and skills |
+| `mcp-client` | `anyio`, `httpx2`, the official MCP SDK (`mcp`), `overnightworks-logline` | `agents.mcp_client`, what a runner sends an app's MCP endpoint, a member session that reads, tools, wakes, member tool calls and skills, and the token an agent account keeps for an app: the client-credentials grant, its renewal and the claims the account reads of itself |
 | `conformance` | `mcp-client`, `pytest` | `agents.conformance`, the suite a host runs in its own tests against its own MCP endpoint, and the in-process transport that carries it |
 | `redis` | `mcp-server`, `overnightworks-tandem` (which brings `redis`) | `RedisPlaceStore`, the place store and the member leases of an app that runs more than one pod |
 | `sharing` | `httpx2` | `agents.sharing_fetch`, the reader that fetches platform's people-sharing list every 5 s from the address `SharingSource` names and keeps the last good list |

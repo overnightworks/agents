@@ -1,9 +1,11 @@
 """The outbound HTTP policy the clients of ``agents`` share: one place builds their client.
 
 Every client of ``agents`` builds its client here (the gateway backend, the member client's session
-and the sharing reader), so the policy holds for all: no proxy variable, no redirect, no cookie and
-the keep-alive expiry of a pooled connection. A pooled connection idle longer than the expiry is not
-reused, so a request is not written into a connection a common server is about to close.
+and the sharing reader), and so does a host for the client it hands to the client-credentials grant,
+so the policy holds for all: no proxy variable, no redirect, no cookie and the keep-alive expiry of
+a pooled connection. The grant follows no redirect itself, whatever client it is handed. A pooled
+connection idle longer than the expiry is not reused, so a request is not written into a connection
+a common server is about to close.
 
 The client sets no level on the ``httpx2`` or ``httpcore2`` logger: ``logline.configure`` caps both
 at WARNING, so a host without it gets the ``httpx2`` INFO line with the gateway URL and

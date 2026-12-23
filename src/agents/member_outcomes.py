@@ -1,5 +1,5 @@
-"""How a call to an app's member endpoint fails and ends; the runner decides what each outcome
-means.
+"""How a call to an app's member endpoint or to the realm's token endpoint fails, and how a member
+call ends; the runner decides what each outcome means.
 
 The failures, the outcomes and the codes a member client names them by are pure, so a runner's
 decisions read them without the client or its libraries.
@@ -47,6 +47,10 @@ class StatusFailure(CallFailure):
         self.status = status
         self.method = method
         self.answer = answer
+
+
+class TokenStatusFailure(StatusFailure):
+    """The realm's token endpoint answered a grant with a status that is not 200."""
 
 
 class Unreachable(CallFailure):

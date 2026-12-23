@@ -107,3 +107,43 @@ reason = "place_floor; hopin#1622 states it in each member's window."
 path = "src/agents/sharing_fetch.py"
 item = "overnightworks/board#90"
 reason = "SharingReader.awaits_first_list; board#90 keeps its stays unjudged while it is true and drops its own fact of a first list."
+
+[[code]]
+path = "src/agents/mcp_client/token_grant.py"
+item = "overnightworks/board#26"
+reason = "client_credentials_token; board#26 slice A2's program asks the realm for its agent account's token."
+
+[[code]]
+path = "src/agents/mcp_client/kept_token.py"
+item = "overnightworks/board#26"
+reason = "KeptToken and GrantedToken; board#26 slice A2's program keeps one token for Board's scope and renews it before each session, listen and call."
+
+[[code]]
+path = "src/agents/mcp_client/token_claims.py"
+item = "overnightworks/board#26"
+reason = "claims_of and TokenClaims; board#26 slice A2's program reads its own account and its owner. TokenClaims.owner has this caller alone and is deleted if board#26 drops the program."
+
+[[code]]
+path = "src/agents/member_outcomes.py"
+item = "overnightworks/board#26"
+reason = "TokenStatusFailure; board#26 slice A2's program meets it when the realm refuses its grant."
+
+[[code]]
+path = "src/agents/mcp_client/token_grant.py"
+item = "overnightworks/personas#752"
+reason = "client_credentials_token; personas#752 wraps it in its log step and deletes its own grant."
+
+[[code]]
+path = "src/agents/mcp_client/kept_token.py"
+item = "overnightworks/personas#752"
+reason = "KeptToken, GrantedToken and RENEWAL_MARGIN_SECONDS; personas#752 keeps one per scope and deletes its own kept token; its tests read the margin from here."
+
+[[code]]
+path = "src/agents/mcp_client/token_claims.py"
+item = "overnightworks/personas#752"
+reason = "claims_of and TokenClaims; personas#752 reads principal, name and groups and deletes its own reader."
+
+[[code]]
+path = "src/agents/member_outcomes.py"
+item = "overnightworks/personas#752"
+reason = "TokenStatusFailure; personas#752's decisions read it from here once its own class is gone."
