@@ -123,13 +123,17 @@ class PlaceScenarios(Scenarios):
     ) -> None:
         """HEARING-193: two relayed calls at one place with two references leave two entries, and
         a read after the second call shows each with its own call's ``reference`` as its
-        ``origin_reference`` and the member as its ``origin``."""
+        ``origin_reference`` and the member as its ``origin``. One reference is of the longest
+        form KEEP-31 allows, with each kind of character it allows."""
         agent = Party(principal=place_host.agent, kind=PartyKind.AGENT)
         place = place_host.open_place()
         with self._session(place_host) as member:
             _invite(member, place_host, place)
             member.accept(place)
-            references = ("the-first-call", "the-second-call")
+            references = (
+                "A-Reference_Of_The_Longest_Form-64_Characters_0123456789-abcdefg",
+                "the-second-call",
+            )
             written = [
                 _entry_a_relayed_call_writes(
                     member, place, place_host.call_at_place(place), reference=reference
