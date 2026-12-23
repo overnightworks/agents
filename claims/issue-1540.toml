@@ -1,0 +1,8 @@
+claim_id = "637364397cd74f7d99afcf67efbee595"
+agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
+role = "builder"
+base = "026b668db8ef610de2a98b671c44b08a451cf37e"
+branch = "claude/issue-1540-tool-record"
+scope = [".aco/ahead-of-caller.toml", "docs/connector.md", "src/agents/mcp_server/person_request.py", "src/agents/mcp_server/tool_calls.py", "src/agents/member.py", "tests"]
+opened_commit = "a4d4c3de6de28115127130ec74aab549e7dce6c7"
+whole_reason = "One optional field and the one check that reads it."
