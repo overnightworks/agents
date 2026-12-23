@@ -95,6 +95,19 @@ the place from the call's arguments, and the origin is the verified caller as an
 - KEEP-28: (A) A second people erase of the same subject reads zero in both lists, as the people
   contract's Idempotent rule says: what the first deleted is counted no more.
 
+- KEEP-31: (L) A relayed call's meta may carry `reference`, its runner's opaque name for what the
+  call's words were built from: 1 to 64 characters of ASCII letters, digits, `_` and `-`. Another
+  form is refused as KEEP-2 says, naming `reference`.
+
+- KEEP-32: (L) A call that passes hands its handler `PersonRequest.origin` and a marked route
+  `relayed_origin(scope)`: one `RelayedOrigin`, the verified caller as an agent party with the
+  meta's `reference`. A call that hands the app no meta has none.
+
+A runner gives two calls one reference only when both were built from the same people, and never
+gives a reference a second meaning under one account, in any store that speaks as it, while a line
+may still carry it. Neither the front nor an app checks this; a runner that cannot keep it sends
+none.
+
 `AnswerParties` keeps the party rules: `audience` within `present`, no party twice and one issuer;
 empty sets are valid. What an `at_place` answer tells is [HEARING-149, HEARING-153 and HEARING-154](hearing.md).
 
@@ -104,4 +117,5 @@ writes is not caught; the race waits for usage evidence. `scripts/member-tool-wi
 schemas of `CallMeta`, `RelayedCallRefused` and `AnswerParties` under `relayed_call`; all are
 additive, and a runner that sends no meta sees no change. An older runner ignores the new `_meta`
 key. The member client (`agents.mcp_client`, "A relayed call") sends the meta and reads the
-refusals and the parties back.
+refusals and the parties back. An app takes the release that knows `reference` before a runner
+sends one (REL-19 of [releases.md](releases.md)).

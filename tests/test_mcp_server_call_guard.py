@@ -14,10 +14,10 @@ from typing import Any
 import pytest
 from mcp_types import INTERNAL_ERROR, INVALID_PARAMS, CallToolResult, TextContent
 
-from agents.mcp_server import Caller, PersonTool
+from agents.mcp_server import Caller, PersonTool, RelayedOrigin
 from agents.mcp_server.call_guard import CALL_META_REFUSED_TEXT
 from agents.mcp_server.person import McpPersonFront
-from agents.mcp_server.route_call import relayed_call
+from agents.mcp_server.route_call import relayed_call, relayed_origin
 from agents.mcp_wire import ANSWER_PARTIES_META_KEY, GUARDED_META_KEY
 from agents.member import (
     ACCEPT_INVITATION_TOOL,
@@ -30,6 +30,8 @@ from agents.member import (
     STOP_SPEAKING_TOOL,
     AnswerParties,
     CallMeta,
+    Party,
+    PartyKind,
     PlaceRef,
     PlaceWindow,
     RelayedCallRefusal,
@@ -256,7 +258,8 @@ def test_a_keeping_call_without_a_meta_runs_for_any_caller_keep_7(
     result = call(front, "keep_note", THE_TABLE, None)
 
     assert not result.is_error
-    assert person.calls[0][1].call is None
+    request = person.calls[0][1]
+    assert (request.call, request.origin, relayed_origin(request.scope)) == (None, None, None)
 
 
 def test_the_sets_a_call_carries_reach_the_handler_as_stable_person_ids_keep_12(
@@ -274,6 +277,25 @@ def test_the_sets_a_call_carries_reach_the_handler_as_stable_person_ids_keep_12(
 
 
 @pytest.mark.parametrize(
+    ("meta", "reference"),
+    [
+        pytest.param(call_meta_wire(reference="built-1"), "built-1", id="a meta with a reference"),
+        pytest.param(call_meta_wire(), None, id="a meta without a reference"),
+    ],
+)
+def test_a_passed_call_hands_handler_and_marked_route_one_origin_keep_32(
+    person: Person, meta: dict[str, Any], reference: str | None
+) -> None:
+    """KEEP-32: the origin is the verified caller as an agent party with the meta's reference."""
+    call(keeping_front(person), "keep_note", THE_TABLE, meta)
+
+    request = person.calls[0][1]
+    origin = RelayedOrigin(Party(principal=THE_CALLER, kind=PartyKind.AGENT), reference)
+    assert request.origin == origin
+    assert relayed_origin(request.scope) == origin
+
+
+@pytest.mark.parametrize(
     ("meta", "named"),
     [
         pytest.param(
@@ -288,12 +310,34 @@ def test_the_sets_a_call_carries_reach_the_handler_as_stable_person_ids_keep_12(
         ),
         pytest.param(lacking("told_present"), ": told_present", id="no party told"),
         pytest.param(call_meta_wire(origin=ADA), "", id="a key the meta does not declare"),
+        pytest.param(call_meta_wire(reference=""), ": reference", id="an empty reference"),
+        pytest.param(
+            call_meta_wire(reference="a" * 65), ": reference", id="a reference of 65 characters"
+        ),
+        pytest.param(
+            call_meta_wire(reference="one two"), ": reference", id="a reference with a space"
+        ),
+        pytest.param(
+            call_meta_wire(reference="one.two"), ": reference", id="a reference with a dot"
+        ),
+        pytest.param(
+            call_meta_wire(reference="r\u00e9f"),
+            ": reference",
+            id="a reference with a non-ASCII letter",
+        ),
+        pytest.param(
+            call_meta_wire(reference="ref\n"),
+            ": reference",
+            id="a reference with a trailing newline",
+        ),
+        pytest.param(call_meta_wire(reference=7), ": reference", id="a reference that is a number"),
     ],
 )
-def test_a_meta_that_breaks_its_rules_is_invalid_params_naming_only_the_field_keep_2(
+def test_a_meta_that_breaks_its_rules_is_invalid_params_naming_only_the_field_keep_2_31(
     person: Person, meta: dict[str, Any], named: str
 ) -> None:
-    """KEEP-2: the answer names a declared field and none of the ids, keys or validator text."""
+    """KEEP-2, KEEP-31: the answer names a declared field and none of the ids, keys, values or
+    validator text."""
     front = keeping_front(person)
 
     refused = asyncio.run(call_tool_error(front, "keep_note", THE_TABLE, call_meta=meta))
@@ -437,7 +481,8 @@ def test_a_tool_that_takes_no_meta_is_never_refused_or_guarded_keep_11(
 
     assert not result.is_error
     assert guarded(result) is None
-    assert person.calls[0][1].call is None
+    request = person.calls[0][1]
+    assert (request.call, request.origin, relayed_origin(request.scope)) == (None, None, None)
 
 
 def test_a_call_that_does_not_keep_needs_neither_set_and_a_placeless_one_is_not_marked_keep_4_9(

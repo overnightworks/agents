@@ -246,6 +246,8 @@ wakes the member: the run reads the standing only after the call that changed it
 - that the entry a relayed call wrote carries `by`, `audience`, `present` and its `origin`, and
   lists a person who joined and left before it in neither `audience` nor `present` (HEARING-34,
   HEARING-147, HEARING-155, HEARING-156, HEARING-167);
+- that each of two relayed calls' entries carries its own call's `origin_reference`, and that the
+  entry of a call without a `reference` carries its `origin` and none (HEARING-193);
 - that a seat whose delivery is cut stays in the window's `present`, a line's `present` and the
   view's `audience` and is left out of a line's `audience` (HEARING-34, HEARING-35, HEARING-146,
   HEARING-150, HEARING-156);
@@ -253,10 +255,11 @@ wakes the member: the run reads the standing only after the call that changed it
   after it tells the parties its call declares (HEARING-36, HEARING-149, HEARING-153,
   HEARING-154);
 - that only the realm's agent accounts read the party fields and relay a call (HEARING-148,
-  HEARING-151).
+  HEARING-151, HEARING-195).
 
 It does not prove a join or a leave while a line's words run, so the app's own tests prove
-HEARING-157 to HEARING-159, HEARING-170 and what HEARING-156 says of such a joiner or leaver.
+HEARING-157 to HEARING-159, HEARING-170 and what HEARING-156 says of such a joiner or leaver. It
+drives no `speak`, so the app's own tests prove HEARING-194 too.
 
 The suite is for an app that stamps `audience` and `present` on its lines: the scenarios that read a
 relayed call's entry require both, so an app that leaves them off by HEARING-158 fails those

@@ -44,7 +44,7 @@ def talked_over_wire(**fields: Any) -> dict[str, Any]:
     } | fields
 
 
-PARTY_KEYS = frozenset({"by", "audience", "present", "origin"})
+PARTY_KEYS = frozenset({"by", "audience", "present", "origin", "origin_reference"})
 
 
 def principal_wire(sub: str, iss: str = "https://realm.test") -> dict[str, Any]:
@@ -91,7 +91,7 @@ def stamped_window_wire(**fields: Any) -> dict[str, Any]:
     return {
         "generation": "g",
         "starts_at": 1,
-        "entries": [entry(1, origin=THE_MEMBER, **party_stamp())],
+        "entries": [entry(1, origin=THE_MEMBER, origin_reference="built-1", **party_stamp())],
         "present": [ADA, THE_MEMBER, BOB],
         "talked_over": talked_over_wire(speech=[speech]),
     } | fields

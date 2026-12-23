@@ -10,6 +10,7 @@ from agents.conformance.scenario import Scenarios, expect, passed, required, tol
 from agents.conformance.session import PortalSession
 from agents.member import (
     CallMeta,
+    CallReference,
     Party,
     PartyKind,
     PlaceEntry,
@@ -117,6 +118,55 @@ class PlaceScenarios(Scenarios):
             )
             expect(entry.origin == agent, "the entry the call wrote names the member as its origin")
 
+    def test_two_relayed_calls_each_carry_their_own_reference_hearing_193(
+        self, place_host: PlaceHost
+    ) -> None:
+        """HEARING-193: two relayed calls at one place with two references leave two entries, and
+        a read after the second call shows each with its own call's ``reference`` as its
+        ``origin_reference`` and the member as its ``origin``."""
+        agent = Party(principal=place_host.agent, kind=PartyKind.AGENT)
+        place = place_host.open_place()
+        with self._session(place_host) as member:
+            _invite(member, place_host, place)
+            member.accept(place)
+            references = ("the-first-call", "the-second-call")
+            written = [
+                _entry_a_relayed_call_writes(
+                    member, place, place_host.call_at_place(place), reference=reference
+                )
+                for reference in references
+            ]
+            read = {entry.seq: entry for entry in member.window(place).entries}
+            for entry_written, reference in zip(written, references, strict=True):
+                entry = required(
+                    read.get(entry_written.seq), "the window still holds the entry of each call"
+                )
+                expect(entry.origin == agent, "each entry names the member as its origin")
+                expect(
+                    entry.origin_reference == reference,
+                    "each entry carries the reference of its own call",
+                )
+
+    def test_a_call_without_a_reference_writes_an_entry_with_its_origin_alone_hearing_193(
+        self, place_host: PlaceHost
+    ) -> None:
+        """HEARING-193: after a relayed call with a ``reference``, the entry of a relayed call
+        without one names the member as its ``origin`` and carries no ``origin_reference``."""
+        agent = Party(principal=place_host.agent, kind=PartyKind.AGENT)
+        place = place_host.open_place()
+        with self._session(place_host) as member:
+            _invite(member, place_host, place)
+            member.accept(place)
+            _entry_a_relayed_call_writes(
+                member, place, place_host.call_at_place(place), reference="the-first-call"
+            )
+            entry = _entry_a_relayed_call_writes(member, place, place_host.call_at_place(place))
+            expect(entry.origin == agent, "the entry the call wrote names the member as its origin")
+            expect(
+                entry.origin_reference is None,
+                "the entry of a call without a reference carries none",
+            )
+
     def test_a_cut_seat_stays_present_and_in_the_view_not_in_a_line_hearing_34_35_146_150_156(
         self, place_host: PlaceHost
     ) -> None:
@@ -203,10 +253,11 @@ class PlaceScenarios(Scenarios):
     def test_a_caller_that_is_no_agent_account_reads_no_party_field_hearing_148_151(
         self, place_host: PlaceHost
     ) -> None:
-        """HEARING-148, HEARING-151: the opener's own agent reads the window without ``present`` and
-        its entries without ``by``, ``audience``, ``present`` or ``origin``, and its relayed call is
-        refused ``not_an_agent_account``, though the member's own relayed call wrote an entry. The
-        mechanism is HEARING-152, KEEP-7 and ``without_parties``."""
+        """HEARING-148, HEARING-151, HEARING-195: the opener's own agent reads the window without
+        ``present`` and its entries without ``by``, ``audience``, ``present``, ``origin`` or
+        ``origin_reference``, and its relayed call is refused ``not_an_agent_account``, though the
+        member's own relayed call wrote an entry with a reference. The mechanism is HEARING-152,
+        KEEP-7 and ``without_parties``."""
         place = place_host.open_place()
         own_agent = place_host.seat_own_agent(place)
         with (
@@ -216,7 +267,7 @@ class PlaceScenarios(Scenarios):
             _invite(member, place_host, place)
             member.accept(place)
             call = place_host.call_at_place(place)
-            _entry_a_relayed_call_writes(member, place, call)
+            _entry_a_relayed_call_writes(member, place, call, reference="the-members-call")
 
             window = own.window(place)
             expect(
@@ -225,10 +276,11 @@ class PlaceScenarios(Scenarios):
             )
             expect(bool(window.entries), "the own agent reads the entry the member's call wrote")
             fields = [
-                (entry.by, entry.audience, entry.present, entry.origin) for entry in window.entries
+                (entry.by, entry.audience, entry.present, entry.origin, entry.origin_reference)
+                for entry in window.entries
             ]
             expect(
-                fields == [(None,) * 4] * len(fields),
+                fields == [(None,) * 5] * len(fields),
                 "a caller that is no agent account reads each entry without a party field",
             )
             refusal = own.relay(call.name, call.arguments, CallMeta(told_present=()))
@@ -279,13 +331,19 @@ def _entries_written_by(
 
 
 def _entry_a_relayed_call_writes(
-    member: PortalSession, place: PlaceRef, call: AtPlaceCall
+    member: PortalSession,
+    place: PlaceRef,
+    call: AtPlaceCall,
+    *,
+    reference: CallReference | None = None,
 ) -> PlaceEntry:
     """The one entry the call writes, relayed as told from the latest read of the window."""
     written = _entries_written_by(
         member,
         place,
-        lambda before: passed(member.relay(call.name, call.arguments, told_by(before))),
+        lambda before: passed(
+            member.relay(call.name, call.arguments, told_by(before, reference=reference))
+        ),
     )
     expect(len(written) == 1, "the relayed call writes one entry")
     return written[0]

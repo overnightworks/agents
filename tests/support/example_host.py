@@ -31,7 +31,7 @@ from agents.calling import (
     standing,
 )
 from agents.conformance import AtPlaceCall
-from agents.mcp_server import Caller, PersonRequest, PersonTool
+from agents.mcp_server import Caller, PersonRequest, PersonTool, RelayedOrigin
 from agents.mcp_server.listen import ResourceChanges
 from agents.mcp_server.memory_place_store import InMemoryPlaceStore
 from agents.mcp_server.route_call import tell_answer_parties
@@ -44,6 +44,7 @@ from agents.member import (
     AcceptInvitationRefusal,
     AcceptInvitationRefused,
     AnswerParties,
+    CallReference,
     DeclineInvitationArguments,
     DeclineInvitationRefusal,
     DeclineInvitationRefused,
@@ -90,6 +91,13 @@ class Variant(StrEnum):
     SECOND_STAY_REPEATS_THE_GENERATION = "second_stay_repeats_the_generation_hearing_37"
     ENTRY_WITHOUT_BY = "entry_without_by_hearing_34"
     RELAYED_ENTRY_WITHOUT_ORIGIN = "relayed_entry_without_origin_hearing_147"
+    RELAYED_ENTRY_WITHOUT_ITS_REFERENCE = "relayed_entry_without_its_reference_hearing_193"
+    RELAYED_ENTRY_REPEATS_THE_FIRST_REFERENCE = (
+        "relayed_entry_repeats_the_first_reference_hearing_193"
+    )
+    REFERENCE_KEPT_FOR_A_CALL_THAT_LACKED_ONE = (
+        "reference_kept_for_a_call_that_lacked_one_hearing_193"
+    )
     CUT_PARTY_IN_THE_ENTRYS_AUDIENCE = "cut_party_in_the_entrys_audience_hearing_34"
     CUT_PARTY_LEAVES_PRESENT = "cut_party_leaves_present_hearing_35_156"
     VIEW_DROPS_THE_CUT_SEAT = "view_drops_the_cut_seat_hearing_146"
@@ -163,6 +171,7 @@ class ExampleHost(ExampleEndpoint):
         self._member_present = True
         self._entries: list[PlaceEntry] = []
         self._generation = ""
+        self._kept_reference: CallReference | None = None
 
     def open_place(self) -> PlaceRef:
         self._opener = self._a_person()
@@ -399,12 +408,7 @@ class ExampleHost(ExampleEndpoint):
             else tuple(party for party in parties if party not in self._cut)
         )
         by = None if Variant.ENTRY_WITHOUT_BY in self._variants else self._agent_party()
-        origin = (
-            Party(principal=request.caller.principal, kind=PartyKind.AGENT)
-            if request.call is not None
-            and Variant.RELAYED_ENTRY_WITHOUT_ORIGIN not in self._variants
-            else None
-        )
+        origin = None if Variant.RELAYED_ENTRY_WITHOUT_ORIGIN in self._variants else request.origin
         self._entries.append(
             PlaceEntry(
                 seq=len(self._entries) + 1,
@@ -415,7 +419,8 @@ class ExampleHost(ExampleEndpoint):
                 by=by,
                 audience=reached if stamped else None,
                 present=named if stamped else None,
-                origin=origin,
+                origin=None if origin is None else origin.party,
+                origin_reference=None if origin is None else self._served_reference(origin),
             )
         )
         self._show()
@@ -424,6 +429,18 @@ class ExampleHost(ExampleEndpoint):
         if answer is not None:
             tell_answer_parties(request.scope, answer)
         return ToolOutcome("{}", is_error=False)
+
+    def _served_reference(self, origin: RelayedOrigin) -> CallReference | None:
+        """The reference the example stamps on a line of ``origin``."""
+        if Variant.RELAYED_ENTRY_WITHOUT_ITS_REFERENCE in self._variants:
+            return None
+        if Variant.RELAYED_ENTRY_REPEATS_THE_FIRST_REFERENCE in self._variants:
+            self._kept_reference = self._kept_reference or origin.reference
+            return self._kept_reference
+        if Variant.REFERENCE_KEPT_FOR_A_CALL_THAT_LACKED_ONE in self._variants:
+            self._kept_reference = origin.reference or self._kept_reference
+            return self._kept_reference
+        return origin.reference
 
     async def _signal(self, uri: str) -> None:
         if Variant.SIGNALS_THE_STANDING_FIRST in self._variants:

@@ -16,6 +16,7 @@ from agents.mcp_server.person_request import (
     PersonRequest,
     PersonTool,
     PersonToolHandler,
+    RelayedOrigin,
     ResolvePerson,
 )
 from agents.mcp_server.place_store import (
@@ -49,6 +50,7 @@ __all__ = [
     "PlaceSignal",
     "PlaceStore",
     "PlaceStoreError",
+    "RelayedOrigin",
     "ResolvePerson",
     "ResourceChange",
     "Sense",

@@ -12,7 +12,7 @@ from pydantic import SecretStr
 from agents.conformance.host import EndpointHost
 from agents.conformance.session import PortalSession, open_portal_session
 from agents.mcp_client import Relayed
-from agents.member import CallMeta, PartyKind, PlaceWindow, RelayedCallRefusal
+from agents.member import CallMeta, CallReference, PartyKind, PlaceWindow, RelayedCallRefusal
 from agents.tools import Principal, ToolOutcome
 
 
@@ -55,13 +55,17 @@ def told_by(
     *,
     listeners: tuple[Principal, ...] | None = None,
     concerned: tuple[Principal, ...] = (),
+    reference: CallReference | None = None,
 ) -> CallMeta:
     """The meta of a call told from this read of the window: ``told_present`` is its ``present``,
-    and ``listeners`` are the people in it unless the scenario names them."""
+    ``listeners`` are the people in it unless the scenario names them, and ``reference`` is the
+    runner's name for what the call's words were built from."""
     present = window.present or ()
     if listeners is None:
         listeners = tuple(party.principal for party in present if party.kind is PartyKind.PERSON)
-    return CallMeta(told_present=present, listeners=listeners, concerned=concerned)
+    return CallMeta(
+        told_present=present, listeners=listeners, concerned=concerned, reference=reference
+    )
 
 
 def passed(answered: Relayed[ToolOutcome] | RelayedCallRefusal) -> Relayed[ToolOutcome]:

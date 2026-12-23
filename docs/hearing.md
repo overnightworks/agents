@@ -838,6 +838,23 @@ section's rules by running `agents.conformance`'s `PlaceScenarios`
 - HEARING-154: (A) When such an answer shows neither the place's state nor any person, both its sets
   are empty.
 
+- HEARING-193: (A) A line that carries `origin` carries `origin_reference` when the one call that
+  produced it carried a `reference`: that value, unchanged. Every other entry carries none.
+
+- HEARING-194: (A) The line a `speak` sentence yields, whole, `cut`, continued after a hold or
+  written, carries the `origin` and `origin_reference` of the `speak` call that sent the sentence. A
+  `continue_speaking` call stamps no line.
+
+- HEARING-195: (L+A) `origin_reference` is a party field: a member that is no agent account of the
+  realm is given none (HEARING-148, HEARING-152).
+
+A reference means something only under its line's `origin`. The same characters on a line of another
+origin name nothing, so a runner resolves one among that origin's own calls alone, and a copied or
+guessed one gains nothing. An entry that several calls produced, or none, carries no reference ("the
+one call" in HEARING-193). An app keeps a reference with its line's `origin` stamp and nowhere else:
+it goes when the line goes or loses its `origin`, and a kept item keeps its sets (KEEP-21) and no
+reference.
+
 ## What an app supplies
 
 Ruled by the operator.
@@ -869,8 +886,8 @@ Ruled by the operator.
   of a line a passed relayed call produced (HEARING-147) and the answer parties of a relayed call at
   a place (HEARING-149, HEARING-153, HEARING-154).
 
-- HEARING-190: (A) Of who was there, an app also supplies what HEARING-156 to HEARING-159 and
-  HEARING-167 to HEARING-170 ask of it.
+- HEARING-190: (A) Of who was there, an app also supplies what HEARING-156 to HEARING-159,
+  HEARING-167 to HEARING-170, HEARING-193 and HEARING-194 ask of it.
 
 - HEARING-178: (A) For each `speak` an app supplies every floor at the place and carries out a
   given-way hold's drop (HEARING-163). To the place a member stays Speaking until the app reports

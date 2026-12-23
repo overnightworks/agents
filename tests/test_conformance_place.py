@@ -36,6 +36,10 @@ STAYS: Scenario = SUITE.test_two_stays_have_two_generations_hearing_37
 RECORD: Scenario = (
     SUITE.test_a_relayed_entry_carries_by_audience_present_and_origin_hearing_34_147_155_156
 )
+TWO_CALLS: Scenario = SUITE.test_two_relayed_calls_each_carry_their_own_reference_hearing_193
+NO_REFERENCE: Scenario = (
+    SUITE.test_a_call_without_a_reference_writes_an_entry_with_its_origin_alone_hearing_193
+)
 CUT: Scenario = (
     SUITE.test_a_cut_seat_stays_present_and_in_the_view_not_in_a_line_hearing_34_35_146_150_156
 )
@@ -119,6 +123,24 @@ CUT_PARTY = "the party whose delivery is cut"
             Variant.LATER_ENTRY_LISTS_THE_LEAVER,
             "an entry written after a leave leaves the leaver out",
             id=Variant.LATER_ENTRY_LISTS_THE_LEAVER,
+        ),
+        pytest.param(
+            TWO_CALLS,
+            Variant.RELAYED_ENTRY_WITHOUT_ITS_REFERENCE,
+            "carries the reference of its own call",
+            id=Variant.RELAYED_ENTRY_WITHOUT_ITS_REFERENCE,
+        ),
+        pytest.param(
+            TWO_CALLS,
+            Variant.RELAYED_ENTRY_REPEATS_THE_FIRST_REFERENCE,
+            "carries the reference of its own call",
+            id=Variant.RELAYED_ENTRY_REPEATS_THE_FIRST_REFERENCE,
+        ),
+        pytest.param(
+            NO_REFERENCE,
+            Variant.REFERENCE_KEPT_FOR_A_CALL_THAT_LACKED_ONE,
+            "a call without a reference carries none",
+            id=Variant.REFERENCE_KEPT_FOR_A_CALL_THAT_LACKED_ONE,
         ),
         pytest.param(
             CUT,

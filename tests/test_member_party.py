@@ -65,6 +65,7 @@ UNSOUND = [
         within_entry(present=[ADA, ADA, THE_MEMBER, BOB]), "a party twice in present of a line"
     ),
     refusing(within_entry(origin=OTHER_ISSUER), "two issuers in a line"),
+    refusing(within_entry(origin_reference="built-1"), "a reference without an origin"),
     refusing(within_entry(present=[ADA, THE_MEMBER, OTHER_ISSUER]), "an issuer apart in present"),
     refusing(within_partial(by=BOB), "by outside the audience, in a partial"),
     refusing(
@@ -102,6 +103,11 @@ SOUND = [
     pytest.param(PlaceEntry, entry(1, present=[ADA]), id="a line with present alone"),
     pytest.param(PlaceEntry, entry(1, by=ADA), id="a line with by alone"),
     pytest.param(PlaceEntry, entry(1, origin=THE_MEMBER), id="a line with an origin alone"),
+    pytest.param(
+        PlaceEntry,
+        entry(1, origin=THE_MEMBER, origin_reference="built-1"),
+        id="a line with an origin and its reference",
+    ),
     pytest.param(
         PlaceEntry,
         stamped_entry(audience=[ADA, ADA_AS_AGENT], present=[ADA, ADA_AS_AGENT]),
@@ -177,6 +183,11 @@ def test_a_call_meta_that_breaks_its_rules_is_refused_keep_1(wire: dict[str, Any
     [
         pytest.param(call_meta_wire(), id="every set given"),
         pytest.param(call_meta_wire(listeners=[], concerned=[]), id="both sets empty"),
+        pytest.param(call_meta_wire(reference="a"), id="a reference of one character"),
+        pytest.param(
+            call_meta_wire(reference="A-z_0123456789" + "f" * 50),
+            id="a reference of 64 characters of every kind",
+        ),
         pytest.param(
             {key: value for key, value in call_meta_wire().items() if key != "listeners"},
             id="no listeners given",

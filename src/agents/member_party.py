@@ -4,10 +4,11 @@ A ``Party`` is a ``Principal`` and whether it acts as a person or as an agent, s
 own agent are two parties with one principal. The records carry parties as optional fields
 (``PARTY_FIELDS``); an app serves them only to a caller that is an agent account of the realm, and
 ``without_parties`` is the one projection that takes them out. ``CallMeta`` is the other direction:
-the people a runner says a relayed call concerns, which the person front checks before the app's
-handler runs. ``AnswerParties`` is the way back: who received an answer and who was present, which
-the app tells and the front returns on the relayed call alone. This module is base: a runner reads
-the records without the ``mcp-server`` extra.
+the people a runner says a relayed call concerns and its name for what the call's words were built
+from, which the person front checks before the app's handler runs. ``AnswerParties`` is the way
+back: who received an answer and who was present, which the app tells and the front returns on the
+relayed call alone. This module is base: a runner reads the records without the ``mcp-server``
+extra.
 """
 
 from __future__ import annotations
@@ -17,7 +18,14 @@ from enum import StrEnum
 from itertools import pairwise
 from typing import Annotated, Final, Self, cast
 
-from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    Field,
+    StringConstraints,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from agents.turn import Principal, StrictModel, is_none
 
@@ -38,8 +46,14 @@ class Party(StrictModel):
 
 type Parties = tuple[Party, ...]
 
-PARTY_FIELDS: Final = frozenset({"by", "audience", "present", "origin"})
-"""The name of every party field of a member record, at any depth, ``origin`` included."""
+type CallReference = Annotated[
+    str, StringConstraints(min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+]
+"""A runner's opaque name for what the words of one of its relayed calls were built from."""
+
+PARTY_FIELDS: Final = frozenset({"by", "audience", "present", "origin", "origin_reference"})
+"""The name of every party field of a member record, at any depth, ``origin`` and its reference
+included."""
 
 
 def refuse_unsound_parties(
@@ -104,11 +118,19 @@ class CallMeta(StrictModel):
     both, and an empty set is a set, so only an absent one is missing. The sets are disjoint and
     hold no one twice, and every party and person of the meta names one issuer. The place comes
     from the call's arguments and the origin from the verified caller: the meta names neither.
+
+    ``reference`` is the runner's own name for what the call's words were built from, no person,
+    place or text; a reader resolves it only under the ``origin`` of the line that carries it. A
+    runner gives two calls one reference only when both were built from the same people, and never
+    gives a reference a second meaning under one account, in any store that speaks as it, while a
+    line may still carry it. Neither the front nor an app checks this; a runner that cannot keep it
+    sends none.
     """
 
     told_present: Parties
     listeners: tuple[Principal, ...] | None = Field(default=None, exclude_if=is_none)
     concerned: tuple[Principal, ...] | None = Field(default=None, exclude_if=is_none)
+    reference: CallReference | None = Field(default=None, exclude_if=is_none)
 
     @property
     def issuer(self) -> str | None:
