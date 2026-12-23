@@ -147,3 +147,8 @@ reason = "claims_of and TokenClaims; personas#752 reads principal, name and grou
 path = "src/agents/member_outcomes.py"
 item = "overnightworks/personas#752"
 reason = "TokenStatusFailure; personas#752's decisions read it from here once its own class is gone."
+
+[[code]]
+path = "src/agents/member_outcomes.py"
+item = "overnightworks/board#274"
+reason = "CallFailure.code and NETWORK_CODE; board#274's messenger logs each failure of its member session under it."
