@@ -266,6 +266,17 @@ async def test_a_failure_carries_no_chain_and_nothing_of_the_secret_token_or_ans
         assert marker not in shown
 
 
+async def test_a_secret_that_is_no_text_is_refused_before_any_request_and_named_nowhere() -> None:
+    async with realm() as served, a_client() as client:
+        with pytest.raises(ValueError, match="encodable") as caught:
+            await granted(client, served, f"{SECRET_MARKER}\udcff")
+
+    error = caught.value
+    assert not served.received
+    assert (error.__cause__, error.__context__) == (None, None)
+    assert SECRET_MARKER not in str(error) + repr(error) + repr(error.args)
+
+
 def capture_every_logger(caplog: pytest.LogCaptureFixture) -> None:
     """Captures at DEBUG, also where a configured process capped the HTTP library's loggers."""
     for logger in (None, "agents", "httpx2", "httpcore2"):

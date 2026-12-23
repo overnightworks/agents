@@ -48,8 +48,9 @@ async def client_credentials_token(
     redirect, whatever the client's own setting, so the secret goes to ``endpoint`` alone.
 
     Raises ``TokenStatusFailure`` for a status other than 200, ``UnusableAnswer`` for a 200 that
-    grants no bearer token and ``Unreachable`` when the request does not end in an answer, each
-    without cause or context.
+    grants no bearer token, ``Unreachable`` when the request does not end in an answer and
+    ``ValueError``, before any request, for a form value that is no encodable text, each without
+    cause or context and naming no value.
     """
     form = {
         "grant_type": "client_credentials",
@@ -61,6 +62,9 @@ async def client_credentials_token(
         response = await client.post(endpoint, data=form, follow_redirects=False)
     except httpx2.HTTPError:
         raise_without_chain(Unreachable("the token endpoint did not answer"))
+    except UnicodeError:
+        # The encoder's error carries the whole value it failed on, which may be the secret.
+        raise_without_chain(ValueError("the grant's form is not encodable"))
     if response.status_code != HTTPStatus.OK:
         raise_without_chain(TokenStatusFailure(response.status_code))
     return _granted(response.content)
