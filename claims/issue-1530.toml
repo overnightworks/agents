@@ -1,8 +1,0 @@
-claim_id = "552e42e2d636449e99ae4d3ab843cb34"
-agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
-role = "builder"
-base = "aae80c9326a848a8c53840d1c0880c7eee26e137"
-branch = "claude/issue-1530-awaits-first-list"
-scope = [".aco/ahead-of-caller.toml", "docs/calling.md", "src/agents/sharing_fetch.py", "tests/test_sharing_fetch.py"]
-opened_commit = "544baedcbbdb60b34a171f458f0d5ddf88cf9e71"
-whole_reason = "One fact of the reader, its rules, its proof and its caller's entry."
