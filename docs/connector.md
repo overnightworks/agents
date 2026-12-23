@@ -261,9 +261,9 @@ It does not prove a join or a leave while a line's words run, so the app's own t
 HEARING-157 to HEARING-159, HEARING-170 and what HEARING-156 says of such a joiner or leaver. It
 drives no `speak`, so the app's own tests prove HEARING-194 too.
 
-The suite is for an app that stamps `audience` and `present` on its lines: the scenarios that read a
-relayed call's entry require both, so an app that leaves them off by HEARING-158 fails those
-scenarios rather than passing them.
+The suite is for an app that stamps `audience` and `present` on its lines: the scenarios that judge
+the two on a relayed call's entry require both, so an app that leaves them off by HEARING-158 fails
+those scenarios rather than passing them.
 
 `KeepHost` is what a keeping app supplies: the opener of a place the agent is seated at
 (`seated_place`), a `bystander()` of the agent's issuer who sits at no place, a `keep_call` of the
