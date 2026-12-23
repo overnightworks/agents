@@ -64,7 +64,7 @@ Repository = "https://github.com/overnightworks/agents"
 dev = ["overnightworks-logline", "overnightworks-tandem"]
 
 [tool.uv.sources]
-overnightworks-logline = { git = "https://github.com/overnightworks/logline", tag = "v1.23.0", group = "dev" }
+overnightworks-logline = { git = "https://github.com/overnightworks/logline", tag = "v1.24.0", group = "dev" }
 overnightworks-tandem = { git = "https://github.com/overnightworks/tandem", tag = "v0.22.0", group = "dev" }
 
 [build-system]
