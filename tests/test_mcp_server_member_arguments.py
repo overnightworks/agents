@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal
 
 import pytest
 from logline.testing import LogStream
-from pydantic import Field
+from pydantic import Discriminator, Field, Tag, model_validator
 
 from agents.mcp_server.person import McpPersonFront
 from agents.member import (
@@ -299,6 +299,14 @@ class _Count(StrictModel):
 
 type _Entry = Annotated[_Note | _Count, Field(discriminator="kind")]
 type _Scores = dict[str, int]
+type _ById[T] = dict[str, T]
+type _Same[T] = T
+
+
+def _kind_of(entry: object) -> object:
+    return entry.get("kind") if isinstance(entry, dict) else getattr(entry, "kind", None)
+
+
 type _Tree = int | list[_Tree] | dict[str, _Tree]
 
 
@@ -324,6 +332,19 @@ class _Report(StrictModel):
     span: tuple[int, int] | tuple[int, int, int] | None = None
     tree: _Tree | None = None
     wire_name: str = Field("", alias="wireName")
+    by_id: _ById[_Line] = {}
+    same: _Same[_Line] | None = None
+    keyed_entry: Annotated[_Note | _Count, Discriminator("kind")] = _Note(kind="note", body="b")
+    called_entry: Annotated[
+        Annotated[_Note, Tag("noted")] | Annotated[_Count, Tag("counted")],
+        Discriminator(_kind_of),
+    ] = _Note(kind="note", body="b")
+
+    @model_validator(mode="after")
+    def _title_is_not_reserved(self) -> _Report:
+        if self.title == "reserved":
+            raise ValueError("reserved")
+        return self
 
 
 _APP_TOOL = "report_waiting"
@@ -432,6 +453,31 @@ def app_front(person: Person) -> McpPersonFront:
             "either.[key].body (missing), either.[key].kind (missing), "
             "either.[key].text (extra_forbidden), either.[key].text (string_type)",
             id="an untagged union",
+        ),
+        pytest.param(
+            {"title": "t", "by_id": {"mine": {"text": 1}}},
+            "by_id.[key].text (string_type)",
+            id="a dict named by a generic type alias",
+        ),
+        pytest.param(
+            {"title": "t", "same": {"text": 1}},
+            "same.text (string_type)",
+            id="a generic type alias that is its own parameter",
+        ),
+        pytest.param(
+            {"title": "t", "keyed_entry": {"kind": "count", "total": "x"}},
+            "keyed_entry.count.total (int_type)",
+            id="a tagged union the field names with a discriminator object",
+        ),
+        pytest.param(
+            {"title": "t", "called_entry": {"kind": "counted", "total": 1}},
+            "called_entry.counted.kind (literal_error)",
+            id="a tagged union with a callable discriminator",
+        ),
+        pytest.param(
+            {"title": "reserved"},
+            "(value_error)",
+            id="a failure of the record as a whole",
         ),
         pytest.param(
             {"title": "t", "wireName": 1},

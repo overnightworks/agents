@@ -33,6 +33,7 @@ from typing import (
     Final,
     TypeAliasType,
     TypeIs,
+    TypeVar,
     Union,
     cast,
     get_args,
@@ -53,7 +54,7 @@ from mcp_types import (
     Tool,
     ToolAnnotations,
 )
-from pydantic import BaseModel, Discriminator, TypeAdapter, ValidationError
+from pydantic import BaseModel, Discriminator, Tag, TypeAdapter, ValidationError
 from pydantic.fields import FieldInfo
 
 from agents.mcp_server.call_guard import (
@@ -265,7 +266,17 @@ class _TaggedUnion:
     """A discriminated union by the tag each variant declares: pydantic puts that tag into the
     location of a failure inside the variant."""
 
-    variants: Mapping[object, type[BaseModel]]
+    variants: Mapping[object, object]
+
+
+def _filled(alias: TypeAliasType, arguments: tuple[object, ...]) -> object:
+    """What a generic alias stands for with ``arguments`` for its type parameters."""
+    given: dict[object, object] = dict(zip(alias.__type_params__, arguments, strict=False))
+    value: Any = alias.__value__
+    if isinstance(value, TypeVar):
+        return given.get(value, value)
+    unfilled = getattr(value, "__parameters__", ())
+    return value[tuple(given.get(each, each) for each in unfilled)] if unfilled else value
 
 
 def _standing(annotation: object, discriminator: object = None) -> tuple[object, ...]:
@@ -274,6 +285,8 @@ def _standing(annotation: object, discriminator: object = None) -> tuple[object,
     if isinstance(annotation, TypeAliasType):
         return _standing(annotation.__value__, discriminator)
     origin = get_origin(annotation)
+    if isinstance(origin, TypeAliasType):
+        return _standing(_filled(origin, get_args(annotation)), discriminator)
     if origin is Annotated:
         held, *metadata = get_args(annotation)
         for each in metadata:
@@ -282,6 +295,22 @@ def _standing(annotation: object, discriminator: object = None) -> tuple[object,
         return _standing(held, discriminator)
     if origin is not Union:
         return (annotation,)
+    return _union_standing(annotation, discriminator)
+
+
+def _union_standing(annotation: object, discriminator: object) -> tuple[object, ...]:
+    """What may stand where a union does: one ``_TaggedUnion`` under a discriminator, else what
+    may stand where each member does."""
+    if isinstance(discriminator, Discriminator):
+        discriminator = discriminator.discriminator
+    if callable(discriminator):
+        tagged: dict[object, object] = {
+            each.tag: part
+            for part in get_args(annotation)
+            for each in get_args(part)[1:]
+            if isinstance(each, Tag)
+        }
+        return (_TaggedUnion(tagged),)
     if isinstance(discriminator, str):
         variants = {
             tag: variant
@@ -314,18 +343,29 @@ def _enum_words(annotation: object) -> frozenset[object]:
     )
 
 
+def _stepped_into_field(
+    model: type[BaseModel], step: int | str
+) -> tuple[str, tuple[object, ...]] | None:
+    """``_stepped_into`` below a model, whose steps are its fields."""
+    field = _field_named(model, step)
+    if field is None:
+        return None
+    discriminator = next(
+        (each for each in field.metadata if isinstance(each, Discriminator)),
+        field.discriminator,
+    )
+    return str(step), _standing(field.annotation, discriminator)
+
+
 def _stepped_into(held: object, step: int | str) -> tuple[str, tuple[object, ...]] | None:
     """What a location's ``step`` reads as below ``held`` and what stands there; ``None`` where
     ``held`` declares no such step. Every key of a mapping is one, written only if it is a word
     of the enum the mapping keys by."""
     if isinstance(held, _TaggedUnion):
         variant = held.variants.get(step)
-        return None if variant is None else (str(step), (variant,))
+        return None if variant is None else (str(step), _standing(variant))
     if _is_model(held):
-        field = _field_named(held, step)
-        if field is None:
-            return None
-        return str(step), _standing(field.annotation, field.discriminator)
+        return _stepped_into_field(held, step)
     container = get_origin(held) or held
     if not isinstance(container, type):
         return None
@@ -373,7 +413,8 @@ def _arguments_refused_text(model: type[BaseModel], error: ValidationError) -> s
     reported = [(failure["loc"], failure["type"]) for failure in error.errors()]
     locations = [loc for loc, _ in reported]
     failures = {
-        f"{_declared_path(model, loc)} ({kind})"
+        # a failure of the record as a whole has no path
+        " ".join(filter(None, (_declared_path(model, loc), f"({kind})")))
         for loc, kind in reported
         if not (kind == "too_short" and _has_failure_below(loc, locations))
     }
