@@ -141,9 +141,9 @@ def test_sharing_reader_against_served_list(
     received: int,
     log_lines: LogStream,
 ) -> None:
-    """CALLING-70 and CALLING-71: what the reader answers from what is served."""
+    """CALLING-70, CALLING-71 and CALLING-90: what the reader answers from what is served."""
 
-    async def scenario() -> tuple[Admission, bool | None]:
+    async def scenario() -> tuple[Admission, bool | None, bool]:
         clock = ReaderClock()
         body, status = served_as(clock)
         async with serving_sharing_list(body, status) as served:
@@ -151,13 +151,14 @@ def test_sharing_reader_against_served_list(
                 await clock.elapse(elapsed)
                 held = reader.current()
                 public = None if held is None else is_public(held, [ADA], clock.now)
-                return admission(reader, clock), public
+                return admission(reader, clock), public, reader.awaits_first_list
 
-    answered, public = in_virtual_time(scenario())
+    answered, public, awaits_first_list = in_virtual_time(scenario())
 
     assert (answered, public) == (expected, True if expected is Admission.ADMITTED else None)
     assert refusals(log_lines) == refused
     assert len(log_lines.events("sharing_list.received")) == received
+    assert awaits_first_list is (received == 0)
 
 
 @dataclass(frozen=True)
@@ -238,9 +239,10 @@ def test_a_failed_round_keeps_the_last_good_list_until_it_expires_calling_71(
     field: tuple[str, object] | None,
     log_lines: LogStream,
 ) -> None:
-    """CALLING-71 and LINE-43: a failed round keeps the list and writes one refused line."""
+    """CALLING-71, CALLING-90 and LINE-43: a failed round keeps the list and writes one refused
+    line."""
 
-    async def scenario() -> tuple[object, object, object, ServedSharingList]:
+    async def scenario() -> tuple[object, object, object, bool, ServedSharingList]:
         clock = ReaderClock()
         async with (
             serving_sharing_list(clock.valid_for(50)) as served,
@@ -252,13 +254,14 @@ def test_a_failed_round_keeps_the_last_good_list_until_it_expires_calling_71(
                 await clock.elapse(12)
                 kept = reader.current()
                 await clock.elapse(40)
-                return held, kept, reader.current(), other
+                return held, kept, reader.current(), reader.awaits_first_list, other
 
-    held, kept, after_expiry, other = in_virtual_time(scenario())
+    held, kept, after_expiry, awaits_first_list, other = in_virtual_time(scenario())
 
     assert held is not None
     assert kept is held
     assert after_expiry is None
+    assert awaits_first_list is False
     assert other.requests == 0
     (refused,) = log_lines.events("sharing_list.refused")
     assert (refused["reason"], refused["level"]) == (reason, level)
@@ -324,17 +327,17 @@ def test_a_good_list_replaces_the_held_one_even_when_it_ends_sooner() -> None:
 
 
 def test_a_failed_first_round_starts_the_block_with_no_list_and_a_later_round_takes_it() -> None:
-    async def scenario() -> tuple[bool, bool]:
+    async def scenario() -> tuple[tuple[bool, bool], tuple[bool, bool]]:
         clock = ReaderClock()
         async with serving_sharing_list(b"", 503) as served:
             async with reading(served, clock) as reader:
-                at_the_start = reader.current() is None
+                at_the_start = (reader.current() is None, reader.awaits_first_list)
                 served.status = 200
                 served.body = clock.valid_for(30)
                 await until(lambda: reader.current() is not None, seconds=EVERY + 1)
-                return at_the_start, reader.current() is not None
+                return at_the_start, (reader.current() is not None, reader.awaits_first_list)
 
-    assert in_virtual_time(scenario()) == (True, True)
+    assert in_virtual_time(scenario()) == ((True, True), (True, False))
 
 
 def test_an_https_list_is_trusted_through_the_configured_ca_file_alone(tmp_path: Path) -> None:
@@ -357,6 +360,7 @@ def test_a_reader_that_never_ran_answers_no_list() -> None:
     reader = SharingReader(SharingSource(url="http://people-sharing/sharing.json"), issuer=ISSUER)
 
     assert reader.current() is None
+    assert reader.awaits_first_list is True
     assert reader.dead is False
 
 

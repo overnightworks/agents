@@ -29,7 +29,9 @@ polling running; any other exception in a later round ends the service, writes o
 
 ``current()`` returns the held list while ``valid_sharing_list`` holds it valid and otherwise
 ``None``: before the first good list and from its ``valid_until`` on. So the reader fails closed
-within the list's margin whatever happens to the service.
+within the list's margin whatever happens to the service. ``awaits_first_list`` tells the ``None``
+before the first good list from a later one: it is true until the reader has held a list and never
+again after.
 
 The reader assumes one serving pod, and holds every account's sub in memory; no line it writes
 carries a sub, the issuer or a body.
@@ -124,6 +126,12 @@ class SharingReader:
         more and ``current`` ages into ``None``. A host fails its liveness probe while this is
         true, so that its platform restarts the pod."""
         return self._dead
+
+    @property
+    def awaits_first_list(self) -> bool:
+        """Whether no good list has been taken yet. It never turns true again, so a ``None``
+        from ``current`` while this is false means the list was lost."""
+        return self._held is None
 
     def current(self) -> SharingList | None:
         """The held list while it is valid at ``clock()``, else ``None``."""

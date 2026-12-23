@@ -102,3 +102,8 @@ reason = "CallingScenarios and TurnStateScenarios; hopin#1600 runs both as its p
 path = "src/agents/floor.py"
 item = "overnightworks/hopin#1622"
 reason = "place_floor; hopin#1622 states it in each member's window."
+
+[[code]]
+path = "src/agents/sharing_fetch.py"
+item = "overnightworks/board#90"
+reason = "SharingReader.awaits_first_list; board#90 keeps its stays unjudged while it is true and drops its own fact of a first list."
