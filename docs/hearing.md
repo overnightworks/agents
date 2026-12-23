@@ -850,10 +850,11 @@ section's rules by running `agents.conformance`'s `PlaceScenarios`
 
 A reference means something only under its line's `origin`. The same characters on a line of another
 origin name nothing, so a runner resolves one among that origin's own calls alone, and a copied or
-guessed one gains nothing. An entry that several calls produced, or none, carries no reference ("the
-one call" in HEARING-193). An app keeps a reference with its line's `origin` stamp and nowhere else:
-it goes when the line goes or loses its `origin`, and a kept item keeps its sets (KEEP-21) and no
-reference.
+guessed one gains nothing. An entry that several calls produced together, or none, carries neither
+`origin` nor a reference ("the one call" in HEARING-193). A line one relayed call produced carries
+both even when it tells nobody's act: `by` says whose act a line is, `origin` whose call produced it.
+An app keeps a reference with its line's `origin` stamp and nowhere else: it goes when the line goes
+or loses its `origin`, and a kept item keeps its sets (KEEP-21) and no reference.
 
 ## What an app supplies
 
