@@ -1,7 +1,0 @@
-claim_id = "33f0eb91505e442888e134ca924fcf84"
-agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
-role = "builder"
-base = "7819cc20b9a426a96c1c24fb38926af0ed4143c7"
-branch = "claude/issue-1525-installed-quality"
-scope = [".aco/ahead-of-caller.toml", "AGENTS.md"]
-opened_commit = "31cc385cf1e9e26eb08d29f7083452e4827d7a96"
