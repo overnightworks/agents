@@ -7,7 +7,7 @@
 - `scripts/run_redis_tests.sh [pytest argument...]`: the tests of `tests/e2e` (two processes, one that waits out a claim) against a throwaway Redis; the default suite skips it. Run it under `probe-run`.
 - `uv run ruff check src tests scripts`: lint `src`, `tests` and `scripts`.
 - `uv run pyright`: strict type-check of `src`, `scripts` and the test modules `[tool.pyright] include` lists.
-- `uvx --from "git+https://github.com/overnightworks/quality@<sha>" quality check`: the gate's local check; `<sha>` is the one `.github/workflows/ci.yml` pins.
+- `quality check`: runs the gate's rules locally at the release `.github/workflows/ci.yml` pins.
 - `uv run python scripts/generate_figure_vocabulary.py`: regenerate `src/agents/figure_vocabulary.py` from the figure release pinned in `scripts/figure_vocabulary_pin.toml`; CI requires an empty diff. `--pin <url> <integrity>` raises the pin.
 - `uv run python scripts/generate_agents_vocabulary.py`: regenerate `src/agents/agents-vocabulary.json` from `StopOutcome`; CI requires an empty diff.
 - `uv run python scripts/generate_member_tool_wire.py`: regenerate `scripts/member-tool-wire.json` from `MEMBER_TOOL_ARGUMENTS`, `MEMBER_TOOL_RESULTS`, `MEMBER_RESOURCE_RECORDS` and `RELAYED_CALL_RECORDS`; CI requires an empty diff.
