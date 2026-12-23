@@ -7,6 +7,7 @@ import contextlib
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -25,12 +26,8 @@ from agents.sharing import (
 from agents.sharing_fetch import SharingReader, SharingRoundFailure
 from agents.turn import Principal
 from tests.support.gateway_turn_support import authority_file, server_context
-from tests.support.served_sharing_list import (
-    ISSUER,
-    ServedSharingList,
-    serving_sharing_list,
-    sharing_body,
-)
+from tests.support.served_answer import ServedAnswer, serving_answer
+from tests.support.served_sharing_list import ISSUER, sharing_body
 from tests.support.virtual_time import in_virtual_time
 from tests.support.waiting import until
 
@@ -39,6 +36,7 @@ pytestmark = pytest.mark.integration
 START = datetime(2026, 11, 29, 12, 0, tzinfo=UTC)
 ADA = Principal(iss=ISSUER, sub="ada")
 EVERY = SHARING_POLL_INTERVAL.total_seconds()
+serving_sharing_list = partial(serving_answer, "/sharing.json")
 
 
 class ReaderClock:
@@ -65,7 +63,7 @@ class ReaderClock:
 
 @contextlib.asynccontextmanager
 async def reading(
-    served: ServedSharingList,
+    served: ServedAnswer,
     clock: ReaderClock,
     every: timedelta | None = None,
     ca_file: Path | None = None,
@@ -163,8 +161,8 @@ def test_sharing_reader_against_served_list(
 
 @dataclass(frozen=True)
 class Scene:
-    served: ServedSharingList
-    other: ServedSharingList
+    served: ServedAnswer
+    other: ServedAnswer
     clock: ReaderClock
 
 
@@ -242,7 +240,7 @@ def test_a_failed_round_keeps_the_last_good_list_until_it_expires_calling_71(
     """CALLING-71, CALLING-90 and LINE-43: a failed round keeps the list and writes one refused
     line."""
 
-    async def scenario() -> tuple[object, object, object, bool, ServedSharingList]:
+    async def scenario() -> tuple[object, object, object, bool, ServedAnswer]:
         clock = ReaderClock()
         async with (
             serving_sharing_list(clock.valid_for(50)) as served,

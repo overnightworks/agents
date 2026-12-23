@@ -78,8 +78,10 @@ flowchart TB
 - **`mcp-server` extra:** the person front, a thin ASGI shell before the MCP SDK. The host's
   ports carry its truth (`MemberResources`, `PlaceStore`); `call_guard` decides a relayed call's
   refusals; `agents.mcp_server` re-exports only what needs logline alone.
-- **`mcp-client` extra:** the runner's member session. It decides nothing, writes no log line, and
-  it and `mcp_server` import each other nowhere.
+- **`mcp-client` extra:** the runner's member session, and the token its agent account keeps for
+  an app: the client-credentials grant at the realm's token endpoint, the kept token that one caller
+  at a time renews, and the claims the account reads of itself. It decides when a kept token is due
+  and nothing else, writes no log line, and it and `mcp_server` import each other nowhere.
 - **`conformance` extra:** the host suite over the member client, against a host's own endpoint.
   It imports no `mcp_server`, and nothing in `agents` imports it.
 - **`redis` extra:** `RedisPlaceStore`, the only module that imports tandem, which brings `redis`.
@@ -162,6 +164,11 @@ section; tools and MCP handlers are ports. Nothing defaults; a malformed value f
 - *A runner reads an app's resource records ignoring unknown keys; an app reads every caller's
   arguments strictly.* A runner serves only apps its host chose; a person's agent is untrusted and
   a dropped argument would let a call succeed part-read.
+- *A runner's client secret and tokens stay in memory.* The grant posts the secret to the token
+  endpoint the runner names, through a client its host builds with `policy_client`, and follows no
+  redirect whatever that client; no secret, token or answer of the realm is in a failure, a
+  representation or a log line. The claims a runner reads from its own token are not verified: they
+  say who its account is and grant nothing, since each app verifies the token itself.
 
 **Proof strategy.** Behaviour is proven through real entry points: `GatewayBackend.run` against
 `FakeGateway`, `load_agent` against files, and the person front as an ASGI app, with no live
@@ -193,6 +200,18 @@ module outside a kit imports it. A module joins the list only by a pull request 
 
 ## Not chosen
 
+- The MCP SDK's client-credentials provider, or an OAuth client library, as a runner's token
+  source. The provider grants only after an app refused a request, asks the realm for the scope the
+  app's refusal or metadata names, holds one request in flight and answers an app's 401 with a new
+  grant by itself; the libraries keep the token in a plain mapping, count its life on the wall clock
+  and are their own client or read the environment. Reopens if one grants ahead of a request against
+  a named token endpoint with the configured scope, on a clock handed in, and leaves a 401 to its
+  caller.
+- Discovery of the token endpoint and RFC 8707's `resource` parameter, which the MCP authorization
+  specification asks of a conforming client: the token endpoint and the scope are the host's facts,
+  so no answer of an app steers where the secret goes or for which scope, and the realm writes the
+  app a scope names into the token's audience. Reopens when a runner must visit an app whose token
+  endpoint its host cannot name.
 - The implicit skill in the person front, and `serverInfo.name` as its name: SEP-2640 forbids it
   as a server's identity.
 - Skill files in `resources/list`: `skills/list` carries the digest and size. Supporting files

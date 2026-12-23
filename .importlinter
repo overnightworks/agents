@@ -420,8 +420,10 @@ source_modules =
     agents.floor
     agents.front_matter
     agents.mcp_client.arguments
+    agents.mcp_client.kept_token
     agents.mcp_client.member_session
     agents.mcp_client.results
+    agents.mcp_client.token_claims
     agents.mcp_server.call_guard
     agents.mcp_server.hearing
     agents.mcp_server.leases
@@ -456,6 +458,7 @@ forbidden_modules =
     agents.mcp_client.exchange
     agents.mcp_client.fold
     agents.mcp_client.session
+    agents.mcp_client.token_grant
     agents.mcp_server.asgi
     agents.mcp_server.listen
     agents.mcp_server.person

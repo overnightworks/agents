@@ -14,13 +14,14 @@ from http import HTTPStatus
 import pytest
 from pydantic import SecretStr
 
-from agents.mcp_client import MemberSession, open_member_session
+from agents.mcp_client import GrantedToken, KeptToken, MemberSession, open_member_session
 from agents.member_outcomes import CallFailure, UnusableAnswer
 from tests.support.mcp_server_support import MemberApp
 from tests.support.member_session_support import (
     SUBJECT,
     BearerRenewedAfterOneRead,
     GateFront,
+    a_bearer_let_in,
     answering,
     logged_outside_the_wire_trace,
     opened,
@@ -158,6 +159,33 @@ async def test_a_call_reads_its_bearer_once_so_a_renewal_after_the_check_cannot_
 
     assert standing.standings
     assert task.cancelling() == 0
+
+
+async def test_an_open_session_calls_under_the_token_renewed_behind_it(
+    gate_app: MemberApp, gate: ScriptedGate
+) -> None:
+    stands(gate_app)
+    first, second = a_bearer_let_in(gate), a_bearer_let_in(gate)
+    grants = [GrantedToken(first, 300), GrantedToken(second, 300)]
+
+    async def grant() -> GrantedToken:
+        return grants.pop(0)
+
+    token = KeptToken(grant, clock=lambda: 0.0)
+    await token.renewed()
+
+    async with open_member_session(gate.url, token.bearer) as session:
+        before = await session.read_standing()
+        token.drop()
+        await token.renewed()
+        after = await session.read_standing()
+
+    assert before.standings
+    assert after.standings
+    assert [request.bearer for request in gate.seen if request.method == READ] == [
+        first.get_secret_value(),
+        second.get_secret_value(),
+    ]
 
 
 async def reads_the_standing_showing(
