@@ -1,13 +1,16 @@
-"""The person front answers a member tool call whose arguments do not fit the tool's record as a
-tool error naming the failing fields, and never runs the handler."""
+"""The person front answers a call whose arguments do not fit the tool's record, a member tool's
+or the one an app gave its own tool, as a tool error naming the failing fields, and never runs the
+handler."""
 
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from enum import StrEnum
+from typing import Annotated, Any, Literal
 
 import pytest
 from logline.testing import LogStream
+from pydantic import Field
 
 from agents.mcp_server.person import McpPersonFront
 from agents.member import (
@@ -22,6 +25,7 @@ from agents.member import (
     STOP_SPEAKING_TOOL,
     StopOutcome,
 )
+from agents.turn import StrictModel
 from tests.support.mcp_person_support import Person, call_tool
 from tests.support.member_wire import (
     accept_wire,
@@ -273,3 +277,197 @@ def test_a_tool_that_is_no_member_tool_is_not_checked_by_the_front(
     assert [(name, sent) for name, _request, sent in person.calls] == [
         ("read_note", accept_wire(epoch=-1))
     ]
+
+
+class _Colour(StrEnum):
+    RED = "red"
+
+
+class _Line(StrictModel):
+    text: str
+
+
+class _Note(StrictModel):
+    kind: Literal["note"]
+    body: str
+
+
+class _Count(StrictModel):
+    kind: Literal["count"]
+    total: int
+
+
+type _Entry = Annotated[_Note | _Count, Field(discriminator="kind")]
+type _Scores = dict[str, int]
+
+
+class _Report(StrictModel):
+    """An app's own record, shaped unlike the member tools'."""
+
+    title: str
+    line: _Line | None = None
+    lines: list[_Line] = []
+    scores: dict[str, int] = {}
+    aliased_scores: _Scores = {}
+    numbered: dict[int, int] = {}
+    switches: dict[int, Literal["on"]] = {}
+    nested: dict[str, dict[str, _Line]] = {}
+    by_name: dict[str, list[_Line]] = {}
+    colours: dict[_Colour, int] | None = None
+    anything: dict[str, int] | list[int] = []
+    entry: Annotated[_Note | _Count, Field(discriminator="kind")] | None = None
+    one_entry: _Note | _Count = Field(_Note(kind="note", body="b"), discriminator="kind")
+    entries: list[_Entry] = []
+    either: _Line | _Note | None = None
+    pair: tuple[int, _Line] | None = None
+    wire_name: str = Field("", alias="wireName")
+
+
+_APP_TOOL = "report_waiting"
+
+
+@pytest.fixture
+def app_front(person: Person) -> McpPersonFront:
+    return McpPersonFront(
+        [person.tool(_APP_TOOL, record=_Report), person.tool("read_note")],
+        resolve_person=person.resolve,
+    )
+
+
+@pytest.mark.parametrize(
+    ("arguments", "failing"),
+    [
+        pytest.param({}, "title (missing)", id="a missing field"),
+        pytest.param({"title": 1}, "title (string_type)", id="a wrong type"),
+        pytest.param(
+            {"title": "t", "caller-secret": 1},
+            "[key] (extra_forbidden)",
+            id="an undeclared key is not echoed",
+        ),
+        pytest.param(
+            {"title": "t", "scores": {"caller-secret": "x"}},
+            "scores.[key] (int_type)",
+            id="a key of a plain dict",
+        ),
+        pytest.param(
+            {"title": "t", "aliased_scores": {"caller-secret": "x"}},
+            "aliased_scores.[key] (int_type)",
+            id="a key of a dict named by a type alias",
+        ),
+        pytest.param(
+            {"title": "t", "numbered": {"4711": "x"}},
+            "numbered.[key] (int_type)",
+            id="a key of a dict keyed by numbers",
+        ),
+        pytest.param(
+            {"title": "t", "numbered": {"caller-secret": 1}},
+            "numbered.[key] (int_parsing)",
+            id="a key that fails its own type",
+        ),
+        pytest.param(
+            {"title": "t", "switches": {"caller-secret": "on"}},
+            "switches.[key] (int_parsing)",
+            id="a key that fails its own type above a fixed value",
+        ),
+        pytest.param(
+            {"title": "t", "nested": {"caller-secret": {"text": {"text": 1}}}},
+            "nested.[key].text (string_type)",
+            id="a caller key in a nested dict that is spelled like a field",
+        ),
+        pytest.param(
+            {"title": "t", "by_name": {"caller-secret": [{"text": 1}]}},
+            "by_name.[key].0.text (string_type)",
+            id="a list under a dict key",
+        ),
+        pytest.param(
+            {"title": "t", "colours": {"red": "x"}},
+            "colours.red (int_type)",
+            id="a key that is a word of the enum keys",
+        ),
+        pytest.param(
+            {"title": "t", "anything": {"caller-secret": "x"}},
+            "anything.[key] (int_type), anything.[key] (list_type)",
+            id="a union of a dict and a list",
+        ),
+        pytest.param(
+            {"title": "t", "line": {"text": 1}},
+            "line.text (string_type)",
+            id="a nested model",
+        ),
+        pytest.param(
+            {"title": "t", "lines": [{"text": "a"}, {"text": 1}]},
+            "lines.1.text (string_type)",
+            id="a list of models",
+        ),
+        pytest.param(
+            {"title": "t", "pair": [1, {"text": 1}]},
+            "pair.1.text (string_type)",
+            id="a model in a fixed tuple",
+        ),
+        pytest.param(
+            {"title": "t", "entry": {"kind": "count", "total": "x"}},
+            "entry.count.total (int_type)",
+            id="a tagged union",
+        ),
+        pytest.param(
+            {"title": "t", "one_entry": {"kind": "count", "total": "x"}},
+            "one_entry.count.total (int_type)",
+            id="a tagged union the field itself names",
+        ),
+        pytest.param(
+            {"title": "t", "entries": [{"kind": "note", "body": 1}]},
+            "entries.0.note.body (string_type)",
+            id="a list of a tagged union",
+        ),
+        pytest.param(
+            {"title": "t", "either": {"text": 1}},
+            "either.[key].body (missing), either.[key].kind (missing), "
+            "either.[key].text (extra_forbidden), either.[key].text (string_type)",
+            id="an untagged union",
+        ),
+        pytest.param(
+            {"title": "t", "wireName": 1},
+            "wireName (string_type)",
+            id="a field under its alias",
+        ),
+    ],
+)
+def test_an_app_tool_refuses_arguments_that_do_not_fit_its_record_without_echoing_a_caller_key(
+    app_front: McpPersonFront,
+    person: Person,
+    log_lines: LogStream,
+    arguments: dict[str, Any],
+    failing: str,
+) -> None:
+    result = asyncio.run(call_tool(app_front, _APP_TOOL, arguments))
+
+    (block,) = result.content
+    assert (result.is_error, block.text) == (True, _REFUSED + failing)
+    assert person.calls == []
+    (ended,) = log_lines.events("tool_call.ended")
+    assert (ended["outcome"], ended["reason"]) == ("refused", "tool_error")
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        pytest.param(
+            _APP_TOOL,
+            {"title": "t", "scores": {"a": 1}, "entry": {"kind": "note", "body": "b"}},
+            id="a fitting call of a tool with a record",
+        ),
+        pytest.param("read_note", {"title": 1}, id="any call of a tool without a record"),
+    ],
+)
+def test_an_app_tool_call_the_front_does_not_refuse_reaches_the_handler_as_sent(
+    app_front: McpPersonFront, person: Person, tool: str, arguments: dict[str, Any]
+) -> None:
+    result = asyncio.run(call_tool(app_front, tool, arguments))
+
+    assert result.is_error is not True
+    assert [(name, sent) for name, _request, sent in person.calls] == [(tool, arguments)]
+
+
+def test_a_member_tool_given_a_record_is_refused_when_the_front_is_built(person: Person) -> None:
+    with pytest.raises(ValueError, match="member tool"):
+        McpPersonFront([person.tool(SPEAK_TOOL, record=_Report)], resolve_person=person.resolve)
