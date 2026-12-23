@@ -11,18 +11,9 @@ from pydantic import SecretStr
 from agents.mcp_client.kept_token import RENEWAL_MARGIN_SECONDS, GrantedToken, KeptToken
 from agents.member import LISTEN_BOUND_SECONDS
 from agents.member_outcomes import TokenStatusFailure, Unreachable, UnusableAnswer
+from tests.support.place_store_support import SteppedClock
 
 pytestmark = pytest.mark.anyio
-
-
-class HandClock:
-    """A clock that moves only when a test moves it."""
-
-    def __init__(self) -> None:
-        self.now = 1000.0
-
-    def __call__(self) -> float:
-        return self.now
 
 
 class ScriptedGrant:
@@ -58,7 +49,7 @@ async def renewed_and_read(kept: KeptToken) -> str:
 
 async def test_the_first_renewal_asks_once_and_the_bearer_is_empty_before_it() -> None:
     grant = ScriptedGrant(a_token("first"))
-    kept = KeptToken(grant, clock=HandClock())
+    kept = KeptToken(grant, clock=SteppedClock())
 
     before = read(kept)
     await kept.renewed()
@@ -68,7 +59,7 @@ async def test_the_first_renewal_asks_once_and_the_bearer_is_empty_before_it() -
 
 async def test_a_token_that_is_not_due_is_not_asked_for_again() -> None:
     grant = ScriptedGrant(a_token("first"), a_token("unwanted"))
-    kept = KeptToken(grant, clock=HandClock())
+    kept = KeptToken(grant, clock=SteppedClock())
     await kept.renewed()
 
     await kept.renewed()
@@ -86,7 +77,7 @@ async def test_a_token_that_is_not_due_is_not_asked_for_again() -> None:
 async def test_a_token_is_due_by_the_clock_read_before_its_grant(
     short_of_due: float, bearer: str
 ) -> None:
-    clock = HandClock()
+    clock = SteppedClock()
     grant = ScriptedGrant()
     kept = KeptToken(grant, clock=clock)
     asked_at = clock.now
@@ -114,7 +105,7 @@ async def test_a_token_that_lives_no_longer_than_the_margin_is_asked_for_at_ever
     lifetime: float,
 ) -> None:
     grant = ScriptedGrant(*(a_token(name, lifetime) for name in ("first", "second", "third")))
-    kept = KeptToken(grant, clock=HandClock())
+    kept = KeptToken(grant, clock=SteppedClock())
 
     renewals = [await renewed_and_read(kept) for _ in range(3)]
 
@@ -123,7 +114,7 @@ async def test_a_token_that_lives_no_longer_than_the_margin_is_asked_for_at_ever
 
 async def test_callers_that_want_one_due_token_at_once_cause_one_request() -> None:
     grant = ScriptedGrant()
-    kept = KeptToken(grant, clock=HandClock())
+    kept = KeptToken(grant, clock=SteppedClock())
     callers = [asyncio.create_task(renewed_and_read(kept)) for _ in range(3)]
 
     (await grant.held.get()).set_result(a_token("shared"))
@@ -146,7 +137,7 @@ async def test_what_the_grant_raises_reaches_the_asker_alone_and_stores_nothing(
     failure: Exception,
 ) -> None:
     grant = ScriptedGrant()
-    kept = KeptToken(grant, clock=HandClock())
+    kept = KeptToken(grant, clock=SteppedClock())
     asker = asyncio.create_task(kept.renewed())
     waiter = asyncio.create_task(kept.renewed())
     (await grant.held.get()).set_exception(failure)
@@ -164,7 +155,7 @@ async def test_what_the_grant_raises_reaches_the_asker_alone_and_stores_nothing(
 
 async def test_a_waiter_asks_for_itself_when_the_asker_is_cancelled() -> None:
     grant = ScriptedGrant()
-    kept = KeptToken(grant, clock=HandClock())
+    kept = KeptToken(grant, clock=SteppedClock())
     asker = asyncio.create_task(kept.renewed())
     waiter = asyncio.create_task(kept.renewed())
     await grant.held.get()
@@ -198,7 +189,7 @@ async def test_a_waiter_that_leaves_disturbs_neither_the_asker_nor_a_later_calle
     ends_as: type[BaseException],
 ) -> None:
     grant = ScriptedGrant()
-    kept = KeptToken(grant, clock=HandClock())
+    kept = KeptToken(grant, clock=SteppedClock())
     asker = asyncio.create_task(kept.renewed())
     answer = await grant.held.get()
     deadline = asyncio.timeout(None)
@@ -225,7 +216,7 @@ async def test_a_waiter_that_leaves_disturbs_neither_the_asker_nor_a_later_calle
 
 async def test_a_dropped_token_stays_readable_and_is_due_at_once() -> None:
     grant = ScriptedGrant(a_token("first"))
-    kept = KeptToken(grant, clock=HandClock())
+    kept = KeptToken(grant, clock=SteppedClock())
     await kept.renewed()
 
     kept.drop()
@@ -247,7 +238,7 @@ async def test_a_drop_during_a_request_means_the_token_kept_then(
     outcome: GrantedToken | Unreachable, bearer: str, asked: int
 ) -> None:
     grant = ScriptedGrant(a_token("first"))
-    kept = KeptToken(grant, clock=HandClock())
+    kept = KeptToken(grant, clock=SteppedClock())
     await kept.renewed()
     kept.drop()
     asking = asyncio.create_task(kept.renewed())
@@ -269,7 +260,7 @@ async def test_a_drop_during_a_request_means_the_token_kept_then(
 
 async def test_no_representation_of_a_granted_or_a_kept_token_shows_the_value() -> None:
     token = a_token("marker-access-token")
-    kept = KeptToken(ScriptedGrant(token), clock=HandClock())
+    kept = KeptToken(ScriptedGrant(token), clock=SteppedClock())
     await kept.renewed()
 
     shown = repr(token) + str(token) + repr(kept) + str(kept)
