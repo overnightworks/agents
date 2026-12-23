@@ -1,0 +1,8 @@
+claim_id = "b4ea4bdf1f12416eace81f8d1fd369ff"
+agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
+role = "builder"
+base = "5c3a937051319af6c5223877278b2bb0d9cc8014"
+branch = "claude/issue-1533-call-reference"
+scope = [".aco/ahead-of-caller.toml", "docs/connector.md", "docs/hearing.md", "docs/keeping.md", "scripts/member-tool-wire.json", "src/agents/conformance/host.py", "src/agents/conformance/place.py", "src/agents/conformance/scenario.py", "src/agents/mcp_server/__init__.py", "src/agents/mcp_server/person_request.py", "src/agents/mcp_server/route_call.py", "src/agents/mcp_server/tool_calls.py", "src/agents/member.py", "src/agents/member_party.py", "tests"]
+opened_commit = "c6fac8d469ad206c9763be83cf75c1824a57e640"
+whole_reason = "One value on one path: the meta's field, the front's hand-over, the entry's field, their rules and the run that proves them make one contract that cannot be served in halves."
