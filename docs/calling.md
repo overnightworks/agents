@@ -167,8 +167,8 @@ The people-sharing list's format is platform's, and its numbers are the format's
   admission only from `current()`, with its own `now`.
 
 - CALLING-89: (A) An app that keeps an agent's seat over a restart judges no stay, admits nobody and
-  shows no seat or window to anyone while the reader `awaits_first_list`. The first valid list then
-  judges every stay as usual.
+  shows no seat or window while the reader `awaits_first_list`; a send-away still takes effect
+  (CALLING-10). The first valid list then judges every stay.
 
 - CALLING-90: (L) `awaits_first_list` is true until the reader has held its first valid list and
   never again in that process, so a list lost later closes the place (CALLING-56).
