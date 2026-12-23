@@ -320,6 +320,7 @@ class _Report(StrictModel):
     entries: list[_Entry] = []
     either: _Line | _Note | None = None
     pair: tuple[int, _Line] | None = None
+    span: tuple[int, int] | tuple[int, int, int] | None = None
     wire_name: str = Field("", alias="wireName")
 
 
@@ -403,6 +404,11 @@ def app_front(person: Person) -> McpPersonFront:
             {"title": "t", "pair": [1, {"text": 1}]},
             "pair.1.text (string_type)",
             id="a model in a fixed tuple",
+        ),
+        pytest.param(
+            {"title": "t", "span": [1, 2, "x"]},
+            "span.[key] (too_long), span.[key].2 (int_type)",
+            id="a union of fixed tuples of different lengths",
         ),
         pytest.param(
             {"title": "t", "entry": {"kind": "count", "total": "x"}},

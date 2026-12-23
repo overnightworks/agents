@@ -336,6 +336,8 @@ def _stepped_into(held: object, step: int | str) -> tuple[str, tuple[object, ...
         return word, _standing(value)
     if isinstance(step, int) and issubclass(container, Sequence | Set):
         fixed = issubclass(container, tuple) and Ellipsis not in arguments
+        if fixed and step >= len(arguments):
+            return None
         item = arguments[step if fixed else 0] if arguments else object
         return str(step), _standing(item)
     return None
