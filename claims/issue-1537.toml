@@ -1,8 +1,0 @@
-claim_id = "859baf4b8caa4c00ad478896ddbd3114"
-agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
-role = "builder"
-base = "0354fbad6323398d290c95234cbcb56afadbe3cd"
-branch = "claude/issue-1537-failure-names"
-scope = [".aco/ahead-of-caller.toml", "src/agents/mcp_client/__init__.py", "src/agents/mcp_client/fold.py", "src/agents/member_outcomes.py", "tests"]
-opened_commit = "0ef9b646fd460a53b8d0191ebe468867850b7d4d"
-whole_reason = "The three names are what one runner needs to sort and log what a session raises."
