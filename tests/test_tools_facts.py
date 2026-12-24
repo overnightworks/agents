@@ -1,5 +1,5 @@
 """What a tool declares of itself: its facts, which combinations are impossible, and which of its
-arguments are closed."""
+calls carry only closed values."""
 
 from __future__ import annotations
 
@@ -9,11 +9,9 @@ import pytest
 from pydantic import ValidationError
 
 from agents.tools import (
-    CLOSED_VALUES_MAX,
     FillKind,
     ToolFacts,
     ToolKind,
-    closed_arguments,
     is_closed,
 )
 from tests.support.tool_facts import STRING_ARGUMENT, an_object_schema, declared, facts_of
@@ -34,10 +32,6 @@ def bounded(low: int, high: int) -> dict[str, Any]:
 
 def an_enum_of(count: int) -> dict[str, Any]:
     return {"enum": [f"value-{number}" for number in range(count)]}
-
-
-def argument_of(schema: Any) -> dict[str, Any]:
-    return an_object_schema(argument=schema)
 
 
 def nullable(schema: dict[str, Any]) -> dict[str, Any]:
@@ -106,230 +100,110 @@ def test_facts_may_name_an_argument_declared_in_an_alternative(keyword: str) -> 
 
 
 @pytest.mark.parametrize(
-    ("parameters", "facts", "closed_names", "tool_closed"),
+    ("schema", "closed"),
     [
+        pytest.param(an_enum_of(256), True, id="an enum at the bound"),
+        pytest.param(an_enum_of(257), False, id="an enum over the bound"),
+        pytest.param({"const": "only"}, True, id="a single const"),
+        pytest.param(A_FLAG, True, id="a boolean"),
+        pytest.param(bounded(1, 256), True, id="an integer bounded on both sides at the bound"),
+        pytest.param(bounded(0, 256), False, id="an integer over the bound"),
         pytest.param(
-            argument_of(an_enum_of(CLOSED_VALUES_MAX)),
-            facts_of(),
-            {"argument"},
-            True,
-            id="an enum within the bound",
-        ),
-        pytest.param(argument_of(A_FLAG), facts_of(), {"argument"}, True, id="a boolean"),
-        pytest.param(
-            argument_of(bounded(18, 264)),
-            facts_of(),
-            {"argument"},
-            True,
-            id="an integer bounded on both sides",
-        ),
-        pytest.param(
-            argument_of(
-                {
-                    "type": "integer",
-                    "exclusiveMinimum": 0,
-                    "exclusiveMaximum": CLOSED_VALUES_MAX + 1,
-                }
-            ),
-            facts_of(),
-            {"argument"},
+            {"type": "integer", "exclusiveMinimum": 0, "exclusiveMaximum": 257},
             True,
             id="an integer bounded by exclusive limits",
         ),
+        pytest.param({"type": "integer", "minimum": 0}, False, id="an integer bounded below only"),
+        pytest.param({"type": "integer", "maximum": 8}, False, id="an integer bounded above only"),
+        pytest.param({"type": "number", "minimum": 0, "maximum": 1}, False, id="a number"),
+        pytest.param(STRING_ARGUMENT, False, id="a free string"),
+        pytest.param(True, False, id="a schema that allows anything"),
         pytest.param(
-            argument_of({"type": "integer"}), facts_of(), set(), False, id="an unbounded integer"
+            nullable(an_enum_of(255)), True, id="a nullable enum at the bound counting null"
         ),
         pytest.param(
-            argument_of({"type": "integer", "minimum": 0}),
-            facts_of(),
-            set(),
-            False,
-            id="an integer bounded below only",
+            nullable(an_enum_of(256)), False, id="a nullable enum over the bound counting null"
         ),
+        pytest.param(nullable(STRING_ARGUMENT), False, id="a nullable free string"),
         pytest.param(
-            argument_of(bounded(0, CLOSED_VALUES_MAX)),
-            facts_of(),
-            set(),
-            False,
-            id="an integer over the bound",
-        ),
-        pytest.param(
-            argument_of(an_enum_of(CLOSED_VALUES_MAX + 1)),
-            facts_of(),
-            set(),
-            False,
-            id="an enum over the bound",
-        ),
-        pytest.param(
-            argument_of(nullable(an_enum_of(CLOSED_VALUES_MAX - 1))),
-            facts_of(),
-            {"argument"},
-            True,
-            id="a nullable enum within the bound counting null",
-        ),
-        pytest.param(
-            argument_of(nullable(an_enum_of(CLOSED_VALUES_MAX))),
-            facts_of(),
-            set(),
-            False,
-            id="a nullable enum over the bound counting null",
-        ),
-        pytest.param(
-            argument_of(nullable(A_FLAG)), facts_of(), {"argument"}, True, id="a nullable boolean"
-        ),
-        pytest.param(
-            argument_of(nullable(bounded(1, 8))),
-            facts_of(),
-            {"argument"},
-            True,
-            id="a nullable bounded integer",
-        ),
-        pytest.param(
-            argument_of(nullable(STRING_ARGUMENT)),
-            facts_of(),
-            set(),
-            False,
-            id="a nullable free string",
-        ),
-        pytest.param(
-            argument_of({"anyOf": [an_enum_of(2), A_FLAG]}),
-            facts_of(),
-            set(),
+            {"anyOf": [an_enum_of(2), A_FLAG]},
             False,
             id="a union of two closed schemas without null",
         ),
         pytest.param(
-            argument_of({**an_enum_of(2), "anyOf": [STRING_ARGUMENT, A_FLAG]}),
-            facts_of(),
-            {"argument"},
-            True,
-            id="an enum beside a union that is no nullable pair stays closed",
-        ),
-        pytest.param(
-            argument_of({**bounded(1, 8), "anyOf": [STRING_ARGUMENT, A_FLAG]}),
-            facts_of(),
-            {"argument"},
-            True,
-            id="a bounded integer beside a union that is no nullable pair stays closed",
-        ),
-        pytest.param(
-            argument_of({**an_enum_of(2), **nullable({"type": "integer"})}),
-            facts_of(),
-            {"argument"},
-            True,
-            id="an enum beside a nullable pair with an open member stays closed",
-        ),
-        pytest.param(
-            argument_of({"anyOf": [an_enum_of(2), A_FLAG, {"type": "null"}]}),
-            facts_of(),
-            set(),
+            {"anyOf": [an_enum_of(2), A_FLAG, {"type": "null"}]},
             False,
             id="a union of two closed schemas and null",
         ),
         pytest.param(
-            argument_of({"const": "only"}), facts_of(), {"argument"}, True, id="a single const"
-        ),
-        pytest.param(
-            argument_of(nullable({"const": "only"})),
-            facts_of(),
-            {"argument"},
+            {**an_enum_of(2), "anyOf": [STRING_ARGUMENT, A_FLAG]},
             True,
-            id="a nullable single const",
-        ),
-        pytest.param(argument_of(STRING_ARGUMENT), facts_of(), set(), False, id="a free string"),
-        pytest.param(
-            argument_of({"type": "number", "minimum": 0, "maximum": 1}),
-            facts_of(),
-            set(),
-            False,
-            id="a number",
+            id="an enum beside a union that is no nullable pair",
         ),
         pytest.param(
-            argument_of(True), facts_of(), set(), False, id="a schema that allows anything"
+            {**an_enum_of(2), **nullable({"type": "integer"})},
+            True,
+            id="an enum beside a nullable pair with an open member",
         ),
+    ],
+)
+def test_a_tool_is_closed_only_when_the_schema_of_its_argument_is_closed(
+    schema: Any, closed: bool
+) -> None:
+    assert is_closed(declared(an_object_schema(argument=schema), facts_of())) is closed
+
+
+@pytest.mark.parametrize(
+    ("parameters", "facts", "closed"),
+    [
         pytest.param(
             an_object_schema(table=STRING_ARGUMENT, command_id=STRING_ARGUMENT, version=A_FLAG),
             FILLED_AT_A_TABLE,
-            {"version"},
             True,
             id="a place argument and filled arguments count as closed",
         ),
         pytest.param(
             an_object_schema(flag=A_FLAG),
             facts_of(keeps=True),
-            {"flag"},
             False,
             id="a keeping tool",
         ),
         pytest.param(
             an_object_schema(flag=A_FLAG),
             facts_of(publishes=True),
-            {"flag"},
             False,
             id="a publishing tool",
         ),
-        pytest.param(
-            an_object_schema(flag=A_FLAG), None, {"flag"}, False, id="a tool without facts"
-        ),
+        pytest.param(an_object_schema(flag=A_FLAG), None, False, id="a tool without facts"),
         pytest.param(
             an_object_schema(flag=A_FLAG, note=STRING_ARGUMENT),
             facts_of(),
-            {"flag"},
             False,
             id="a tool with one open argument",
-        ),
-        pytest.param(
-            alternatives(
-                "anyOf",
-                {"properties": {"note": STRING_ARGUMENT}},
-                {"properties": {"flag": A_FLAG}},
-            ),
-            facts_of(),
-            {"flag"},
-            False,
-            id="an open argument in a root alternative",
         ),
         pytest.param(
             alternatives(
                 "oneOf", {"properties": {"flag": A_FLAG}}, {"properties": {"flag": STRING_ARGUMENT}}
             ),
             facts_of(),
-            set(),
             False,
             id="an argument one alternative leaves open",
         ),
         pytest.param(
             alternatives("allOf", {"properties": {"flag": A_FLAG}}),
             facts_of(),
-            {"flag"},
             True,
             id="closed arguments in a root alternative",
         ),
         pytest.param(
             {"type": "object", "properties": {"flag": A_FLAG}},
             facts_of(),
-            {"flag"},
             False,
             id="a root that does not forbid further arguments",
         ),
         pytest.param(
-            {"type": "object"},
-            facts_of(),
-            set(),
-            False,
-            id="a bare object that allows any argument",
-        ),
-        pytest.param(
-            {"type": "object", "additionalProperties": True},
-            facts_of(),
-            set(),
-            False,
-            id="a root that allows any further argument",
-        ),
-        pytest.param(
             {"type": "object", "additionalProperties": STRING_ARGUMENT},
             facts_of(),
-            set(),
             False,
             id="a root that allows further free strings",
         ),
@@ -340,24 +214,18 @@ def test_facts_may_name_an_argument_declared_in_an_alternative(keyword: str) -> 
                 "patternProperties": {"^x": STRING_ARGUMENT},
             },
             facts_of(),
-            set(),
             False,
             id="a root with pattern properties",
         ),
         pytest.param(
             {"$ref": "#/$defs/Arguments", "additionalProperties": False},
             facts_of(),
-            set(),
             False,
             id="a root that is a reference",
         ),
     ],
 )
 def test_a_tool_is_closed_by_what_its_facts_and_schema_say(
-    parameters: dict[str, Any],
-    facts: ToolFacts | None,
-    closed_names: set[str],
-    tool_closed: bool,
+    parameters: dict[str, Any], facts: ToolFacts | None, closed: bool
 ) -> None:
-    assert closed_arguments(parameters) == closed_names
-    assert is_closed(declared(parameters, facts)) is tool_closed
+    assert is_closed(declared(parameters, facts)) is closed

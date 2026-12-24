@@ -19,7 +19,6 @@ from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 from agents.turn import JsonObject, Principal, ToolImage
 
 __all__ = [
-    "CLOSED_VALUES_MAX",
     "SCHEMA_ANNOTATIONS",
     "FillKind",
     "HandTool",
@@ -33,7 +32,6 @@ __all__ = [
     "ToolKind",
     "ToolOutcome",
     "agent_tool",
-    "closed_arguments",
     "inlined_schema",
     "is_closed",
     "not_an_agent_tool",
@@ -64,7 +62,7 @@ _SCHEMA_MAPPED: Final = frozenset({"properties", "patternProperties", "dependent
 _SCHEMA_LISTED: Final = frozenset({"anyOf", "allOf", "oneOf", "prefixItems"})
 _SCHEMA_DEFINED: Final = _SCHEMA_MAPPED | {"$defs"}
 _RECORD_DEFINITIONS: Final = "#/$defs/"
-CLOSED_VALUES_MAX: Final = 256
+_CLOSED_VALUES_MAX: Final = 256
 """The most values a closed argument holds, so it carries at most 8 bits: the smallest power of two
 that holds a 32-card deck and a bid bounded from 18 to 264."""
 _BOOLEAN_VALUES: Final = 2
@@ -243,14 +241,14 @@ def _value_count(schema: JsonValue) -> int | None:
 
 def _is_closed_schema(schema: JsonValue) -> bool:
     count = _value_count(schema)
-    return count is not None and count <= CLOSED_VALUES_MAX
+    return count is not None and count <= _CLOSED_VALUES_MAX
 
 
-def closed_arguments(parameters: JsonObject) -> frozenset[str]:
+def _closed_arguments(parameters: JsonObject) -> frozenset[str]:
     """The arguments whose every declared schema is closed: an enumeration, a single const, a
     boolean or an integer bounded on both sides, or one of these made nullable by an ``anyOf`` with
     a null schema, whose null counts as a value. A closed schema holds at most
-    ``CLOSED_VALUES_MAX`` values, null included, so it carries at most 8 bits. A declared argument
+    ``_CLOSED_VALUES_MAX`` values, null included, so it carries at most 8 bits. A declared argument
     is one named by the root ``properties`` or by an ``anyOf``, ``oneOf`` or ``allOf`` alternative,
     and one open schema of a name opens that argument; the member client reads a tool's
     alternatives the same way when it decides which arguments the tool declares."""
@@ -285,7 +283,7 @@ def is_closed(declaration: ToolDeclaration) -> bool:
     return (
         _admits_only_declared(parameters)
         and declared_arguments(parameters).keys()
-        <= closed_arguments(parameters) | facts.argument_names()
+        <= _closed_arguments(parameters) | facts.argument_names()
     )
 
 
