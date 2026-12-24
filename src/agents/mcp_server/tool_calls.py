@@ -336,7 +336,7 @@ def _union_standing(annotation: object, discriminator: object) -> tuple[object, 
             for variant in _models_in(annotation)
             # a root model declares no tag
             if (field := variant.model_fields.get(discriminator)) is not None
-            for tag in get_args(field.annotation)
+            for tag in get_args(_unaliased(field.annotation))
         }
         return (_TaggedUnion(variants),)
     return tuple(held for part in get_args(annotation) for held in _standing(part))

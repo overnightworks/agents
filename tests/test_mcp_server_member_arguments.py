@@ -298,6 +298,14 @@ class _Count(StrictModel):
     total: int
 
 
+type _MemoKind = Literal["memo"]
+
+
+class _Memo(StrictModel):
+    kind: _MemoKind
+    body: str
+
+
 class _WrappedNote(RootModel[_Note]):
     pass
 
@@ -359,6 +367,8 @@ class _Report(StrictModel):
         Discriminator(_kind_of),
     ] = _Note(kind="note", body="b")
     grown_entry: Annotated[_Grown[_Tree] | _Count, Discriminator("kind")] | None = None
+
+    aliased_kind: Annotated[_Memo | _Count, Discriminator("kind")] | None = None
 
     @model_validator(mode="after")
     def _title_is_not_reserved(self) -> _Report:
@@ -513,6 +523,11 @@ def app_front(person: Person) -> McpPersonFront:
             {"title": "t", "grown_entry": {"kind": "count", "total": "x"}},
             "grown_entry.count.total (int_type)",
             id="a tagged union with a variant generic over a recursive alias",
+        ),
+        pytest.param(
+            {"title": "t", "aliased_kind": {"kind": "memo", "body": 1}},
+            "aliased_kind.memo.body (string_type)",
+            id="a tagged union with a tag behind a type alias",
         ),
         pytest.param(
             {"title": "reserved"},
