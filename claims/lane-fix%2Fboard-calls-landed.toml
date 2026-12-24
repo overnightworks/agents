@@ -1,7 +1,0 @@
-claim_id = "f48e6b55be3941d09a7c679d67efc053"
-agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
-role = "builder"
-base = "ce4f2c3845e5f408606ba9b1ba47065feaecf757"
-branch = "fix/board-calls-landed"
-scope = [".aco/ahead-of-caller.toml"]
-opened_commit = "ec5e9a1122e66ea74587416b6a00bb739c4f8e40"
