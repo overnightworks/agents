@@ -490,5 +490,7 @@ class _Callback(StrictModel):
 
 
 def test_a_record_without_a_json_schema_is_refused_when_the_front_is_built(person: Person) -> None:
+    tool = person.tool(_APP_TOOL, record=_Callback)
+
     with pytest.raises(ValueError, match="no JSON schema"):
-        McpPersonFront([person.tool(_APP_TOOL, record=_Callback)], resolve_person=person.resolve)
+        McpPersonFront([tool], resolve_person=person.resolve)
