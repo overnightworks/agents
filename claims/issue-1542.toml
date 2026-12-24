@@ -1,0 +1,7 @@
+claim_id = "68cb3930c79a4c84b698a6d31075f931"
+agent = "Claude 3affd55a-958c-4174-a90e-6380ff12b24d"
+role = "builder"
+base = "509e4be35b8e1bc58993537891ca1cc7ca2dcfaa"
+branch = "claude/issue-1542-private-closed-arguments"
+scope = [".aco/ahead-of-caller.toml", "src/agents/tools.py", "tests/test_tools_facts.py"]
+opened_commit = "3f10601a7f0aacf762a257f32fcfce6a35d0d76e"
