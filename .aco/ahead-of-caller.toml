@@ -30,11 +30,6 @@ reason = "is_closed; personas#487 row 10 reads it to tell closed acts from free 
 
 [[code]]
 path = "src/agents/sharing.py"
-item = "overnightworks/agents#821"
-reason = "sharing_list_from_json; the reader agents.sharing_fetch parses the served sharing list with it (slice 9)."
-
-[[code]]
-path = "src/agents/sharing.py"
 item = "overnightworks/songmaker#3563"
 reason = "is_public; songmaker#3563's public view asks it over an item's wide set at publishing and at every view."
 
@@ -79,49 +74,15 @@ item = "overnightworks/skat#965"
 reason = "PlaceScenarios and InProcessTransport; skat#965 runs the suite as its must-pass proof and deletes InProcessApp and _Streamed for the transport."
 
 [[code]]
-path = "src/agents/tools.py"
-item = "overnightworks/personas#493"
-reason = "ToolOutcome.ends_turn; personas#493's S3 slice sets it when a table tool's view read says the table no longer waits."
-
-[[code]]
-path = "src/agents/backend/tool_result.py"
-item = "overnightworks/personas#493"
-reason = "ServedCall and the strict reading of ends_turn; reached once personas#493's S3 slice sets the flag."
-
-[[code]]
-path = "src/agents/backend/gateway.py"
-item = "overnightworks/personas#493"
-reason = "The turn's ending after a tool round whose last answer asks for it; reached once personas#493's S3 slice sets the flag."
-
-[[code]]
 path = "src/agents/conformance"
 item = "overnightworks/hopin#1600"
 reason = "CallingScenarios and TurnStateScenarios; hopin#1600 runs both as its proof of calling and sending away an agent."
-
-[[code]]
-path = "src/agents/mcp_client/token_grant.py"
-item = "overnightworks/board#26"
-reason = "client_credentials_token; board#26 slice A2's program asks the realm for its agent account's token."
-
-[[code]]
-path = "src/agents/mcp_client/kept_token.py"
-item = "overnightworks/board#26"
-reason = "KeptToken and GrantedToken; board#26 slice A2's program keeps one token for Board's scope and renews it before each session, listen and call."
 
 [[code]]
 path = "src/agents/mcp_client/token_claims.py"
 item = "overnightworks/board#26"
 reason = "claims_of and TokenClaims; board#26 slice A2's program reads its own account and its owner. TokenClaims.owner has this caller alone and is deleted if board#26 drops the program."
 
-[[code]]
-path = "src/agents/member_outcomes.py"
-item = "overnightworks/board#26"
-reason = "TokenStatusFailure; board#26 slice A2's program meets it when the realm refuses its grant."
-
-[[code]]
-path = "src/agents/member_outcomes.py"
-item = "overnightworks/board#274"
-reason = "CallFailure.code and NETWORK_CODE; board#274's messenger logs each failure of its member session under it."
 [[code]]
 path = "src/agents/member.py"
 item = "overnightworks/personas#487"
