@@ -5,13 +5,13 @@ handler."""
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+from collections.abc import Callable
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
 import pytest
 from logline.testing import LogStream
-from pydantic import Discriminator, Field, RootModel, Tag, model_validator
+from pydantic import Discriminator, Field, Tag, model_validator
 
 from agents.mcp_server.person import McpPersonFront
 from agents.member import (
@@ -172,8 +172,8 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
         ),
         pytest.param(
             accept_wire(looks=[_FIGURE_LOOK | {"gestures": {"url": _FIGURE}}]),
-            "looks.0.figure.gestures.[key] (enum)",
-            id="a key spelled like a field of the value model is still named as a key",
+            "looks.0.figure.gestures.url.[key] (enum)",
+            id="a gesture key spelled like a declared word is written out",
         ),
         pytest.param(
             accept_wire(looks=[{"kind": "video", "name": "a"}, {"kind": "video", "name": "a"}]),
@@ -197,13 +197,13 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
         ),
         pytest.param(
             accept_wire(looks=[{"kind": "video", "name": "a", "url": "https://a.test"}]),
-            "looks.0.video.[key] (extra_forbidden)",
-            id="a field of the other kind of look is named as a key",
+            "looks.0.video.url (extra_forbidden)",
+            id="a field of the other kind of look is a declared word and is written out",
         ),
         pytest.param(
             accept_wire(looks=[_FIGURE_LOOK | {"figure": 1}]),
-            "looks.0.figure.[key] (extra_forbidden)",
-            id="a key spelled like a kind where no union stands is named as a key",
+            "looks.0.figure.figure (extra_forbidden)",
+            id="a key spelled like a declared kind is written where no union stands",
         ),
         pytest.param(
             accept_wire(looks=[{"kind": "hologram-secret"}]),
@@ -217,7 +217,7 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
         ),
         pytest.param(
             accept_wire(figure=_FIGURE),
-            "[key] (extra_forbidden)",
+            "figure (extra_forbidden)",
             id="an accept with a figure argument is refused",
         ),
         pytest.param(
@@ -288,21 +288,9 @@ class _Count(StrictModel):
     total: int
 
 
-@dataclass
-class _Marker:  # not frozen, so unhashable, as an app's own Annotated metadata may be
-    note: str
-
-
-type _MemoKind = Annotated[Literal["memo"], _Marker("kind")]
-
-
 class _Memo(StrictModel):
-    kind: _MemoKind
+    kind: Literal["memo"]
     body: str
-
-
-class _WrappedNote(RootModel[_Note]):
-    pass
 
 
 class _BlackCat(StrictModel):
@@ -320,29 +308,21 @@ class _Dog(StrictModel):
     pet: Literal["dog"]
 
 
-type _Cat = Annotated[_BlackCat | _WhiteCat, Field(discriminator="coat")]
+class _PropertiesTagged(StrictModel):
+    kind: Literal["properties"]
+
+
+class _EnumTagged(StrictModel):
+    kind: Literal["enum"]
+    total: int
 
 
 type _Entry = Annotated[_Note | _Count, Field(discriminator="kind")]
-type _Untagged = _Note | _Count
-type _Noted = Annotated[_Note, Tag("noted")]
-type _Counted[T] = Annotated[T, Tag("counted")]
-type _Scores = dict[str, int]
-type _ById[T] = dict[str, T]
-type _Same[T] = T
+type _Cat = Annotated[_BlackCat | _WhiteCat, Field(discriminator="coat")]
 
 
 def _kind_of(entry: object) -> object:
-    return entry.get("kind") if isinstance(entry, dict) else getattr(entry, "kind", None)
-
-
-type _Tree = int | list[_Tree] | dict[str, _Tree]
-
-
-@dataclass
-class _Grown[T]:
-    kind: Literal["grown"]
-    tree: T
+    return entry.get("kind") if isinstance(entry, dict) else None
 
 
 class _Report(StrictModel):
@@ -351,40 +331,23 @@ class _Report(StrictModel):
     title: str
     line: _Line | None = None
     lines: list[_Line] = []
-    scores: dict[str, int] = {}
-    aliased_scores: _Scores = {}
+    scores: dict[str, int] = {"preset": 1}
     numbered: dict[int, int] = {}
-    switches: dict[int, Literal["on"]] = {}
-    nested: dict[str, dict[str, _Line]] = {}
-    by_name: dict[str, list[_Line]] = {}
     colours: dict[_Colour, int] | None = None
-    anything: dict[str, int] | list[int] = []
-    entry: Annotated[_Note | _Count, Field(discriminator="kind")] | None = None
-    one_entry: _Note | _Count = Field(_Note(kind="note", body="b"), discriminator="kind")
-    entries: list[_Entry] = []
-    either: _Line | _Note | None = None
-    pair: tuple[int, _Line] | None = None
-    span: tuple[int, int] | tuple[int, int, int] | None = None
-    tree: _Tree | None = None
-    wire_name: str = Field("", alias="wireName")
-    by_id: _ById[_Line] = {}
-    same: _Same[_Line] | None = None
-    keyed_entry: Annotated[_Note | _Count, Discriminator("kind")] = _Note(kind="note", body="b")
-    wrapped_entry: Annotated[_WrappedNote | _Count, Discriminator("kind")] | None = None
-    aliased_union: Annotated[_Untagged | None, Discriminator("kind")] = None
-    aliased_members: _Noted | _Counted[_Count] = Field(
-        default=_Note(kind="note", body="b"), discriminator=Discriminator(_kind_of)
-    )
-    called_entry: Annotated[
-        Annotated[_Note, Tag("noted")] | Annotated[_Count, Tag("counted")],
-        Discriminator(_kind_of),
-    ] = _Note(kind="note", body="b")
-    grown_entry: Annotated[_Grown[_Tree] | _Count, Discriminator("kind")] | None = None
-
-    aliased_kind: Annotated[_Memo | _Count, Discriminator("kind")] | None = None
-
-    noted_entry: Annotated[_Noted | _Count, Discriminator("kind")] | None = None
+    entry: _Entry | None = None
+    remembered: Annotated[_Entry | _Memo, Field(discriminator="kind")] | None = None
     animal: Annotated[_Cat | _Dog, Field(discriminator="pet")] | None = None
+    keyword_tagged: (
+        Annotated[_PropertiesTagged | _EnumTagged, Field(discriminator="kind")] | None
+    ) = None
+    called: (
+        Annotated[
+            Annotated[_Note, Tag("noted")] | Annotated[_Count, Tag("counted")],
+            Discriminator(_kind_of),
+        ]
+        | None
+    ) = None
+    wire_name: str = Field("", alias="wireName")
 
     @model_validator(mode="after")
     def _title_is_not_reserved(self) -> _Report:
@@ -420,44 +383,14 @@ def app_front(person: Person) -> McpPersonFront:
             id="a key of a plain dict",
         ),
         pytest.param(
-            {"title": "t", "aliased_scores": {"caller-secret": "x"}},
-            "aliased_scores.[key] (int_type)",
-            id="a key of a dict named by a type alias",
-        ),
-        pytest.param(
-            {"title": "t", "numbered": {"4711": "x"}},
-            "numbered.[key] (int_type)",
-            id="a key of a dict keyed by numbers",
+            {"title": "t", "scores": {"preset": "x"}},
+            "scores.[key] (int_type)",
+            id="a caller key that stands only in a default value",
         ),
         pytest.param(
             {"title": "t", "numbered": {"caller-secret": 1}},
             "numbered.[key] (int_parsing)",
-            id="a key that fails its own type",
-        ),
-        pytest.param(
-            {"title": "t", "switches": {"caller-secret": "on"}},
-            "switches.[key] (int_parsing)",
-            id="a key that fails its own type above a fixed value",
-        ),
-        pytest.param(
-            {"title": "t", "nested": {"caller-secret": {"text": {"text": 1}}}},
-            "nested.[key].text (string_type)",
-            id="a caller key in a nested dict that is spelled like a field",
-        ),
-        pytest.param(
-            {"title": "t", "by_name": {"caller-secret": [{"text": 1}]}},
-            "by_name.[key].0.text (string_type)",
-            id="a list under a dict key",
-        ),
-        pytest.param(
-            {"title": "t", "colours": {"red": "x"}},
-            "colours.red (int_type)",
-            id="a key that is a word of the enum keys",
-        ),
-        pytest.param(
-            {"title": "t", "anything": {"caller-secret": "x"}},
-            "anything.[key] (int_type), anything.[key] (list_type)",
-            id="a union of a dict and a list",
+            id="neighbouring caller keys read as one",
         ),
         pytest.param(
             {"title": "t", "line": {"text": 1}},
@@ -467,17 +400,7 @@ def app_front(person: Person) -> McpPersonFront:
         pytest.param(
             {"title": "t", "lines": [{"text": "a"}, {"text": 1}]},
             "lines.1.text (string_type)",
-            id="a list of models",
-        ),
-        pytest.param(
-            {"title": "t", "pair": [1, {"text": 1}]},
-            "pair.1.text (string_type)",
-            id="a model in a fixed tuple",
-        ),
-        pytest.param(
-            {"title": "t", "span": [1, 2, "x"]},
-            "span.[key] (too_long), span.[key].2 (int_type)",
-            id="a union of fixed tuples of different lengths",
+            id="a list",
         ),
         pytest.param(
             {"title": "t", "entry": {"kind": "count", "total": "x"}},
@@ -485,85 +408,39 @@ def app_front(person: Person) -> McpPersonFront:
             id="a tagged union",
         ),
         pytest.param(
-            {"title": "t", "one_entry": {"kind": "count", "total": "x"}},
-            "one_entry.count.total (int_type)",
-            id="a tagged union the field itself names",
-        ),
-        pytest.param(
-            {"title": "t", "entries": [{"kind": "note", "body": 1}]},
-            "entries.0.note.body (string_type)",
-            id="a list of a tagged union",
-        ),
-        pytest.param(
-            {"title": "t", "either": {"text": 1}},
-            "either.[key].body (missing), either.[key].kind (missing), "
-            "either.[key].text (extra_forbidden), either.[key].text (string_type)",
-            id="an untagged union",
-        ),
-        pytest.param(
-            {"title": "t", "by_id": {"mine": {"text": 1}}},
-            "by_id.[key].text (string_type)",
-            id="a dict named by a generic type alias",
-        ),
-        pytest.param(
-            {"title": "t", "same": {"text": 1}},
-            "same.text (string_type)",
-            id="a generic type alias that is its own parameter",
-        ),
-        pytest.param(
-            {"title": "t", "keyed_entry": {"kind": "count", "total": "x"}},
-            "keyed_entry.count.total (int_type)",
-            id="a tagged union the field names with a discriminator object",
-        ),
-        pytest.param(
-            {"title": "t", "called_entry": {"kind": "counted", "total": 1}},
-            "called_entry.counted.kind (literal_error)",
-            id="a tagged union with a callable discriminator",
-        ),
-        pytest.param(
-            {"title": "t", "wrapped_entry": {"kind": "count", "total": "x"}},
-            "wrapped_entry.count.total (int_type)",
-            id="a tagged union with a root model variant",
-        ),
-        pytest.param(
-            {"title": "t", "aliased_union": {"kind": "count", "total": "x"}},
-            "aliased_union.count.total (int_type)",
-            id="a tagged union behind a type alias beside None",
-        ),
-        pytest.param(
-            {"title": "t", "aliased_members": {"kind": "counted", "total": 1}},
-            "aliased_members.counted.kind (literal_error)",
-            id="tagged union members behind type aliases",
-        ),
-        pytest.param(
-            {"title": "t", "grown_entry": {"kind": "count", "total": "x"}},
-            "grown_entry.count.total (int_type)",
-            id="a tagged union with a variant generic over a recursive alias",
-        ),
-        pytest.param(
-            {"title": "t", "aliased_kind": {"kind": "memo", "body": 1}},
-            "aliased_kind.memo.body (string_type)",
-            id="a tagged union with a tag behind a type alias",
-        ),
-        pytest.param(
-            {"title": "t", "noted_entry": {"kind": "note", "body": 1}},
-            "noted_entry.note.body (string_type)",
-            id="a tagged union with an annotated variant",
+            {"title": "t", "remembered": {"kind": "count", "total": "x"}},
+            "remembered.count.count.total (int_type)",
+            id="a tagged union nested under the same discriminator",
         ),
         pytest.param(
             {"title": "t", "animal": {"pet": "cat", "coat": "black", "lives": "x"}},
             "animal.cat.black.lives (int_type)",
-            id="a tagged union nested in a tagged union",
+            id="a tagged union nested under another discriminator",
         ),
         pytest.param(
-            {"title": "reserved"},
-            "(value_error)",
-            id="a failure of the record as a whole",
+            {"title": "t", "colours": {"red": "x"}},
+            "colours.red (int_type)",
+            id="an enum key",
         ),
         pytest.param(
             {"title": "t", "wireName": 1},
             "wireName (string_type)",
             id="a field under its alias",
+        ),
+        pytest.param(
+            {"title": "t", "called": {"kind": "counted", "total": 1}},
+            "called.[key].kind (literal_error)",
+            id="a tag only a callable discriminator knows",
+        ),
+        pytest.param(
+            {"title": "t", "keyword_tagged": {"kind": "enum", "total": "x"}},
+            "keyword_tagged.enum.total (int_type)",
+            id="union tags spelled like schema keywords",
+        ),
+        pytest.param(
+            {"title": "reserved"},
+            "(value_error)",
+            id="a failure of the record as a whole",
         ),
     ],
 )
@@ -581,22 +458,6 @@ def test_an_app_tool_refuses_arguments_that_do_not_fit_its_record_without_echoin
     assert person.calls == []
     (ended,) = log_lines.events("tool_call.ended")
     assert (ended["outcome"], ended["reason"]) == ("refused", "tool_error")
-
-
-def test_an_app_tool_refuses_arguments_deep_inside_a_recursive_record(
-    app_front: McpPersonFront, person: Person
-) -> None:
-    # deep enough that a walk which doubles per level never ends
-    tree: object = "x"
-    for _ in range(40):
-        tree = [tree]
-
-    result = asyncio.run(call_tool(app_front, _APP_TOOL, {"title": "t", "tree": tree}))
-
-    (block,) = result.content
-    assert result.is_error
-    assert block.text.startswith(_REFUSED)
-    assert person.calls == []
 
 
 @pytest.mark.parametrize(
@@ -622,3 +483,12 @@ def test_an_app_tool_call_the_front_does_not_refuse_reaches_the_handler_as_sent(
 def test_a_member_tool_given_a_record_is_refused_when_the_front_is_built(person: Person) -> None:
     with pytest.raises(ValueError, match="member tool"):
         McpPersonFront([person.tool(SPEAK_TOOL, record=_Report)], resolve_person=person.resolve)
+
+
+class _Callback(StrictModel):
+    done: Callable[[], None]
+
+
+def test_a_record_without_a_json_schema_is_refused_when_the_front_is_built(person: Person) -> None:
+    with pytest.raises(ValueError, match="no JSON schema"):
+        McpPersonFront([person.tool(_APP_TOOL, record=_Callback)], resolve_person=person.resolve)

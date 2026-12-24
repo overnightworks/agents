@@ -78,11 +78,12 @@ class PersonTool:
     """A tool the front serves: its declaration, the handler that answers a call of it and, for an
     app's own tool, the record ``arguments`` a call must fit.
 
-    The front checks a call against the record before the guard and the handler and answers a
-    misfit as it does a member tool's (``agents.member.member_arguments``); the handler still gets
-    the arguments as ``JsonObject`` and reads them with ``member_arguments``. A tool without a
-    record is not checked. Two tools of one name, or a member tool with ``arguments``, raise
-    ``ValueError`` when the front is built."""
+    The record covers the whole call, so a tool that takes a place declares it there too. The
+    front checks a call against it before the guard and the handler and answers a misfit as it
+    does a member tool's (``agents.member.member_arguments``); the handler still gets the
+    arguments as ``JsonObject`` and reads them with ``member_arguments``. A tool without a record
+    is not checked. Two tools of one name, a member tool with ``arguments`` or a record that has
+    no JSON schema raise ``ValueError`` when the front is built."""
 
     declaration: ToolDeclaration
     handler: PersonToolHandler

@@ -486,13 +486,12 @@ def member_arguments[ArgumentsT: StrictModel](
     record, an app's own tool's against its ``PersonTool.arguments``.
     A call that does not fit answers an ``is_error`` result whose text is ``the arguments do not
     fit the tool: `` and each failing path in dots with its pydantic error type in parentheses,
-    once each and sorted. A field of a pydantic model is named as the model declares it, an item of
-    a sequence by its index, a variant of a tagged union by its tag, such as a look by its
-    ``kind``, and a key of a mapping that is a word of its enum keys, such as a gesture, is written
-    out. Any other step, such as any other key or a field of a ``TypedDict``, ``NamedTuple``,
-    dataclass or generic model named through a generic type alias, is ``[key]``, and no input
-    value appears. The tool-call line is ``refused`` with reason ``tool_error``; a tool with no
-    record is not checked."""
+    once each and sorted. A step of a path is written when it is an index or a word the record's
+    own JSON schema declares (``agents.tools.schema_words``): a property name, such as a field, an
+    ``enum`` entry, such as a gesture, or a ``const``, such as a look's ``kind``. Any other step,
+    such as a key the caller made up, reads ``[key]``, neighbouring ones as one; a failure of the
+    record as a whole has no path, and no input value appears. The tool-call line is ``refused``
+    with reason ``tool_error``; a tool with no record is not checked."""
     return model.model_validate_json(json.dumps(arguments))
 
 

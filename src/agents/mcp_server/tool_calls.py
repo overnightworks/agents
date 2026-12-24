@@ -1,11 +1,11 @@
 """Listing and running a person tool: the offer, the guard, the handler and the written result.
 
 Every failure of a call answers one fixed text and never raises into the SDK. The validation
-error of arguments that do not fit a tool's record is redacted to its declared paths and error
-types. A handler that raises, or returns an outcome that cannot be written, answers a failed tool
-result with one fixed text; its ``tool_call.ended`` line names the tool and the exception's class,
-and nothing of its message reaches the wire or the log. An answer that carries the signature of the
-request's own bearer is replaced by an empty 500.
+error of arguments that do not fit a tool's record is redacted to the record's declared words,
+indexes and error types. A handler that raises, or returns an outcome that cannot be written,
+answers a failed tool result with one fixed text; its ``tool_call.ended`` line names the tool and
+the exception's class, and nothing of its message reaches the wire or the log. An answer that
+carries the signature of the request's own bearer is replaced by an empty 500.
 
 An outcome answers one ``text`` content block with its ``content`` and, with an ``image``, an
 ``image`` content block after it, ``mimeType`` ``image/jpeg`` and the image as base64 ``data``; a
@@ -24,21 +24,9 @@ and a client that does not know it ignores it.
 from __future__ import annotations
 
 import logging
-from collections.abc import Collection, Mapping, Sequence, Set
-from dataclasses import dataclass, replace
-from enum import Enum
-from typing import (
-    Annotated,
-    Any,
-    Final,
-    TypeAliasType,
-    TypeIs,
-    TypeVar,
-    Union,
-    cast,
-    get_args,
-    get_origin,
-)
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import replace
+from typing import Any, Final, cast
 
 import anyio.lowlevel
 from logline import StepTimer
@@ -54,8 +42,7 @@ from mcp_types import (
     Tool,
     ToolAnnotations,
 )
-from pydantic import BaseModel, Discriminator, Tag, TypeAdapter, ValidationError
-from pydantic.fields import FieldInfo
+from pydantic import PydanticUserError, TypeAdapter, ValidationError
 
 from agents.mcp_server.call_guard import (
     Guarded,
@@ -83,7 +70,7 @@ from agents.mcp_wire import (
     TOOL_FACTS_META_KEY,
 )
 from agents.member import MEMBER_TOOL_ARGUMENTS, AnswerParties, member_arguments
-from agents.tools import ToolDeclaration, ToolEffect, ToolOutcome
+from agents.tools import ToolDeclaration, ToolEffect, ToolOutcome, schema_words
 from agents.turn import (
     TOOL_FAILED_TEXT,
     TOOL_IMAGE_MEDIA_TYPE,
@@ -124,6 +111,11 @@ class ServedTools:
             for name, tool in self.by_name.items()
         ):
             raise ValueError("a member tool has its record already and takes no arguments")
+        self._records = {
+            name: (record, _record_words(record))
+            for name, tool in self.by_name.items()
+            if (record := MEMBER_TOOL_ARGUMENTS.get(name, tool.arguments)) is not None
+        }
         self._tool_listings = {
             name: _listed(tool.declaration) for name, tool in self.by_name.items()
         }
@@ -181,21 +173,20 @@ class ServedTools:
             async with StepTimer("tool_call.ended", _LOG, tool_name=tool.declaration.name) as step:
                 step.handled()
                 request = current_request()
-                member_record = MEMBER_TOOL_ARGUMENTS.get(tool.declaration.name)
-                model = member_record or tool.arguments
                 checked = None
-                if model is not None:
+                if (record := self._records.get(tool.declaration.name)) is not None:
+                    model, words = record
                     try:
                         checked = member_arguments(model, arguments)
                     except ValidationError as error:
                         step.refuse(ToolRefusal.TOOL_ERROR)
                         return written(
-                            ToolOutcome(_arguments_refused_text(model, error), is_error=True)
+                            ToolOutcome(_arguments_refused_text(words, error), is_error=True)
                         )
                 verdict = await guard_call(
                     tool.declaration,
                     arguments,
-                    None if member_record is None else checked,
+                    checked if tool.declaration.name in MEMBER_TOOL_ARGUMENTS else None,
                     meta,
                     caller=current_caller(),
                     resources=self._resources,
@@ -250,184 +241,29 @@ class _UnusableOfferError(Exception):
     """The app's offer is no collection of declared tool names; the message names none."""
 
 
-def _is_model(held: object) -> TypeIs[type[BaseModel]]:
-    return isinstance(held, type) and issubclass(held, BaseModel)
+def _record_words(record: type[StrictModel]) -> frozenset[str]:
+    """The words a refusal may repeat for ``record``. A record that has no JSON schema is a host
+    defect and raises ``ValueError``."""
+    try:
+        schema = record.model_json_schema()
+    except PydanticUserError as error:
+        raise ValueError("a tool's arguments record has no JSON schema") from error
+    return schema_words(cast("JsonObject", schema))
 
 
-def _variants_in(annotation: object) -> tuple[tuple[object, type[BaseModel]], ...]:
-    """Each model in the union an annotation forms, after what stands under its tag: the model
-    itself, or the tagged union nested there that holds it."""
-    annotation = _unaliased(annotation)
-    if _is_model(annotation):
-        return ((annotation, annotation),)
-    origin = get_origin(annotation)
-    if origin is Annotated:
-        held, *metadata = get_args(annotation)
-        variants = _variants_in(held)
-        if _discriminator_in(metadata, None) is None:
-            return variants
-        return tuple((annotation, model) for _, model in variants)
-    if origin is not Union:
-        return ()
-    return tuple(pair for part in get_args(annotation) for pair in _variants_in(part))
-
-
-@dataclass(frozen=True)
-class _TaggedUnion:
-    """A discriminated union by the tag each variant declares: pydantic puts that tag into the
-    location of a failure inside the variant."""
-
-    variants: Mapping[object, object]
-
-
-def _filled(alias: TypeAliasType, arguments: tuple[object, ...]) -> object:
-    """What a generic alias stands for with ``arguments`` for its type parameters."""
-    given: dict[object, object] = dict(zip(alias.__type_params__, arguments, strict=False))
-    value: Any = alias.__value__
-    if isinstance(value, TypeVar):
-        return given.get(value, value)
-    unfilled = getattr(value, "__parameters__", ())
-    return value[tuple(given.get(each, each) for each in unfilled)] if unfilled else value
-
-
-def _unaliased(annotation: object) -> object:
-    """``annotation`` with the type aliases that name it opened."""
-    if isinstance(annotation, TypeAliasType):
-        return _unaliased(annotation.__value__)
-    origin = get_origin(annotation)
-    if isinstance(origin, TypeAliasType):
-        return _unaliased(_filled(origin, get_args(annotation)))
-    return annotation
-
-
-def _discriminator_in(metadata: Sequence[object], default: object) -> object:
-    """The discriminator the last entry of ``metadata`` to name one names, else ``default``."""
-    for each in metadata:
-        if isinstance(each, FieldInfo | Discriminator):
-            default = each.discriminator or default
-    return default
-
-
-def _standing(annotation: object, discriminator: object = None) -> tuple[object, ...]:
-    """What may stand where ``annotation`` does: its aliases, ``Annotated`` wrappers and unions
-    opened, a union with a discriminator field as one ``_TaggedUnion``."""
-    annotation = _unaliased(annotation)
-    origin = get_origin(annotation)
-    if origin is Annotated:
-        held, *metadata = get_args(annotation)
-        return _standing(held, _discriminator_in(metadata, discriminator))
-    if origin is not Union:
-        return (annotation,)
-    return _union_standing(annotation, discriminator)
-
-
-def _union_standing(annotation: object, discriminator: object) -> tuple[object, ...]:
-    """What may stand where a union does: one ``_TaggedUnion`` under a discriminator, else what
-    may stand where each member does."""
-    if isinstance(discriminator, Discriminator):
-        discriminator = discriminator.discriminator
-    if callable(discriminator):
-        tagged: dict[object, object] = {
-            each.tag: part
-            for part in get_args(annotation)
-            for each in get_args(_unaliased(part))[1:]
-            if isinstance(each, Tag)
-        }
-        return (_TaggedUnion(tagged),)
-    if isinstance(discriminator, str):
-        variants = {
-            tag: under_tag
-            for under_tag, model in _variants_in(annotation)
-            # a root model declares no tag
-            if (field := model.model_fields.get(discriminator)) is not None
-            for literal in _standing(field.annotation)
-            for tag in get_args(literal)
-        }
-        return (_TaggedUnion(variants),)
-    return tuple(held for part in get_args(annotation) for held in _standing(part))
-
-
-def _field_named(model: type[BaseModel], name: int | str) -> FieldInfo | None:
-    """The field ``model`` declares under ``name``, its own or its alias."""
-    return next(
-        (
-            field
-            for own_name, field in model.model_fields.items()
-            if name in (own_name, field.alias, field.validation_alias)
-        ),
-        None,
-    )
-
-
-def _enum_words(annotation: object) -> frozenset[object]:
-    """The words of the enums an annotation of a mapping's keys holds; none for other keys."""
-    return frozenset(
-        member.value
-        for held in _standing(annotation)
-        if isinstance(held, type) and issubclass(held, Enum)
-        for member in held
-    )
-
-
-def _stepped_into_field(
-    model: type[BaseModel], step: int | str
-) -> tuple[str, tuple[object, ...]] | None:
-    """``_stepped_into`` below a model, whose steps are its fields."""
-    field = _field_named(model, step)
-    if field is None:
-        return None
-    discriminator = _discriminator_in(field.metadata, field.discriminator)
-    return str(step), _standing(field.annotation, discriminator)
-
-
-def _stepped_into(held: object, step: int | str) -> tuple[str, tuple[object, ...]] | None:
-    """What a location's ``step`` reads as below ``held`` and what stands there; ``None`` where
-    ``held`` declares no such step. Every key of a mapping is one, written only if it is a word
-    of the enum the mapping keys by."""
-    if isinstance(held, _TaggedUnion):
-        variant = held.variants.get(step)
-        return None if variant is None else (str(step), _standing(variant))
-    if _is_model(held):
-        return _stepped_into_field(held, step)
-    container = get_origin(held) or held
-    if not isinstance(container, type):
-        return None
-    arguments = get_args(held)
-    if issubclass(container, Mapping):
-        key, value = (*arguments, object, object)[:2]
-        word = str(step) if step in _enum_words(key) else _KEY_PLACEHOLDER
-        return word, _standing(value)
-    if isinstance(step, int) and issubclass(container, Sequence | Set):
-        fixed = issubclass(container, tuple) and Ellipsis not in arguments
-        if fixed and step >= len(arguments):
-            return None
-        item = arguments[step if fixed else 0] if arguments else object
-        return str(step), _standing(item)
-    return None
-
-
-def _declared_path(model: type[BaseModel], location: tuple[int | str, ...]) -> str:
-    """A failing field's path in dots. A step the record does not declare, such as an unknown
-    name or a mapping's key, is a caller's and reads `[key]`, never echoed, unless it is a word
-    of the mapping's enum keys or a tag of the union standing there: a protocol word the model
-    needs to tell which entry failed."""
-    standing: tuple[object, ...] = (model,)
+def _declared_path(words: frozenset[str], location: tuple[int | str, ...]) -> str:
+    """A failing field's path in dots. A step that is neither an index nor a word the record
+    declares, such as an unknown name or a mapping's key, is a caller's and reads `[key]`,
+    neighbouring ones as one, never echoed."""
     parts: list[str] = []
     for step in location:
-        entered = [into for held in standing if (into := _stepped_into(held, step)) is not None]
-        word = next((word for word, _ in entered if word != _KEY_PLACEHOLDER), _KEY_PLACEHOLDER)
-        # an undeclared step, such as the name pydantic gives a union's member, stays in place
-        if entered:
-            reached = [held for _, below in entered for held in below]
-            # each annotation once, or a recursive record at least doubles them at every step;
-            # by equality, because a _TaggedUnion does not hash
-            standing = tuple(held for at, held in enumerate(reached) if held not in reached[:at])
+        word = str(step) if isinstance(step, int) or step in words else _KEY_PLACEHOLDER
         if word != _KEY_PLACEHOLDER or parts[-1:] != [_KEY_PLACEHOLDER]:
             parts.append(word)
     return ".".join(parts)
 
 
-def _arguments_refused_text(model: type[BaseModel], error: ValidationError) -> str:
+def _arguments_refused_text(words: frozenset[str], error: ValidationError) -> str:
     """Each failing path and its error type, once and sorted, never an input value.
 
     pydantic reports `too_short` for a list whose every item failed, because it drops the failed
@@ -437,7 +273,7 @@ def _arguments_refused_text(model: type[BaseModel], error: ValidationError) -> s
     locations = [loc for loc, _ in reported]
     failures = {
         # a failure of the record as a whole has no path
-        " ".join(filter(None, (_declared_path(model, loc), f"({kind})")))
+        " ".join(filter(None, (_declared_path(words, loc), f"({kind})")))
         for loc, kind in reported
         if not (kind == "too_short" and _has_failure_below(loc, locations))
     }

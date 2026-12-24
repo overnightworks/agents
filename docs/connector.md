@@ -97,8 +97,9 @@ or a room is an `https` address and its `sha256` 64 lowercase hexadecimal charac
 
 A handler never refuses a call that does not fit its tool's arguments record: the front checks it
 before the handler runs. A member tool's record is the library's; an app gives its own tool one as
-`PersonTool.arguments` and reads it in the handler with `member_arguments`. A tool without a
-record, such as one generated from a route, is not checked there.
+`PersonTool.arguments` and reads it in the handler with `member_arguments`. The record covers the
+whole call, so a tool that takes a place declares the place there too. A tool without a record,
+such as one generated from a route, is not checked there.
 
 - HOST-9: A view listed without its place's window is a host defect, answered as a raising port; an
   open stream ends at the pulse that finds it.
