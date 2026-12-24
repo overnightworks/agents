@@ -16,7 +16,7 @@ from agents.mcp_server import PersonRequest, PersonTool
 from agents.mcp_server.person import McpPersonFront
 from agents.mcp_wire import PROTOCOL_VERSION
 from agents.tools import Principal, ToolDeclaration, ToolEffect, ToolFacts, ToolOutcome
-from agents.turn import JsonObject
+from agents.turn import JsonObject, StrictModel
 from tests.support.mcp_server_support import (
     Headers,
     declaration,
@@ -83,7 +83,11 @@ class Person:
         return Principal(iss="https://issuer.test", sub=headers.get(b"x-person", b"alice").decode())
 
     def tool(
-        self, name: str, effect: ToolEffect = ToolEffect.READ_ONLY, facts: ToolFacts | None = None
+        self,
+        name: str,
+        effect: ToolEffect = ToolEffect.READ_ONLY,
+        facts: ToolFacts | None = None,
+        record: type[StrictModel] | None = None,
     ) -> PersonTool:
         async def handler(request: PersonRequest, arguments: JsonObject) -> ToolOutcome:
             await asyncio.sleep(0)
@@ -92,7 +96,7 @@ class Person:
                 raise self.failure
             return self.outcome
 
-        return PersonTool(declared_with(name, effect, facts), handler)
+        return PersonTool(declared_with(name, effect, facts), handler, record)
 
 
 @pytest.fixture

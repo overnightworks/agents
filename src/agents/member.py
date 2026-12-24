@@ -482,13 +482,16 @@ def member_arguments[ArgumentsT: StrictModel](
     """The arguments as the model, parsed as JSON as an agent sends them (a list is a ``Voices``
     tuple); a ``ValidationError`` when they do not fit it.
 
-    The person front checks a call of a member tool with it before the handler runs.
+    The person front checks a call with it before the handler runs: a member tool's against its
+    record, an app's own tool's against its ``PersonTool.arguments``.
     A call that does not fit answers an ``is_error`` result whose text is ``the arguments do not
     fit the tool: `` and each failing path in dots with its pydantic error type in parentheses,
-    once each and sorted. A look is named by its declared ``kind``, and a key that is a word of the
-    vocabulary the record declares, such as a gesture, is written out; any other key is ``[key]``,
-    and no input value appears. The tool-call line is ``refused`` with reason ``tool_error``; a tool
-    that is no member tool is not checked here."""
+    once each and sorted. A step of a path is written when it is an index or a word the record's
+    own JSON schema declares (``agents.tools.schema_words``): a property name, such as a field, an
+    ``enum`` entry, such as a gesture, or a ``const``, such as a look's ``kind``. Any other step,
+    such as a key the caller made up, reads ``[key]``, neighbouring ones as one; a failure of the
+    record as a whole has no path, and no input value appears. The tool-call line is ``refused``
+    with reason ``tool_error``; a tool with no record is not checked."""
     return model.model_validate_json(json.dumps(arguments))
 
 

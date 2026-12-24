@@ -15,7 +15,7 @@ from typing import Final
 from agents.mcp_wire import Scope
 from agents.member import CallMeta, CallReference, Party, PartyKind
 from agents.tools import ToolDeclaration, ToolOutcome
-from agents.turn import JsonObject, Principal
+from agents.turn import JsonObject, Principal, StrictModel
 
 
 @dataclass(frozen=True)
@@ -75,12 +75,19 @@ type PersonToolHandler = Callable[[PersonRequest, JsonObject], Awaitable[ToolOut
 
 @dataclass(frozen=True)
 class PersonTool:
-    """A tool the front serves: its declaration and the handler that answers a call of it.
+    """A tool the front serves: its declaration, the handler that answers a call of it and, for an
+    app's own tool, the record ``arguments`` a call must fit.
 
-    Two tools of one name raise ``ValueError`` when the front is built."""
+    The record covers the whole call, so a tool that takes a place declares it there too. The
+    front checks a call against it before the guard and the handler and answers a misfit as it
+    does a member tool's (``agents.member.member_arguments``); the handler still gets the
+    arguments as ``JsonObject`` and reads them with ``member_arguments``. A tool without a record
+    is not checked. Two tools of one name, a member tool with ``arguments`` or a record that has
+    no JSON schema raise ``ValueError`` when the front is built."""
 
     declaration: ToolDeclaration
     handler: PersonToolHandler
+    arguments: type[StrictModel] | None = None
 
 
 _CURRENT_REQUEST: Final[ContextVar[PersonRequest]] = ContextVar("agents_person_request")

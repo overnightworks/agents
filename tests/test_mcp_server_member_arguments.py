@@ -1,13 +1,17 @@
-"""The person front answers a member tool call whose arguments do not fit the tool's record as a
-tool error naming the failing fields, and never runs the handler."""
+"""The person front answers a call whose arguments do not fit the tool's record, a member tool's
+or the one an app gave its own tool, as a tool error naming the failing fields, and never runs the
+handler."""
 
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from collections.abc import Callable
+from enum import StrEnum
+from typing import Annotated, Any, Literal
 
 import pytest
 from logline.testing import LogStream
+from pydantic import Discriminator, Field, Tag, model_validator
 
 from agents.mcp_server.person import McpPersonFront
 from agents.member import (
@@ -22,6 +26,7 @@ from agents.member import (
     STOP_SPEAKING_TOOL,
     StopOutcome,
 )
+from agents.turn import StrictModel
 from tests.support.mcp_person_support import Person, call_tool
 from tests.support.member_wire import (
     accept_wire,
@@ -55,7 +60,7 @@ _MEMBER_TOOLS = (
 @pytest.fixture
 def front(person: Person) -> McpPersonFront:
     return McpPersonFront(
-        [person.tool(name) for name in (*_MEMBER_TOOLS, "read_note")],
+        [person.tool(name) for name in _MEMBER_TOOLS],
         resolve_person=person.resolve,
     )
 
@@ -167,8 +172,8 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
         ),
         pytest.param(
             accept_wire(looks=[_FIGURE_LOOK | {"gestures": {"url": _FIGURE}}]),
-            "looks.0.figure.gestures.[key] (enum)",
-            id="a key spelled like a field of the value model is still named as a key",
+            "looks.0.figure.gestures.url.[key] (enum)",
+            id="a gesture key spelled like a declared word is written out",
         ),
         pytest.param(
             accept_wire(looks=[{"kind": "video", "name": "a"}, {"kind": "video", "name": "a"}]),
@@ -192,13 +197,13 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
         ),
         pytest.param(
             accept_wire(looks=[{"kind": "video", "name": "a", "url": "https://a.test"}]),
-            "looks.0.video.[key] (extra_forbidden)",
-            id="a field of the other kind of look is named as a key",
+            "looks.0.video.url (extra_forbidden)",
+            id="a field of the other kind of look is a declared word and is written out",
         ),
         pytest.param(
             accept_wire(looks=[_FIGURE_LOOK | {"figure": 1}]),
-            "looks.0.figure.[key] (extra_forbidden)",
-            id="a key spelled like a kind where no union stands is named as a key",
+            "looks.0.figure.figure (extra_forbidden)",
+            id="a key spelled like a declared kind is written where no union stands",
         ),
         pytest.param(
             accept_wire(looks=[{"kind": "hologram-secret"}]),
@@ -212,7 +217,7 @@ def test_a_member_tool_call_that_fits_its_record_reaches_the_handler_as_sent(
         ),
         pytest.param(
             accept_wire(figure=_FIGURE),
-            "[key] (extra_forbidden)",
+            "figure (extra_forbidden)",
             id="an accept with a figure argument is refused",
         ),
         pytest.param(
@@ -265,11 +270,229 @@ def test_the_tool_error_names_thinking_when_a_running_turn_comes_with_a_stop_out
     assert person.calls == []
 
 
-def test_a_tool_that_is_no_member_tool_is_not_checked_by_the_front(
-    front: McpPersonFront, person: Person
-) -> None:
-    asyncio.run(call_tool(front, "read_note", accept_wire(epoch=-1)))
+class _Colour(StrEnum):
+    RED = "red"
 
-    assert [(name, sent) for name, _request, sent in person.calls] == [
-        ("read_note", accept_wire(epoch=-1))
-    ]
+
+class _Line(StrictModel):
+    text: str
+
+
+class _Note(StrictModel):
+    kind: Literal["note"]
+    body: str
+
+
+class _Count(StrictModel):
+    kind: Literal["count"]
+    total: int
+
+
+class _Memo(StrictModel):
+    kind: Literal["memo"]
+    body: str
+
+
+class _BlackCat(StrictModel):
+    pet: Literal["cat"]
+    coat: Literal["black"]
+    lives: int
+
+
+class _WhiteCat(StrictModel):
+    pet: Literal["cat"]
+    coat: Literal["white"]
+
+
+class _Dog(StrictModel):
+    pet: Literal["dog"]
+
+
+class _PropertiesTagged(StrictModel):
+    kind: Literal["properties"]
+
+
+class _EnumTagged(StrictModel):
+    kind: Literal["enum"]
+    total: int
+
+
+type _Entry = Annotated[_Note | _Count, Field(discriminator="kind")]
+type _Cat = Annotated[_BlackCat | _WhiteCat, Field(discriminator="coat")]
+
+
+def _kind_of(entry: object) -> object:
+    return entry.get("kind") if isinstance(entry, dict) else None
+
+
+class _Report(StrictModel):
+    """An app's own record, shaped unlike the member tools'."""
+
+    title: str
+    line: _Line | None = None
+    lines: list[_Line] = []
+    scores: dict[str, int] = {"preset": 1}
+    numbered: dict[int, int] = {}
+    colours: dict[_Colour, int] | None = None
+    entry: _Entry | None = None
+    remembered: Annotated[_Entry | _Memo, Field(discriminator="kind")] | None = None
+    animal: Annotated[_Cat | _Dog, Field(discriminator="pet")] | None = None
+    keyword_tagged: (
+        Annotated[_PropertiesTagged | _EnumTagged, Field(discriminator="kind")] | None
+    ) = None
+    called: (
+        Annotated[
+            Annotated[_Note, Tag("noted")] | Annotated[_Count, Tag("counted")],
+            Discriminator(_kind_of),
+        ]
+        | None
+    ) = None
+    wire_name: str = Field("", alias="wireName")
+
+    @model_validator(mode="after")
+    def _title_is_not_reserved(self) -> _Report:
+        if self.title == "reserved":
+            raise ValueError("reserved")
+        return self
+
+
+_APP_TOOL = "report_waiting"
+
+
+@pytest.fixture
+def app_front(person: Person) -> McpPersonFront:
+    return McpPersonFront(
+        [person.tool(_APP_TOOL, record=_Report), person.tool("read_note")],
+        resolve_person=person.resolve,
+    )
+
+
+@pytest.mark.parametrize(
+    ("arguments", "failing"),
+    [
+        pytest.param({}, "title (missing)", id="a missing field"),
+        pytest.param({"title": 1}, "title (string_type)", id="a wrong type"),
+        pytest.param(
+            {"title": "t", "caller-secret": 1},
+            "[key] (extra_forbidden)",
+            id="an undeclared key is not echoed",
+        ),
+        pytest.param(
+            {"title": "t", "scores": {"caller-secret": "x"}},
+            "scores.[key] (int_type)",
+            id="a key of a plain dict",
+        ),
+        pytest.param(
+            {"title": "t", "scores": {"preset": "x"}},
+            "scores.[key] (int_type)",
+            id="a caller key that stands only in a default value",
+        ),
+        pytest.param(
+            {"title": "t", "numbered": {"caller-secret": 1}},
+            "numbered.[key] (int_parsing)",
+            id="neighbouring caller keys read as one",
+        ),
+        pytest.param(
+            {"title": "t", "line": {"text": 1}},
+            "line.text (string_type)",
+            id="a nested model",
+        ),
+        pytest.param(
+            {"title": "t", "lines": [{"text": "a"}, {"text": 1}]},
+            "lines.1.text (string_type)",
+            id="a list",
+        ),
+        pytest.param(
+            {"title": "t", "entry": {"kind": "count", "total": "x"}},
+            "entry.count.total (int_type)",
+            id="a tagged union",
+        ),
+        pytest.param(
+            {"title": "t", "remembered": {"kind": "count", "total": "x"}},
+            "remembered.count.count.total (int_type)",
+            id="a tagged union nested under the same discriminator",
+        ),
+        pytest.param(
+            {"title": "t", "animal": {"pet": "cat", "coat": "black", "lives": "x"}},
+            "animal.cat.black.lives (int_type)",
+            id="a tagged union nested under another discriminator",
+        ),
+        pytest.param(
+            {"title": "t", "colours": {"red": "x"}},
+            "colours.red (int_type)",
+            id="an enum key",
+        ),
+        pytest.param(
+            {"title": "t", "wireName": 1},
+            "wireName (string_type)",
+            id="a field under its alias",
+        ),
+        pytest.param(
+            {"title": "t", "called": {"kind": "counted", "total": 1}},
+            "called.[key].kind (literal_error)",
+            id="a tag only a callable discriminator knows",
+        ),
+        pytest.param(
+            {"title": "t", "keyword_tagged": {"kind": "enum", "total": "x"}},
+            "keyword_tagged.enum.total (int_type)",
+            id="union tags spelled like schema keywords",
+        ),
+        pytest.param(
+            {"title": "reserved"},
+            "(value_error)",
+            id="a failure of the record as a whole",
+        ),
+    ],
+)
+def test_an_app_tool_refuses_arguments_that_do_not_fit_its_record_without_echoing_a_caller_key(
+    app_front: McpPersonFront,
+    person: Person,
+    log_lines: LogStream,
+    arguments: dict[str, Any],
+    failing: str,
+) -> None:
+    result = asyncio.run(call_tool(app_front, _APP_TOOL, arguments))
+
+    (block,) = result.content
+    assert (result.is_error, block.text) == (True, _REFUSED + failing)
+    assert person.calls == []
+    (ended,) = log_lines.events("tool_call.ended")
+    assert (ended["outcome"], ended["reason"]) == ("refused", "tool_error")
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        pytest.param(
+            _APP_TOOL,
+            {"title": "t", "scores": {"a": 1}, "entry": {"kind": "note", "body": "b"}},
+            id="a fitting call of a tool with a record",
+        ),
+        pytest.param("read_note", {"title": 1}, id="any call of a tool without a record"),
+    ],
+)
+def test_an_app_tool_call_the_front_does_not_refuse_reaches_the_handler_as_sent(
+    app_front: McpPersonFront, person: Person, tool: str, arguments: dict[str, Any]
+) -> None:
+    result = asyncio.run(call_tool(app_front, tool, arguments))
+
+    assert result.is_error is not True
+    assert [(name, sent) for name, _request, sent in person.calls] == [(tool, arguments)]
+
+
+def test_a_member_tool_given_a_record_is_refused_when_the_front_is_built(person: Person) -> None:
+    tool = person.tool(SPEAK_TOOL, record=_Report)
+
+    with pytest.raises(ValueError, match="member tool"):
+        McpPersonFront([tool], resolve_person=person.resolve)
+
+
+class _Callback(StrictModel):
+    done: Callable[[], None]
+
+
+def test_a_record_without_a_json_schema_is_refused_when_the_front_is_built(person: Person) -> None:
+    tool = person.tool(_APP_TOOL, record=_Callback)
+
+    with pytest.raises(ValueError, match="no JSON schema"):
+        McpPersonFront([tool], resolve_person=person.resolve)

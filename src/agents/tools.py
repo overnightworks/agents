@@ -9,7 +9,7 @@ anything of the MCP extra (``.importlinter`` proves it).
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterator
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Any, Final, Self, cast
@@ -37,6 +37,7 @@ __all__ = [
     "inlined_schema",
     "is_closed",
     "not_an_agent_tool",
+    "schema_words",
     "untitled_schema",
     "tool_parameters",
 ]
@@ -61,6 +62,7 @@ _SCHEMA_VALUED: Final = frozenset(
 _SCHEMA_DROPPED: Final = frozenset({"title", "discriminator"})
 _SCHEMA_MAPPED: Final = frozenset({"properties", "patternProperties", "dependentSchemas"})
 _SCHEMA_LISTED: Final = frozenset({"anyOf", "allOf", "oneOf", "prefixItems"})
+_SCHEMA_DEFINED: Final = _SCHEMA_MAPPED | {"$defs"}
 _RECORD_DEFINITIONS: Final = "#/$defs/"
 CLOSED_VALUES_MAX: Final = 256
 """The most values a closed argument holds, so it carries at most 8 bits: the smallest power of two
@@ -466,6 +468,37 @@ def untitled_schema(node: JsonValue) -> JsonValue:
         else:
             kept[key] = value
     return kept
+
+
+def _held_schemas(schema: JsonObject) -> Iterator[JsonValue]:
+    """The values of the schema that stand where a schema does, by the keyword tables."""
+    for keyword, value in schema.items():
+        if keyword in _SCHEMA_DEFINED and isinstance(value, dict):
+            yield from value.values()
+        elif keyword in _SCHEMA_LISTED and isinstance(value, list):
+            yield from value
+        elif keyword in _SCHEMA_VALUED:
+            yield value
+
+
+def schema_words(schema: JsonValue) -> frozenset[str]:
+    """The words a schema declares: the names under ``properties``, the ``enum`` entries and the
+    ``const`` that are strings, at any depth, ``$defs`` included.
+
+    Only a position that holds a schema is read, so a default, an example, a discriminator's
+    mapping, a key pattern and the value of a keyword the walk does not know give no word, and a
+    property or definition spelled like a keyword is only a name.
+    """
+    if not isinstance(schema, dict):
+        return frozenset()
+    properties, enumeration = schema.get("properties"), schema.get("enum")
+    declared = [
+        *(properties if isinstance(properties, dict) else ()),
+        *(enumeration if isinstance(enumeration, list) else ()),
+        schema.get("const"),
+    ]
+    own = frozenset(word for word in declared if isinstance(word, str))
+    return own.union(*map(schema_words, _held_schemas(schema)))
 
 
 def tool_parameters(record: type[BaseModel]) -> JsonObject:
