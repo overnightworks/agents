@@ -254,18 +254,22 @@ def _is_model(held: object) -> TypeIs[type[BaseModel]]:
     return isinstance(held, type) and issubclass(held, BaseModel)
 
 
-def _models_in(annotation: object) -> tuple[type[BaseModel], ...]:
-    """The models that are members of the union an annotation forms: the variants of a tagged
-    union."""
+def _variants_in(annotation: object) -> tuple[tuple[object, type[BaseModel]], ...]:
+    """Each model in the union an annotation forms, after what stands under its tag: the model
+    itself, or the tagged union nested there that holds it."""
     annotation = _unaliased(annotation)
     if _is_model(annotation):
-        return (annotation,)
+        return ((annotation, annotation),)
     origin = get_origin(annotation)
     if origin is Annotated:
-        return _models_in(get_args(annotation)[0])
+        held, *metadata = get_args(annotation)
+        variants = _variants_in(held)
+        if _discriminator_in(metadata, None) is None:
+            return variants
+        return tuple((annotation, model) for _, model in variants)
     if origin is not Union:
         return ()
-    return tuple(model for part in get_args(annotation) for model in _models_in(part))
+    return tuple(pair for part in get_args(annotation) for pair in _variants_in(part))
 
 
 @dataclass(frozen=True)
@@ -332,10 +336,10 @@ def _union_standing(annotation: object, discriminator: object) -> tuple[object, 
         return (_TaggedUnion(tagged),)
     if isinstance(discriminator, str):
         variants = {
-            tag: variant
-            for variant in _models_in(annotation)
+            tag: under_tag
+            for under_tag, model in _variants_in(annotation)
             # a root model declares no tag
-            if (field := variant.model_fields.get(discriminator)) is not None
+            if (field := model.model_fields.get(discriminator)) is not None
             for literal in _standing(field.annotation)
             for tag in get_args(literal)
         }

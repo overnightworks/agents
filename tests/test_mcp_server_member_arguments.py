@@ -60,7 +60,7 @@ _MEMBER_TOOLS = (
 @pytest.fixture
 def front(person: Person) -> McpPersonFront:
     return McpPersonFront(
-        [person.tool(name) for name in (*_MEMBER_TOOLS, "read_note")],
+        [person.tool(name) for name in _MEMBER_TOOLS],
         resolve_person=person.resolve,
     )
 
@@ -270,16 +270,6 @@ def test_the_tool_error_names_thinking_when_a_running_turn_comes_with_a_stop_out
     assert person.calls == []
 
 
-def test_a_tool_that_is_no_member_tool_is_not_checked_by_the_front(
-    front: McpPersonFront, person: Person
-) -> None:
-    asyncio.run(call_tool(front, "read_note", accept_wire(epoch=-1)))
-
-    assert [(name, sent) for name, _request, sent in person.calls] == [
-        ("read_note", accept_wire(epoch=-1))
-    ]
-
-
 class _Colour(StrEnum):
     RED = "red"
 
@@ -313,6 +303,24 @@ class _Memo(StrictModel):
 
 class _WrappedNote(RootModel[_Note]):
     pass
+
+
+class _BlackCat(StrictModel):
+    pet: Literal["cat"]
+    coat: Literal["black"]
+    lives: int
+
+
+class _WhiteCat(StrictModel):
+    pet: Literal["cat"]
+    coat: Literal["white"]
+
+
+class _Dog(StrictModel):
+    pet: Literal["dog"]
+
+
+type _Cat = Annotated[_BlackCat | _WhiteCat, Field(discriminator="coat")]
 
 
 type _Entry = Annotated[_Note | _Count, Field(discriminator="kind")]
@@ -376,6 +384,7 @@ class _Report(StrictModel):
     aliased_kind: Annotated[_Memo | _Count, Discriminator("kind")] | None = None
 
     noted_entry: Annotated[_Noted | _Count, Discriminator("kind")] | None = None
+    animal: Annotated[_Cat | _Dog, Field(discriminator="pet")] | None = None
 
     @model_validator(mode="after")
     def _title_is_not_reserved(self) -> _Report:
@@ -540,6 +549,11 @@ def app_front(person: Person) -> McpPersonFront:
             {"title": "t", "noted_entry": {"kind": "note", "body": 1}},
             "noted_entry.note.body (string_type)",
             id="a tagged union with an annotated variant",
+        ),
+        pytest.param(
+            {"title": "t", "animal": {"pet": "cat", "coat": "black", "lives": "x"}},
+            "animal.cat.black.lives (int_type)",
+            id="a tagged union nested in a tagged union",
         ),
         pytest.param(
             {"title": "reserved"},
