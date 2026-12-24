@@ -79,11 +79,6 @@ item = "overnightworks/hopin#1600"
 reason = "CallingScenarios and TurnStateScenarios; hopin#1600 runs both as its proof of calling and sending away an agent."
 
 [[code]]
-path = "src/agents/mcp_client/token_claims.py"
-item = "overnightworks/board#26"
-reason = "claims_of and TokenClaims; board#26 slice A2's program reads its own account and its owner. TokenClaims.owner has this caller alone and is deleted if board#26 drops the program."
-
-[[code]]
 path = "src/agents/member.py"
 item = "overnightworks/personas#487"
 reason = "PlaceEntry.origin_reference; personas#487 row 17 reads it beside origin."
@@ -97,8 +92,3 @@ reason = "RelayedOrigin and PersonRequest.origin; hopin#1235 part 2c stamps a se
 path = "src/agents/mcp_server/route_call.py"
 item = "overnightworks/skat#965"
 reason = "relayed_origin; skat#965 stamps a hand step's act from it."
-
-[[code]]
-path = "src/agents/mcp_server/person_request.py"
-item = "overnightworks/board#26"
-reason = "PersonTool.arguments; Board's own copy of the check goes at the pin that carries this, as board#26 notes."
