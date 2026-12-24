@@ -10,7 +10,7 @@ from typing import Annotated, Any, Literal
 
 import pytest
 from logline.testing import LogStream
-from pydantic import Discriminator, Field, Tag, model_validator
+from pydantic import Discriminator, Field, RootModel, Tag, model_validator
 
 from agents.mcp_server.person import McpPersonFront
 from agents.member import (
@@ -297,6 +297,10 @@ class _Count(StrictModel):
     total: int
 
 
+class _WrappedNote(RootModel[_Note]):
+    pass
+
+
 type _Entry = Annotated[_Note | _Count, Field(discriminator="kind")]
 type _Scores = dict[str, int]
 type _ById[T] = dict[str, T]
@@ -335,6 +339,7 @@ class _Report(StrictModel):
     by_id: _ById[_Line] = {}
     same: _Same[_Line] | None = None
     keyed_entry: Annotated[_Note | _Count, Discriminator("kind")] = _Note(kind="note", body="b")
+    wrapped_entry: Annotated[_WrappedNote | _Count, Discriminator("kind")] | None = None
     called_entry: Annotated[
         Annotated[_Note, Tag("noted")] | Annotated[_Count, Tag("counted")],
         Discriminator(_kind_of),
@@ -473,6 +478,11 @@ def app_front(person: Person) -> McpPersonFront:
             {"title": "t", "called_entry": {"kind": "counted", "total": 1}},
             "called_entry.counted.kind (literal_error)",
             id="a tagged union with a callable discriminator",
+        ),
+        pytest.param(
+            {"title": "t", "wrapped_entry": {"kind": "count", "total": "x"}},
+            "wrapped_entry.count.total (int_type)",
+            id="a tagged union with a root model variant",
         ),
         pytest.param(
             {"title": "reserved"},
