@@ -370,6 +370,8 @@ class _Report(StrictModel):
 
     aliased_kind: Annotated[_Memo | _Count, Discriminator("kind")] | None = None
 
+    noted_entry: Annotated[_Noted | _Count, Discriminator("kind")] | None = None
+
     @model_validator(mode="after")
     def _title_is_not_reserved(self) -> _Report:
         if self.title == "reserved":
@@ -528,6 +530,11 @@ def app_front(person: Person) -> McpPersonFront:
             {"title": "t", "aliased_kind": {"kind": "memo", "body": 1}},
             "aliased_kind.memo.body (string_type)",
             id="a tagged union with a tag behind a type alias",
+        ),
+        pytest.param(
+            {"title": "t", "noted_entry": {"kind": "note", "body": 1}},
+            "noted_entry.note.body (string_type)",
+            id="a tagged union with an annotated variant",
         ),
         pytest.param(
             {"title": "reserved"},
