@@ -298,7 +298,12 @@ class _Count(StrictModel):
     total: int
 
 
-type _MemoKind = Literal["memo"]
+@dataclass
+class _Marker:  # not frozen, so unhashable, as an app's own Annotated metadata may be
+    note: str
+
+
+type _MemoKind = Annotated[Literal["memo"], _Marker("kind")]
 
 
 class _Memo(StrictModel):
