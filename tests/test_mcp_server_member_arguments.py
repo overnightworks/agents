@@ -481,8 +481,10 @@ def test_an_app_tool_call_the_front_does_not_refuse_reaches_the_handler_as_sent(
 
 
 def test_a_member_tool_given_a_record_is_refused_when_the_front_is_built(person: Person) -> None:
+    tool = person.tool(SPEAK_TOOL, record=_Report)
+
     with pytest.raises(ValueError, match="member tool"):
-        McpPersonFront([person.tool(SPEAK_TOOL, record=_Report)], resolve_person=person.resolve)
+        McpPersonFront([tool], resolve_person=person.resolve)
 
 
 class _Callback(StrictModel):
