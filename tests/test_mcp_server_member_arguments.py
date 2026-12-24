@@ -302,6 +302,9 @@ class _WrappedNote(RootModel[_Note]):
 
 
 type _Entry = Annotated[_Note | _Count, Field(discriminator="kind")]
+type _Untagged = _Note | _Count
+type _Noted = Annotated[_Note, Tag("noted")]
+type _Counted[T] = Annotated[T, Tag("counted")]
 type _Scores = dict[str, int]
 type _ById[T] = dict[str, T]
 type _Same[T] = T
@@ -340,6 +343,10 @@ class _Report(StrictModel):
     same: _Same[_Line] | None = None
     keyed_entry: Annotated[_Note | _Count, Discriminator("kind")] = _Note(kind="note", body="b")
     wrapped_entry: Annotated[_WrappedNote | _Count, Discriminator("kind")] | None = None
+    aliased_union: Annotated[_Untagged | None, Discriminator("kind")] = None
+    aliased_members: _Noted | _Counted[_Count] = Field(
+        default=_Note(kind="note", body="b"), discriminator=Discriminator(_kind_of)
+    )
     called_entry: Annotated[
         Annotated[_Note, Tag("noted")] | Annotated[_Count, Tag("counted")],
         Discriminator(_kind_of),
@@ -483,6 +490,16 @@ def app_front(person: Person) -> McpPersonFront:
             {"title": "t", "wrapped_entry": {"kind": "count", "total": "x"}},
             "wrapped_entry.count.total (int_type)",
             id="a tagged union with a root model variant",
+        ),
+        pytest.param(
+            {"title": "t", "aliased_union": {"kind": "count", "total": "x"}},
+            "aliased_union.count.total (int_type)",
+            id="a tagged union behind a type alias beside None",
+        ),
+        pytest.param(
+            {"title": "t", "aliased_members": {"kind": "counted", "total": 1}},
+            "aliased_members.counted.kind (literal_error)",
+            id="tagged union members behind type aliases",
         ),
         pytest.param(
             {"title": "reserved"},
