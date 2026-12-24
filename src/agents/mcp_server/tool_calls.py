@@ -256,6 +256,7 @@ def _is_model(held: object) -> TypeIs[type[BaseModel]]:
 
 def _models_in(annotation: object) -> tuple[type[BaseModel], ...]:
     """The models an annotation holds at any depth: the variants of a tagged union."""
+    annotation = _unaliased(annotation)
     if _is_model(annotation):
         return (annotation,)
     return tuple(model for part in get_args(annotation) for model in _models_in(part))
@@ -279,20 +280,32 @@ def _filled(alias: TypeAliasType, arguments: tuple[object, ...]) -> object:
     return value[tuple(given.get(each, each) for each in unfilled)] if unfilled else value
 
 
+def _unaliased(annotation: object) -> object:
+    """``annotation`` with the type aliases that name it opened."""
+    if isinstance(annotation, TypeAliasType):
+        return _unaliased(annotation.__value__)
+    origin = get_origin(annotation)
+    if isinstance(origin, TypeAliasType):
+        return _unaliased(_filled(origin, get_args(annotation)))
+    return annotation
+
+
+def _discriminator_in(metadata: Sequence[object], default: object) -> object:
+    """The discriminator the last entry of ``metadata`` to name one names, else ``default``."""
+    for each in metadata:
+        if isinstance(each, FieldInfo | Discriminator):
+            default = each.discriminator or default
+    return default
+
+
 def _standing(annotation: object, discriminator: object = None) -> tuple[object, ...]:
     """What may stand where ``annotation`` does: its aliases, ``Annotated`` wrappers and unions
     opened, a union with a discriminator field as one ``_TaggedUnion``."""
-    if isinstance(annotation, TypeAliasType):
-        return _standing(annotation.__value__, discriminator)
+    annotation = _unaliased(annotation)
     origin = get_origin(annotation)
-    if isinstance(origin, TypeAliasType):
-        return _standing(_filled(origin, get_args(annotation)), discriminator)
     if origin is Annotated:
         held, *metadata = get_args(annotation)
-        for each in metadata:
-            if isinstance(each, FieldInfo | Discriminator):
-                discriminator = each.discriminator or discriminator
-        return _standing(held, discriminator)
+        return _standing(held, _discriminator_in(metadata, discriminator))
     if origin is not Union:
         return (annotation,)
     return _union_standing(annotation, discriminator)
@@ -307,7 +320,7 @@ def _union_standing(annotation: object, discriminator: object) -> tuple[object, 
         tagged: dict[object, object] = {
             each.tag: part
             for part in get_args(annotation)
-            for each in get_args(part)[1:]
+            for each in get_args(_unaliased(part))[1:]
             if isinstance(each, Tag)
         }
         return (_TaggedUnion(tagged),)
@@ -352,10 +365,7 @@ def _stepped_into_field(
     field = _field_named(model, step)
     if field is None:
         return None
-    discriminator = next(
-        (each for each in field.metadata if isinstance(each, Discriminator)),
-        field.discriminator,
-    )
+    discriminator = _discriminator_in(field.metadata, field.discriminator)
     return str(step), _standing(field.annotation, discriminator)
 
 
