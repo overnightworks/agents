@@ -5,6 +5,7 @@ handler."""
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated, Any, Literal
 
@@ -317,6 +318,12 @@ def _kind_of(entry: object) -> object:
 type _Tree = int | list[_Tree] | dict[str, _Tree]
 
 
+@dataclass
+class _Grown[T]:
+    kind: Literal["grown"]
+    tree: T
+
+
 class _Report(StrictModel):
     """An app's own record, shaped unlike the member tools'."""
 
@@ -351,6 +358,7 @@ class _Report(StrictModel):
         Annotated[_Note, Tag("noted")] | Annotated[_Count, Tag("counted")],
         Discriminator(_kind_of),
     ] = _Note(kind="note", body="b")
+    grown_entry: Annotated[_Grown[_Tree] | _Count, Discriminator("kind")] | None = None
 
     @model_validator(mode="after")
     def _title_is_not_reserved(self) -> _Report:
@@ -500,6 +508,11 @@ def app_front(person: Person) -> McpPersonFront:
             {"title": "t", "aliased_members": {"kind": "counted", "total": 1}},
             "aliased_members.counted.kind (literal_error)",
             id="tagged union members behind type aliases",
+        ),
+        pytest.param(
+            {"title": "t", "grown_entry": {"kind": "count", "total": "x"}},
+            "grown_entry.count.total (int_type)",
+            id="a tagged union with a variant generic over a recursive alias",
         ),
         pytest.param(
             {"title": "reserved"},

@@ -255,10 +255,16 @@ def _is_model(held: object) -> TypeIs[type[BaseModel]]:
 
 
 def _models_in(annotation: object) -> tuple[type[BaseModel], ...]:
-    """The models an annotation holds at any depth: the variants of a tagged union."""
+    """The models that are members of the union an annotation forms: the variants of a tagged
+    union."""
     annotation = _unaliased(annotation)
     if _is_model(annotation):
         return (annotation,)
+    origin = get_origin(annotation)
+    if origin is Annotated:
+        return _models_in(get_args(annotation)[0])
+    if origin is not Union:
+        return ()
     return tuple(model for part in get_args(annotation) for model in _models_in(part))
 
 
@@ -328,7 +334,7 @@ def _union_standing(annotation: object, discriminator: object) -> tuple[object, 
         variants = {
             tag: variant
             for variant in _models_in(annotation)
-            # a root model, or a model that is only a type argument, declares no tag
+            # a root model declares no tag
             if (field := variant.model_fields.get(discriminator)) is not None
             for tag in get_args(field.annotation)
         }
