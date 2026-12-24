@@ -25,8 +25,8 @@ reason = "Floor.voice_went_on; hopin#1288 plans to report it when a person goes 
 
 [[code]]
 path = "src/agents/tools.py"
-item = "overnightworks/personas#387"
-reason = "closed_arguments, is_closed and CLOSED_VALUES_MAX; personas#387's runner reads a tool's closed arguments to tell closed acts from free content, and fills the arguments the facts name."
+item = "overnightworks/personas#487"
+reason = "is_closed; personas#487 row 10 reads it to tell closed acts from free content."
 
 [[code]]
 path = "src/agents/sharing.py"
@@ -97,11 +97,6 @@ reason = "The turn's ending after a tool round whose last answer asks for it; re
 path = "src/agents/conformance"
 item = "overnightworks/hopin#1600"
 reason = "CallingScenarios and TurnStateScenarios; hopin#1600 runs both as its proof of calling and sending away an agent."
-
-[[code]]
-path = "src/agents/sharing_fetch.py"
-item = "overnightworks/board#90"
-reason = "SharingReader.awaits_first_list; board#90 keeps its stays unjudged while it is true and drops its own fact of a first list."
 
 [[code]]
 path = "src/agents/mcp_client/token_grant.py"
