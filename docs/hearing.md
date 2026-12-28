@@ -639,8 +639,8 @@ Ruled by the operator.
 Decided by the head.
 
 - HEARING-196: (L) `stop_times` and `code_points_heard` (`agents.member`) evaluate HEARING-73 to HEARING-76 and
-  HEARING-92 to HEARING-94 for every app, in whole milliseconds from the sound's first sample. The app rounds its times
-  to the nearest millisecond, compares the stops with its own clock and carries the stop out.
+  HEARING-92 to HEARING-94 for every app, in whole milliseconds from the sound's first sample. The app rounds to the
+  nearest, compares the stops with its clock and stops.
 - HEARING-197: (L) The remainder runs to the end of the last word once the sound has finished and the words of every
   voice sentence are proven, else to the end of the finished sound. A sentence whose next word end is its last word's
   plays to its end, however long that word is: nothing but silence follows it.
