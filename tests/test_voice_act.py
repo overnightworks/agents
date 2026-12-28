@@ -2,9 +2,19 @@
 
 import pytest
 
+from agents.voice import Held, HoldEnded, HoldEnding
 from tests.support.backend_fake import ScriptedBackend, completion
-from tests.support.voice_lines import a_line
-from tests.support.voice_support import RETURNED, conversation_of, messages_of, rows_of
+from tests.support.voice_lines import a_line, speaking
+from tests.support.voice_support import (
+    RETURNED,
+    THE_FIRST_ANSWER,
+    RecordingVoice,
+    a_look_up_round,
+    conversation_of,
+    interjection_while_playing,
+    messages_of,
+    rows_of,
+)
 
 
 @pytest.mark.parametrize("own", [False, True], ids=["an act of another", "an own act"])
@@ -47,3 +57,51 @@ def test_an_act_line_after_an_answer_leaves_the_following_short_reply_the_first_
 
     assert place.trace.asked == [("Frage?", False), ("Ja.", True)]
     assert conversation_of(backend.requests[1])[-1] == ("user", ["Ben legt ab.", "Ja."])
+
+
+def test_an_act_line_under_a_talkers_name_counts_no_words_of_the_talk_over(place):
+    trace = place.trace
+    voice = RecordingVoice(trace, held={"Eins."})
+    backend = ScriptedBackend(
+        THE_FIRST_ANSWER,
+        [
+            *a_look_up_round(trace, waits_for=lambda: ("entered",) in trace.entries),
+            *completion("[continue]"),
+        ],
+    )
+
+    async def hearing(trace):
+        async for event in interjection_while_playing(trace):
+            yield event
+        yield speaking()
+        await trace.until(lambda: ("tool", "look_up") in trace.entries)
+        yield a_line(2, "Ben blättert weiter.", name="Ben", kind="move", spoken=False, act=True)
+        trace.record(("entered",))
+        await trace.until(lambda: HoldEnded(HoldEnding.CONTINUED) in trace.entries)
+        voice.release("Eins.")
+        await trace.settled()
+
+    assert place.run(hearing, backend, voice=voice) == RETURNED
+
+    assert len(backend.requests) == 2
+    assert trace.count(("tool", "look_up")) == 1
+
+
+def test_an_act_line_under_a_persons_name_ends_no_utterance_of_theirs(place):
+    trace = place.trace
+    voice = RecordingVoice(trace, held={"Eins."})
+    backend = ScriptedBackend(THE_FIRST_ANSWER)
+
+    async def hearing(trace):
+        yield speaking(("Ada", "Ich glaube"))
+        yield a_line(1, "Erzähl.", name="Ben")
+        await trace.until(lambda: ("play", "Eins.") in trace.entries)
+        yield a_line(2, "Ada legt ab.", name="Ada", kind="move", spoken=False, act=True)
+        yield speaking(("Ada", "Ich glaube nicht"))
+        await trace.settled()
+        voice.release("Eins.")
+        await trace.settled()
+
+    assert place.run(hearing, backend, voice=voice) == RETURNED
+
+    assert Held() not in trace.events

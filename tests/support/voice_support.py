@@ -79,6 +79,23 @@ async def hang() -> None:
     await asyncio.Event().wait()
 
 
+def held_row_telling(*talked_over: tuple[str, str]) -> dict:
+    """The row of a hold at ``Eins.`` that tells these people's words as ``talked_over``; with
+    none, the row has no such key."""
+    told = [{"name": name, "text": text} for name, text in talked_over]
+    return {"held": HELD_AT_ONE["held"] | ({"talked_over": told} if told else {})}
+
+
+def last_user_message(backend: ScriptedBackend, index: int) -> list:
+    """The texts of the newest user message of the backend's request at ``index``."""
+    return conversation_of(backend.requests[index])[-1][1]
+
+
+def after(trace: Trace, mark: object) -> ScriptPart:
+    """A reply part that waits until ``mark`` is in the trace."""
+    return lambda: trace.until(lambda: mark in trace.entries)
+
+
 def a_look_up_round(
     trace: Trace,
     content: str | None = None,

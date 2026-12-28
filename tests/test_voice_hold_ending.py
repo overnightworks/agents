@@ -55,7 +55,8 @@ def test_a_newer_talk_over_with_words_during_the_decision_makes_its_choice_stale
         await trace.until(lambda: trace.count(Woke()) == 2)
         yield speaking(("Cy", "Noch eine Frage"))
         trace.record(("newer",))
-        await trace.until(lambda: HoldEnded(HoldEnding.STOPPED) in trace.entries)
+        await trace.settled()
+        assert trace.count(Woke()) == 2
         yield a_line(3, "Noch eine Frage, bitte.", name="Cy")
         yield speaking()
         await trace.settled()
@@ -75,10 +76,8 @@ def test_a_newer_talk_over_with_words_during_the_decision_makes_its_choice_stale
     assert [call for call in trace.calls if call[0] == "pause"] == [("pause", "Eins.")]
     assert conversation_of(backend.requests[2])[-1][1] == [
         "Moment, wie meinst du das?",
-        {
-            "held": HELD_AT_ONE["held"]
-            | {"talked_over": [{"name": "Cy", "text": "Noch eine Frage"}]}
-        },
+        "Noch eine Frage, bitte.",
+        HELD_AT_ONE,
     ]
 
 

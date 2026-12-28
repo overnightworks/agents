@@ -146,6 +146,7 @@ from agents.floor import (
     replies,
 )
 from agents.member import HoldPlace, PartialSpeech, PlaceEntry, SpokenLanguage, hold_place
+from agents.turn_events import ToolCallEvent
 from agents.voice import (
     DecisionEnded,
     DecisionFailed,
@@ -307,13 +308,18 @@ class _Stage:
     """One turn being read: whether its reading has ended, and its choice.
 
     ``ending`` is the hold decision's choice, or ``None`` for a failed or unreadable one;
-    ``carried_out`` is set once the floor took the choice.
+    ``carried_out`` is set once the floor took the choice. A hold decision was told ``told_changes``
+    worded changes; ``tool_waits`` while a call of it has not started its handler and
+    ``tool_started`` once one has.
     """
 
     holding: bool
     language: SpokenLanguage | None
+    told_changes: int = 0
     reading_ended: bool = False
     carried_out: bool = False
+    tool_waits: bool = False
+    tool_started: bool = False
     ending: asyncio.Future[HoldChoice | None] = field(
         default_factory=lambda: asyncio.get_running_loop().create_future()
     )
@@ -449,7 +455,7 @@ class _VoiceLoop[Audio]:
 
     def _hear_line(self, line: PlaceEntry) -> None:
         # A line comes before the change that drops its utterance's partial: it ends the utterance.
-        told_already = not line.own and self._floor.hear_finished(
+        told_already = line.said_by_a_person and self._floor.hear_finished(
             line.name, line.text, ends_utterance=True
         )
         if is_echo(line, self._latest_answer()):
@@ -513,10 +519,10 @@ class _VoiceLoop[Audio]:
         self._go.set()
         self._floor.answer_ends()
 
-    def _start_stage(self, *, holding: bool = False) -> _Stage:
+    def _start_stage(self, *, holding: bool = False, told_changes: int = 0) -> _Stage:
         messages = self._conversation.open_decision()
         request = self._agent.request(messages, appended_system=self._appended_system)
-        stage = _Stage(holding, self._conversation.answered_language())
+        stage = _Stage(holding, self._conversation.answered_language(), told_changes)
         stage.reading = self._group.create_task(self._read(request, stage))
         self._stages.append(stage)
         return stage
@@ -554,21 +560,26 @@ class _VoiceLoop[Audio]:
         """Hold the answer until a decision, or the talk-over's end without a word, ends the hold;
         what goes on, or ``None`` if nothing.
 
-        A decision opens at the first word, while the talk-over may still speak, and decides again
-        when its choice was told too few of their words or a voice that goes on voids it."""
+        The first decision opens at the first word, while the talk-over may still speak. After a
+        discarded one the next opens only once nobody of the talk-over speaks."""
+        discarded = False
         while True:
             place = await self._where_the_sound_stopped()
             await self._until(lambda: not self._floor.wordless or self._floor.may_go_on)
             if self._floor.wordless:
                 return await self._go_on(stage, play)
             await asyncio.wait(self._readings())
+            if discarded:
+                await self._until(lambda: not self._floor.talk_over_speaks)
             decided = await self._decide_the_hold(place)
             if decided is None:
+                discarded = True
                 continue
             decision, reported, choice, steps = decided
             self._report(HoldEnded(reported))
             self._answer.marker = _RECORDED_ENDINGS[reported]
             decision.carried_out = True
+            self._signal()
             self._reply_over(decision)
             if not await self._carry_out(steps, play):
                 return None
@@ -586,19 +597,50 @@ class _VoiceLoop[Audio]:
         self, place: HoldPlace
     ) -> tuple[_Stage, HoldEnding, HoldChoice, tuple[HoldStep[str], ...]] | None:
         """Open one decision on the hold and wait for its choice to play: the decision, what it
-        is reported as, the floor's choice and the steps, or ``None`` when the choice was told too
-        few words or a voice that went on voided it, so its turn is closed and nothing played."""
+        is reported as, the floor's choice and the steps, or ``None`` when it is discarded, so its
+        turn is closed and nothing played: it closes before its choice (``_closes_early``), its
+        choice was told too few words or a voice that went on voided it."""
         told = self._floor.decision_opens()
         decision = self._open_hold(place, told)
-        decided = await decision.ending
-        reported, choice = _endings_of(decided)
-        steps = self._floor.end_hold(choice, told_changes=None if decided is None else told.changes)
-        if steps == (Wait(),):
-            steps = await self._the_choice_plays()
-        if steps is None or isinstance(steps, Stale):
-            await self._stop(decision.reading)
-            return None
-        return decision, reported, choice, steps
+        await self._until(lambda: decision.ending.done() or self._closes_early(decision))
+        if decision.ending.done():
+            decided = decision.ending.result()
+            reported, choice = _endings_of(decided)
+            steps = self._floor.end_hold(
+                choice, told_changes=None if decided is None else decision.told_changes
+            )
+            if steps == (Wait(),):
+                steps = await self._the_choice_plays()
+            if steps is not None and not isinstance(steps, Stale):
+                return decision, reported, choice, steps
+        await self._stop(decision.reading)
+        return None
+
+    def _is_outdated(self, stage: _Stage) -> bool:
+        """The talk-over said words the hold decision was not told."""
+        return self._floor.worded_changes > stage.told_changes
+
+    def _closes_early(self, stage: _Stage) -> bool:
+        """A decision without a choice yet that was told too few words closes at a tool call that
+        waits, and else once nobody of the talk-over speaks, unless a tool of it has started."""
+        return self._is_outdated(stage) and (
+            stage.tool_waits or not (stage.tool_started or self._floor.talk_over_speaks)
+        )
+
+    def _tool_may_start(self, stage: _Stage) -> bool:
+        """A call beside a choice follows that choice; one before it waits until nobody of the
+        talk-over speaks and the decision was told every word."""
+        if stage.ending.done():
+            return stage.carried_out
+        return not (self._floor.talk_over_speaks or self._is_outdated(stage))
+
+    async def _until_the_tool_may_start(self, stage: _Stage) -> None:
+        """Hold back the pull that runs a hold decision's tool handler."""
+        stage.tool_waits = True
+        self._signal()
+        await self._until(partial(self._tool_may_start, stage))
+        stage.tool_waits = False
+        stage.tool_started = True
 
     async def _the_choice_plays(self) -> tuple[HoldStep[str], ...] | None:
         """The steps of the waiting choice, taken when hearing let it play; ``None`` when a voice
@@ -618,7 +660,7 @@ class _VoiceLoop[Audio]:
         answer.begin_hold_segment()
         self._conversation.note_hold(place, self._floor.waiting, told.speech)
         self._woken.clear()
-        return self._start_stage(holding=True)
+        return self._start_stage(holding=True, told_changes=told.changes)
 
     def _reply_over(self, stage: _Stage) -> None:
         """A decision's reply was read to its end and its choice is carried out: the sentences
@@ -677,6 +719,8 @@ class _VoiceLoop[Audio]:
             async with contextlib.aclosing(self._backend.run(request, self._person)) as events:
                 async for event in events:
                     self._take(reader.read(event), stage)
+                    if stage.holding and isinstance(event, ToolCallEvent):
+                        await self._until_the_tool_may_start(stage)
         except TurnStopped as stopped:
             self._answer.ended_short = True
             self._report(
@@ -690,8 +734,8 @@ class _VoiceLoop[Audio]:
         self._take(reader.ended(), stage)
         stage.reading_ended = True
         self._reply_over(stage)
-        self._signal()
         stage.decide(None)
+        self._signal()
 
     def _take(self, reading: Reading, stage: _Stage) -> None:
         opening = reading.opening
@@ -701,6 +745,7 @@ class _VoiceLoop[Audio]:
                     self._answer.openings.append(opening)
                 self._report(opening)
             stage.decide(_choice_of(opening))
+            self._signal()
         if not reading.sentences:
             return
         stage.decide(HoldEnding.ANSWERED)

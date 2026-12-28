@@ -304,16 +304,17 @@ def test_a_choice_over_words_its_decision_was_not_told_is_decided_again_at_the_s
         await trace.until(lambda: trace.count(Woke()) == 2)
         yield speaking(("Cy", "Noch eine Frage"))
         trace.record(("newer",))
-        await trace.until(lambda: trace.count(Woke()) == 3)
+        await trace.settled()
+        assert trace.count(Woke()) == 2
         yield a_line(3, "Noch eine Frage, bitte.", name="Cy")
         yield speaking()
         await trace.settled()
 
     assert place.run(hearing, backend, voice=voice, waking={"Erzähl."}) == RETURNED
 
-    held_first = rows_of(messages_of(backend.requests[1])[-1])[-1]["held"]
-    held_again = rows_of(messages_of(backend.requests[2])[-1])[-1]["held"]
-    assert held_again.pop("talked_over") == [{"name": "Cy", "text": "Noch eine Frage"}]
+    *_, held_first = rows_of(messages_of(backend.requests[1])[-1])
+    *heard, held_again = rows_of(messages_of(backend.requests[2])[-1])
+    assert heard[-1]["text"] == "Noch eine Frage, bitte."
     assert held_again == held_first
     assert trace.events.count(Held()) == 1
 

@@ -13,7 +13,8 @@ __all__ = ["TalkOver", "ToldTalkOver"]
 @dataclass(frozen=True)
 class ToldTalkOver:
     """What a hold decision is told of its talk-over: the ``changes`` the floor counted and the
-    ``speech`` its people still say, each as a partial of theirs that holds a word."""
+    ``speech`` its people are saying or last said without a line of theirs yet, each as a partial
+    of theirs that holds a word."""
 
     changes: int
     speech: tuple[PartialSpeech, ...]
@@ -30,6 +31,7 @@ class TalkOver:
         self._standing: dict[str, str] = {}
         self._heard: dict[str, tuple[str, ...]] = {}
         self._told: dict[str, tuple[str, ...]] = {}
+        self._gone: dict[str, str] = {}
         self._worded_changes = 0
 
     @property
@@ -48,6 +50,12 @@ class TalkOver:
 
     def _forget_what_began_in_the_span(self) -> None:
         self._began_in_span = dict.fromkeys(self._began_in_span, False)
+        self.hold_ended()
+
+    def hold_ended(self) -> None:
+        """A hold ends: the words of partials that went without a line go, and words are counted
+        afresh."""
+        self._gone = {}
         self.forget_words()
 
     def forget_words(self) -> None:
@@ -67,9 +75,12 @@ class TalkOver:
         self._speaking.add(key)
 
     def utterance_ended(self, key: str) -> None:
+        """``key``'s utterance ends. A standing partial with words went without a line: its words
+        are kept until ``key``'s next line, next partial that holds a word or the hold's end."""
         self._began_in_span.pop(key, None)
         self._speaking.discard(key)
-        self._standing.pop(key, None)
+        if words_of(text := self._standing.pop(key, "")):
+            self._gone[key] = text
         self._told.pop(key, None)
 
     def in_utterance(self, key: str) -> bool:
@@ -86,6 +97,8 @@ class TalkOver:
             self.utterance_began(key)
             self._began_in_span[key] = False
         began_in_span = self._began_in_span[key]
+        if words_of(text):
+            self._gone.pop(key, None)
         if began_in_span:
             self._talkers.add(key)
             self._standing[key] = text
@@ -101,6 +114,7 @@ class TalkOver:
         does."""
         words = words_of(text)
         repeats = bool(words) and words == self._told.get(key)
+        self._gone.pop(key, None)
         if ends_utterance:
             self._began_in_span.pop(key, None)
             self._standing.pop(key, None)
@@ -116,16 +130,18 @@ class TalkOver:
             self._worded_changes += 1
 
     def told(self) -> ToldTalkOver:
-        """What a decision is told: the count and the standing partials with words, which a line
-        of theirs may repeat until their utterance ends, without a change. A line that repeats the
-        words told of a person takes them."""
-        speech = tuple(
+        """What a decision is told: the count, the kept words of partials that went without a line
+        and the standing partials with words. A line of theirs may repeat a standing partial until
+        their utterance ends, without a change, and a line that repeats it takes it. Kept words
+        silence no line."""
+        standing = tuple(
             PartialSpeech(name=key, text=text)
             for key, text in self._standing.items()
             if words_of(text)
         )
-        self._told |= {partial.name: words_of(partial.text) for partial in speech}
-        return ToldTalkOver(self._worded_changes, speech)
+        self._told |= {partial.name: words_of(partial.text) for partial in standing}
+        gone = tuple(PartialSpeech(name=key, text=text) for key, text in sorted(self._gone.items()))
+        return ToldTalkOver(self._worded_changes, (*gone, *standing))
 
     @property
     def speaking(self) -> frozenset[str]:
