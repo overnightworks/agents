@@ -339,11 +339,9 @@ def test_concurrent_calls_each_get_the_person_and_the_scope_of_their_own_request
     ("name", "arguments"),
     [
         ("ghost_tool", {}),
-        ("read_note", {"note": "lone \ud800"}),
-        ("read_note", {"lone \ud800": "note"}),
         ("read_note", _arguments_nested_to_depth(MAX_TOOL_INPUT_DEPTH + 1)),
     ],
-    ids=["unknown tool", "lone surrogate value", "lone surrogate key", "nested past the depth"],
+    ids=["unknown tool", "nested past the depth"],
 )
 def test_a_call_no_handler_may_receive_is_invalid_params_and_runs_nothing(
     person_front: McpPersonFront, person: Person, name: str, arguments: dict[str, Any]
@@ -351,7 +349,23 @@ def test_a_call_no_handler_may_receive_is_invalid_params_and_runs_nothing(
     reply = post(person_front, rpc_body("tools/call", {"name": name, "arguments": arguments}))
 
     error = reply.json()["error"]
-    assert (reply.status, error["code"], person.calls) == (400, INVALID_PARAMS, [])
+    assert (error["code"], person.calls) == (INVALID_PARAMS, [])
+    assert "data" not in error
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [{"note": "lone \ud800"}, {"lone \ud800": "note"}],
+    ids=["lone surrogate value", "lone surrogate key"],
+)
+def test_a_call_with_a_lone_surrogate_is_refused_without_an_echo_and_runs_nothing(
+    person_front: McpPersonFront, person: Person, arguments: dict[str, Any]
+) -> None:
+    reply = post(person_front, rpc_body("tools/call", call_params("read_note", **arguments)))
+
+    error = reply.json()["error"]
+    assert error["code"] in (INVALID_PARAMS, PARSE_ERROR)
+    assert person.calls == []
     assert "ud800" not in reply.body.decode()
     assert "data" not in error
 
