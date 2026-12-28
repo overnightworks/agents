@@ -593,8 +593,7 @@ Ruled by the operator.
 
   A choice that plays something then waits as HEARING-31 says; the loop takes its steps in the
   step of the hearing event that ended the talk-over, before the next event is heard. `[silent]` stops at once; a failed or
-  unreadable
-  decision drops the rest at once. On the member wire, a person counts as beginning after the
+  unreadable decision drops the rest at once. On the member wire, a person counts as beginning after the
   choice by the order of events: an utterance whose audio began just before the choice but whose
   start reaches the app after it is voided at its first partial, a little early; the snapshot
   stand-in leans the same way, which errs toward deciding again.
@@ -618,8 +617,8 @@ Ruled by the operator.
   `[continue]` followed by words, `speak` naming the hold with `keeps_queue`); say something else
   instead (`answered`: speech, `speak` naming the hold); stop (`stopped`: `[silent]`,
   `stop_speaking`). Every runner decides a hold from its first word on, while its talk-over may still
-  speak, and decides again with what was said since when people speak on: the voice loop as
-  HEARING-32 says, a runner of the member wire from an `interrupted` without `wordless`. The choice
+  speak, and decides again with what was said since when people speak on:
+  a runner of the member wire from an `interrupted` without `wordless`. The choice
   plays only as HEARING-31 says. A bare go on continues exactly where every seat heard it to; any other form, a
   part anew or a bridge, is the agent's own words, and no form follows from the interruption by
   itself. Without a choice nothing more is said, except a hold whose talk-over held no word, which
@@ -649,8 +648,9 @@ Decided by the head.
 - HEARING-204: (L+A) A decision told too few words whose choice has not come closes once nobody of
   the talk-over speaks, unless a tool of it has started.
 
-- HEARING-205: (L+A) After a discarded decision the next opens at the same place only once nobody
-  of the talk-over speaks, told every line since.
+- HEARING-205: (L+A) HEARING-32's opening while the talk-over may still speak is the first
+  decision's. After a discarded one the next opens at the same place only once nobody of the
+  talk-over speaks, told every line since.
 
 - HEARING-206: (L+A) One unbroken talk-over costs at most two decisions. A hold costs at most one,
   plus one per time all its talkers fell silent and per line with new words while none spoke.
