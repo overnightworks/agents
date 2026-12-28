@@ -243,11 +243,11 @@ async def run_voice_loop[Audio](
 
     While an answer is written or plays, the first partial of one who started speaking during it
     holds the answer (``Held``) and pauses the sound. A choice then ends the hold (``HoldEnded``),
-    else the rest drops; one with no word ends by itself (``WENT_ON``). A hold decision's tools
-    start once nobody of the talk-over speaks and it was told every word of the talk-over's people,
-    or once its choice is carried out. A line of one who never joined with a partial stops nothing
-    and is told as a line. A tool may run again: make it safe to repeat, or enter it as an ``act``
-    line. Each decision a waking line started ends with one ``DecisionEnded``.
+    else the rest drops; a talk-over with no word ends by itself (``WENT_ON``). A hold decision's
+    tools start once nobody of the talk-over speaks and it was told every word of the talk-over's
+    people, or once its choice is carried out. A line of one who never joined with a partial stops
+    nothing and is told as a line. A tool may run again: make it safe to repeat, or enter it as an
+    ``act`` line. Each decision a waking line started ends with one ``DecisionEnded``.
 
     When hearing ends, the loop closes the turn, stops the sound and returns. Any other error
     of a port or the backend, and a ``seq`` not above the last, closes the turn, stops the
