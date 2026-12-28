@@ -655,9 +655,9 @@ Decided by the head.
 - HEARING-206: (L+A) One unbroken talk-over costs at most two decisions. A hold costs at most one,
   plus one per time all its talkers fell silent and per line with new words while none spoke.
 
-- HEARING-207: (L+A) A hold decision's tool handler starts only once nobody of the talk-over speaks
-  and the decision was told every word of its people. New words of theirs before its choice close
-  the waiting decision.
+- HEARING-207: (L+A) A hold decision's tool starts only once nobody of the talk-over speaks and the
+  decision was told every word of its people, or once its choice is carried out. New words of theirs
+  before its choice close the decision.
 
 - HEARING-208: (L+A) A call beside a choice follows it: it starts once the choice plays, also after
   a line meanwhile, never when voided. After a choice is carried out its tools run to their end.

@@ -208,8 +208,8 @@ class Held:
 class HoldEnded:
     """The decision on a talk-over ended the hold; reported before its effects, when the choice
     is carried out: at once for ``STOPPED`` and ``DROPPED``, and for a choice that plays once no
-    person of the talk-over speaks. A discarded decision reports nothing: one whose choice was
-    told too few of their words or voided, or one closed before its choice.
+    person of the talk-over speaks. A discarded decision reports no ``HoldEnded``: one whose choice
+    was told too few of their words or voided, or one closed before its choice.
 
     ``SAID_THEN_CONTINUED`` is a ``[continue]`` that words follow. ``DROPPED`` is a failed decision
     or one that opened with nothing readable; the loop carries it out as ``STOPPED``. ``WENT_ON``
