@@ -118,7 +118,7 @@ class TalkOver:
         ``ends_utterance`` it also ends ``key``'s utterance as a talk-over: the span flag, the
         standing partial and the told words go. Without, a later utterance of ``key`` stays with
         its partial and the words told of it. No line ends ``key``'s speaking: ``utterance_ended``
-        does."""
+        does. A line of a person set aside replaces what they were last heard to say."""
         words = words_of(text)
         repeats = bool(words) and words == self._told.get(key)
         self._gone.pop(key, None)
@@ -129,6 +129,8 @@ class TalkOver:
             self._told.pop(key, None)
         if key in self._talkers:
             self._hears(key, words)
+        if words and key in self._set_aside:
+            self._set_aside[key] = words
         return repeats
 
     def _hears(self, key: str, words: tuple[str, ...]) -> None:

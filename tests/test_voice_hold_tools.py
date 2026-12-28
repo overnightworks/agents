@@ -186,14 +186,17 @@ def test_new_words_between_two_tools_of_a_round_close_the_decision_before_the_se
 
 @pytest.mark.parametrize("before_the_void", ["a partial that goes", "a line"])
 @pytest.mark.parametrize(
-    ("then_ben_says", "tool_runs", "requests"),
+    ("since_the_void", "then_ben_says", "tool_runs", "requests"),
     [
-        pytest.param("Nein, nicht weiter!", 0, 4, id="new words close the decision"),
-        pytest.param("Hör auf.", 1, 3, id="a repeat counts nothing"),
+        pytest.param(None, "Nein, nicht weiter!", 0, 4, id="new words close the decision"),
+        pytest.param(None, "Hör auf.", 1, 3, id="a repeat counts nothing"),
+        pytest.param(
+            "Doch, weiter.", "Hör auf.", 0, 4, id="words said before a line since the void are new"
+        ),
     ],
 )
 def test_a_talker_of_the_hold_still_counts_in_the_decision_after_a_voided_choice(
-    place, before_the_void, then_ben_says, tool_runs, requests
+    place, before_the_void, since_the_void, then_ben_says, tool_runs, requests
 ):
     trace = place.trace
     second_decision = [
@@ -218,9 +221,11 @@ def test_a_talker_of_the_hold_still_counts_in_the_decision_after_a_voided_choice
         await trace.settled()
         yield speaking(("Cy", "Moment"))
         await trace.until(lambda: trace.count(Held()) == 2)
+        if since_the_void:
+            yield a_line(3, since_the_void, name="Ben")
         yield speaking()
         await trace.until(lambda: trace.count(Woke()) == 3)
-        yield a_line(3, then_ben_says, name="Ben")
+        yield a_line(4, then_ben_says, name="Ben")
         trace.record(("then",))
         await the_sound_goes_on(trace, voice, ending=HoldEnding.CONTINUED)
 
