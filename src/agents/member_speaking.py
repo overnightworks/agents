@@ -10,12 +10,16 @@ hold the app ended by itself is a ``WentOn``.
 ``speak`` also refuses ``not_active`` when the member left, was removed or is paused, which a
 queued ``speak`` that an end or a pause drops answers too, ``too_long`` when the sentence is
 longer than the app speaks at once, and ``taken`` while another member keeps the place.
-``words_of`` is the one notion of a word, and ``has_words`` its test. ``agents.member`` re-exports
-the records. This module is base, so a runner parses all of it without the ``mcp-server`` extra.
+``words_of`` is the one notion of a word, and ``has_words`` its test. An app that plays the
+member's sound asks ``stop_times`` when a hold arises where the held sentence stops and from when it
+plays to its end, and ``code_points_heard`` how far a sentence that stopped was heard, both over a
+``SentenceTiming``. ``agents.member`` re-exports the records and these functions. This module is
+base, so a runner parses all of it without the ``mcp-server`` extra.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import StrEnum
 from itertools import groupby
 from typing import Annotated, Self
@@ -39,6 +43,7 @@ __all__ = [
     "Interrupted",
     "PartialSpeech",
     "PlaceFloor",
+    "SentenceTiming",
     "SpeakAnswer",
     "SpeakArguments",
     "SpeakRefusal",
@@ -48,15 +53,19 @@ __all__ = [
     "StopSpeakingArguments",
     "StopSpeakingRefusal",
     "StopSpeakingRefused",
+    "StopTimes",
     "StoppedSpeaking",
     "TalkedOver",
     "VoiceState",
     "VoiceStyle",
     "WentOn",
+    "WordEnd",
     "Written",
+    "code_points_heard",
     "has_words",
     "hold_place",
     "require_the_hold_the_sentence_answers",
+    "stop_times",
     "words_of",
 ]
 
@@ -366,6 +375,93 @@ def hold_place(sentence: str | None, heard_to: int | None) -> HoldPlace:
     if heard_to == len(sentence):
         return HoldPlace(at=HoldPoint.BETWEEN_SENTENCES)
     return HoldPlace(at=HoldPoint.IN_SENTENCE, sentence=sentence, heard_to=heard_to)
+
+
+@dataclass(frozen=True)
+class WordEnd:
+    """Where one word of a sentence ends: after ``end_char`` code points of its text and ``end_ms``
+    milliseconds from the sound's first sample."""
+
+    end_char: int
+    end_ms: int
+
+
+@dataclass(frozen=True)
+class SentenceTiming:
+    """What an app knows by now about the sound of one sentence.
+
+    ``word_ends`` are those that arrived, in order (two may share a millisecond), empty without
+    word marks. ``words_proven`` says that marks arrived and every voice sentence so far had its
+    words proven. ``length_ms`` is the finished sound's length, ``None`` while it streams or after
+    it broke off.
+    """
+
+    sentence: str
+    word_ends: tuple[WordEnd, ...]
+    words_proven: bool
+    length_ms: int | None
+
+    @property
+    def last_word_end_known(self) -> bool:
+        """Whether no word end can still come: the sound has finished and every voice sentence's
+        words were proven. A sentence that holds no word then has no end at all."""
+        return self.length_ms is not None and self.words_proven
+
+
+@dataclass(frozen=True)
+class StopTimes:
+    """Where a held sentence may stop, in milliseconds from the sound's first sample.
+
+    ``stops_ms`` holds every known word end, the last one included. From ``plays_out_from_ms`` on
+    the sentence plays to its end; ``None`` means it always stops. An app plays it out when
+    ``played >= plays_out_from_ms``, else stops it at the first stop after ``played``, else at
+    once.
+    """
+
+    stops_ms: tuple[int, ...]
+    plays_out_from_ms: int | None
+
+
+def stop_times(timing: SentenceTiming, *, bound_ms: int) -> StopTimes:
+    """Where the held sentence of ``timing`` stops, when at most ``bound_ms`` of it may remain.
+
+    The remainder runs to the end of the last word when that is known, else to the end of the
+    finished sound, and exactly the bound left still stops. A sentence whose next word end is its
+    last word's plays to its end. A sound that has not finished always stops.
+    """
+    stops_ms = tuple(word_end.end_ms for word_end in timing.word_ends)
+    if timing.length_ms is None:
+        return StopTimes(stops_ms, plays_out_from_ms=None)
+    if timing.last_word_end_known and stops_ms:
+        last_ms = stops_ms[-1]
+        before_last_ms = max((end_ms for end_ms in stops_ms if end_ms < last_ms), default=0)
+        plays_out_from_ms = min(before_last_ms, last_ms - bound_ms + 1)
+    else:
+        plays_out_from_ms = timing.length_ms - bound_ms + 1
+    return StopTimes(stops_ms, max(plays_out_from_ms, 0))
+
+
+def code_points_heard(timing: SentenceTiming, stopped_at_ms: int) -> int | None:
+    """How many code points of the sentence were heard when its sound stopped at
+    ``stopped_at_ms``, cut back to a word's end, as ``hold_place`` and ``VoiceOut.pause`` take it;
+    ``None`` when that cannot be told.
+
+    A word that ends exactly at the place counts as heard, and at place 0 nothing was heard. A place
+    past the known ends cannot be told while a word end can still come. It is never the sentence's
+    full length: when the last heard word ends the text, it is the end of the word before it. An
+    app whose sound ended says so itself.
+    """
+    if stopped_at_ms == 0:
+        return 0
+    past_the_known_ends = all(word_end.end_ms < stopped_at_ms for word_end in timing.word_ends)
+    if past_the_known_ends and not timing.last_word_end_known:
+        return None
+    heard = [word_end.end_char for word_end in timing.word_ends if word_end.end_ms <= stopped_at_ms]
+    if not heard:
+        return 0
+    if heard[-1] < len(timing.sentence):
+        return heard[-1]
+    return heard[-2] if len(heard) > 1 else None
 
 
 class Interrupted(StrictModel):

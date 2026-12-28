@@ -74,9 +74,12 @@ class VoiceOut[Audio](Protocol):
         and return what every listener heard of its sentence.
 
         The sound plays to its end instead when less than the host's bound of it remains; the
-        remainder comes from the sentence's word marks or, for a sentence without word marks,
-        from its finished sound. Otherwise it stops at its next word end, or at once for a
-        sentence without word marks. A remainder not yet known counts as more than the bound.
+        remainder runs to the end of the last word once the sound has finished with every word
+        proven, else to the end of the finished sound. It also plays to its end when its next word
+        end is its last word's, however long that word is. Otherwise it stops at its next word end,
+        or at once when none is known. A remainder not yet known counts as more than the bound.
+        ``agents.member.stop_times`` answers where it stops and ``code_points_heard`` the result
+        of a sound that stopped.
         Return once the sound has stopped, for any reason, a refused ``play`` included: where
         the sound plays beyond a hop (a browser), the hop's time is the host's.
 

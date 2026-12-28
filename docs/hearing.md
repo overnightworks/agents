@@ -671,6 +671,26 @@ Decided by the head.
 - HEARING-211: (L+A) A line of a person who never joined the talk-over with a partial stops no tool
   and discards no choice. It reaches the next decision as a line.
 
+### Where a held sentence stops, in numbers
+
+Decided by the head.
+
+- HEARING-196: (L) `stop_times` and `code_points_heard` (`agents.member`) evaluate HEARING-73 to HEARING-76 and
+  HEARING-92 to HEARING-94 for every app, in whole milliseconds from the sound's first sample.
+- HEARING-214: (A) The app rounds its times to the nearest millisecond, compares the stops with its own clock and carries
+  the stop out.
+- HEARING-197: (L) The remainder runs to the end of the last word once the sound has finished and the words of every
+  voice sentence are proven, else to the end of the finished sound.
+- HEARING-211: (L) A sentence whose next word end is its last word's plays to its end, however long that word is:
+  nothing but silence follows it.
+- HEARING-198: (L) The word ends that have arrived count while the sound still streams. The next stop lies after the
+  played time, never at it; past the last known end the sentence stops at once.
+- HEARING-199: (L) A word that ends exactly at the place counts as heard. At place 0 nothing was heard, with or without
+  word marks.
+- HEARING-212: (L) A place past the known ends cannot be told until the sound has finished with every word proven.
+- HEARING-213: (L) When the last heard word ends the sentence's text, `heard_to` is the end of the word before it, and
+  absent when there is none.
+
 ## One agent at a time
 
 Ruled by the operator.
