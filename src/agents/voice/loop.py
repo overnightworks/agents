@@ -1,6 +1,6 @@
 """The voice loop: lines in, the host's wake rule, one decision at a time, sentences out.
 
-A talk-over holds the answer; one more decision ends the hold, unless the talk-over held no word,
+A talk-over holds the answer; a decision on it ends the hold, unless the talk-over held no word,
 when the hold ends by itself.
 
 The host passes ``run_voice_loop`` its ``AgentDefinition`` with a voice section, its
@@ -38,14 +38,14 @@ also after a person's partial went) opens no decision: once the sound has stoppe
 ``PartialsChanged`` is empty, the loop reports ``HoldEnded(went_on)`` and goes on with what the
 hold holds, with no wait for the held turn's reading, and the next decision opens over the line
 ``told_went_on()``. A fresh utterance holds again. For a talk-over that held a word, once the sound
-has stopped and the held turn has been read to its end, tool rounds included, one more decision
+has stopped and the held turn has been read to its end, tool rounds included, a hold decision
 opens over every line heard since, a finished line of the interjection among them, and the hold
-line ``told_hold(place, unsaid)``, which ``HOLD_RULES`` explains to the model. The wait for the held
-turn is bounded by its ``maxDurationSeconds``; a person whose question the speech service splits
-into two finals wakes the agent on the first and holds it on the second before anything has
-played, so the first model call is spent for nothing and the decision waits for the whole first
-reply. Both costs are among those the host's latency measurement reads. Only the first opening
-read in the decision's reply decides:
+line ``told_hold(place, unsaid, talked_over)``, which ``HOLD_RULES`` explains to the model. The
+wait for the held turn is bounded by its ``maxDurationSeconds``; a person whose question the speech
+service splits into two finals wakes the agent on the first and holds it on the second before
+anything has played, so the first model call is spent for nothing and the decision waits for the
+whole first reply. Both costs are among those the host's latency measurement reads. Only the first
+opening read in the decision's reply decides:
 
 ======================================  ===============  =====================================
 Reply opens with                        ``HoldEnded``    What the loop does
@@ -67,24 +67,25 @@ decision                                                 undecided
 ======================================  ===============  =====================================
 
 A ``[continue]`` whose turn fails before its round ends goes on. After ``[finish]`` or
-``[silent]``, and in every round after one whose opening was read, nothing is spoken, and its
-tools still run to their end, also once the sound has stopped; the next decision starts after
-them, unless the host refused the sound. The decision's reply is recorded as the sentences that
-started after the ending, or, when none did, the marker it wrote; a drop records nothing and leaves
-the interjection's lines to the next decision. Only a reader made for a hold reads ``[continue]``
-and ``[finish]``; in any other decision they are unreadable. No timer ends a hold: a talk-over
-that never ends keeps it, and when hearing ends while held the loop closes the turns, stops the
-sound and returns. A ``resume`` the host refuses reports ``SentenceRefused`` for the paused
-sentence and ends the answer, as a refused play does.
+``[silent]``, and in every round after one whose opening was read, nothing is spoken. Once the
+decision's choice is carried out, its tools run to their end, also once the sound has stopped and
+under a newer talk-over; the next decision starts after them, unless the host refused the sound.
+The decision's reply is recorded as the sentences that started after the ending, or, when none did,
+the marker it wrote; a drop records nothing and leaves the interjection's lines to the next
+decision. Only a reader made for a hold reads ``[continue]`` and ``[finish]``; in any other
+decision they are unreadable. No timer ends a hold: a talk-over that never ends keeps it, and when
+hearing ends while held the loop closes the turns, stops the sound and returns. A ``resume`` the
+host refuses reports ``SentenceRefused`` for the paused sentence and ends the answer, as a refused
+play does.
 
 The events of a hold follow this order::
 
     Woke  [StayedSilent|ReplyUnreadable]*  SentenceStarted*      the answer
       Held                                                       a talk-over holds it
       Woke  [StayedSilent|ReplyUnreadable|DecisionFailed]?       the hold decision
-      (Held?  Woke  [..]?)*                                      decided again over new words;
-                                                                 a voided choice's Held, with
-                                                                 no HoldEnded between
+      (Held?  Woke  [..]?)*                                      a discarded decision, decided
+                                                                 again; a voided choice's Held,
+                                                                 with no HoldEnded between
       HoldEnded(continued)  SentenceStarted*                     the queue
     | HoldEnded(finished)                                        the resumed sentence plays out
     | HoldEnded(said_then_continued)  SentenceStarted*           the short line, then the queue
@@ -99,15 +100,31 @@ The events of a hold follow this order::
 ``HoldEnded(went_on)`` follows ``Held`` with no ``Woke`` between, also after the ``Held`` of a
 voided choice.
 
-The decision opens while the talk-over may still speak, told what its people are saying. An ending
-that plays something (``continued``, ``finished``, ``said_then_continued``, ``answered``) waits
-until no person of the talk-over speaks; a decision told fewer of their words than they said since
-is decided again at the same place, with no ``HoldEnded`` between. A person of the talk-over whose
-first partial comes while the ending waits voids it: ``Held`` follows with no ``HoldEnded``,
-nothing plays, and the new hold at the same place is decided as any hold, or goes on by itself when
-no word was said. ``HoldEnded(choice)`` reports when the choice plays. An ending that plays nothing
-(``stopped``) applies at once. A talk-over that starts after the ending, while its sentences play,
-holds them as any answer.
+The first decision of a hold opens at the talk-over's first word, so it may still speak, and is
+told what its people are saying or last said without a line of theirs yet. An ending that plays
+something (``continued``, ``finished``, ``said_then_continued``, ``answered``) waits until no
+person of the talk-over speaks. A person of the talk-over whose first partial, or whose changed
+words, come while the ending waits voids it: ``Held`` follows with no ``HoldEnded``, nothing plays,
+and the new hold at the same place goes on by itself when no word was said. A line that comes while
+the ending waits voids nothing and reaches the next decision. ``HoldEnded(choice)`` reports when
+the choice plays. An ending that plays nothing (``stopped``) applies at once. A talk-over that
+starts after the ending, while its sentences play, holds them as any answer.
+
+Discarded decisions. A decision is discarded, its turn closed and nothing of it played, when its
+choice was told fewer words than were said, when its waiting choice is voided, or when it closes
+before its choice: one told too few words closes once nobody of the talk-over speaks, unless a tool
+of it has started, and at once when a call of it waits. The next one opens at the same place, with
+no ``HoldEnded`` between, only once nobody of the talk-over speaks, and is told every line since.
+So one unbroken talk-over costs at most two decisions, and a hold at most one, plus one for each
+time all its talkers fell silent, plus one for each line with new words that came while none of
+them spoke.
+
+Tools. The handler of a hold decision's tool starts only once nobody of the talk-over speaks and
+the decision was told every word said; until then the call waits, and its turn's
+``maxDurationSeconds`` runs on. A call named beside a choice follows that choice alone: it starts
+once the choice is carried out, also when a line came meanwhile, and never when the choice is
+discarded. New words after a handler ran, from anyone, still discard a choice told too few of them,
+and the next decision may call the tool again.
 
 The order. At most one decision is in flight and one answer plays. A line that wakes meanwhile is
 held, and once both are done exactly one decision follows. Without a talk-over the answer plays
@@ -213,7 +230,7 @@ async def run_voice_loop[Audio](
     text is the agent's prompt, the protocol text and ``context``. A decision sends at most the
     agent's voice window of the conversation; only the newest line goes beyond it, alone and behind
     the window note once anything went. An agent without a voice section raises ``ValueError``
-    before ``hearing`` is read.
+    before ``hearing`` is read. A sentence renders in the answered line's language.
 
     Each decision's turn is read to its end in its own task while its sentences play. They play
     in written order, and the next one renders while one plays, never more than one ahead. A
@@ -224,12 +241,12 @@ async def run_voice_loop[Audio](
     undecided until a line wakes the agent again.
 
     While an answer is written or plays, the first partial of a person who started speaking
-    during it holds the answer (``Held``) and pauses the sound while hearing goes on; once the
-    sound has stopped, that talk-over has ended and the held turn has been read, one decision, told
-    where the sound stopped, ends the hold with ``[continue]``, ``[finish]``, ``[silent]`` or new
-    speech (``HoldEnded``); without it the rest is dropped, and a talk-over with no word ends its
-    hold by itself once nobody speaks (``WENT_ON``). Each decision a waking line started ends with
-    one ``DecisionEnded``, its holds included. A sentence renders in the answered line's language.
+    during it holds the answer (``Held``) and pauses the sound. A decision then ends the hold
+    (``HoldEnded``); without a choice the rest is dropped, and a talk-over with no word ends by
+    itself (``WENT_ON``). Its tools start once nobody of the talk-over speaks and it was told every
+    word, or once its choice is carried out. New words after a handler ran may call the tool again:
+    the host makes the effect safe to repeat, or enters it as an ``act`` line, which the next
+    decision reads. Each decision a waking line started ends with one ``DecisionEnded``.
 
     When hearing ends, the loop closes the turn, stops the sound and returns. Any other error
     of a port or the backend, and a ``seq`` not above the last, closes the turn, stops the
@@ -652,8 +669,8 @@ class _VoiceLoop[Audio]:
             self._choice_decided = None
 
     def _open_hold(self, place: HoldPlace, told: ToldTalkOver) -> _Stage:
-        """Open the one decision on a talk-over over the held answer, the lines heard and what the
-        talk-over's people are still saying."""
+        """Open a decision on a talk-over over the held answer, the lines heard and what the
+        talk-over's people are saying or last said without a line of theirs yet."""
         self._report(Woke())
         answer = self._answer
         self._conversation.close_decision(answer.recorded_at_pause())

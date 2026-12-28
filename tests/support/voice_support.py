@@ -21,7 +21,16 @@ from agents.agent_file import AgentDefinition, TurnRequest
 from agents.backend import AgentBackend, TurnStopKind, TurnStopped
 from agents.member import PlaceEntry
 from agents.turn import FailureCode
-from agents.voice import DecisionFailed, HearingEvent, Held, HoldEnded, VoiceEvent, WakeRule, Woke
+from agents.voice import (
+    DecisionFailed,
+    HearingEvent,
+    Held,
+    HoldEnded,
+    HoldEnding,
+    VoiceEvent,
+    WakeRule,
+    Woke,
+)
 from agents.voice.loop import run_voice_loop
 from tests.support.backend_fake import (
     Raises,
@@ -499,6 +508,30 @@ async def a_talk_over_without_words_beside_a_person_who_began_before_the_answer(
 async def the_person_finishes(trace, *, text="Moment, wie meinst du das?", seq=2, language=None):
     yield a_line(seq, text, name="Ben", language=language)
     yield speaking()
+
+
+async def a_newer_talk_over_while_the_decision_is_written(trace):
+    """A talk-over ends, and while its decision is written Cy talks over; ``("newer",)`` marks it.
+    Cy's line and no partial then end Cy's talk-over, and no decision opened before."""
+    async for event in interjection_while_playing(trace):
+        yield event
+    async for event in the_person_finishes(trace):
+        yield event
+    await trace.until(lambda: trace.count(Woke()) == 2)
+    yield speaking(("Cy", "Noch eine Frage"))
+    trace.record(("newer",))
+    await trace.settled()
+    assert trace.count(Woke()) == 2
+    yield a_line(3, "Noch eine Frage, bitte.", name="Cy")
+    yield speaking()
+    await trace.settled()
+
+
+async def the_sound_goes_on(trace, voice, *, ending: HoldEnding = HoldEnding.WENT_ON):
+    """Wait for the hold to end with ``ending`` and free the sentence it held."""
+    await trace.until(lambda: HoldEnded(ending) in trace.entries)
+    voice.release("Eins.")
+    await trace.settled()
 
 
 async def the_hold_ends(trace, voice):

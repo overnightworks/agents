@@ -17,10 +17,12 @@ from tests.support.voice_support import (
     RecordingVoice,
     a_look_up_round,
     after,
+    an_answer_of_two_that_is_playing,
     hang,
     held_row_telling,
     interjection_while_playing,
     last_user_message,
+    the_sound_goes_on,
 )
 
 CONTINUED = HoldEnded(HoldEnding.CONTINUED)
@@ -31,22 +33,19 @@ def decisions_opened(trace, count: int):
     return trace.until(lambda: trace.count(Woke()) == count)
 
 
-def a_voice_holding(trace, *sentences: str) -> RecordingVoice:
-    return RecordingVoice(trace, held=set(sentences) or {"Eins."})
-
-
 @pytest.mark.parametrize("cause", ["stale choice", "voided choice", "closed at its tool"])
 def test_after_a_discarded_decision_the_next_opens_only_once_nobody_of_the_talk_over_speaks(
     place, cause
 ):
     trace = place.trace
-    voice = a_voice_holding(trace)
     first_decision = {
         "stale choice": [after(trace, ("new words",)), piece("[continue]"), finish()],
         "voided choice": completion("[continue]"),
         "closed at its tool": [*a_look_up_round(trace), *completion()],
     }[cause]
-    backend = ScriptedBackend(THE_FIRST_ANSWER, first_decision, completion("[continue]"))
+    voice, backend = an_answer_of_two_that_is_playing(
+        place, first_decision, completion("[continue]")
+    )
 
     async def hearing(trace):
         async for event in interjection_while_playing(trace, words="Moment"):
@@ -62,9 +61,7 @@ def test_after_a_discarded_decision_the_next_opens_only_once_nobody_of_the_talk_
         assert ("tool", "look_up") not in trace.entries
         yield a_line(2, "Moment mal, warte.", name="Ben")
         yield speaking()
-        await trace.until(lambda: CONTINUED in trace.entries)
-        voice.release("Eins.")
-        await trace.settled()
+        await the_sound_goes_on(trace, voice, ending=HoldEnding.CONTINUED)
 
     assert place.run(hearing, backend, voice=voice, waking={"Erzähl."}) == RETURNED
 
@@ -86,9 +83,8 @@ def test_after_a_discarded_decision_the_next_opens_only_once_nobody_of_the_talk_
 )
 def test_one_unbroken_talk_over_costs_at_most_two_hold_decisions(place, said, decisions):
     trace = place.trace
-    voice = a_voice_holding(trace)
     slow = [partial(asyncio.sleep, 1.0), piece("[continue]"), finish()]
-    backend = ScriptedBackend(THE_FIRST_ANSWER, slow)
+    voice, backend = an_answer_of_two_that_is_playing(place, slow)
 
     async def hearing(trace):
         async for event in interjection_while_playing(trace, words=said[0]):
@@ -98,9 +94,7 @@ def test_one_unbroken_talk_over_costs_at_most_two_hold_decisions(place, said, de
             yield speaking(("Ben", words))
         yield a_line(2, f"{said[-1]}.", name="Ben")
         yield speaking()
-        await trace.until(lambda: CONTINUED in trace.entries)
-        voice.release("Eins.")
-        await trace.settled()
+        await the_sound_goes_on(trace, voice, ending=HoldEnding.CONTINUED)
 
     assert place.run(hearing, backend, voice=voice, waking={"Erzähl."}) == RETURNED
 
@@ -109,9 +103,8 @@ def test_one_unbroken_talk_over_costs_at_most_two_hold_decisions(place, said, de
 
 def test_while_one_of_two_talkers_never_stops_a_discarded_decision_is_followed_by_none(place):
     trace = place.trace
-    voice = a_voice_holding(trace)
-    backend = ScriptedBackend(
-        THE_FIRST_ANSWER,
+    voice, backend = an_answer_of_two_that_is_playing(
+        place,
         [after(trace, ("new words",)), piece("[continue]"), finish()],
         completion("[continue]"),
     )
@@ -141,9 +134,9 @@ def test_while_one_of_two_talkers_never_stops_a_discarded_decision_is_followed_b
 def test_a_decision_told_too_few_words_is_closed_before_its_choice_once_nobody_speaks(
     place, new_words_come
 ):
-    trace = place.trace
-    voice = a_voice_holding(trace)
-    backend = ScriptedBackend(THE_FIRST_ANSWER, [hang], [hang], completion("[continue]"))
+    voice, backend = an_answer_of_two_that_is_playing(
+        place, [hang], [hang], completion("[continue]")
+    )
     lines = ["Moment, wie meinst du das?", "Warte."]
 
     async def hearing(trace):
@@ -159,9 +152,7 @@ def test_a_decision_told_too_few_words_is_closed_before_its_choice_once_nobody_s
         await decisions_opened(trace, 3)
         await trace.settled()
         yield a_line(3, lines[1], name="Ben")
-        await trace.until(lambda: CONTINUED in trace.entries)
-        voice.release("Eins.")
-        await trace.settled()
+        await the_sound_goes_on(trace, voice, ending=HoldEnding.CONTINUED)
 
     assert place.run(hearing, backend, voice=voice, waking={"Erzähl."}) == RETURNED
 
@@ -171,9 +162,8 @@ def test_a_decision_told_too_few_words_is_closed_before_its_choice_once_nobody_s
 
 def test_a_decision_whose_tool_started_is_not_closed_when_nobody_speaks_any_more(place):
     trace = place.trace
-    voice = a_voice_holding(trace)
-    backend = ScriptedBackend(
-        THE_FIRST_ANSWER,
+    voice, backend = an_answer_of_two_that_is_playing(
+        place,
         [
             *a_look_up_round(
                 trace,
@@ -194,9 +184,7 @@ def test_a_decision_whose_tool_started_is_not_closed_when_nobody_speaks_any_more
         yield a_line(2, "Warte.", name="Ben")
         await trace.settled()
         trace.record(("new words",))
-        await trace.until(lambda: CONTINUED in trace.entries)
-        voice.release("Eins.")
-        await trace.settled()
+        await the_sound_goes_on(trace, voice, ending=HoldEnding.CONTINUED)
 
     assert place.run(hearing, backend, voice=voice, waking={"Erzähl."}) == RETURNED
 
@@ -208,9 +196,8 @@ def test_a_stale_choice_leaves_the_next_decision_the_words_of_a_partial_that_wen
     place,
 ):
     trace = place.trace
-    voice = a_voice_holding(trace)
-    backend = ScriptedBackend(
-        THE_FIRST_ANSWER,
+    voice, backend = an_answer_of_two_that_is_playing(
+        place,
         [after(trace, ("new words",)), piece("[continue]"), finish()],
         completion("[continue]"),
     )
@@ -223,9 +210,7 @@ def test_a_stale_choice_leaves_the_next_decision_the_words_of_a_partial_that_wen
         trace.record(("new words",))
         await trace.settled()
         yield speaking()
-        await trace.until(lambda: CONTINUED in trace.entries)
-        voice.release("Eins.")
-        await trace.settled()
+        await the_sound_goes_on(trace, voice, ending=HoldEnding.CONTINUED)
 
     assert place.run(hearing, backend, voice=voice, waking={"Erzähl."}) == RETURNED
 
@@ -233,9 +218,9 @@ def test_a_stale_choice_leaves_the_next_decision_the_words_of_a_partial_that_wen
 
 
 def test_the_words_of_a_gone_partial_are_kept_through_a_voided_choice(place):
-    trace = place.trace
-    voice = a_voice_holding(trace)
-    backend = ScriptedBackend(THE_FIRST_ANSWER, completion("[continue]"), completion("[continue]"))
+    voice, backend = an_answer_of_two_that_is_playing(
+        place, completion("[continue]"), completion("[continue]")
+    )
 
     async def hearing(trace):
         yield a_line(1, "Erzähl.")
@@ -248,9 +233,7 @@ def test_the_words_of_a_gone_partial_are_kept_through_a_voided_choice(place):
         yield speaking(("Cy", "Moment"))
         await trace.until(lambda: trace.count(Held()) == 2)
         yield speaking()
-        await trace.until(lambda: CONTINUED in trace.entries)
-        voice.release("Eins.")
-        await trace.settled()
+        await the_sound_goes_on(trace, voice, ending=HoldEnding.CONTINUED)
 
     assert place.run(hearing, backend, voice=voice, waking={"Erzähl."}) == RETURNED
 
@@ -279,9 +262,8 @@ def test_the_words_of_a_gone_partial_are_kept_through_a_voided_choice(place):
 )
 def test_the_words_of_a_gone_partial_go_with_that_persons_next_words(place, then, told):
     trace = place.trace
-    voice = a_voice_holding(trace)
-    backend = ScriptedBackend(
-        THE_FIRST_ANSWER,
+    voice, backend = an_answer_of_two_that_is_playing(
+        place,
         [after(trace, ("new words",)), piece("[continue]"), finish()],
         completion("[continue]"),
     )
@@ -298,9 +280,7 @@ def test_the_words_of_a_gone_partial_go_with_that_persons_next_words(place, then
         for event in then:
             yield event
         yield speaking()
-        await trace.until(lambda: CONTINUED in trace.entries)
-        voice.release("Eins.")
-        await trace.settled()
+        await the_sound_goes_on(trace, voice, ending=HoldEnding.CONTINUED)
 
     assert place.run(hearing, backend, voice=voice, waking={"Erzähl."}) == RETURNED
 
@@ -309,7 +289,7 @@ def test_the_words_of_a_gone_partial_go_with_that_persons_next_words(place, then
 
 def test_the_words_of_a_gone_partial_end_with_the_hold_and_silence_no_later_line(place):
     trace = place.trace
-    voice = a_voice_holding(trace, "Eins.", "Zwei.")
+    voice = RecordingVoice(trace, held={"Eins.", "Zwei."})
     backend = ScriptedBackend(
         THE_FIRST_ANSWER,
         [after(trace, ("gone",)), piece("[continue]"), finish()],

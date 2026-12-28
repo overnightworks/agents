@@ -2,18 +2,18 @@
 
 import pytest
 
-from agents.voice import Held, HoldEnded, HoldEnding
+from agents.voice import Held, HoldEnding
 from tests.support.backend_fake import ScriptedBackend, completion
 from tests.support.voice_lines import a_line, speaking
 from tests.support.voice_support import (
     RETURNED,
-    THE_FIRST_ANSWER,
-    RecordingVoice,
     a_look_up_round,
+    an_answer_of_two_that_is_playing,
     conversation_of,
     interjection_while_playing,
     messages_of,
     rows_of,
+    the_sound_goes_on,
 )
 
 
@@ -61,9 +61,8 @@ def test_an_act_line_after_an_answer_leaves_the_following_short_reply_the_first_
 
 def test_an_act_line_under_a_talkers_name_counts_no_words_of_the_talk_over(place):
     trace = place.trace
-    voice = RecordingVoice(trace, held={"Eins."})
-    backend = ScriptedBackend(
-        THE_FIRST_ANSWER,
+    voice, backend = an_answer_of_two_that_is_playing(
+        place,
         [
             *a_look_up_round(trace, waits_for=lambda: ("entered",) in trace.entries),
             *completion("[continue]"),
@@ -77,9 +76,7 @@ def test_an_act_line_under_a_talkers_name_counts_no_words_of_the_talk_over(place
         await trace.until(lambda: ("tool", "look_up") in trace.entries)
         yield a_line(2, "Ben blättert weiter.", name="Ben", kind="move", spoken=False, act=True)
         trace.record(("entered",))
-        await trace.until(lambda: HoldEnded(HoldEnding.CONTINUED) in trace.entries)
-        voice.release("Eins.")
-        await trace.settled()
+        await the_sound_goes_on(trace, voice, ending=HoldEnding.CONTINUED)
 
     assert place.run(hearing, backend, voice=voice) == RETURNED
 
@@ -89,8 +86,7 @@ def test_an_act_line_under_a_talkers_name_counts_no_words_of_the_talk_over(place
 
 def test_an_act_line_under_a_persons_name_ends_no_utterance_of_theirs(place):
     trace = place.trace
-    voice = RecordingVoice(trace, held={"Eins."})
-    backend = ScriptedBackend(THE_FIRST_ANSWER)
+    voice, backend = an_answer_of_two_that_is_playing(place)
 
     async def hearing(trace):
         yield speaking(("Ada", "Ich glaube"))

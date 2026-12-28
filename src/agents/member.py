@@ -583,7 +583,9 @@ class PlaceEntry(StrictModel):
     enters once its sentence has ended and is never changed; ``cut`` marks a spoken sentence cut
     before its end, whose ``text`` is the part heard up to the cut, or the whole sentence when the
     app cannot tell how far it played. ``act`` marks a written line that says what someone did
-    rather than what someone said: it is told and never calls the member to act. ``continues``
+    rather than what someone said: it is told and never calls the member to act, and in the voice
+    loop it counts no words of a talk-over and ends nobody's utterance, whoever's name it carries.
+    ``continues``
     marks a spoken line whose speaker's next sentence at the place already waits to play as the
     line enters; the app copies that fact and decides nothing on it. ``language`` is the ISO 639-1
     code a spoken line was heard in; absent, the app names none. ``traceparent`` is the trace the

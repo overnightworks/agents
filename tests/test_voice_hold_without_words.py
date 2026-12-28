@@ -26,6 +26,7 @@ from tests.support.voice_support import (
     conversation_of,
     held_row_telling,
     interjection_while_playing,
+    the_sound_goes_on,
 )
 
 WENT_ON = HoldEnded(HoldEnding.WENT_ON)
@@ -42,13 +43,6 @@ THE_ANSWER_AFTER_GOING_ON = [
 
 def a_voice(place, **arrangement):
     return RecordingVoice(place.trace, held={"Eins."}, **arrangement)
-
-
-async def the_sound_goes_on(trace, voice):
-    """Wait for the hold to end by itself and free the sentence it held."""
-    await trace.until(lambda: WENT_ON in trace.entries)
-    voice.release("Eins.")
-    await trace.settled()
 
 
 @pytest.mark.parametrize(

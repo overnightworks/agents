@@ -15,6 +15,7 @@ from tests.support.voice_support import (
     RETURNED,
     THE_FIRST_ANSWER,
     RecordingVoice,
+    a_newer_talk_over_while_the_decision_is_written,
     interjection_while_playing,
     messages_of,
     rows_of,
@@ -296,19 +297,7 @@ def test_a_choice_over_words_its_decision_was_not_told_is_decided_again_at_the_s
         [piece("[silent]"), finish()],
     )
 
-    async def hearing(trace):
-        async for event in interjection_while_playing(trace):
-            yield event
-        async for event in the_person_finishes(trace):
-            yield event
-        await trace.until(lambda: trace.count(Woke()) == 2)
-        yield speaking(("Cy", "Noch eine Frage"))
-        trace.record(("newer",))
-        await trace.settled()
-        assert trace.count(Woke()) == 2
-        yield a_line(3, "Noch eine Frage, bitte.", name="Cy")
-        yield speaking()
-        await trace.settled()
+    hearing = a_newer_talk_over_while_the_decision_is_written
 
     assert place.run(hearing, backend, voice=voice, waking={"Erzähl."}) == RETURNED
 
