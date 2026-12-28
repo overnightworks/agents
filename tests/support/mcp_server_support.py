@@ -231,6 +231,14 @@ def call_params(name: str, **arguments: Any) -> dict[str, Any]:
     return {"name": name, "arguments": arguments}
 
 
+def arguments_nested_to_depth(depth: int) -> dict[str, Any]:
+    """Arguments whose object and the arrays and objects inside it make ``depth`` containers."""
+    nested: list[Any] = []
+    for _ in range(depth - 2):
+        nested = [nested]
+    return {"note": nested}
+
+
 def routing_headers(body: bytes, version: str | None = PROTOCOL_VERSION) -> Headers:
     """The headers a 2026-07-28 client derives from its body, with the version it declares.
 

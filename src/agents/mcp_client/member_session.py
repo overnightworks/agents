@@ -129,8 +129,8 @@ class MemberSession(Protocol):
     async def invoke(self, name: str, arguments: JsonObject, *, meta: None = None) -> ToolOutcome:
         """The tool's outcome, an error one included.
 
-        A name the app never declared is no outcome: the app answers 400, which raises
-        ``StatusFailure``. A declared tool outside the app's current offer returns an error
+        A name the app never declared is no outcome: the app refuses it, which raises
+        ``CallFailure``. A declared tool outside the app's current offer returns an error
         ``ToolOutcome``, so a runner that keeps a tool list handles both.
         """
         ...

@@ -20,6 +20,7 @@ from agents.mcp_server.listen import ResourceChanges
 from agents.mcp_server.person import McpPersonFront
 from agents.member import STANDING_URI
 from agents.tools import Principal
+from agents.turn import MAX_TOOL_INPUT_DEPTH
 from tests.support import listen_support
 from tests.support.listen_support import served
 from tests.support.mcp_person_support import Person
@@ -27,6 +28,7 @@ from tests.support.mcp_server_support import (
     ListenConnection,
     MemberApp,
     ToolOffer,
+    arguments_nested_to_depth,
     call_params,
     exchange,
     listen_connection,
@@ -140,7 +142,7 @@ def test_the_same_principal_is_offered_different_tools_as_an_agent_account_and_a
 
 @pytest.mark.parametrize(
     "arguments",
-    [{"note": "n1"}, {"note": "lone \ud800"}],
+    [{"note": "n1"}, arguments_nested_to_depth(MAX_TOOL_INPUT_DEPTH + 1)],
     ids=["valid arguments", "arguments no handler may receive"],
 )
 def test_a_call_to_a_declared_tool_outside_the_offer_runs_nothing_and_answers_not_offered(

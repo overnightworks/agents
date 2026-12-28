@@ -9,14 +9,20 @@ from http import HTTPStatus
 from typing import Any
 
 import pytest
-from mcp_types import ListToolsResult, Tool, ToolAnnotations
+from mcp_types import INVALID_PARAMS, ListToolsResult, Tool, ToolAnnotations
 from pydantic import SecretStr
 
 from agents.mcp_client import MemberSession
 from agents.mcp_server.listen import ResourceChanges
 from agents.mcp_wire import TOOL_FACTS_META_KEY
 from agents.member import MEMBER_TOOL_ARGUMENTS, SPEAK_TOOL
-from agents.member_outcomes import INVALID_ANSWER_CODE, StatusFailure, UnusableAnswer
+from agents.member_outcomes import (
+    INVALID_ANSWER_CODE,
+    CallFailure,
+    StatusFailure,
+    UnusableAnswer,
+    jsonrpc_code,
+)
 from agents.tools import FillKind, ToolEffect, ToolFacts, ToolKind, ToolOutcome
 from agents.turn import TOOL_IMAGE_MEDIA_TYPE
 from tests.support import member_session_support
@@ -307,29 +313,31 @@ async def test_an_invoked_tool_the_app_refuses_is_a_failure(
     assert failure.value.status == HTTPStatus.SERVICE_UNAVAILABLE
 
 
-async def refused_as(session: MemberSession, name: str) -> HTTPStatus | bool:
-    """The status the app answered when ``invoke`` raised, else whether the outcome is an error."""
+async def refused_as(session: MemberSession, name: str) -> type[CallFailure] | bool:
+    """``CallFailure`` when ``invoke`` raised one naming invalid params, else whether the outcome is
+    an error."""
     try:
         outcome = await session.invoke(name, {})
-    except StatusFailure as failure:
-        return failure.status
+    except CallFailure as failure:
+        assert jsonrpc_code(INVALID_PARAMS) in (failure.code, failure.answer)
+        return CallFailure
     return outcome.is_error
 
 
 @pytest.mark.parametrize(
     ("name", "refusal"),
     [
-        pytest.param("tool-the-app-never-declared", HTTPStatus.BAD_REQUEST, id="undeclared"),
+        pytest.param("tool-the-app-never-declared", CallFailure, id="undeclared"),
         pytest.param(SPEAK_TOOL, True, id="declared-but-not-offered"),
     ],
 )
-async def test_an_invoked_tool_outside_the_offer_is_a_status_failure_only_when_undeclared(
+async def test_an_invoked_tool_outside_the_offer_is_a_call_failure_only_when_undeclared(
     gate_app: MemberApp,
     memory_changes: ResourceChanges,
     tools: MemberTools,
     caplog: pytest.LogCaptureFixture,
     name: str,
-    refusal: HTTPStatus | bool,
+    refusal: type[CallFailure] | bool,
 ) -> None:
     async with served(
         gate_app, caplog, tools=tools.served(), changes=memory_changes, offered_tools=ToolOffer()
