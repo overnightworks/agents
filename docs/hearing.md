@@ -648,8 +648,10 @@ Decided by the head.
 - HEARING-198: (L) The word ends that have arrived count while the sound still streams. The next stop lies after the
   played time, never at it; past the last known end the sentence stops at once.
 - HEARING-199: (L) A word that ends exactly at the place counts as heard. At place 0 nothing was heard, with or without
-  word marks. A place past the known ends cannot be told until the sound has finished with every word proven. When the
-  last heard word ends the sentence's text, `heard_to` is the end of the word before it, and absent when there is none.
+  word marks.
+- HEARING-201: (L) A place past the known ends cannot be told until the sound has finished with every word proven.
+- HEARING-202: (L) When the last heard word ends the sentence's text, `heard_to` is the end of the word before it, and
+  absent when there is none.
 
 ## One agent at a time
 
