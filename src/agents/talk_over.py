@@ -32,6 +32,7 @@ class TalkOver:
         self._heard: dict[str, tuple[str, ...]] = {}
         self._told: dict[str, tuple[str, ...]] = {}
         self._gone: dict[str, str] = {}
+        self._set_aside: dict[str, tuple[str, ...]] = {}
         self._worded_changes = 0
 
     @property
@@ -57,11 +58,14 @@ class TalkOver:
         afresh."""
         self._gone = {}
         self.forget_words()
+        self._set_aside = {}
 
     def forget_words(self) -> None:
         """Count words afresh: the people of the talk-over are those whose partial stands and whose
         utterance began in the span, and what they have said is what their partials say. A voice
-        that has not lasted the bound joins with its first partial."""
+        that has not lasted the bound joins with its first partial. The others of the hold are set
+        aside until the next decision is told."""
+        self._set_aside |= {key: self._heard.get(key, ()) for key in self._talkers}
         self._standing = {
             key: text for key, text in self._standing.items() if self._began_in_span.get(key)
         }
@@ -133,7 +137,11 @@ class TalkOver:
         """What a decision is told: the count, the kept words of partials that went without a line
         and the standing partials with words. A line of theirs may repeat a standing partial until
         their utterance ends, without a change, and a line that repeats it takes it. Kept words
-        silence no line."""
+        silence no line. The people set aside are people of the talk-over again, and what they were
+        last heard to say counts no change."""
+        for key, words in self._set_aside.items():
+            self._talkers.add(key)
+            self._heard.setdefault(key, words)
         standing = tuple(
             PartialSpeech(name=key, text=text)
             for key, text in self._standing.items()

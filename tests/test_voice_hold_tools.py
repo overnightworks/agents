@@ -3,7 +3,7 @@ the decision was told every word, or follows the decision's choice."""
 
 import pytest
 
-from agents.voice import Held, HoldEnded, HoldEnding
+from agents.voice import Held, HoldEnded, HoldEnding, Woke
 from tests.support.backend_fake import completion, finish, piece
 from tests.support.voice_lines import a_line, speaking
 from tests.support.voice_support import (
@@ -182,3 +182,49 @@ def test_new_words_between_two_tools_of_a_round_close_the_decision_before_the_se
 
     assert trace.count(THE_TOOL) == 1
     assert len(backend.requests) == 3
+
+
+@pytest.mark.parametrize("before_the_void", ["a partial that goes", "a line"])
+@pytest.mark.parametrize(
+    ("then_ben_says", "tool_runs", "requests"),
+    [
+        pytest.param("Nein, nicht weiter!", 0, 4, id="new words close the decision"),
+        pytest.param("Hör auf.", 1, 3, id="a repeat counts nothing"),
+    ],
+)
+def test_a_talker_of_the_hold_still_counts_in_the_decision_after_a_voided_choice(
+    place, before_the_void, then_ben_says, tool_runs, requests
+):
+    trace = place.trace
+    second_decision = [
+        after(trace, ("then",)),
+        *a_look_up_round(trace),
+        piece("[continue]"),
+        finish(),
+    ]
+    voice, backend = an_answer_of_two_that_is_playing(
+        place, completion("[continue]"), second_decision, completion("[continue]")
+    )
+
+    async def hearing(trace):
+        yield a_line(1, "Erzähl.")
+        await trace.until(lambda: ("play", "Eins.") in trace.entries)
+        yield speaking(("Ben", "hör auf"), ("Cy", ""))
+        await trace.until(lambda: trace.count(Woke()) == 2)
+        await trace.settled()
+        if before_the_void == "a line":
+            yield a_line(2, "Hör auf.", name="Ben")
+        yield speaking(("Cy", ""))
+        await trace.settled()
+        yield speaking(("Cy", "Moment"))
+        await trace.until(lambda: trace.count(Held()) == 2)
+        yield speaking()
+        await trace.until(lambda: trace.count(Woke()) == 3)
+        yield a_line(3, then_ben_says, name="Ben")
+        trace.record(("then",))
+        await the_sound_goes_on(trace, voice, ending=HoldEnding.CONTINUED)
+
+    assert place.run(hearing, backend, voice=voice, waking={"Erzähl."}) == RETURNED
+
+    assert trace.count(THE_TOOL) == tool_runs
+    assert len(backend.requests) == requests
