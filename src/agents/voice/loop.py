@@ -120,11 +120,12 @@ time all its talkers fell silent, plus one for each line with new words that cam
 them spoke.
 
 Tools. The handler of a hold decision's tool starts only once nobody of the talk-over speaks and
-the decision was told every word said; until then the call waits, and its turn's
-``maxDurationSeconds`` runs on. A call named beside a choice follows that choice alone: it starts
-once the choice is carried out, also when a line came meanwhile, and never when the choice is
-discarded. New words after a handler ran, from anyone, still discard a choice told too few of them,
-and the next decision may call the tool again.
+the decision was told every word of the talk-over's people; until then the call waits, and its
+turn's ``maxDurationSeconds`` runs on. A call named beside a choice follows that choice alone: it
+starts once the choice is carried out, also when a line came meanwhile, and never when the choice
+is discarded. New words of the talk-over's people after a handler ran still discard a choice told
+too few of them, and the next decision may call the tool again. A line of a person who never joined
+the talk-over with a partial stops nothing and reaches the next decision as a line.
 
 The order. At most one decision is in flight and one answer plays. A line that wakes meanwhile is
 held, and once both are done exactly one decision follows. Without a talk-over the answer plays
@@ -240,13 +241,13 @@ async def run_voice_loop[Audio](
     already queued play out. A decision that played nothing and was not silent leaves its lines
     undecided until a line wakes the agent again.
 
-    While an answer is written or plays, the first partial of a person who started speaking
-    during it holds the answer (``Held``) and pauses the sound. A decision then ends the hold
-    (``HoldEnded``); without a choice the rest is dropped, and a talk-over with no word ends by
-    itself (``WENT_ON``). Its tools start once nobody of the talk-over speaks and it was told every
-    word, or once its choice is carried out. New words after a handler ran may call the tool again:
-    the host makes the effect safe to repeat, or enters it as an ``act`` line, which the next
-    decision reads. Each decision a waking line started ends with one ``DecisionEnded``.
+    While an answer is written or plays, the first partial of a person who started speaking during
+    it holds the answer (``Held``) and pauses the sound. A choice then ends the hold
+    (``HoldEnded``), else the rest drops; a talk-over with no word ends by itself (``WENT_ON``). Its
+    tools start once nobody of the talk-over speaks and it was told every word of the talk-over's
+    people, or once its choice is carried out. A line of a person who never joined with a partial
+    stops nothing and is told as a line. A tool may run again: make it safe to repeat, or enter it
+    as an ``act`` line. Each decision a waking line started ends with one ``DecisionEnded``.
 
     When hearing ends, the loop closes the turn, stops the sound and returns. Any other error
     of a port or the backend, and a ``seq`` not above the last, closes the turn, stops the
