@@ -7,7 +7,7 @@ from functools import partial
 
 import pytest
 
-from agents.voice import Held, HoldEnded, HoldEnding, Woke
+from agents.voice import DecisionEnded, Held, HoldEnded, HoldEnding, Woke
 from tests.support.backend_fake import ScriptedBackend, completion, finish, piece
 from tests.support.voice_lines import a_line, speaking
 from tests.support.voice_support import (
@@ -320,3 +320,34 @@ def test_the_words_of_a_gone_partial_end_with_the_hold_and_silence_no_later_line
     held = last_user_message(backend, 2)[-1]["held"]
     assert held["talked_over"] == [{"name": "Cy", "text": "Eine Frage"}]
     assert trace.played[-1] == "Gern."
+
+
+def test_the_words_of_a_gone_partial_end_with_a_hold_that_stops_the_answer(place):
+    trace = place.trace
+    voice = RecordingVoice(trace, held={"Eins.", "Neu."})
+    backend = ScriptedBackend(
+        THE_FIRST_ANSWER,
+        [trace.settled, *completion("[silent]")],
+        completion("Neu."),
+        completion("[continue]"),
+    )
+
+    async def hearing(trace):
+        async for event in interjection_while_playing(trace, words="hör auf"):
+            yield event
+        await decisions_opened(trace, 2)
+        yield speaking()
+        await trace.until(lambda: DecisionEnded() in trace.entries)
+        yield a_line(2, "Neue Frage.")
+        await trace.until(lambda: ("play", "Neu.") in trace.entries)
+        yield speaking(("Cy", "Moment"))
+        await decisions_opened(trace, 4)
+        yield speaking()
+        await trace.until(lambda: CONTINUED in trace.entries)
+        voice.release("Neu.")
+        await trace.settled()
+
+    assert place.run(hearing, backend, voice=voice, waking={"Erzähl.", "Neue Frage."}) == RETURNED
+
+    held = last_user_message(backend, 3)[-1]["held"]
+    assert held["talked_over"] == [{"name": "Cy", "text": "Moment"}]
