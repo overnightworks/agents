@@ -96,13 +96,16 @@ class TalkOver:
         return key in self._talkers
 
     def partial(self, key: str, text: str) -> bool:
-        """``key``'s voice lasted the bound; whether its utterance began during the span."""
+        """``key``'s voice lasted the bound; whether its utterance began during the span. Words a
+        partial without one replaces are kept as those of a gone partial."""
         if key not in self._began_in_span:
             self.utterance_began(key)
             self._began_in_span[key] = False
         began_in_span = self._began_in_span[key]
         if words_of(text):
             self._gone.pop(key, None)
+        elif words_of(replaced := self._standing.get(key, "")):
+            self._gone[key] = replaced
         if began_in_span:
             self._talkers.add(key)
             self._standing[key] = text

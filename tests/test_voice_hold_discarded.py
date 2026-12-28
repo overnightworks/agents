@@ -192,8 +192,15 @@ def test_a_decision_whose_tool_started_is_not_closed_when_nobody_speaks_any_more
     assert len(backend.requests) == 3
 
 
+@pytest.mark.parametrize(
+    "before_it_went",
+    [
+        pytest.param([], id="as its words"),
+        pytest.param([speaking(("Ben", ""))], id="revised to no word first"),
+    ],
+)
 def test_a_stale_choice_leaves_the_next_decision_the_words_of_a_partial_that_went_without_a_line(
-    place,
+    place, before_it_went
 ):
     trace = place.trace
     voice, backend = an_answer_of_two_that_is_playing(
@@ -209,6 +216,8 @@ def test_a_stale_choice_leaves_the_next_decision_the_words_of_a_partial_that_wen
         yield speaking(("Ben", "hör auf"))
         trace.record(("new words",))
         await trace.settled()
+        for event in before_it_went:
+            yield event
         yield speaking()
         await the_sound_goes_on(trace, voice, ending=HoldEnding.CONTINUED)
 
