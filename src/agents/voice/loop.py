@@ -370,6 +370,10 @@ def _endings_of(decided: HoldChoice | None) -> tuple[HoldEnding, HoldChoice]:
     return decided, decided
 
 
+type _Decided = tuple[_Stage, HoldEnding, HoldChoice, tuple[HoldStep[str], ...]]
+"""A kept hold decision: its stage, what it is reported as, the floor's choice and the steps."""
+
+
 class _VoiceLoop[Audio]:
     def __init__(
         self,
@@ -590,30 +594,33 @@ class _VoiceLoop[Audio]:
             if discarded:
                 await self._until(lambda: not self._floor.talk_over_speaks)
             decided = await self._decide_the_hold(place)
-            if decided is None:
-                discarded = True
-                continue
-            decision, reported, choice, steps = decided
-            self._report(HoldEnded(reported))
-            self._answer.marker = _RECORDED_ENDINGS[reported]
-            decision.carried_out = True
-            self._signal()
-            self._reply_over(decision)
-            if not await self._carry_out(steps, play):
-                return None
-            if leaves_the_turn(choice):
-                await self._stop(play)  # also when no sentence is held
-                self._answer.drop_cancelled_paused()
-            if choice is HoldEnding.STOPPED:
-                self._finish_answer()
-                return None
-            if replies(choice):
-                return self._carry_on(decision, None)
-            return self._carry_on(stage, play)
+            if decided is not None:
+                return await self._end_with_the_choice(decided, stage, play)
+            discarded = True
 
-    async def _decide_the_hold(
-        self, place: HoldPlace
-    ) -> tuple[_Stage, HoldEnding, HoldChoice, tuple[HoldStep[str], ...]] | None:
+    async def _end_with_the_choice(
+        self, decided: _Decided, stage: _Stage, play: asyncio.Task[None]
+    ) -> tuple[_Stage, asyncio.Task[None]] | None:
+        """End the hold as its decision chose; what goes on, or ``None`` if nothing."""
+        decision, reported, choice, steps = decided
+        self._report(HoldEnded(reported))
+        self._answer.marker = _RECORDED_ENDINGS[reported]
+        decision.carried_out = True
+        self._signal()
+        self._reply_over(decision)
+        if not await self._carry_out(steps, play):
+            return None
+        if leaves_the_turn(choice):
+            await self._stop(play)  # also when no sentence is held
+            self._answer.drop_cancelled_paused()
+        if choice is HoldEnding.STOPPED:
+            self._finish_answer()
+            return None
+        if replies(choice):
+            return self._carry_on(decision, None)
+        return self._carry_on(stage, play)
+
+    async def _decide_the_hold(self, place: HoldPlace) -> _Decided | None:
         """Open one decision on the hold and wait for its choice to play: the decision, what it
         is reported as, the floor's choice and the steps, or ``None`` when it is discarded, so its
         turn is closed and nothing played: it closes before its choice (``_closes_early``), its
