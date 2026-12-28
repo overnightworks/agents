@@ -86,7 +86,7 @@ def test_a_held_sentence_stops_at_a_word_end_until_it_plays_to_its_end(
     stops_ms: tuple[int, ...],
     plays_out_from_ms: int | None,
 ) -> None:
-    """HEARING-196, HEARING-197, HEARING-198: where it may stop and from when it plays out."""
+    """HEARING-196, HEARING-197, HEARING-198, HEARING-200: the stops and the play-out."""
     assert stop_times(sentence_timing, bound_ms=BOUND_MS) == StopTimes(stops_ms, plays_out_from_ms)
 
 
