@@ -82,8 +82,9 @@ the person stands passes false, counts its words and leaves the later one in the
 person speaks until ``utterance_ended``, whatever lines they had. When an end or a pause takes the
 member, the consumer takes the drop from ``Floor.stop(None, place)``, whose ``Drop.waiting`` also
 holds the sentences behind a ``keeps_queue`` reply, and never walks ``waiting`` itself. It reads
-``heard_to`` from the word marks against the seats' reports, never from the time, and reports where
-the sound stopped with the hold's id (``sound_stopped_at``).
+where the held sentence stops from ``stop_times`` when the hold arises and ``heard_to`` from
+``code_points_heard`` (``agents.member``) at the smallest time a seat reports, never from the time
+passed, and reports where the sound stopped with the hold's id (``sound_stopped_at``).
 """
 
 from __future__ import annotations
