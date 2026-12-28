@@ -20,16 +20,16 @@ protocol text tells the model the same rule, so what it writes and what the host
 
 Being talked over. The loop holds its answer itself, from the partial speech it is given, and reads
 neither ``talked_over`` nor ``interrupted``, the member wire's hold for a runner outside the app
-(HEARING-32 and HEARING-200 to HEARING-211 are the rules). From ``Woke`` until the answer has ended,
-a hold included, the first partial of a person's utterance that began during the answer reports
-``Held``, stops the sentence that plays (``pause``) and starts no other, also while the reply is
-still written. A partial exists only for a lasting voice, so a shorter voice holds nothing and
-reaches the agent as its line, and an utterance that began before the answer never holds, however
-long it goes on. The partial arrives about the bound after the voice began, so a voice that began up
-to the bound before ``Woke`` counts as a talk-over. A person who starts while the talk-over stands
-joins it; a start after it ended is a newer talk-over. The agent's own voice is the host's to keep
-out by echo cancellation: the loop does not test partials for echoes, so an echo the host lets
-through holds the answer once per sentence that plays.
+(HEARING-32, HEARING-200 to HEARING-210 and HEARING-215 are the rules). From ``Woke`` until the
+answer has ended, a hold included, the first partial of a person's utterance that began during the
+answer reports ``Held``, stops the sentence that plays (``pause``) and starts no other, also while
+the reply is still written. A partial exists only for a lasting voice, so a shorter voice holds
+nothing and reaches the agent as its line, and an utterance that began before the answer never
+holds, however long it goes on. The partial arrives about the bound after the voice began, so a
+voice that began up to the bound before ``Woke`` counts as a talk-over. A person who starts while
+the talk-over stands joins it; a start after it ended is a newer talk-over. The agent's own voice is
+the host's to keep out by echo cancellation: the loop does not test partials for echoes, so an echo
+the host lets through holds the answer once per sentence that plays.
 
 The talk-over ends once nobody of it speaks. A person's finished line ends their utterance and
 their next partial begins a new one; they speak, and a choice that plays waits, until a change
