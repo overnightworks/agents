@@ -40,6 +40,7 @@ from tests.support.mcp_person_support import (
 )
 from tests.support.mcp_server_support import (
     ObservedChannel,
+    arguments_nested_to_depth,
     call_params,
     declaration,
     drive,
@@ -283,14 +284,6 @@ def test_a_call_hands_the_handler_the_caller_the_resolver_answered(
     assert request.caller == caller
 
 
-def _arguments_nested_to_depth(depth: int) -> dict[str, Any]:
-    """Arguments whose object and the arrays and objects inside it make ``depth`` containers."""
-    nested: list[Any] = []
-    for _ in range(depth - 2):
-        nested = [nested]
-    return {"note": nested}
-
-
 @pytest.mark.parametrize(
     "arguments",
     [
@@ -299,7 +292,7 @@ def _arguments_nested_to_depth(depth: int) -> dict[str, Any]:
             "tags": ["a", ["b", {"deep": [1, 2.5, None, True]}]],
             "meta": {"empty": {}, "list": [], "text": "caf\u00e9"},
         },
-        _arguments_nested_to_depth(MAX_TOOL_INPUT_DEPTH),
+        arguments_nested_to_depth(MAX_TOOL_INPUT_DEPTH),
     ],
     ids=["nested values", "nested exactly to the depth limit"],
 )
@@ -339,7 +332,7 @@ def test_concurrent_calls_each_get_the_person_and_the_scope_of_their_own_request
     ("name", "arguments"),
     [
         ("ghost_tool", {}),
-        ("read_note", _arguments_nested_to_depth(MAX_TOOL_INPUT_DEPTH + 1)),
+        ("read_note", arguments_nested_to_depth(MAX_TOOL_INPUT_DEPTH + 1)),
     ],
     ids=["unknown tool", "nested past the depth"],
 )

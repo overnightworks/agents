@@ -9,14 +9,20 @@ from http import HTTPStatus
 from typing import Any
 
 import pytest
-from mcp_types import ListToolsResult, Tool, ToolAnnotations
+from mcp_types import INVALID_PARAMS, ListToolsResult, Tool, ToolAnnotations
 from pydantic import SecretStr
 
 from agents.mcp_client import MemberSession
 from agents.mcp_server.listen import ResourceChanges
 from agents.mcp_wire import TOOL_FACTS_META_KEY
 from agents.member import MEMBER_TOOL_ARGUMENTS, SPEAK_TOOL
-from agents.member_outcomes import INVALID_ANSWER_CODE, CallFailure, StatusFailure, UnusableAnswer
+from agents.member_outcomes import (
+    INVALID_ANSWER_CODE,
+    CallFailure,
+    StatusFailure,
+    UnusableAnswer,
+    jsonrpc_code,
+)
 from agents.tools import FillKind, ToolEffect, ToolFacts, ToolKind, ToolOutcome
 from agents.turn import TOOL_IMAGE_MEDIA_TYPE
 from tests.support import member_session_support
@@ -308,10 +314,12 @@ async def test_an_invoked_tool_the_app_refuses_is_a_failure(
 
 
 async def refused_as(session: MemberSession, name: str) -> type[CallFailure] | bool:
-    """``CallFailure`` when ``invoke`` raised one, else whether the outcome is an error."""
+    """``CallFailure`` when ``invoke`` raised one naming invalid params, else whether the outcome is
+    an error."""
     try:
         outcome = await session.invoke(name, {})
-    except CallFailure:
+    except CallFailure as failure:
+        assert jsonrpc_code(INVALID_PARAMS) in (failure.code, failure.answer)
         return CallFailure
     return outcome.is_error
 
