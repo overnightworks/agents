@@ -86,6 +86,7 @@ def test_a_held_sentence_stops_at_a_word_end_until_it_plays_to_its_end(
     stops_ms: tuple[int, ...],
     plays_out_from_ms: int | None,
 ) -> None:
+    """HEARING-196, HEARING-197, HEARING-198: where it may stop and from when it plays out."""
     assert stop_times(sentence_timing, bound_ms=BOUND_MS) == StopTimes(stops_ms, plays_out_from_ms)
 
 
@@ -142,6 +143,7 @@ def test_a_held_sentence_stops_at_a_word_end_until_it_plays_to_its_end(
 def test_a_held_sentence_was_heard_to_a_word_end_or_the_app_cannot_tell(
     sentence_timing: SentenceTiming, heard_by_place: dict[int, int | None]
 ) -> None:
+    """HEARING-196, HEARING-199: how far a sound that stopped at a place was heard."""
     heard = {place: code_points_heard(sentence_timing, place) for place in heard_by_place}
 
     assert heard == heard_by_place
