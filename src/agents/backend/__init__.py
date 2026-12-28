@@ -101,7 +101,12 @@ class AgentBackend(Protocol):
     """The port that runs a turn: ``run`` is an async generator of ``TurnEvent``s."""
 
     def run(self, request: TurnRequest, person: TurnPerson) -> AsyncGenerator[TurnEvent, None]:
-        """Stream the turn's events; raise ``TurnStopped`` when it ends short of its answer."""
+        """Stream the turn's events; raise ``TurnStopped`` when it ends short of its answer.
+
+        A tool's handler runs only on the pull after its ``ToolCallEvent``: a consumer that holds
+        that pull back keeps the handler from starting, and one that closes the stream instead
+        keeps it from running at all.
+        """
         ...
 
 

@@ -498,8 +498,9 @@ class Floor[Said]:
 
     def decision_opens(self) -> ToldTalkOver:
         """A hold decision opens: what is entered from now on as the reply is the reply, and one
-        left by an earlier decision is gone. It is told the count of worded changes and the
-        partials that stand, and a choice of it carries that count as ``told_changes``."""
+        left by an earlier decision is gone. It is told the count of worded changes and what the
+        talk-over's people are saying or last said without a line of theirs yet, and a choice of it
+        carries that count as ``told_changes``."""
         self._reply.clear()
         self._deciding = True
         return self._talk.told()
@@ -628,7 +629,7 @@ class Floor[Said]:
         """The answer goes on after an ending or a wordless hold; whether a person of the
         talk-over who began speaking since holds it again at once, a new hold standing. Otherwise
         the hold is over."""
-        self._talk.forget_words()
+        self._talk.hold_ended()
         if self._hold is not None and self._talk.talk_over_speaks:
             self._hold = _Hold()
             self._begin_stopping(self._hold)
@@ -725,6 +726,11 @@ class Floor[Said]:
     def nobody_speaks(self) -> bool:
         """No person is speaking."""
         return self._talk.nobody_speaks
+
+    @property
+    def talk_over_speaks(self) -> bool:
+        """A person of the talk-over has not ended their turn."""
+        return self._talk.talk_over_speaks
 
     @property
     def may_go_on(self) -> bool:

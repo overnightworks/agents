@@ -579,7 +579,7 @@ Ruled by the operator.
   went), a decision opens once the sound has stopped and every turn of the answer has been read to
   its end or closed (the held turn's `maxDurationSeconds` bounds that wait), while the talk-over may
   still speak. So two model calls of one hold are never in flight. It gets the talk so far, the
-  lines heard since, the place with what was unsaid and what the talk-over's people are still
+  lines heard since, the place with what was unsaid and what the talk-over's people are
   saying (`told_hold`'s `talked_over`), and its reply's first round chooses one of HEARING-33's ways: `[continue]` alone, read at the
   round's end, resumes the stopped sound and the rest plays; `[continue]` followed by words, read at
   the first word, says those words instead of the held sentence's rest, then the sentences that
@@ -589,16 +589,11 @@ Ruled by the operator.
   failed decision or none drops the rest and nothing more is said.
 
   The loop's choice carries the count its decision was told: when the talk-over said new words
-  since, `[silent]` included, the floor refuses it (`Stale`). The loop carries out nothing, closes
-  that turn, and opens the next decision at the same place, told as the first. A talk-over line that
-  repeats what a decision was told wakes nothing.
+  since, `[silent]` included, the floor refuses it (`Stale`).
 
   A choice that plays something then waits as HEARING-31 says; the loop takes its steps in the
-  step of the hearing event that ended the talk-over, before the next event is heard. While it waits, a talk-over person's
-  first partial, or a partial of a person speaking at the choice whose words changed, stands for
-  their voice going on for the bound: the choice is void, its turn is closed, and a new hold stands
-  at the same place (`Held`), decided as the first. `[silent]` stops at once; a failed or unreadable
-  decision drops the rest at once. On the member wire, a person counts as beginning after the
+  step of the hearing event that ended the talk-over, before the next event is heard. `[silent]` stops at once; a failed or
+  unreadable decision drops the rest at once. On the member wire, a person counts as beginning after the
   choice by the order of events: an utterance whose audio began just before the choice but whose
   start reaches the app after it is voided at its first partial, a little early; the snapshot
   stand-in leans the same way, which errs toward deciding again.
@@ -622,8 +617,8 @@ Ruled by the operator.
   `[continue]` followed by words, `speak` naming the hold with `keeps_queue`); say something else
   instead (`answered`: speech, `speak` naming the hold); stop (`stopped`: `[silent]`,
   `stop_speaking`). Every runner decides a hold from its first word on, while its talk-over may still
-  speak, and decides again with what was said since when people speak on: the voice loop as
-  HEARING-32 says, a runner of the member wire from an `interrupted` without `wordless`. The choice
+  speak, and decides again with what was said since when people speak on:
+  a runner of the member wire from an `interrupted` without `wordless`. The choice
   plays only as HEARING-31 says. A bare go on continues exactly where every seat heard it to; any other form, a
   part anew or a bridge, is the agent's own words, and no form follows from the interruption by
   itself. Without a choice nothing more is said, except a hold whose talk-over held no word, which
@@ -633,6 +628,48 @@ Ruled by the operator.
   first; the queue then answers `stopped`. It leaves `told_changes` out of a call to an app whose
   tool declares none, once the tools were listed, and does not list them for it. an app
   proves that it serves `finish` and `keeps_queue` where it declares them.
+
+Decided by the head.
+
+- HEARING-200: (L+A) The voice loop's `talked_over` holds what the talk-over's people are saying
+  and the last words of each whose partial went without a line, at every hold decision, through a
+  voided choice.
+
+- HEARING-201: (L+A) Such last words go with that person's next line, their next partial holding a
+  word, or the hold's end; they silence no later line. A line repeating a told standing partial
+  wakes nothing.
+
+- HEARING-202: (L+A) While a choice waits, a talk-over person's first partial, or changed words of
+  a person speaking at the choice, stand for their voice going on: the choice is void (`Held`).
+
+- HEARING-203: (L+A) A hold decision is discarded when its choice is `Stale`, its waiting choice
+  is voided or it closes before its choice. Its turn closes and nothing of it is carried out.
+
+- HEARING-204: (L+A) A decision told too few words whose choice has not come closes once nobody of
+  the talk-over speaks, unless a tool of it has started.
+
+- HEARING-205: (L+A) HEARING-32's opening while the talk-over may still speak is the first
+  decision's. After a discarded one the next opens at the same place only once nobody of the
+  talk-over speaks, told every line since.
+
+- HEARING-206: (L+A) One unbroken talk-over costs at most two decisions. A hold costs at most one,
+  plus one per time all its talkers fell silent and per line with new words while none spoke.
+
+- HEARING-207: (L+A) A hold decision's tool starts only once nobody of the talk-over speaks and the
+  decision was told every word of its people, or once its choice is carried out.
+  Their new words before its choice close the waiting decision.
+
+- HEARING-208: (L+A) A call beside a choice follows it: it starts once the choice plays, also after
+  a line meanwhile, never when voided. After a choice is carried out its tools run to their end.
+
+- HEARING-209: (L+A) New words after a handler ran may discard its decision, and the next may call
+  the tool again. The app makes the effect safe to repeat or gives it as an act line.
+
+- HEARING-210: (L+A) An act line counts no words of a talk-over and ends no utterance, whoever's
+  name it carries. Any other line under a person's name is that person's.
+
+- HEARING-215: (L+A) A line of a person who never joined the talk-over with a partial stops no tool
+  and discards no choice. It reaches the next decision as a line.
 
 ### Where a held sentence stops, in numbers
 

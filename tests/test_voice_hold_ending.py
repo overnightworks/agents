@@ -22,6 +22,7 @@ from tests.support.voice_support import (
     THE_FIRST_ANSWER,
     RecordingVoice,
     a_look_up_round,
+    a_newer_talk_over_while_the_decision_is_written,
     an_answer_of_two_that_is_playing,
     conversation_of,
     interjection_while_playing,
@@ -47,18 +48,7 @@ def test_a_newer_talk_over_with_words_during_the_decision_makes_its_choice_stale
         [piece("[silent]"), finish()],
     )
 
-    async def hearing(trace):
-        async for event in interjection_while_playing(trace):
-            yield event
-        async for event in the_person_finishes(trace):
-            yield event
-        await trace.until(lambda: trace.count(Woke()) == 2)
-        yield speaking(("Cy", "Noch eine Frage"))
-        trace.record(("newer",))
-        await trace.until(lambda: HoldEnded(HoldEnding.STOPPED) in trace.entries)
-        yield a_line(3, "Noch eine Frage, bitte.", name="Cy")
-        yield speaking()
-        await trace.settled()
+    hearing = a_newer_talk_over_while_the_decision_is_written
 
     assert place.run(hearing, backend, voice=voice, waking={"Erzähl."}) == RETURNED
 
@@ -75,10 +65,8 @@ def test_a_newer_talk_over_with_words_during_the_decision_makes_its_choice_stale
     assert [call for call in trace.calls if call[0] == "pause"] == [("pause", "Eins.")]
     assert conversation_of(backend.requests[2])[-1][1] == [
         "Moment, wie meinst du das?",
-        {
-            "held": HELD_AT_ONE["held"]
-            | {"talked_over": [{"name": "Cy", "text": "Noch eine Frage"}]}
-        },
+        "Noch eine Frage, bitte.",
+        HELD_AT_ONE,
     ]
 
 

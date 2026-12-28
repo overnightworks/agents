@@ -17,27 +17,13 @@ from tests.support.voice_support import (
     HELD_AT_ONE,
     RETURNED,
     RecordingVoice,
+    after,
     an_answer_of_two_that_is_playing,
     conversation_of,
+    held_row_telling,
     interjection_while_playing,
+    last_user_message,
 )
-
-HELD = HELD_AT_ONE["held"]
-
-
-def held_row_telling(*talked_over: tuple[str, str]) -> dict:
-    """The row of a hold at ``Eins.`` that tells what people are still saying."""
-    told = [{"name": name, "text": text} for name, text in talked_over]
-    return {"held": HELD | {"talked_over": told}}
-
-
-def last_user_message(backend, index: int) -> list:
-    return conversation_of(backend.requests[index])[-1][1]
-
-
-def after(trace, mark: object):
-    """A reply part that waits until ``mark`` is in the trace."""
-    return lambda: trace.until(lambda: mark in trace.entries)
 
 
 def marks(trace, mark: object):
@@ -284,9 +270,8 @@ def test_new_words_while_a_choice_waits_void_it_and_the_hold_is_decided_again_at
         await trace.until(lambda: trace.count(Woke()) == 2)
         await trace.settled()
         yield speaking(("Ben", "Moment mal, warte"))
-        await trace.until(lambda: trace.count(Woke()) == 3)
         await trace.settled()
-        assert HoldEnded(HoldEnding.CONTINUED) not in trace.events
+        assert trace.count(Woke()) == 2
         yield a_line(2, "Moment mal, warte.", name="Ben")
         yield speaking()
         await trace.until(lambda: HoldEnded(HoldEnding.CONTINUED) in trace.entries)
@@ -307,7 +292,7 @@ def test_new_words_while_a_choice_waits_void_it_and_the_hold_is_decided_again_at
         DecisionEnded(),
     ]
     assert conversation_of(backend.requests[2])[:-1] == conversation_of(backend.requests[1])[:-1]
-    assert last_user_message(backend, 2) == [held_row_telling(("Ben", "Moment mal, warte"))]
+    assert last_user_message(backend, 2) == ["Moment mal, warte.", HELD_AT_ONE]
     assert [call for call in trace.calls if call[0] == "pause"] == [("pause", "Eins.")]
 
 

@@ -187,11 +187,11 @@ class DecisionEnded:
     ``ReplyUnreadable``, ``SentenceStarted``, ``SentenceRefused``, ``DecisionFailed``, ``Held``,
     ``HoldEnded``). By then its sound has ended, each sentence it started having played to its
     end, been refused or been stopped, and every turn it started, a hold decision's and their
-    tools included, has ended: read to its end, stopped with ``TurnStopped``, or closed after a
-    refused sound. The next ``Woke`` comes after it. The first ``Woke`` after the loop starts or
-    after a ``DecisionEnded`` opens a span; a ``Woke`` inside an open span is a hold decision.
-    ``EchoDropped`` is hearing's and may come on either side. When the loop itself ends, none is
-    reported.
+    tools included, has ended: read to its end, stopped with ``TurnStopped``, or closed because
+    the hold decision was discarded or the sound refused. The next ``Woke`` comes after it. The
+    first ``Woke`` after the loop starts or after a ``DecisionEnded`` opens a span; a ``Woke``
+    inside an open span is a hold decision. ``EchoDropped`` is hearing's and may come on either
+    side. When the loop itself ends, none is reported.
     """
 
 
@@ -200,15 +200,16 @@ class Held:
     """A talk-over holds the answer: the sound playing is stopped by ``VoiceOut.pause`` and no
     other sentence starts. On the member wire this is Stopping. A hold stands again, with no
     ``HoldEnded`` between, when a voice that goes on after a waiting choice voids it: the choice
-    plays nothing and the hold is decided as the first."""
+    plays nothing, and the hold is decided again once nobody of the talk-over speaks, or goes on
+    by itself when it holds no word."""
 
 
 @dataclass(frozen=True)
 class HoldEnded:
     """The decision on a talk-over ended the hold; reported before its effects, when the choice
     is carried out: at once for ``STOPPED`` and ``DROPPED``, and for a choice that plays once no
-    person of the talk-over speaks (a choice told too few of their words, or voided, reports
-    nothing).
+    person of the talk-over speaks. A discarded decision reports no ``HoldEnded``: one whose choice
+    was told too few of their words or voided, or one closed before its choice.
 
     ``SAID_THEN_CONTINUED`` is a ``[continue]`` that words follow. ``DROPPED`` is a failed decision
     or one that opened with nothing readable; the loop carries it out as ``STOPPED``. ``WENT_ON``

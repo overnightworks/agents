@@ -108,8 +108,8 @@ class Conversation:
         """Add the loop's line about a held answer to the lines the next decision opens over.
 
         ``place`` is where the sound stopped, ``unsaid`` are the sentences written and not
-        started and ``talked_over`` what people are still saying; the line tells them as
-        ``told_hold`` does.
+        started and ``talked_over`` what people are saying over the agent or last said without a
+        line of theirs yet; the line tells them as ``told_hold`` does.
         """
         held = {"held": told_hold(place, unsaid, talked_over)}
         self._pause_line = _Line(json.dumps(held, ensure_ascii=False), answerable=False)
@@ -193,8 +193,9 @@ def told_hold(
     heard (``"none"``, the whole sentence as ``"rest"``) or, when the app cannot tell, the whole
     ``"sentence"`` (``"unknown"``); ``Heard`` holds the three words. Between sentences it tells
     none of these. ``"unsaid"`` lists the sentences written and not started, and ``"talked_over"``,
-    when ``talked_over`` is not empty, what people are still saying, each as ``"name"`` and
-    ``"text"``. ``HOLD_RULES`` explains the keys to the model.
+    when ``talked_over`` is not empty, what people are saying over the agent or last said without a
+    line of theirs yet, each as ``"name"`` and ``"text"``. ``HOLD_RULES`` explains the keys to the
+    model.
     """
     told: JsonObject = {}
     if place.sentence is not None:

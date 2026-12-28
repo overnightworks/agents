@@ -1,6 +1,6 @@
 """The voice loop: lines in, the host's wake rule, one decision at a time, sentences out.
 
-A talk-over holds the answer; one more decision ends the hold, unless the talk-over held no word,
+A talk-over holds the answer; a decision on it ends the hold, unless the talk-over held no word,
 when the hold ends by itself.
 
 The host passes ``run_voice_loop`` its ``AgentDefinition`` with a voice section, its
@@ -18,18 +18,18 @@ The hearing port yields finished lines (``PlaceEntry``) in increasing ``seq`` an
 new loop. A host whose lines carry no language names its language in the prompt or ``context``; the
 protocol text tells the model the same rule, so what it writes and what the host speaks agree.
 
-Being talked over. The loop holds its answer itself, from the partial speech it is given, and
-reads neither ``talked_over`` nor ``interrupted``, the member wire's hold for a runner outside the
-app (HEARING-32 is the rule). From ``Woke`` until the answer has ended, a hold included, the first
-partial of a person's utterance that began during the answer reports ``Held``, stops the sentence
-that plays (``pause``) and starts no other, also while the reply is still written. A partial exists
-only for a lasting voice, so a shorter voice holds nothing and reaches the agent as its line, and
-an utterance that began before the answer never holds, however long it goes on. The partial arrives
-about the bound after the voice began, so a voice that began up to the bound before ``Woke`` counts
-as a talk-over. A person who starts while the talk-over stands joins it; a start after it ended is
-a newer talk-over. The agent's own voice is the host's to keep out by echo cancellation: the loop
-does not test partials for echoes, so an echo the host lets through holds the answer once per
-sentence that plays.
+Being talked over. The loop holds its answer itself, from the partial speech it is given, and reads
+neither ``talked_over`` nor ``interrupted``, the member wire's hold for a runner outside the app
+(HEARING-32, HEARING-200 to HEARING-210 and HEARING-215 are the rules). From ``Woke`` until the
+answer has ended, a hold included, the first partial of a person's utterance that began during the
+answer reports ``Held``, stops the sentence that plays (``pause``) and starts no other, also while
+the reply is still written. A partial exists only for a lasting voice, so a shorter voice holds
+nothing and reaches the agent as its line, and an utterance that began before the answer never
+holds, however long it goes on. The partial arrives about the bound after the voice began, so a
+voice that began up to the bound before ``Woke`` counts as a talk-over. A person who starts while
+the talk-over stands joins it; a start after it ended is a newer talk-over. The agent's own voice is
+the host's to keep out by echo cancellation: the loop does not test partials for echoes, so an echo
+the host lets through holds the answer once per sentence that plays.
 
 The talk-over ends once nobody of it speaks. A person's finished line ends their utterance and
 their next partial begins a new one; they speak, and a choice that plays waits, until a change
@@ -38,14 +38,14 @@ also after a person's partial went) opens no decision: once the sound has stoppe
 ``PartialsChanged`` is empty, the loop reports ``HoldEnded(went_on)`` and goes on with what the
 hold holds, with no wait for the held turn's reading, and the next decision opens over the line
 ``told_went_on()``. A fresh utterance holds again. For a talk-over that held a word, once the sound
-has stopped and the held turn has been read to its end, tool rounds included, one more decision
+has stopped and the held turn has been read to its end, tool rounds included, a hold decision
 opens over every line heard since, a finished line of the interjection among them, and the hold
-line ``told_hold(place, unsaid)``, which ``HOLD_RULES`` explains to the model. The wait for the held
-turn is bounded by its ``maxDurationSeconds``; a person whose question the speech service splits
-into two finals wakes the agent on the first and holds it on the second before anything has
-played, so the first model call is spent for nothing and the decision waits for the whole first
-reply. Both costs are among those the host's latency measurement reads. Only the first opening
-read in the decision's reply decides:
+line ``told_hold(place, unsaid, talked_over)``, which ``HOLD_RULES`` explains to the model. The
+wait for the held turn is bounded by its ``maxDurationSeconds``; a person whose question the speech
+service splits into two finals wakes the agent on the first and holds it on the second before
+anything has played, so the first model call is spent for nothing and the decision waits for the
+whole first reply. Both costs are among those the host's latency measurement reads. Only the first
+opening read in the decision's reply decides:
 
 ======================================  ===============  =====================================
 Reply opens with                        ``HoldEnded``    What the loop does
@@ -67,24 +67,25 @@ decision                                                 undecided
 ======================================  ===============  =====================================
 
 A ``[continue]`` whose turn fails before its round ends goes on. After ``[finish]`` or
-``[silent]``, and in every round after one whose opening was read, nothing is spoken, and its
-tools still run to their end, also once the sound has stopped; the next decision starts after
-them, unless the host refused the sound. The decision's reply is recorded as the sentences that
-started after the ending, or, when none did, the marker it wrote; a drop records nothing and leaves
-the interjection's lines to the next decision. Only a reader made for a hold reads ``[continue]``
-and ``[finish]``; in any other decision they are unreadable. No timer ends a hold: a talk-over
-that never ends keeps it, and when hearing ends while held the loop closes the turns, stops the
-sound and returns. A ``resume`` the host refuses reports ``SentenceRefused`` for the paused
-sentence and ends the answer, as a refused play does.
+``[silent]``, and in every round after one whose opening was read, nothing is spoken. Once the
+decision's choice is carried out, its tools run to their end, also once the sound has stopped and
+under a newer talk-over; the next decision starts after them, unless the host refused the sound.
+The decision's reply is recorded as the sentences that started after the ending, or, when none did,
+the marker it wrote; a drop records nothing and leaves the interjection's lines to the next
+decision. Only a reader made for a hold reads ``[continue]`` and ``[finish]``; in any other
+decision they are unreadable. No timer ends a hold: a talk-over that never ends keeps it, and when
+hearing ends while held the loop closes the turns, stops the sound and returns. A ``resume`` the
+host refuses reports ``SentenceRefused`` for the paused sentence and ends the answer, as a refused
+play does.
 
 The events of a hold follow this order::
 
     Woke  [StayedSilent|ReplyUnreadable]*  SentenceStarted*      the answer
       Held                                                       a talk-over holds it
       Woke  [StayedSilent|ReplyUnreadable|DecisionFailed]?       the hold decision
-      (Held?  Woke  [..]?)*                                      decided again over new words;
-                                                                 a voided choice's Held, with
-                                                                 no HoldEnded between
+      (Held?  Woke  [..]?)*                                      a discarded decision, decided
+                                                                 again; a voided choice's Held,
+                                                                 with no HoldEnded between
       HoldEnded(continued)  SentenceStarted*                     the queue
     | HoldEnded(finished)                                        the resumed sentence plays out
     | HoldEnded(said_then_continued)  SentenceStarted*           the short line, then the queue
@@ -99,15 +100,32 @@ The events of a hold follow this order::
 ``HoldEnded(went_on)`` follows ``Held`` with no ``Woke`` between, also after the ``Held`` of a
 voided choice.
 
-The decision opens while the talk-over may still speak, told what its people are saying. An ending
-that plays something (``continued``, ``finished``, ``said_then_continued``, ``answered``) waits
-until no person of the talk-over speaks; a decision told fewer of their words than they said since
-is decided again at the same place, with no ``HoldEnded`` between. A person of the talk-over whose
-first partial comes while the ending waits voids it: ``Held`` follows with no ``HoldEnded``,
-nothing plays, and the new hold at the same place is decided as any hold, or goes on by itself when
-no word was said. ``HoldEnded(choice)`` reports when the choice plays. An ending that plays nothing
-(``stopped``) applies at once. A talk-over that starts after the ending, while its sentences play,
-holds them as any answer.
+The first decision of a hold opens at the talk-over's first word, so it may still speak, and is
+told what its people are saying or last said without a line of theirs yet. An ending that plays
+something (``continued``, ``finished``, ``said_then_continued``, ``answered``) waits until no
+person of the talk-over speaks. A person of the talk-over whose first partial, or whose changed
+words, come while the ending waits voids it: ``Held`` follows with no ``HoldEnded``, nothing plays,
+and the new hold at the same place goes on by itself when no word was said. A line that comes while
+the ending waits voids nothing and reaches the next decision. ``HoldEnded(choice)`` reports when
+the choice plays. An ending that plays nothing (``stopped``) applies at once. A talk-over that
+starts after the ending, while its sentences play, holds them as any answer.
+
+Discarded decisions. A decision is discarded, its turn closed and nothing of it played, when its
+choice was told fewer words than were said, when its waiting choice is voided, or when it closes
+before its choice: one told too few words closes once nobody of the talk-over speaks, unless a tool
+of it has started, and at once when a call of it waits. The next one opens at the same place, with
+no ``HoldEnded`` between, only once nobody of the talk-over speaks, and is told every line since.
+So one unbroken talk-over costs at most two decisions, and a hold at most one, plus one for each
+time all its talkers fell silent, plus one for each line with new words that came while none of
+them spoke.
+
+Tools. The handler of a hold decision's tool starts only once nobody of the talk-over speaks and
+the decision was told every word of the talk-over's people; until then the call waits, and its
+turn's ``maxDurationSeconds`` runs on. A call named beside a choice follows that choice alone: it
+starts once the choice is carried out, also when a line came meanwhile, and never when the choice
+is discarded. New words of the talk-over's people after a handler ran still discard a choice told
+too few of them, and the next decision may call the tool again. A line of a person who never joined
+the talk-over with a partial stops nothing and reaches the next decision as a line.
 
 The order. At most one decision is in flight and one answer plays. A line that wakes meanwhile is
 held, and once both are done exactly one decision follows. Without a talk-over the answer plays
@@ -146,6 +164,7 @@ from agents.floor import (
     replies,
 )
 from agents.member import HoldPlace, PartialSpeech, PlaceEntry, SpokenLanguage, hold_place
+from agents.turn_events import ToolCallEvent
 from agents.voice import (
     DecisionEnded,
     DecisionFailed,
@@ -212,7 +231,7 @@ async def run_voice_loop[Audio](
     text is the agent's prompt, the protocol text and ``context``. A decision sends at most the
     agent's voice window of the conversation; only the newest line goes beyond it, alone and behind
     the window note once anything went. An agent without a voice section raises ``ValueError``
-    before ``hearing`` is read.
+    before ``hearing`` is read. A sentence renders in the answered line's language.
 
     Each decision's turn is read to its end in its own task while its sentences play. They play
     in written order, and the next one renders while one plays, never more than one ahead. A
@@ -222,13 +241,13 @@ async def run_voice_loop[Audio](
     already queued play out. A decision that played nothing and was not silent leaves its lines
     undecided until a line wakes the agent again.
 
-    While an answer is written or plays, the first partial of a person who started speaking
-    during it holds the answer (``Held``) and pauses the sound while hearing goes on; once the
-    sound has stopped, that talk-over has ended and the held turn has been read, one decision, told
-    where the sound stopped, ends the hold with ``[continue]``, ``[finish]``, ``[silent]`` or new
-    speech (``HoldEnded``); without it the rest is dropped, and a talk-over with no word ends its
-    hold by itself once nobody speaks (``WENT_ON``). Each decision a waking line started ends with
-    one ``DecisionEnded``, its holds included. A sentence renders in the answered line's language.
+    While an answer is written or plays, the first partial of one who started speaking during it
+    holds the answer (``Held``) and pauses the sound. A choice then ends the hold (``HoldEnded``),
+    else the rest drops; a talk-over with no word ends by itself (``WENT_ON``). A hold decision's
+    tools start once nobody of the talk-over speaks and it was told every word of the talk-over's
+    people, or once its choice is carried out. A line of one who never joined with a partial stops
+    nothing and is told as a line. A tool may run again: make it safe to repeat, or enter it as an
+    ``act`` line. Each decision a waking line started ends with one ``DecisionEnded``.
 
     When hearing ends, the loop closes the turn, stops the sound and returns. Any other error
     of a port or the backend, and a ``seq`` not above the last, closes the turn, stops the
@@ -307,13 +326,18 @@ class _Stage:
     """One turn being read: whether its reading has ended, and its choice.
 
     ``ending`` is the hold decision's choice, or ``None`` for a failed or unreadable one;
-    ``carried_out`` is set once the floor took the choice.
+    ``carried_out`` is set once the floor took the choice. A hold decision was told ``told_changes``
+    worded changes; ``tool_waits`` while a call of it has not started its handler and
+    ``tool_started`` once one has.
     """
 
     holding: bool
     language: SpokenLanguage | None
+    told_changes: int = 0
     reading_ended: bool = False
     carried_out: bool = False
+    tool_waits: bool = False
+    tool_started: bool = False
     ending: asyncio.Future[HoldChoice | None] = field(
         default_factory=lambda: asyncio.get_running_loop().create_future()
     )
@@ -344,6 +368,10 @@ def _endings_of(decided: HoldChoice | None) -> tuple[HoldEnding, HoldChoice]:
     if decided is None:
         return HoldEnding.DROPPED, HoldEnding.STOPPED
     return decided, decided
+
+
+type _Decided = tuple[_Stage, HoldEnding, HoldChoice, tuple[HoldStep[str], ...]]
+"""A kept hold decision: its stage, what it is reported as, the floor's choice and the steps."""
 
 
 class _VoiceLoop[Audio]:
@@ -449,7 +477,7 @@ class _VoiceLoop[Audio]:
 
     def _hear_line(self, line: PlaceEntry) -> None:
         # A line comes before the change that drops its utterance's partial: it ends the utterance.
-        told_already = not line.own and self._floor.hear_finished(
+        told_already = line.said_by_a_person and self._floor.hear_finished(
             line.name, line.text, ends_utterance=True
         )
         if is_echo(line, self._latest_answer()):
@@ -513,10 +541,10 @@ class _VoiceLoop[Audio]:
         self._go.set()
         self._floor.answer_ends()
 
-    def _start_stage(self, *, holding: bool = False) -> _Stage:
+    def _start_stage(self, *, holding: bool = False, told_changes: int = 0) -> _Stage:
         messages = self._conversation.open_decision()
         request = self._agent.request(messages, appended_system=self._appended_system)
-        stage = _Stage(holding, self._conversation.answered_language())
+        stage = _Stage(holding, self._conversation.answered_language(), told_changes)
         stage.reading = self._group.create_task(self._read(request, stage))
         self._stages.append(stage)
         return stage
@@ -554,51 +582,90 @@ class _VoiceLoop[Audio]:
         """Hold the answer until a decision, or the talk-over's end without a word, ends the hold;
         what goes on, or ``None`` if nothing.
 
-        A decision opens at the first word, while the talk-over may still speak, and decides again
-        when its choice was told too few of their words or a voice that goes on voids it."""
+        The first decision opens at the first word, while the talk-over may still speak. After a
+        discarded one the next opens only once nobody of the talk-over speaks."""
+        discarded = False
         while True:
             place = await self._where_the_sound_stopped()
             await self._until(lambda: not self._floor.wordless or self._floor.may_go_on)
             if self._floor.wordless:
                 return await self._go_on(stage, play)
             await asyncio.wait(self._readings())
+            if discarded:
+                await self._until(lambda: not self._floor.talk_over_speaks)
             decided = await self._decide_the_hold(place)
-            if decided is None:
-                continue
-            decision, reported, choice, steps = decided
-            self._report(HoldEnded(reported))
-            self._answer.marker = _RECORDED_ENDINGS[reported]
-            decision.carried_out = True
-            self._reply_over(decision)
-            if not await self._carry_out(steps, play):
-                return None
-            if leaves_the_turn(choice):
-                await self._stop(play)  # also when no sentence is held
-                self._answer.drop_cancelled_paused()
-            if choice is HoldEnding.STOPPED:
-                self._finish_answer()
-                return None
-            if replies(choice):
-                return self._carry_on(decision, None)
-            return self._carry_on(stage, play)
+            if decided is not None:
+                return await self._end_with_the_choice(decided, stage, play)
+            discarded = True
 
-    async def _decide_the_hold(
-        self, place: HoldPlace
-    ) -> tuple[_Stage, HoldEnding, HoldChoice, tuple[HoldStep[str], ...]] | None:
+    async def _end_with_the_choice(
+        self, decided: _Decided, stage: _Stage, play: asyncio.Task[None]
+    ) -> tuple[_Stage, asyncio.Task[None]] | None:
+        """End the hold as its decision chose; what goes on, or ``None`` if nothing."""
+        decision, reported, choice, steps = decided
+        self._report(HoldEnded(reported))
+        self._answer.marker = _RECORDED_ENDINGS[reported]
+        decision.carried_out = True
+        self._signal()
+        self._reply_over(decision)
+        if not await self._carry_out(steps, play):
+            return None
+        if leaves_the_turn(choice):
+            await self._stop(play)  # also when no sentence is held
+            self._answer.drop_cancelled_paused()
+        if choice is HoldEnding.STOPPED:
+            self._finish_answer()
+            return None
+        if replies(choice):
+            return self._carry_on(decision, None)
+        return self._carry_on(stage, play)
+
+    async def _decide_the_hold(self, place: HoldPlace) -> _Decided | None:
         """Open one decision on the hold and wait for its choice to play: the decision, what it
-        is reported as, the floor's choice and the steps, or ``None`` when the choice was told too
-        few words or a voice that went on voided it, so its turn is closed and nothing played."""
+        is reported as, the floor's choice and the steps, or ``None`` when it is discarded, so its
+        turn is closed and nothing played: it closes before its choice (``_closes_early``), its
+        choice was told too few words or a voice that went on voided it."""
         told = self._floor.decision_opens()
         decision = self._open_hold(place, told)
-        decided = await decision.ending
-        reported, choice = _endings_of(decided)
-        steps = self._floor.end_hold(choice, told_changes=None if decided is None else told.changes)
-        if steps == (Wait(),):
-            steps = await self._the_choice_plays()
-        if steps is None or isinstance(steps, Stale):
-            await self._stop(decision.reading)
-            return None
-        return decision, reported, choice, steps
+        await self._until(lambda: decision.ending.done() or self._closes_early(decision))
+        if decision.ending.done():
+            decided = decision.ending.result()
+            reported, choice = _endings_of(decided)
+            steps = self._floor.end_hold(
+                choice, told_changes=None if decided is None else decision.told_changes
+            )
+            if steps == (Wait(),):
+                steps = await self._the_choice_plays()
+            if steps is not None and not isinstance(steps, Stale):
+                return decision, reported, choice, steps
+        await self._stop(decision.reading)
+        return None
+
+    def _is_outdated(self, stage: _Stage) -> bool:
+        """The talk-over said words the hold decision was not told."""
+        return self._floor.worded_changes > stage.told_changes
+
+    def _closes_early(self, stage: _Stage) -> bool:
+        """A decision without a choice yet that was told too few words closes at a tool call that
+        waits, and else once nobody of the talk-over speaks, unless a tool of it has started."""
+        return self._is_outdated(stage) and (
+            stage.tool_waits or not (stage.tool_started or self._floor.talk_over_speaks)
+        )
+
+    def _tool_may_start(self, stage: _Stage) -> bool:
+        """A call beside a choice follows that choice; one before it waits until nobody of the
+        talk-over speaks and the decision was told every word."""
+        if stage.ending.done():
+            return stage.carried_out
+        return not (self._floor.talk_over_speaks or self._is_outdated(stage))
+
+    async def _until_the_tool_may_start(self, stage: _Stage) -> None:
+        """Hold back the pull that runs a hold decision's tool handler."""
+        stage.tool_waits = True
+        self._signal()
+        await self._until(partial(self._tool_may_start, stage))
+        stage.tool_waits = False
+        stage.tool_started = True
 
     async def _the_choice_plays(self) -> tuple[HoldStep[str], ...] | None:
         """The steps of the waiting choice, taken when hearing let it play; ``None`` when a voice
@@ -610,15 +677,15 @@ class _VoiceLoop[Audio]:
             self._choice_decided = None
 
     def _open_hold(self, place: HoldPlace, told: ToldTalkOver) -> _Stage:
-        """Open the one decision on a talk-over over the held answer, the lines heard and what the
-        talk-over's people are still saying."""
+        """Open a decision on a talk-over over the held answer, the lines heard and what the
+        talk-over's people are saying or last said without a line of theirs yet."""
         self._report(Woke())
         answer = self._answer
         self._conversation.close_decision(answer.recorded_at_pause())
         answer.begin_hold_segment()
         self._conversation.note_hold(place, self._floor.waiting, told.speech)
         self._woken.clear()
-        return self._start_stage(holding=True)
+        return self._start_stage(holding=True, told_changes=told.changes)
 
     def _reply_over(self, stage: _Stage) -> None:
         """A decision's reply was read to its end and its choice is carried out: the sentences
@@ -677,6 +744,8 @@ class _VoiceLoop[Audio]:
             async with contextlib.aclosing(self._backend.run(request, self._person)) as events:
                 async for event in events:
                     self._take(reader.read(event), stage)
+                    if stage.holding and isinstance(event, ToolCallEvent):
+                        await self._until_the_tool_may_start(stage)
         except TurnStopped as stopped:
             self._answer.ended_short = True
             self._report(
@@ -690,8 +759,8 @@ class _VoiceLoop[Audio]:
         self._take(reader.ended(), stage)
         stage.reading_ended = True
         self._reply_over(stage)
-        self._signal()
         stage.decide(None)
+        self._signal()
 
     def _take(self, reading: Reading, stage: _Stage) -> None:
         opening = reading.opening
@@ -701,6 +770,7 @@ class _VoiceLoop[Audio]:
                     self._answer.openings.append(opening)
                 self._report(opening)
             stage.decide(_choice_of(opening))
+            self._signal()
         if not reading.sentences:
             return
         stage.decide(HoldEnding.ANSWERED)
