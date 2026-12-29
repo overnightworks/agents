@@ -174,7 +174,7 @@ class PortalSession:
     async def _standing(self, place: PlaceRef) -> Standing | None:
         standing = await self.session.read_standing()
         listed = [held for held in standing.standings if held.place == place]
-        expect(len(listed) <= 1, "the standing lists the place once")
+        expect(len(listed) <= 1, f"the standing lists the place once, listed {listed}")
         return listed[0] if listed else None
 
     async def _window(self, place: PlaceRef) -> PlaceWindow:
