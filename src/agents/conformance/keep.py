@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from enum import StrEnum
 
+from agents.conformance.checks import expect
 from agents.conformance.host import KeepHost
-from agents.conformance.scenario import Scenarios, expect, passed, told_by
+from agents.conformance.scenario import Scenarios, passed, told_by
 from agents.member import CallMeta, RelayedCallRefusal
 from agents.tools import Principal
 

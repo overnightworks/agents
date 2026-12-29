@@ -86,8 +86,6 @@ line-length = 100
 [tool.ruff.lint]
 # RUF100 fails a noqa directive that suppresses nothing; TID251 bans the environment reads below.
 select = ["E", "F", "W", "I", "RUF100", "TID251"]
-# The quality gate selects S101, so its noqa directives are live there though not here.
-external = ["S101"]
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "os.environ".msg = "Deployment facts come from the host's AgentConfig, never from the environment."

@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from agents.conformance.checks import expect, required
 from agents.conformance.host import AtPlaceCall, PlaceHost
-from agents.conformance.scenario import Scenarios, expect, passed, required, told_by
+from agents.conformance.scenario import Scenarios, passed, told_by
 from agents.conformance.session import PortalSession
 from agents.member import (
     CallMeta,
