@@ -1,8 +1,0 @@
-claim_id = "98f0e426c6594c18ac93867966f7cfdd"
-agent = "Claude ca84b495-f290-40fa-b64f-4a8bbd3e1033"
-role = "builder"
-base = "ea69b2a6b0786ed1be7fcdfee4c6eddfe037a13b"
-branch = "claude/issue-1287-no-noqa-in-conformance"
-scope = [".importlinter", "AGENTS.md", "pyproject.toml", "src/agents/conformance"]
-opened_commit = "f3a6a999794a4219c825f445494453cf07e68393"
-whole_reason = "One cause holds both groups of comments, and the two shared functions move with their callers in the same package."
