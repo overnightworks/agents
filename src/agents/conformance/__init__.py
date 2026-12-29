@@ -15,8 +15,8 @@ A host that implements several ports runs their classes. ``KeepHost`` and ``Call
 
 A host's other member tests open the same session with ``open_portal_session`` and need no
 ``PlaceHost``. pytest collects tests only from a host's own test files, so nothing here is loaded
-unless the host imports it. Nothing in ``agents`` imports this package, and only this package
-imports ``pytest``.
+unless the host imports it. Nothing in ``agents`` imports this package, and no module of
+``agents`` imports ``pytest``.
 
 The scenarios are synchronous because a host serves its app in a test client whose portal runs the
 lifespan, so its stores, its front's ``running()`` and its place subscriptions live on that loop,
@@ -28,16 +28,11 @@ transport does not name an app that ends before it starts a response. A host pro
 ``shows_place`` branch its own call has; the other branch is a gap on its item.
 """
 
-import pytest
-
-for module in ("calling", "keep", "place", "scenario", "session"):
-    pytest.register_assert_rewrite(f"{__name__}.{module}")
-
-from agents.conformance.calling import (  # noqa: E402 - rewriting registers first
+from agents.conformance.calling import (
     CallingScenarios,
     TurnStateScenarios,
 )
-from agents.conformance.host import (  # noqa: E402 - rewriting registers first
+from agents.conformance.host import (
     AtPlaceCall,
     CallingHost,
     EndpointHost,
@@ -46,14 +41,14 @@ from agents.conformance.host import (  # noqa: E402 - rewriting registers first
     PlaceHost,
     ToolCall,
 )
-from agents.conformance.keep import KeepScenarios  # noqa: E402 - rewriting registers first
-from agents.conformance.place import PlaceScenarios  # noqa: E402 - rewriting registers first
-from agents.conformance.session import (  # noqa: E402 - rewriting registers first
+from agents.conformance.keep import KeepScenarios
+from agents.conformance.place import PlaceScenarios
+from agents.conformance.session import (
     PortalSession,
     PortalWakes,
     open_portal_session,
 )
-from agents.conformance.transport import InProcessTransport  # noqa: E402 - rewriting registers first
+from agents.conformance.transport import InProcessTransport
 
 __all__ = [
     "AtPlaceCall",

@@ -6,8 +6,9 @@ from __future__ import annotations
 from collections.abc import Generator
 from contextlib import contextmanager
 
+from agents.conformance.checks import expect, required
 from agents.conformance.host import CallingHost
-from agents.conformance.scenario import Scenarios, expect, required
+from agents.conformance.scenario import Scenarios
 from agents.conformance.session import PortalSession
 from agents.member import (
     ACCEPT_INVITATION_TOOL,

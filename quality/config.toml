@@ -28,3 +28,9 @@ module = "agents"
 item = "overnightworks/quality#1264"
 date = 2026-12-07
 reason = "board, hopin, personas, presentator, skat and songmaker import its public names"
+
+[[gate.loosened]]
+what = 'import contract "only agents.conformance imports pytest" removed'
+item = "overnightworks/agents#1287"
+date = 2026-12-29
+reason = "no agents module imports pytest any more, so the forbidden contract \"agents imports no pytest\" takes over and forbids it to the conformance suite too"

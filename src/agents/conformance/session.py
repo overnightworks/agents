@@ -14,6 +14,7 @@ import anyio
 from anyio.from_thread import BlockingPortal
 from pydantic import SecretStr
 
+from agents.conformance.checks import expect, required
 from agents.conformance.transport import InProcessTransport
 from agents.mcp_client import MemberSession, MemberWake, Relayed, ResourceWake, open_member_session
 from agents.mcp_wire import AsgiApp
@@ -120,12 +121,14 @@ class PortalSession:
     def accept(self, place: PlaceRef) -> None:
         """Accepts the invitation the standing holds for the place, as a runner does."""
         standing = self.standing(place)
-        invitation = None if standing is None else standing.invitation
-        assert invitation is not None, "the standing holds one invitation to the place"  # noqa: S101 - pytest reports it
+        invitation = required(
+            None if standing is None else standing.invitation,
+            "the standing holds one invitation to the place",
+        )
         refusal = self.accept_invitation(
             AcceptInvitationArguments(place=place, invitation=invitation.id, epoch=invitation.epoch)
         )
-        assert refusal is None, f"the app accepts the invitation: {refusal}"  # noqa: S101 - pytest reports it
+        expect(refusal is None, f"the app accepts the invitation: {refusal}")
 
     def accept_invitation(
         self, arguments: AcceptInvitationArguments
@@ -171,21 +174,22 @@ class PortalSession:
     async def _standing(self, place: PlaceRef) -> Standing | None:
         standing = await self.session.read_standing()
         listed = [held for held in standing.standings if held.place == place]
-        assert len(listed) <= 1, "the standing lists the place once"  # noqa: S101 - pytest reports it
+        expect(len(listed) <= 1, f"the standing lists the place once, listed {listed}")
         return listed[0] if listed else None
 
     async def _window(self, place: PlaceRef) -> PlaceWindow:
-        window = await self.session.read_place(place)
-        assert window is not None, "the app shows the member the place's window"  # noqa: S101 - pytest reports it
-        return window
+        return required(
+            await self.session.read_place(place), "the app shows the member the place's window"
+        )
 
     async def _view(self, place: PlaceRef) -> PlaceView | None:
         held = await self._standing(place)
         if held is None or not held.serves_view:
             return None
-        view = await self.session.read_view(place)
-        assert view is not None, "the app shows the member the view its standing lists"  # noqa: S101 - pytest reports it
-        return view
+        return required(
+            await self.session.read_view(place),
+            "the app shows the member the view its standing lists",
+        )
 
     async def _invoke(self, name: str, arguments: JsonObject) -> ToolOutcome:
         return await self.session.invoke(name, arguments)

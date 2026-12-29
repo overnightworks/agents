@@ -17,7 +17,7 @@
 ## Rules
 
 - The turn's vocabulary has one owner, `agents.turn`; `turn_events` is the in-process event, never a wire format.
-- The libraries of the `backend`, `mcp-client`, `mcp-server` and `sharing` extras are imported only in the module that needs them; `.importlinter` keeps them out of the base modules. `pytest`, the `conformance` extra's library, is imported only by `agents.conformance`, which nothing else in `agents` imports.
+- The libraries of the `backend`, `mcp-client`, `mcp-server` and `sharing` extras are imported only in the module that needs them; `.importlinter` keeps them out of the base modules. No module of `agents` imports `pytest`, the `conformance` extra's library, and nothing else in `agents` imports `agents.conformance`.
 - `tandem` is imported only by `agents.mcp_server.redis_place_store`, which `agents.mcp_server` does not re-export; no module of `agents` imports `redis`, which tandem brings.
 - `src/agents/figure_vocabulary.py`, `src/agents/agents-vocabulary.json` and `scripts/member-tool-wire.json` are generated, never edited; figure owns the gestures and moods in the first.
 - Deployment facts (the gateway origin and key file, the sharing list's address) come from the host's `AgentConfig` or `SharingSource`, never from an environment variable or a module default.
