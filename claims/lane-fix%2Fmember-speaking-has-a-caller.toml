@@ -1,0 +1,7 @@
+claim_id = "615eaff7187441808b546b90804f5eab"
+agent = "Claude c6e7daf7-3f85-4f10-925c-d677b1a59294"
+role = "builder"
+base = "1d32166f78fa9b8ceddfad9a030a8545ee75d7d2"
+branch = "fix/member-speaking-has-a-caller"
+scope = [".aco/ahead-of-caller.toml"]
+opened_commit = "ab8ae6c09c42c64f4b36e313582ced62725cd276"
