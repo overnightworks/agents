@@ -65,7 +65,7 @@ dev = ["overnightworks-logline", "overnightworks-tandem"]
 
 [tool.uv.sources]
 overnightworks-logline = { git = "https://github.com/overnightworks/logline", tag = "v1.24.0", group = "dev" }
-overnightworks-tandem = { git = "https://github.com/overnightworks/tandem", tag = "v0.22.0", group = "dev" }
+overnightworks-tandem = { git = "https://github.com/overnightworks/tandem", tag = "v0.22.1", group = "dev" }
 
 [build-system]
 requires = ["setuptools>=68.0", "wheel"]
@@ -100,6 +100,7 @@ select = ["E", "F", "W", "I", "RUF100", "TID251"]
 include = ["src", "scripts", "tests/test_mcp_server_place_store_adapters.py"]
 typeCheckingMode = "strict"
 pythonVersion = "3.14"
+stubPath = "scripts/typings"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

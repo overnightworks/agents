@@ -104,6 +104,15 @@ def _refusal(scope: Scope) -> HttpAnswer | None:
     return None
 
 
+def _refuse_mistyped(principal: object, agent_account: object) -> None:
+    """``TypeError`` for a value of another type: a host without a type checker can return
+    anything from its callback."""
+    if not isinstance(principal, Principal):
+        raise TypeError(f"resolve_person returned {type(principal).__name__}, not a Principal")
+    if not isinstance(agent_account, bool):
+        raise TypeError(f"resolve_person returned agent_account {agent_account!r}, not a bool")
+
+
 def _revision_refusal(requested: str | None, document: JsonValue) -> HttpAnswer | None:
     """The refusal of a request outside the served revision, or ``None``.
 
@@ -236,15 +245,7 @@ class McpPersonFront:
                 "a front with a keeping tool needs a Caller that says its agent account"
             )
         caller = answered if isinstance(answered, Caller) else Caller(answered)
-        # A host without a type checker can return anything from its callback.
-        if not isinstance(caller.principal, Principal):  # pyright: ignore[reportUnnecessaryIsInstance]
-            raise TypeError(
-                f"resolve_person returned {type(caller.principal).__name__}, not a Principal"
-            )
-        if not isinstance(caller.agent_account, bool):  # pyright: ignore[reportUnnecessaryIsInstance]
-            raise TypeError(
-                f"resolve_person returned agent_account {caller.agent_account!r}, not a bool"
-            )
+        _refuse_mistyped(caller.principal, caller.agent_account)
         manager = self._manager
         if manager is None:
             raise RuntimeError("the person front is not running: enter running() in the lifespan")

@@ -77,13 +77,3 @@ reason = "RelayedOrigin and PersonRequest.origin; hopin#1235 part 2c stamps a se
 path = "src/agents/mcp_server/route_call.py"
 item = "overnightworks/skat#965"
 reason = "relayed_origin; skat#965 stamps a hand step's act from it."
-
-[[code]]
-path = "src/agents/member_speaking.py"
-item = "overnightworks/hopin#1719"
-reason = "stop_times and code_points_heard; hopin#1719 takes them in place of its own decision where a held sentence stops and how far it was heard."
-
-[[code]]
-path = "src/agents/member_speaking.py"
-item = "overnightworks/presentator#1443"
-reason = "stop_times and code_points_heard; presentator#1443 takes them in place of its own decision where a held sentence stops and how far it was heard."
