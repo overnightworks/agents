@@ -1,0 +1,8 @@
+claim_id = "eee40e650af4423b9fd233334b20006a"
+agent = "Claude c6e7daf7-3f85-4f10-925c-d677b1a59294"
+role = "builder"
+base = "ea69b2a6b0786ed1be7fcdfee4c6eddfe037a13b"
+branch = "claude/issue-1559-no-pyright-ignore"
+scope = ["pyproject.toml", "scripts/check_import_contracts.py", "scripts/typings", "src/agents/mcp_server/person.py", "src/agents/voice/sentences.py"]
+opened_commit = "812d3e2cb4101fc40445b284db252ae810c5171f"
+whole_reason = "Five one-line comments of one form with one day."
