@@ -102,6 +102,7 @@ external = ["S101"]
 include = ["src", "scripts", "tests/test_mcp_server_place_store_adapters.py"]
 typeCheckingMode = "strict"
 pythonVersion = "3.14"
+stubPath = "scripts/typings"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
