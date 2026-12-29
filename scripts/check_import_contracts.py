@@ -17,7 +17,7 @@ import tomllib
 from collections.abc import Iterable, Mapping
 from importlib.metadata import packages_distributions
 from pathlib import Path
-from typing import Final
+from typing import Final, Protocol, TypedDict, cast
 
 from ruamel.yaml import YAML
 
@@ -70,6 +70,20 @@ BASE_CONTRACTS: Final = {
 }
 
 
+class _Job(TypedDict):
+    steps: list[dict[str, object]]
+
+
+class _Workflow(TypedDict):
+    jobs: dict[str, _Job]
+
+
+class _Reader(Protocol):
+    """What this script uses of ruamel.yaml's reader, which leaves it untyped."""
+
+    def load(self, stream: str) -> _Workflow: ...
+
+
 def parsed_contracts(contracts_text: str) -> configparser.ConfigParser:
     contracts = configparser.ConfigParser()
     contracts.read_string(contracts_text)
@@ -113,12 +127,10 @@ def unprovided_packages(
 
 def vocabulary_hosts(workflow_text: str) -> frozenset[str]:
     """The host words of the vocabulary: its one alternation that has no word end after it."""
-    # ruamel's ``load`` leaves its stream parameter untyped, so its type is partly unknown.
-    workflow = YAML(typ="safe", pure=True).load(workflow_text)  # pyright: ignore[reportUnknownMemberType]
+    workflow = cast(_Reader, YAML(typ="safe", pure=True)).load(workflow_text)
     steps = workflow["jobs"]["test"]["steps"]
-    vocabulary = next(step for step in steps if step.get("name") == VOCABULARY_STEP)["env"][
-        "HOST_VOCABULARY"
-    ]
+    env = next(step for step in steps if step.get("name") == VOCABULARY_STEP)["env"]
+    vocabulary = cast("dict[str, str]", env)["HOST_VOCABULARY"]
     (alternation,) = re.findall(r"\\b\(([a-z_|]+)\)(?!\\b)", vocabulary)
     return frozenset(alternation.split("|"))
 
